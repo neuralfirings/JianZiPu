@@ -213,22 +213,41 @@ export class GlyphEditor {
   deleteSelection() { this.tools?.deleteSelection(); }
 
   // ---- copy, cut and paste (⌘C ⌘X ⌘V; the component listens for the clipboard events)
-  /** Copy the selected shapes (cut: and take them out, one undo step). Returns the SVG to put on the
-   *  clipboard and how many shapes, or null with nothing selected. */
+  /** Copy the selected shapes (cut: and take them out, one undo step); with a shape's points open, the pieces
+   *  of it whose points are picked. Returns the SVG to put on the clipboard and how many, or null with nothing selected. */
   copySelection(cut = false): { svg: string; n: number } | null {
     const s = this.scene, t = this.tools; if (!s || !t) return null;
-    const sel = t.selectedPaths; if (!sel.length) return null;
-    const json = JSON.stringify(sel.map((p) => p.exportJSON({ asString: false })));
-    const svg = s.exportSvg(sel, ` ${CLIP_MARK}="${this.name}"`);
+    // with a shape's points open and some picked: just the pieces (sub-paths) they belong to, each as a shape
+    // of its own; otherwise the picked shapes
+    const segs = t.selectedSegments;
+    const pieces = segs.length ? [...new Set(segs.map((g) => g.path as paper.Path))] : null;
+    const sel: PathLike[] = pieces ?? t.selectedPaths;
+    if (!sel.length) return null;
+    const copies = pieces ? pieces.map((p) => { const c = p.clone({ insert: false }) as paper.Path; c.closed = p.closed; return c; }) : sel;
+    const json = JSON.stringify(copies.map((p) => p.exportJSON({ asString: false })));
+    const svg = s.exportSvg(copies, ` ${CLIP_MARK}="${this.name}"`);
     clip = { from: this.name, cut, json, svg, pastes: 0 };
     if (cut) {
-      if (t.editing && sel.includes(t.editing)) t.setEditing(null);
-      for (const p of sel) p.remove();
-      s.commit(sel.length === 1 ? 'cut shape' : `cut ${sel.length} shapes`);
+      if (pieces) {
+        for (const p of pieces) {
+          const parent = p.parent;
+          // a piece of a compound shape goes; the shape goes with its last piece
+          if (parent instanceof paper.CompoundPath && parent.children.length > 1) p.remove();
+          else t.top(p)?.remove();
+        }
+        for (const g of t.selectedSegments) g.selected = false;
+      } else {
+        if (t.editing && sel.includes(t.editing)) t.setEditing(null);
+        for (const p of sel) p.remove();
+      }
+      if (t.editing && t.editing.parent !== s.glyph) t.setEditing(null);
+      const what = pieces ? (sel.length === 1 ? 'piece' : 'pieces') : (sel.length === 1 ? 'shape' : 'shapes');
+      s.commit(sel.length === 1 ? `cut ${what}` : `cut ${sel.length} ${what}`);
       t.changed();
     }
     return { svg, n: sel.length };
   }
+
   /** Paste shapes copied in the glyph editor (this tab or another): selected, one undo step. Into the
    *  glyph they were copied from they land a step down and right each time (in place after a cut);
    *  into another glyph, where they were. Returns how many (0: the text isn't shapes copied here). */
