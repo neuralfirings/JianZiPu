@@ -257,3 +257,34 @@ export function searchText(t: Typing, g: string): string {
   if (isDecimal(g)) parts.push(...decimalPatterns(g));
   return parts.join(' ').toLowerCase();
 }
+
+// ---- importing a components.csv (Glyphs › List view › Import)
+export type ImportMode = 'replace' | 'fill';
+export type FieldChange = { field: SpellField; from: string; to: string };
+/** What importing `src` over `cur` does, row by row, as `importSpelling` would: the rows it changes (each
+ *  field's old and new value; `to` empty = the import empties that field), the rows it adds, how many it leaves
+ *  as they are, and the rows not in the file, which an import never removes. */
+export type ImportPlan = {
+  changed: { glyph: string; fields: FieldChange[] }[];
+  added: { glyph: string; fields: FieldChange[] }[];
+  same: number;
+  notInFile: string[];
+};
+/** One row after the import: `replace` takes every field from the file (an empty cell empties it); `fill`
+ *  only fills the fields that are empty now. */
+export function importSpelling(cur: Spelling | undefined, s: Spelling, mode: ImportMode): Spelling {
+  const out = { ...(cur ?? empty()) };
+  for (const f of FIELDS) if (mode === 'replace') out[f] = s[f] || ''; else if (!out[f]) out[f] = s[f] || '';
+  return out;
+}
+export function importPlan(cur: Typing, src: Typing, mode: ImportMode): ImportPlan {
+  const plan: ImportPlan = { changed: [], added: [], same: 0, notInFile: Object.keys(cur).filter((g) => !(g in src)).sort() };
+  for (const [g, s] of Object.entries(src)) {
+    const before = cur[g], after = importSpelling(before, s, mode);
+    const fields = FIELDS.filter((f) => (before?.[f] ?? '') !== after[f]).map((f) => ({ field: f, from: before?.[f] ?? '', to: after[f] }));
+    if (!before) plan.added.push({ glyph: g, fields });
+    else if (fields.length) plan.changed.push({ glyph: g, fields });
+    else plan.same++;
+  }
+  return plan;
+}

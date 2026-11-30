@@ -77,7 +77,7 @@ The **Tiles | List view | Glossary** switch: List view turns the screen into a t
 
 - Enter keeps a cell and moves down (⇧Enter moves up), Tab moves right, Esc puts the old value back.
 - Paste a range copied from a spreadsheet to fill down and across in one step.
-- **More** → **Import spellings (CSV)…** and **Export spellings (CSV)** move the whole table in and out. An import only changes the screen until you Save.
+- **More** → **Import spellings (CSV)…** and **Export spellings (CSV)** move the whole table in and out. Before an import, the dialog counts what it would change; **Show changes** lists it, row by row: each changed field with its old value struck out and the new one after it (or *emptied*, when the file's cell is empty and you replace), the new rows, and the glyphs not in the file, which an import never removes. The list follows the option you pick (replace, or only fill empty fields), and Import does exactly that. An import only changes the screen until you Save.
 - Each spelling is checked as you type. Two glyphs can't share a spelling (except a glyph and its own vertical form): a **clash** holds Save until it's fixed. A spelling that types something else gets a warning, but Save still works.
 - The **Typing** filters in the sidebar (Needs attention, Clashes, No spellings yet, Vertical pairs, Unsaved) narrow the table to what needs work.
 

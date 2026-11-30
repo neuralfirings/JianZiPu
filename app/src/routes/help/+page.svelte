@@ -139,7 +139,7 @@
         <ul>
           <li>Enter keeps a cell and moves down (⇧Enter moves up), Tab moves right, Esc puts the old value back.</li>
           <li>Paste a range copied from a spreadsheet to fill down and across in one step.</li>
-          <li><I.More class="inl" aria-label="More" /> → <strong>Import spellings (CSV)…</strong> and <strong>Export spellings (CSV)</strong> move the whole table in and out. An import only changes the screen until you Save.</li>
+          <li><I.More class="inl" aria-label="More" /> → <strong>Import spellings (CSV)…</strong> and <strong>Export spellings (CSV)</strong> move the whole table in and out. Before an import, the dialog counts what it would change; <strong>Show changes</strong> lists it, row by row: each changed field with its old value struck out and the new one after it (or <em>emptied</em>, when the file's cell is empty and you replace), the new rows, and the glyphs not in the file, which an import never removes. The list follows the option you pick (replace, or only fill empty fields), and Import does exactly that. An import only changes the screen until you Save.</li>
           <li>Each spelling is checked as you type. Two glyphs can't share a spelling (except a glyph and its own vertical form): a <span class="pill danger"><I.Problem size={14} />clash</span> holds Save until it's fixed. A spelling that types something else gets a warning, but Save still works.</li>
           <li>The <strong>Typing</strong> filters in the sidebar (Needs attention, Clashes, No spellings yet, Vertical pairs, Unsaved) narrow the table to what needs work.</li>
         </ul>
