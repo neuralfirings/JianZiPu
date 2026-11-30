@@ -197,20 +197,17 @@
     if (!f) return;
     try { importing = { name: f.name, t: T.fromCsv(await f.text()) }; } catch (err) { say(`Can't read ${f.name}: ${(err as Error).message}`); }
   }
+  /** What the import does with the option picked: shown before Import (Show changes), applied as shown. */
   let importDiff = $derived.by(() => {
     if (!importing) return null;
-    const changed = Object.keys(importing.t).filter((g) => app.typing[g] && T.FIELDS.some((f) => importing!.t[g][f] !== app.typing[g][f]));
-    const added = Object.keys(importing.t).filter((g) => !app.typing[g]);
     const unknown = Object.keys(importing.t).filter((g) => !app.known.has(g));
-    return { changed, added, unknown };
+    return { ...T.importPlan(app.typing, importing.t, importMode), unknown };
   });
+  let showImportChanges = $state(false);
   function applyImport() {
     const src = importing!.t, mode = importMode;
     app.editTyping(`Import spellings from ${importing!.name}`, (t) => {
-      for (const [g, s] of Object.entries(src)) {
-        const cur = (t[g] ??= T.empty());
-        for (const f of T.FIELDS) if (mode === 'replace' ? true : !cur[f]) cur[f] = s[f] || (mode === 'replace' ? '' : cur[f]);
-      }
+      for (const [g, s] of Object.entries(src)) t[g] = T.importSpelling(t[g], s, mode);
     });
     say(`Imported spellings from ${importing!.name}: unsaved until Save.`, true);
     importing = null;
@@ -419,9 +416,34 @@
     <div class="modal-bg">
       <div class="modal">
         <h3>Import spellings from {importing.name}</h3>
-        <p>{Object.keys(importing.t).length} rows. Against what's loaded: {importDiff.changed.length} changed · {importDiff.added.length} new{#if importDiff.unknown.length} · <span class="warn">{importDiff.unknown.length} name no glyph ({importDiff.unknown.slice(0, 4).join(', ')}{importDiff.unknown.length > 4 ? '…' : ''})</span>{/if}.</p>
+        <p>{Object.keys(importing.t).length} rows. Against what's loaded: {importDiff.changed.length} changed · {importDiff.added.length} new · {importDiff.same} the same{#if importDiff.notInFile.length}{' · '}{importDiff.notInFile.length} not in the file{/if}{#if importDiff.unknown.length}{' · '}<span class="warn">{importDiff.unknown.length} name no glyph ({importDiff.unknown.slice(0, 4).join(', ')}{importDiff.unknown.length > 4 ? '…' : ''})</span>{/if}.</p>
         <label><input type="radio" bind:group={importMode} value="replace" /> Replace the spellings in these rows</label>
         <label><input type="radio" bind:group={importMode} value="fill" /> Only fill empty fields</label>
+        <details class="diff" bind:open={showImportChanges}>
+          <summary>Show changes</summary>
+          {#snippet fieldList(fields: T.FieldChange[])}
+            <ul class="fields">
+              {#each fields as c (c.field)}
+                <li><span class="fl">{T.LABEL[c.field]}</span>
+                  {#if c.from}<del class="mono">{c.from}</del>{/if}{#if c.from && c.to}{' → '}{/if}{#if c.to}<ins class="mono">{c.to}</ins>{:else}<span class="muted">{' (emptied)'}</span>{/if}</li>
+              {/each}
+            </ul>
+          {/snippet}
+          {#if importDiff.changed.length}
+            <h4>Changed ({importDiff.changed.length})</h4>
+            {#each importDiff.changed as r (r.glyph)}<div class="drow"><span class="mono g">{r.glyph}</span>{@render fieldList(r.fields)}</div>{/each}
+          {/if}
+          {#if importDiff.added.length}
+            <h4>New ({importDiff.added.length})</h4>
+            {#each importDiff.added as r (r.glyph)}<div class="drow"><span class="mono g">{r.glyph}</span>{@render fieldList(r.fields)}</div>{/each}
+          {/if}
+          {#if importDiff.notInFile.length}
+            <h4>Not in the file ({importDiff.notInFile.length}): kept as they are</h4>
+            <p class="muted small">An import never removes a glyph's spellings. To take one out, clear its row in List view.</p>
+            <p class="mono small">{importDiff.notInFile.join(' · ')}</p>
+          {/if}
+          {#if !importDiff.changed.length && !importDiff.added.length}<p class="muted small">Nothing changes: the file matches what's loaded.</p>{/if}
+        </details>
         <p class="muted small">Nothing is written until Save; one undo step.</p>
         <div class="row"><span class="spacer"></span><button onclick={() => (importing = null)}>Cancel</button><button class="primary" onclick={applyImport}>Import</button></div>
       </div>
@@ -520,4 +542,16 @@
     .card .col { flex: none; width: 100%; }
   }
   .modal { padding: var(--space-7); max-width: 560px; display: flex; flex-direction: column; gap: var(--space-4); }
+  /* Show changes in the import dialog: what each row gets, old struck out, new after the arrow */
+  .modal .diff { border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-panel); }
+  .modal .diff summary { padding: var(--space-3) var(--space-4); cursor: pointer; font-weight: 600; }
+  .modal .diff[open] { max-height: 50vh; overflow: auto; padding-bottom: var(--space-3); }
+  .modal .diff h4 { margin: var(--space-4) var(--space-4) var(--space-2); font-size: var(--t-label); }
+  .modal .diff p { margin: 0 var(--space-4) var(--space-2); }
+  .drow { display: flex; gap: var(--space-4); padding: var(--space-2) var(--space-4); border-top: 1px solid var(--hairline); }
+  .drow .g { min-width: 150px; overflow-wrap: anywhere; }
+  .fields { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: var(--t-small); }
+  .fl { color: var(--ink-muted); margin-right: var(--space-2); }
+  del { color: var(--status-danger); }
+  ins { color: var(--status-saved); text-decoration: none; }
 </style>

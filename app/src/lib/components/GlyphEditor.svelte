@@ -78,7 +78,7 @@
   function meta(id: EditorPanelId): Meta {
     switch (id) {
       case 'trace': return { title: ed.trace ? `Trace ${ed.trace.file.name}` : 'Trace', hidden: !ed.trace, summary: ed.trace ? `${ed.trace.img.width} × ${ed.trace.img.height}px` : '' };
-      case 'selection': return { title: 'Selection', summary: sel.kind === 'points' ? `${sel.n} point${sel.n === 1 ? '' : 's'}` : sel.kind === 'shapes' ? `${sel.n} shape${sel.n === 1 ? '' : 's'}` : sel.kind === 'overlay' ? 'compare overlay' : `${ed.stats.paths} shapes · ${ed.stats.nodes} points` };
+      case 'selection': return { title: 'Selection', summary: sel.kind === 'points' ? `${sel.n} point${sel.n === 1 ? '' : 's'}` : sel.kind === 'shapes' ? `${sel.n} shape${sel.n === 1 ? '' : 's'}` : sel.kind === 'overlay' ? (sel.refs.length && !sel.dot && !sel.ghost ? (sel.refs.length === 1 ? 'reference' : `${sel.refs.length} references`) : 'compare overlay') : `${ed.stats.paths} shapes · ${ed.stats.nodes} points` };
       case 'compare': return { title: 'Compare', summary: [ed.dot && 'dot', ed.ghostName, ed.ghostSaved && 'last saved'].filter(Boolean).join(' · ') || 'off' };
       case 'glyph': return { title: 'Glyph', summary: `${areaName ? app.areaLabel(areaName) : 'no area'} · ${ed.box[0]} × ${ed.box[1]}` };
       case 'typing': return { title: 'Typing', badge: glyphErrors || null, warn: !!glyphErrors, summary: typedAs || 'no spelling yet' };
@@ -282,6 +282,8 @@
   const ICON = { select: I.ToolSelect, pen: I.ToolPen, pencil: I.ToolPencil, rect: I.ToolRect, ellipse: I.ToolEllipse, text: I.ToolText, hand: I.ToolHand, zoom: I.ToolZoom } satisfies Record<Mode, unknown>;
 </script>
 
+{#snippet rotateInput()}<input type="number" value={0} aria-label="Turn, degrees clockwise" onchange={(e) => { const v = num(e); if (v) ed.rotateSelection(v); (e.target as HTMLInputElement).value = '0'; }} />°{/snippet}
+{#snippet rotateField()}<label>{@render rotateInput()}</label><button class="sm" onclick={() => ed.rotateSelection(-90)} data-tip="Turn 90° anticlockwise" aria-label="Turn 90° anticlockwise"><I.RotateLeft /></button><button class="sm" onclick={() => ed.rotateSelection(90)} data-tip="Turn 90° clockwise" aria-label="Turn 90° clockwise"><I.RotateRight /></button>{/snippet}
 {#snippet body(id: EditorPanelId)}
   <div class="sec">
   {#if id === 'trace' && ed.trace}
@@ -307,7 +309,8 @@
         <label>y <input type="number" value={sel.y} onchange={(e) => ed.setPointPos(sel.kind === 'points' ? sel.x : 0, num(e))} /></label></div>
       <div class="f"><span>Kind</span>
         <span class="seg"><button class:on={sel.pointKind === 'corner'} onclick={() => ed.setPointKind('corner')}>Corner</button><button class:on={sel.pointKind === 'smooth'} onclick={() => ed.setPointKind('smooth')}>Smooth</button><button class:on={sel.pointKind === 'free'} disabled title="Drag a handle with ⌥ to free it">Free</button></span></div>
-      <p class="muted small">Drag a handle to bend the curve; ⌥-drag moves one handle alone. Double-click a point to toggle corner / smooth. Pen over the shape adds a point; pen over a point removes it.</p>
+      {#if sel.n > 1}<div class="f"><span>Turn</span>{@render rotateField()}</div>{/if}
+      <p class="muted small">Drag a handle to bend the curve; ⌥-drag moves one handle alone. Double-click a point to toggle corner / smooth. Pen over the shape adds a point; pen over a point removes it. Two or more points get a box: drag inside it to move them, a corner or an edge to scale them, just outside a corner to turn them (⇧ in 15° steps).</p>
     {:else if sel.kind === 'shapes'}
       <div class="f"><span>{sel.n} shape{sel.n === 1 ? '' : 's'}</span>
         <label>x <input type="number" value={sel.x} onchange={(e) => ed.transform({ dx: num(e) - (sel.kind === 'shapes' ? sel.x : 0) }, 'move')} /></label>
@@ -316,12 +319,14 @@
         <label>w <input type="number" value={sel.w} onchange={(e) => sel.kind === 'shapes' && sel.w && ed.transform({ sx: num(e) / sel.w }, 'resize')} /></label>
         <label>h <input type="number" value={sel.h} onchange={(e) => sel.kind === 'shapes' && sel.h && ed.transform({ sy: num(e) / sel.h }, 'resize')} /></label></div>
       <div class="f"><span>Scale</span><label><input type="number" value={100} onchange={(e) => { const v = num(e); if (v > 0) ed.transform({ sx: v / 100, sy: v / 100 }, 'scale'); (e.target as HTMLInputElement).value = '100'; }} />%</label>
-        <label>rotate <input type="number" value={0} onchange={(e) => { ed.transform({ rotate: num(e) }, 'rotate'); (e.target as HTMLInputElement).value = '0'; }} />°</label></div>
+        <label>turn {@render rotateInput()}</label></div>
       {#if sel.lines}<div class="f"><span>{sel.lines} line{sel.lines === 1 ? '' : 's'}</span><span class="muted small">drawn at {ed.referenceWeight} units, round ends</span><button class="sm" onclick={() => ed.outlineLines()}>Outline line</button></div>{/if}
       <div class="row"><button class="sm" onclick={() => ed.center()}>Center in box</button><button class="sm" onclick={() => ed.deleteSelection()}>Delete</button></div>
     {:else if sel.kind === 'overlay'}
-      <div class="f"><span>Compare</span><span>{[sel.dot && 'reference dot', sel.ghost && `${ed.ghostName ?? 'glyph'}`].filter(Boolean).join(' + ')}</span></div>
-      <p class="muted small">Drag to move, arrows nudge (⇧ 10). ⇧-click the other to move both. Never saved; Esc lets go.</p>
+      <div class="f"><span>Compare</span><span>{[sel.dot && 'reference dot', sel.ghost && `${ed.ghostName ?? 'glyph'}`, ...sel.refs.map((r) => `reference ${r}`)].filter(Boolean).join(' + ')}</span></div>
+      <div class="f"><span>Turn</span>{@render rotateField()}</div>
+      <div class="row"><button class="sm" onclick={() => ed.deleteSelection()}>{sel.dot || sel.ghost ? 'Turn off' : 'Remove'}</button></div>
+      <p class="muted small">Drag to move, arrows nudge (⇧ 10), just outside a corner of the box turns{sel.dot ? '' : ', a corner or an edge scales'}. ⇧-click another to move them together. Never saved and not in undo; Esc lets go, Delete takes it off.</p>
     {:else}
       <div class="f"><span>Glyph</span><span>{ed.stats.paths} shape{ed.stats.paths === 1 ? '' : 's'} · {ed.stats.nodes} points</span></div>
       <div class="f"><span>Weight</span><span title="2 × area ÷ perimeter of the filled outline: right for long strokes, rough for blobs">≈ {ed.weightEstimate?.toFixed(0) ?? '—'} units <span class="muted">(reference {ed.referenceWeight})</span></span></div>
@@ -341,6 +346,12 @@
     {#if sameArea.length}<div class="chips">{#each sameArea as g}<button class="gchip" class:on={ed.ghostName === g} onclick={() => ed.setGhost(ed.ghostName === g ? null : g)} title={g}><Glyph name={g} size={22} /></button>{/each}</div>{/if}
     {#if ed.ghostName}<div class="f"><span>Line up</span><span class="seg"><button class:on={!ed.ghostMoved && ed.ghostAlign === 'origin'} onclick={() => ed.setGhost(ed.ghostName, 'origin')}>box top-left</button><button class:on={!ed.ghostMoved && ed.ghostAlign === 'center'} onclick={() => ed.setGhost(ed.ghostName, 'center')}>centred</button></span>{#if ed.ghostMoved}<span class="muted small">moved · click to put back</span>{/if}</div>{/if}
     <label><input type="checkbox" checked={ed.ghostSaved} disabled={!ed.savedText} onchange={(e) => ed.setGhostSaved((e.target as HTMLInputElement).checked)} /> Last saved <span class="muted">(L) · dashed outline</span></label>
+    <div class="f"><span>References</span>
+      {#if ed.refs.length}
+        <span class="refs">{#each ed.refs as r (r.id)}<span class="ref"><button class="sm cjkref" onclick={() => ed.selectReference(r.id)} data-tip="Pick it: drag, turn or scale it">{r.label}</button><button class="ghost sm" onclick={() => ed.removeReferences([r.id])} data-tip="Remove this reference" aria-label="Remove reference {r.label}"><I.Close size={14} /></button></span>{/each}</span>
+        {#if ed.refs.length > 1}<button class="sm quiet" onclick={() => ed.removeReferences()}>Remove all</button>{/if}
+      {:else}<span class="muted small">none · Text tool (T), As reference</span>{/if}
+    </div>
   {:else if id === 'glyph'}
     {#if ed.isNew}
       <div class="f"><span>File</span><span class="mono small">inputs/svg/{name}.svg <span class="muted">(new)</span></span></div>
@@ -468,11 +479,13 @@
               oninput={(e) => ed.updateText({ value: (e.target as HTMLInputElement).value })}
               onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ed.useText(); } else if (e.key === 'Escape') { e.preventDefault(); ed.endText(); } }} /></label>
             <label class="f"><span>Size</span><input type="number" min="10" max="2000" step="10" value={t.size} onchange={(e) => ed.updateText({ size: num(e) })} style="width: 72px" aria-label="Size, units to the em" /><span class="muted">units</span></label>
+            <label class="asref" data-tip="A translucent blue guide to draw over: not part of the glyph, never saved"><input type="checkbox" checked={t.ref} onchange={(e) => ed.updateText({ ref: (e.target as HTMLInputElement).checked })} /> As reference</label>
             {#if t.busy}<span class="muted">…</span>{/if}
             {#if t.error}<span class="error"><I.Warn size={14} /> {t.error}</span>{:else if t.note}<span class="badge-warn"><I.Warn size={14} /> {t.note}</span>{/if}
             <span class="spacer"></span>
             <button onclick={() => ed.endText()}>Cancel</button>
-            <button class="primary" disabled={!t.ready} onclick={() => ed.useText()} title="Turn the characters into shapes of this glyph (Enter)">Make shapes</button>
+            {#if t.ref}<button class="primary" disabled={!t.ready} onclick={() => ed.useText()} title="Add the characters as a translucent blue reference (Enter)">Add reference</button>
+            {:else}<button class="primary" disabled={!t.ready} onclick={() => ed.useText()} title="Turn the characters into shapes of this glyph (Enter)">Make shapes</button>{/if}
           {/if}
         </div>
       {/if}
@@ -490,7 +503,7 @@
         <span class="mono">{ed.cursor ? `${ed.cursor.x}, ${ed.cursor.y}` : '—'}</span>
         <span>{ed.stats.paths} shape{ed.stats.paths === 1 ? '' : 's'} · {ed.stats.nodes} points{ed.stats.selPaths ? ` · ${ed.stats.selPaths} selected` : ''}{ed.stats.selNodes ? ` · ${ed.stats.selNodes} point${ed.stats.selNodes === 1 ? '' : 's'}` : ''}</span>
         {#if ed.stats.outside}<span class="badge-warn">outside the box</span>{/if}
-        {#if ed.text}<span class="muted">text: click to move it, Enter makes shapes, Esc cancels</span>{/if}
+        {#if ed.text}<span class="muted">text: click to move it, Enter {ed.text.ref ? 'adds the reference' : 'makes shapes'}, Esc cancels</span>{/if}
         {#if ed.drawing}<span class="muted">pen: click to add points, click the first point to close, Enter for a line, Esc to stop</span>{/if}
         <span class="spacer"></span>
         <span class="muted">{Math.round(ed.zoom * 100)}%</span>
@@ -557,13 +570,14 @@
         <tr><td><kbd>R</kbd> / <kbd>O</kbd> / <kbd>T</kbd></td><td>Rectangle / Ellipse / Text</td><td><kbd>H</kbd> / <kbd>Space</kbd></td><td>Hand (pan)</td></tr>
         <tr><td><kbd>Z</kbd></td><td>Zoom (⌥ out)</td><td><kbd>⌘</kbd> + wheel</td><td>Zoom at the pointer</td></tr>
         <tr><td><kbd>⇧1</kbd> / <kbd>⇧0</kbd> / <kbd>⇧2</kbd></td><td>Fit / 100% / fit selection</td><td><kbd>⇧G</kbd></td><td>Grid</td></tr>
-        <tr><td><kbd>Enter</kbd></td><td>Finish the pen path as a line · make typed text shapes · apply a popover</td><td><kbd>Esc</kbd></td><td>Cancel popover · stop the pen · deselect</td></tr>
-        <tr><td><kbd>⌫</kbd></td><td>Delete points or shapes</td><td>arrows</td><td>Nudge 1 unit (⇧ 10)</td></tr>
+        <tr><td><kbd>Enter</kbd></td><td>Finish the pen path as a line · make typed text shapes (or a reference) · apply a popover</td><td><kbd>Esc</kbd></td><td>Cancel popover · stop the pen · deselect</td></tr>
+        <tr><td><kbd>⌫</kbd></td><td>Delete points or shapes · take off a reference</td><td>arrows</td><td>Nudge 1 unit (⇧ 10)</td></tr>
         <tr><td><kbd>⇧H</kbd> / <kbd>⇧V</kbd></td><td>Flip</td><td><kbd>⌥⇧U S I E</kbd></td><td>Union · Subtract · Intersect · Exclude</td></tr>
         <tr><td><kbd>⌥⌘O</kbd></td><td>Outline lines</td><td><kbd>D</kbd> / <kbd>G</kbd> / <kbd>L</kbd></td><td>Dot · compare glyph · last saved</td></tr>
         <tr><td><kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd></td><td>Undo / redo (the glyph)</td><td><kbd>⌘S</kbd></td><td>Save glyph</td></tr>
         <tr><td><kbd>⌘C</kbd> / <kbd>⌘X</kbd></td><td>Copy / cut the selected shapes</td><td><kbd>⌘V</kbd></td><td>Paste them (here, or in another glyph)</td></tr>
         <tr><td>double-click a point</td><td>Corner ↔ smooth</td><td><kbd>⌥</kbd>-drag a handle</td><td>Move one handle alone</td></tr>
+        <tr><td>drag just outside a box corner</td><td>Turn the selection (⇧ 15° steps)</td><td>drag inside picked points' box</td><td>Move those points</td></tr>
       </tbody></table>
       <div class="row"><span class="spacer"></span><button onclick={() => (shortcuts = false)}>Close</button></div>
     </div>
@@ -596,6 +610,10 @@
   .pop { display: flex; align-items: center; gap: var(--space-4); padding: 6px var(--space-5); background: var(--sel-bg); border-bottom: 1px solid var(--border); font-size: var(--t-small); flex-wrap: wrap; }
   .pop input[type=range] { width: 180px; }
   .textbar .f > span:first-child { width: auto; }
+  .textbar .asref { display: inline-flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+  .refs { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
+  .ref { display: inline-flex; align-items: center; }
+  .cjkref { font-family: var(--font-cjk); }
   .textbar input.cjk { width: 10em; font-family: var(--font-cjk); font-size: var(--t-panel); }
   .textbar .error, .textbar .badge-warn { display: inline-flex; align-items: center; gap: var(--space-2); }
   .wrap { flex: 1; min-height: 240px; background: var(--bg-canvas); position: relative; }

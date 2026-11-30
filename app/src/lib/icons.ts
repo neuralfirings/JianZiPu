@@ -85,3 +85,5 @@ export { default as Intersect } from '@lucide/svelte/icons/squares-intersect';
 export { default as Exclude } from '@lucide/svelte/icons/squares-exclude';
 export { default as FlipH } from '@lucide/svelte/icons/triangles-centerline-dashed-vertical';   // mirror across a vertical line
 export { default as FlipV } from '@lucide/svelte/icons/triangles-centerline-dashed-horizontal';
+export { default as RotateLeft } from '@lucide/svelte/icons/rotate-ccw';    // turn 90° anticlockwise
+export { default as RotateRight } from '@lucide/svelte/icons/rotate-cw';    // turn 90° clockwise

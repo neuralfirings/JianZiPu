@@ -78,4 +78,46 @@ describe('copy and paste', () => {
     expect(ed.pasteShapes(TWO)).toBe(0);
     expect(ed.scene!.paths).toHaveLength(2);
   });
+
+  describe('a piece of a shape (its points picked)', () => {
+    // one shape with two pieces, as a glyph drawn as one path often is: a stroke on the left, a hook on the right
+    const PIECES = '<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><path d="M10 10h30v200h-30zM200 10h30v200h-30z" fill="black"/></svg>';
+    function pickLeft(e: GlyphEditor) {
+      const shape = e.scene!.paths[0] as paper.CompoundPath;
+      e.tools!.setEditing(shape);
+      const left = (shape.children as paper.Path[]).find((c) => c.bounds.left < 100)!;
+      for (const g of left.segments) g.selected = true;
+      return shape;
+    }
+    it('copies only that piece, as a shape of its own', () => {
+      const e = editor('md_p', PIECES);
+      expect(e.scene!.paths).toHaveLength(1);
+      pickLeft(e);
+      const r = e.copySelection()!;
+      expect(r.n).toBe(1);
+      expect(e.pasteShapes(r.svg)).toBe(1);
+      expect(e.scene!.paths).toHaveLength(2);
+      expect(box(e.scene!.paths[1])).toEqual([30, 30, 30, 200]);   // the left piece, a step down and right
+    });
+    it('cut takes out only that piece; the rest of the shape stays (one undo step)', () => {
+      const e = editor('md_p', PIECES);
+      const shape = pickLeft(e);
+      const { svg } = e.copySelection(true)!;
+      expect(e.scene!.paths).toHaveLength(1);
+      expect(shape.children).toHaveLength(1);
+      expect(box(e.scene!.paths[0])).toEqual([200, 10, 30, 200]);
+      e.pasteShapes(svg);                                          // back in place
+      expect(box(e.scene!.paths[1])).toEqual([10, 10, 30, 200]);
+      e.undo(); e.undo();
+      expect((e.scene!.paths[0] as paper.CompoundPath).children).toHaveLength(2);
+    });
+    it('Delete with all its points picked takes out only that piece', () => {
+      const e = editor('md_p', PIECES);
+      const shape = pickLeft(e);
+      e.deleteSelection();
+      expect(e.scene!.paths).toHaveLength(1);
+      expect(shape.children).toHaveLength(1);
+      expect(box(e.scene!.paths[0])).toEqual([200, 10, 30, 200]);
+    });
+  });
 });

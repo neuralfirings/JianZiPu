@@ -32,7 +32,10 @@ export function isOpen(p: PathLike): boolean {
   return p instanceof paper.Path ? !p.closed : (p.children as paper.Path[]).some((c) => !c.closed);
 }
 
-export type Overlay = 'dot' | 'ghost';
+/** A compare overlay: the reference dot, the compare glyph, or a reference (`ref<id>`, typed with the Text tool). */
+export type Overlay = 'dot' | 'ghost' | `ref${number}`;
+/** A reference: characters typed as a guide, translucent blue, never saved, never in undo. */
+export type Reference = { id: number; label: string; item: paper.Group };
 
 export class Scene {
   canvas: HTMLCanvasElement;
@@ -260,12 +263,18 @@ export class Scene {
 
   // ---- compare overlays (translucent blue, on top, never editable, never saved)
   private dot: paper.Path | null = null;
+  /** The references, oldest first (the newest is on top). */
+  refs: Reference[] = [];
+  private refSeq = 0;
   private ghostGlyph: paper.Item | null = null;
   private ghostSaved: paper.Item | null = null;
-  private overlayFrame: paper.Item | null = null;
   dotPos: [number, number] | null = null;
-  /** Where the compare glyph was dragged to, relative to its Line up position. */
-  ghostOffset: [number, number] = [0, 0];
+  /** How the compare glyph was moved, turned or scaled from its Line up position. */
+  ghostMatrix = new paper.Matrix();
+  /** The compare glyph's move from its Line up position (setting it puts it back there, moved by that much). */
+  get ghostOffset(): [number, number] { return [this.ghostMatrix.tx, this.ghostMatrix.ty]; }
+  set ghostOffset([x, y]: [number, number]) { this.ghostMatrix = new paper.Matrix().translate(new paper.Point(x, y)); }
+  get ghostMoved() { return !this.ghostMatrix.isIdentity(); }
   /** The overlays picked with the pointer: they drag and nudge together, never into undo. */
   overlaySel = new Set<Overlay>();
   /** A filled circle of the reference weight's diameter; drag it over a stroke to compare thickness. */
@@ -290,15 +299,59 @@ export class Scene {
       const [gw, gh] = vb && vb.length === 4 ? [vb[2], vb[3]] : [this.box[0], this.box[1]];
       g.translate(new paper.Point((this.box[0] - gw) / 2, (this.box[1] - gh) / 2));
     }
-    g.translate(new paper.Point(this.ghostOffset[0], this.ghostOffset[1]));
+    g.transform(this.ghostMatrix);
     this.ghostGlyph = g;
     this.drawOverlaySel();
   }
-  /** The overlay under a point: the dot first (it is meant to sit on a stroke), then the compare glyph's ink. */
+  /** Add typed characters as a reference (the paths are taken over); returns its overlay name. */
+  addReference(paths: PathLike[], label: string): Overlay {
+    const g = new paper.Group({ parent: this.ghost });
+    for (const p of paths) { p.fillColor = ghostColor(0.35); p.strokeColor = null; p.selected = false; g.addChild(p); }
+    g.locked = true;
+    const id = ++this.refSeq;
+    this.refs.push({ id, label, item: g });
+    this.glyph.activate();
+    return `ref${id}`;
+  }
+  /** Take references off (all of them with no ids). */
+  removeReferences(ids?: number[]) {
+    for (const r of this.refs) if (!ids || ids.includes(r.id)) r.item.remove();
+    this.refs = ids ? this.refs.filter((r) => !ids.includes(r.id)) : [];
+    this.drawOverlaySel();
+  }
+  /** The references as JSON, to bring back when the glyph opens again in this session. */
+  refsJSON(): string | null {
+    return this.refs.length ? JSON.stringify(this.refs.map((r) => ({ label: r.label, item: r.item.exportJSON({ asString: false }) }))) : null;
+  }
+  loadRefs(json: string | null) {
+    this.removeReferences();
+    if (!json) return;
+    for (const r of JSON.parse(json) as { label: string; item: unknown }[]) {
+      const g = paper.project.importJSON(JSON.stringify(r.item)) as paper.Group;
+      this.addReference(collectPaths(g), r.label);
+      g.remove();
+    }
+  }
+  /** The item an overlay is drawn with, or null when it's off. */
+  overlayItem(o: Overlay): paper.Item | null {
+    if (o === 'dot') return this.dot;
+    if (o === 'ghost') return this.ghostGlyph;
+    const id = Number(o.slice(3));
+    return this.refs.find((r) => r.id === id)?.item ?? null;
+  }
+  /** The overlay under a point: the dot first (it is meant to sit on a stroke), then a reference's ink (newest
+   *  first), then the compare glyph's. */
   overlayAt(p: paper.Point): Overlay | null {
     if (this.dot?.contains(p)) return 'dot';
-    if (this.ghostGlyph && this.ghostGlyph.bounds.contains(p) && collectPaths(this.ghostGlyph).some((c) => c.contains(p))) return 'ghost';
+    const inked = (it: paper.Item) => it.bounds.contains(p) && collectPaths(it).some((c) => c.contains(p));
+    for (const r of [...this.refs].reverse()) if (inked(r.item)) return `ref${r.id}`;
+    if (this.ghostGlyph && inked(this.ghostGlyph)) return 'ghost';
     return null;
+  }
+  /** The selected overlays' bounds, or null. */
+  get overlayBounds(): paper.Rectangle | null {
+    const bs = [...this.overlaySel].map((o) => this.overlayItem(o)?.bounds).filter((b): b is paper.Rectangle => !!b);
+    return bs.length ? bs.reduce((a, b) => a.unite(b)) : null;
   }
   selectOverlay(o: Overlay | null, add = false) {
     if (!add) this.overlaySel.clear();
@@ -307,26 +360,28 @@ export class Scene {
   }
   /** Move the selected overlays; returns false when none is selected. */
   moveOverlays(dx: number, dy: number): boolean {
+    return this.transformOverlays(new paper.Matrix().translate(new paper.Point(dx, dy)));
+  }
+  /** Move, turn or scale the selected overlays (the dot only moves: its size is the line weight). False when none is selected. */
+  transformOverlays(m: paper.Matrix): boolean {
     if (!this.overlaySel.size) return false;
-    const d = new paper.Point(dx, dy);
-    if (this.overlaySel.has('dot') && this.dot) { this.dot.translate(d); this.dotPos = [this.dot.position.x, this.dot.position.y]; }
-    if (this.overlaySel.has('ghost') && this.ghostGlyph) { this.ghostGlyph.translate(d); this.ghostOffset = [this.ghostOffset[0] + dx, this.ghostOffset[1] + dy]; }
+    for (const o of this.overlaySel) {
+      const it = this.overlayItem(o); if (!it) continue;
+      if (o === 'dot') { it.position = m.transform(it.position); this.dotPos = [it.position.x, it.position.y]; continue; }
+      it.transform(m);
+      if (o === 'ghost') this.ghostMatrix = this.ghostMatrix.clone().prepend(m);
+    }
     this.drawOverlaySel();
     return true;
   }
-  /** A dashed frame around each selected overlay. */
+  /** Turn the selected overlays about their middle (degrees, clockwise on screen). */
+  rotateOverlays(angle: number): boolean {
+    const b = this.overlayBounds; if (!b) return false;
+    return this.transformOverlays(new paper.Matrix().rotate(angle, b.center));
+  }
+  /** Drop overlays that were turned off from the selection. (The tools draw the selected ones' box.) */
   drawOverlaySel() {
-    this.overlayFrame?.remove(); this.overlayFrame = null;
-    for (const o of [...this.overlaySel]) if (!(o === 'dot' ? this.dot : this.ghostGlyph)) this.overlaySel.delete(o);
-    if (!this.overlaySel.size) return;
-    const z = paper.view.zoom, pad = 4 / z;
-    const g = new paper.Group({ parent: this.ui });
-    for (const o of this.overlaySel) {
-      const b = (o === 'dot' ? this.dot! : this.ghostGlyph!).bounds.expand(pad * 2);
-      new paper.Path.Rectangle({ parent: g, rectangle: b, strokeColor: this.accent, strokeWidth: 1, strokeScaling: false, dashArray: [4 / z, 3 / z] });
-    }
-    this.overlayFrame = g;
-    this.glyph.activate();
+    for (const o of [...this.overlaySel]) if (!this.overlayItem(o)) this.overlaySel.delete(o);
   }
   /** The last-saved version of this glyph as a dashed blue outline (shows what changed). */
   setGhostSaved(svg: string | null) {

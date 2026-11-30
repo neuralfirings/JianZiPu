@@ -1,7 +1,8 @@
 // The editing tools on top of the scene. The pointer picks shapes: a click selects one and draws a
 // box round the selection (drag inside it to move, its corners and edges to scale, ⇧ keeps the
-// proportions), ⇧-click adds or removes one; a double-click opens a shape's points (Esc, or a click
-// off it, closes them). Pen draws, Pencil
+// proportions, just outside a corner to turn, ⇧ in 15° steps), ⇧-click adds or removes one; a
+// double-click opens a shape's points (Esc, or a click off it, closes them), and two or more picked
+// points get the same box. Picked overlays (references, the compare glyph) get it too. Pen draws, Pencil
 // sketches, Rect/Ellipse stamp, Text places typed characters (the editor sets them, onTextClick),
 // Hand pans, Zoom zooms. One paper.Tool
 // dispatches on `mode`; keyboard shortcuts live in the Svelte component.
@@ -24,11 +25,31 @@ type Drag =
   | { kind: 'pencil'; moved: boolean; path: paper.Path }
   | { kind: 'shape'; moved: boolean; start: paper.Point; path: paper.Path | null; ellipse: boolean }
   | { kind: 'zoom'; moved: boolean; start: paper.Point }
-  | { kind: 'scale'; moved: boolean; from: paper.Rectangle; anchor: paper.Point; hx: number; hy: number; sx: number; sy: number };
+  | { kind: 'scale'; moved: boolean; target: BoxKind; from: paper.Rectangle; anchor: paper.Point; hx: number; hy: number; sx: number; sy: number }
+  | { kind: 'rotate'; moved: boolean; target: BoxKind; from: paper.Rectangle; center: paper.Point; start: number; angle: number };
+
+/** What the box goes round: the picked shapes, the picked points of an open shape, or the picked overlays. */
+export type BoxKind = 'shapes' | 'points' | 'overlays';
+/** `flat`: the selection has no width (x) or no height (y), so nothing scales that way (a row of points). */
+type BoxTarget = { kind: BoxKind; b: paper.Rectangle; scale: boolean; flat?: { x: boolean; y: boolean } };
 
 /** The box's 8 handles, as which side each is on: -1 left/top, 0 middle, 1 right/bottom. */
 const HANDLES: [number, number][] = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
 const POINT_SIZE = 7;      // a point's square while a shape's points are open (px); 0 hides them otherwise
+const POINTS_PAD = 8;      // the picked points' box stands this far off them (px), so its handles don't cover a point
+const TURN_REACH = 22;     // how far outside a corner a drag turns the selection (px)
+const SNAP = 15;           // ⇧ turns in steps of this many degrees
+/** The turn cursor: Lucide's rotate-ccw (CSS has none), black with a white edge so it shows on ink and paper. */
+const TURN_ICON = '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>';
+const TURN_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="-2 -2 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="white" stroke-width="5">${TURN_ICON}</g><g stroke="black" stroke-width="2">${TURN_ICON}</g></svg>`)}") 12 12, crosshair`;
+const CORNERS: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+/** A point's position and both handles moved by a matrix (the handles turn and scale with it). */
+function transformSegment(s: paper.Segment, m: paper.Matrix) {
+  const p = s.point, hi = p.add(s.handleIn), ho = p.add(s.handleOut);
+  s.point = m.transform(p);
+  s.handleIn = m.transform(hi).subtract(s.point);
+  s.handleOut = m.transform(ho).subtract(s.point);
+}
 
 /** Draw a picked shape's points (and curve handles) or only its outline. Paper's segmentSize must be a
  *  number: its default, null, draws no point squares at all. */
@@ -82,32 +103,110 @@ export class Tools {
     if (!sel.length) return null;
     return sel.map((p) => p.bounds).reduce((a, b) => a.unite(b));
   }
+  /** What the box goes round now, or null: picked shapes; with a shape's points open, two or more picked
+   *  points (padded, so the handles stand off them); else the picked overlays (scaled unless the dot is
+   *  among them: its size is the line weight). */
+  boxTarget(): BoxTarget | null {
+    if (this.mode !== 'select' || this.drawing) return null;
+    if (this.editing) {
+      const segs = this.selectedSegments;
+      if (segs.length < 2) return null;
+      let b = new paper.Rectangle(segs[0].point, segs[0].point);
+      for (const g of segs) b = b.include(g.point);
+      if (b.width === 0 && b.height === 0) return null;
+      return { kind: 'points', b: b.expand((POINTS_PAD * 2) / paper.view.zoom), scale: true, flat: { x: b.width < 1e-6, y: b.height < 1e-6 } };
+    }
+    const sb = this.selBounds();
+    if (sb) return { kind: 'shapes', b: sb, scale: true };
+    const ob = this.scene.overlayBounds;
+    if (ob) return { kind: 'overlays', b: ob, scale: !this.scene.overlaySel.has('dot') };
+    return null;
+  }
   private handleAt(b: paper.Rectangle, [hx, hy]: [number, number]): paper.Point {
     return new paper.Point(b.center.x + (hx * b.width) / 2, b.center.y + (hy * b.height) / 2);
   }
-  /** The box round the picked shapes, with a square at each corner and edge (redrawn on every change and zoom). */
+  /** While turning: the box as it started, turned with the selection, and the angle beside it. */
+  private turning: { from: paper.Rectangle; center: paper.Point; angle: number; at: paper.Point } | null = null;
+  /** The box round the selection, with a square at each corner and edge (redrawn on every change and zoom).
+   *  Overlays' box is dashed: they aren't part of the glyph. */
   drawBox() {
     this.box?.remove(); this.box = null;
-    const b = this.mode === 'select' && !this.editing ? this.selBounds() : null;
-    if (!b) return;
+    const t = this.turning ? null : this.boxTarget();
+    if (!t && !this.turning) return;
     const z = paper.view.zoom, hs = 8 / z;
     const g = new paper.Group({ parent: this.scene.ui });
-    new paper.Path.Rectangle({ parent: g, rectangle: b, strokeColor: this.scene.accent, strokeWidth: 1, strokeScaling: false });
-    for (const h of HANDLES) {
-      const c = this.handleAt(b, h);
-      new paper.Path.Rectangle({ parent: g, rectangle: new paper.Rectangle(c.subtract(hs / 2), new paper.Size(hs, hs)),
-        fillColor: 'white', strokeColor: this.scene.accent, strokeWidth: 1, strokeScaling: false });
+    const line = { strokeColor: this.scene.accent, strokeWidth: 1, strokeScaling: false };
+    if (this.turning) {
+      const { from, center, angle, at } = this.turning;
+      const r = new paper.Path.Rectangle({ parent: g, rectangle: from, ...line });
+      r.rotate(angle, center);
+      const deg = Math.round(angle * 10) / 10;
+      new paper.PointText({ parent: g, point: at.add(new paper.Point(14 / z, -10 / z)), content: `${deg > 180 ? deg - 360 : deg <= -180 ? deg + 360 : deg}°`,
+        fillColor: this.scene.accent, fontSize: 12 / z, fontFamily: 'sans-serif' });
+    } else if (t) {
+      new paper.Path.Rectangle({ parent: g, rectangle: t.b, ...line, dashArray: t.kind === 'overlays' ? [4 / z, 3 / z] : undefined });
+      if (t.scale) for (const h of this.liveHandles(t)) {
+        const c = this.handleAt(t.b, h);
+        new paper.Path.Rectangle({ parent: g, rectangle: new paper.Rectangle(c.subtract(hs / 2), new paper.Size(hs, hs)), fillColor: 'white', ...line });
+      }
     }
     this.box = g;
     this.scene.glyph.activate();
   }
-  /** The box handle under `p`, or null. */
-  private boxHandle(p: paper.Point): [number, number] | null {
-    const b = this.selBounds();
-    if (!b || this.editing) return null;
-    const tol = 7 / paper.view.zoom;
-    return HANDLES.find((h) => this.handleAt(b, h).getDistance(p) <= tol) ?? null;
+  /** The handles that can scale: none that pulls along a way the selection has no size (a row of points has no height). */
+  private liveHandles(t: BoxTarget): [number, number][] {
+    const fx = t.flat?.x || t.b.width < 1e-6, fy = t.flat?.y || t.b.height < 1e-6;
+    const flat = (h: [number, number]) => (h[0] !== 0 && fx) || (h[1] !== 0 && fy);
+    return HANDLES.filter((h) => !flat(h));
   }
+  /** The box handle under `p`, or null. */
+  private boxHandle(p: paper.Point, t = this.boxTarget()): [number, number] | null {
+    if (!t || !t.scale) return null;
+    const tol = 7 / paper.view.zoom;
+    return this.liveHandles(t).find((h) => this.handleAt(t.b, h).getDistance(p) <= tol) ?? null;
+  }
+  /** True when `p` is just outside one of the box's corners, where a drag turns the selection. */
+  private turnZone(p: paper.Point, t = this.boxTarget()): boolean {
+    if (!t || t.b.contains(p)) return false;
+    const reach = TURN_REACH / paper.view.zoom;
+    return CORNERS.some((c) => this.handleAt(t.b, c).getDistance(p) <= reach);
+  }
+  /** Move, turn or scale what the box goes round. */
+  private transformTarget(kind: BoxKind, m: paper.Matrix) {
+    if (kind === 'shapes') for (const it of this.selectedPaths) it.transform(m);
+    else if (kind === 'points') for (const g of this.selectedSegments) transformSegment(g, m);
+    else this.scene.transformOverlays(m);
+  }
+  /** Turn the selection about its middle by `angle` degrees (clockwise on screen): picked points (or with
+   *  none, picked shapes) as one undo step, picked overlays outside undo. False with nothing to turn. */
+  rotateSelection(angle: number): boolean {
+    if (!angle) return false;
+    const segs = this.selectedSegments;
+    if (segs.length) {
+      let b = new paper.Rectangle(segs[0].point, segs[0].point);
+      for (const g of segs) b = b.include(g.point);
+      const m = new paper.Matrix().rotate(angle, b.center);
+      for (const g of segs) transformSegment(g, m);
+      this.scene.commit('rotate points');
+    } else if (this.selectedPaths.length) {
+      const b = this.selBounds()!;
+      this.transformTarget('shapes', new paper.Matrix().rotate(angle, b.center));
+      this.scene.commit('rotate');
+    } else if (!this.scene.rotateOverlays(angle)) return false;
+    this.changed();
+    return true;
+  }
+  /** The cursor for the pointer at `p`: a handle's resize arrows, the turn arrow outside a corner, or the tool's own. */
+  private hoverCursor(p: paper.Point): string {
+    if (this.mode !== 'select' || this.drag) return '';
+    const t = this.boxTarget(); if (!t) return '';
+    const h = this.boxHandle(p, t);
+    if (h) return h[0] && h[1] ? (h[0] === h[1] ? 'nwse-resize' : 'nesw-resize') : h[0] ? 'ew-resize' : 'ns-resize';
+    if (this.turnZone(p, t)) return TURN_CURSOR;
+    if (t.kind === 'points' && t.b.contains(p)) return 'move';
+    return '';
+  }
+  private setCursor(c: string) { if (this.scene.canvas.style.cursor !== c) this.scene.canvas.style.cursor = c; }
 
   // ---- selection
   /** The top-level glyph item an inner path belongs to. */
@@ -148,6 +247,7 @@ export class Tools {
     // the pen adds and removes points on the picked shapes, so it shows them
     showPoints(m === 'pen' || !!this.editing);
     this.penPreview?.remove(); this.penPreview = null;
+    this.setCursor('');
     this.changed();
   }
   /** Space held: hand until released. */
@@ -209,21 +309,17 @@ export class Tools {
         this.changed();
         return;
       }
-      // 3. the open shape itself: move it whole; empty: a marquee picks its points; another shape: close the points
+      // 3. the picked points' box: a handle scales them, just outside a corner turns them, inside moves them
+      if (this.grabBox(p)) return;
+      // 4. the open shape itself: move it whole; empty: a marquee picks its points; another shape: close the points
       hit = this.hit(p, { fill: true, stroke: true });
       const item = hit ? this.top(hit.item) : null;
       if (item === this.editing) { this.clearPoints(); this.drag = { kind: 'move', moved: false, last: p, start: p }; this.changed(); return; }
       if (!item) { this.drag = { kind: 'marquee', moved: false, start: p, add: shift }; return; }
       this.setEditing(null);
     }
-    // the picked shapes' box: a corner or an edge scales them
-    const h = this.boxHandle(p);
-    if (h) {
-      const from = this.selBounds()!;
-      const anchor = this.handleAt(from, [-h[0], -h[1]] as [number, number]);
-      this.drag = { kind: 'scale', moved: false, from, anchor, hx: h[0], hy: h[1], sx: 1, sy: 1 };
-      return;
-    }
+    // the picked shapes' (or overlays') box: a corner or an edge scales them, just outside a corner turns them
+    if (this.grabBox(p, false)) return;
     // a shape: pick it (⇧ adds or removes it) and drag them all
     const hit = this.hit(p, { fill: true, stroke: true });
     const item = hit ? this.top(hit.item) : null;
@@ -236,12 +332,34 @@ export class Tools {
     // inside the box, between shapes: drag them all
     const b = this.selBounds();
     if (b && !shift && b.contains(p)) { this.drag = { kind: 'move', moved: false, last: p, start: p }; return; }
-    // the compare glyph (under the outline, so the outline stays editable where they overlap)
+    // a reference or the compare glyph (under the outline, so the outline stays editable where they overlap),
+    // or inside the picked overlays' box
     const ov = this.scene.overlayAt(p);
     if (ov) return this.grabOverlay(ov, e);
+    const ob = this.scene.overlayBounds;
+    if (ob && !shift && ob.contains(p)) { this.drag = { kind: 'overlay', moved: false, last: p, start: p }; return; }
     // empty: marquee (shift adds)
     if (!shift) this.clearSelection();
     this.drag = { kind: 'marquee', moved: false, start: p, add: shift };
+  }
+
+  /** A press on the box: a handle starts scaling, just outside a corner starts turning, and (`inside`, for
+   *  picked points) inside it starts moving. False when it isn't on the box. */
+  private grabBox(p: paper.Point, inside = true): boolean {
+    const t = this.boxTarget(); if (!t) return false;
+    const h = this.boxHandle(p, t);
+    if (h) {
+      const anchor = this.handleAt(t.b, [-h[0], -h[1]] as [number, number]);
+      this.drag = { kind: 'scale', moved: false, target: t.kind, from: t.b, anchor, hx: h[0], hy: h[1], sx: 1, sy: 1 };
+      return true;
+    }
+    if (this.turnZone(p, t)) {
+      const c = t.b.center;
+      this.drag = { kind: 'rotate', moved: false, target: t.kind, from: t.b, center: c, start: p.subtract(c).angle, angle: 0 };
+      return true;
+    }
+    if (inside && t.kind === 'points' && t.b.contains(p)) { this.drag = { kind: 'points', moved: false, last: p, start: p }; return true; }
+    return false;
   }
 
   /** Pick the dot or the compare glyph (⇧ adds to the picked ones) and start dragging them. */
@@ -321,6 +439,7 @@ export class Tools {
         const delta = target.subtract(d.last);
         this.scene.moveOverlays(delta.x, delta.y);
         d.last = target;
+        this.drawBox();
         break;
       }
       case 'move': case 'points': {
@@ -328,18 +447,27 @@ export class Tools {
         if (e.modifiers.shift) { const t = p.subtract(d.start); target = Math.abs(t.x) > Math.abs(t.y) ? new paper.Point(p.x, d.start.y) : new paper.Point(d.start.x, p.y); }
         const delta = target.subtract(d.last);
         if (d.kind === 'move') { for (const it of this.selectedPaths) it.translate(delta); this.box?.translate(delta); }   // the box goes with them
-        else for (const s of this.selectedSegments) s.point = s.point.add(delta);
+        else { for (const s of this.selectedSegments) s.point = s.point.add(delta); this.box?.translate(delta); }
         d.last = target;
         break;
       }
       case 'scale': {
         const b = d.from;
         // the scale along each axis the handle moves, from the side across from it; no flipping through
-        let sx = d.hx ? Math.max(0.01, ((p.x - d.anchor.x) * d.hx) / b.width) : 1;
-        let sy = d.hy ? Math.max(0.01, ((p.y - d.anchor.y) * d.hy) / b.height) : 1;
+        let sx = d.hx && b.width > 1e-6 ? Math.max(0.01, ((p.x - d.anchor.x) * d.hx) / b.width) : 1;
+        let sy = d.hy && b.height > 1e-6 ? Math.max(0.01, ((p.y - d.anchor.y) * d.hy) / b.height) : 1;
         if (e.modifiers.shift || native<MouseEvent>(e)?.shiftKey) { const k = d.hx && d.hy ? Math.max(sx, sy) : d.hx ? sx : sy; sx = k; sy = k; }
-        for (const it of this.selectedPaths) it.scale(sx / d.sx, sy / d.sy, d.anchor);
+        this.transformTarget(d.target, new paper.Matrix().scale(sx / d.sx, sy / d.sy, d.anchor));
         d.sx = sx; d.sy = sy;
+        this.drawBox();
+        break;
+      }
+      case 'rotate': {
+        let a = p.subtract(d.center).angle - d.start;
+        if (e.modifiers.shift || native<MouseEvent>(e)?.shiftKey) a = Math.round(a / SNAP) * SNAP;
+        this.transformTarget(d.target, new paper.Matrix().rotate(a - d.angle, d.center));
+        d.angle = a;
+        this.turning = { from: d.from, center: d.center, angle: a, at: p };
         this.drawBox();
         break;
       }
@@ -378,7 +506,13 @@ export class Tools {
     if (!d) return;
     switch (d.kind) {
       case 'move': if (d.moved) this.scene.commit('move'); break;
-      case 'scale': if (d.moved) this.scene.commit('scale'); this.changed(); break;
+      case 'scale':
+        if (d.moved && d.target !== 'overlays') this.scene.commit(d.target === 'points' ? 'scale points' : 'scale');
+        this.changed(); break;
+      case 'rotate':
+        this.turning = null;
+        if (d.moved && d.angle && d.target !== 'overlays') this.scene.commit(d.target === 'points' ? 'rotate points' : 'rotate');
+        this.changed(); break;
       case 'points': if (d.moved) this.scene.commit('move point'); break;
       case 'handle': if (d.moved) this.scene.commit('adjust curve'); break;
       case 'pen': if (d.closing) this.finishPen(true); else this.changed(); break;
@@ -410,6 +544,7 @@ export class Tools {
 
   private move(e: paper.ToolEvent) {
     this.onCursor(e.point);
+    this.setCursor(this.hoverCursor(e.point));
     if (this.mode === 'pen' && this.drawing) {
       this.penPreview?.remove();
       this.penPreview = new paper.Path.Line({ parent: this.scene.ui, from: this.drawing.lastSegment.point, to: e.point, strokeColor: this.scene.accent, strokeWidth: 1, strokeScaling: false, dashArray: [3 / paper.view.zoom, 3 / paper.view.zoom] });
