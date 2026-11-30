@@ -39,8 +39,9 @@ const POINT_SIZE = 7;      // a point's square while a shape's points are open (
 const POINTS_PAD = 8;      // the picked points' box stands this far off them (px), so its handles don't cover a point
 const TURN_REACH = 22;     // how far outside a corner a drag turns the selection (px)
 const SNAP = 15;           // ⇧ turns in steps of this many degrees
-/** The turn cursor: a curved arrow (CSS has none). */
-const TURN_CURSOR = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="white" stroke-width="4"><path d="M5 15a8 8 0 0 1 10-10"/><path d="M12 2l3 3-3 3"/><path d="M2 12l3 3 3-3"/></g><g stroke="black" stroke-width="1.6"><path d="M5 15a8 8 0 0 1 10-10"/><path d="M12 2l3 3-3 3"/><path d="M2 12l3 3 3-3"/></g></svg>')}") 12 12, crosshair`;
+/** The turn cursor: Lucide's rotate-ccw (CSS has none), black with a white edge so it shows on ink and paper. */
+const TURN_ICON = '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>';
+const TURN_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="-2 -2 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="white" stroke-width="5">${TURN_ICON}</g><g stroke="black" stroke-width="2">${TURN_ICON}</g></svg>`)}") 12 12, crosshair`;
 const CORNERS: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 /** A point's position and both handles moved by a matrix (the handles turn and scale with it). */
 function transformSegment(s: paper.Segment, m: paper.Matrix) {
