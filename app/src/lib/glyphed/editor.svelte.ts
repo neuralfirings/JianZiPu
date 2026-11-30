@@ -125,6 +125,9 @@ export class GlyphEditor {
     this.endText();
     this.tools?.destroy(); this.scene?.destroy();
     this.tools = null; this.scene = null; this.trace = null; this.preview = null;
+    // a Simplify / Thicken preview left open: its copy of the outline belongs to this glyph, not the next one
+    // (it was restored over the next glyph when that one's preview began)
+    this.previewSnap = null; this.previewIdx = null; this.previewWasSelection = false;
   }
   /** Load (or reload) the file text once it is known. */
   async setSource(svg: string) {
@@ -564,7 +567,8 @@ export class GlyphEditor {
     if (this.previewTimer) clearTimeout(this.previewTimer);
     this.previewTimer = setTimeout(() => {
       const s = this.scene; if (!s) return;
-      if (s.dirty || this.isNew) app.preview = { ...app.preview, [this.name]: s.exportSvg() };
+      // unsaved edits, a new glyph, or a Simplify / Thicken / combine preview on the canvas (not an edit until Apply)
+      if (s.dirty || this.isNew || this.preview) app.preview = { ...app.preview, [this.name]: s.exportSvg() };
       else if (app.preview[this.name]) { const { [this.name]: _, ...rest } = app.preview; app.preview = rest; }
     }, 200);
   }
