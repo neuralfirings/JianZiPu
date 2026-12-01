@@ -1,6 +1,13 @@
 """The glossary on the public font page (site/index.html, "6. Glossary"), generated from
 site/glossary.json and components.csv so its spellings can't drift from the font's.
 
+The glossary itself is kept online, apart from the font (supabase/010_glossary.sql): admins edit it
+in the Builder's Glyphs > Glossary, and Publish glossary stores it, written by fragment() here, where
+the page loads it from. site/glossary.json is the repository's copy of the published one (pull(); a
+release candidate takes it), and the tables this module writes into the page file are what a reader
+without JavaScript and a search engine see. A row whose glyph isn't in components.csv yet waits
+(waiting()): the tables leave it out until a release has the glyph.
+
 site/glossary.json lists the sections (by id: "1c"), each with its title, how its table is laid out
 (an example word per row, or a vertical table) and its rows in page order. A row is one glyph
 ({"glyph": "lg_gou"}) or a word written together ({"word": "少息", "glyphs": ["md_shao", "md_xi"]}),
@@ -11,6 +18,7 @@ around the tables stay as written.
 
     python3 -m jzpbuild.glossary            # rewrite the tables
     python3 -m jzpbuild.glossary --check    # exit 1 if a table is out of date or a glyph has no row
+    python3 -m jzpbuild.glossary --pull     # first copy the published glossary into site/glossary.json
 
 `check_typing()` (tests/test_glossary.py) also types every example on the page, the lessons
 included, through the spellings in components.csv, and reports the ones whose spellings give
@@ -220,7 +228,7 @@ def clean_row(x) -> dict:
         raise ValueError("a glossary row is an object")
     meaning = str(x.get("meaning") or "").strip()
     if len(meaning) > MAX_MEANING:
-        raise ValueError(f"a definition longer than {MAX_MEANING} characters")
+        raise ValueError(f"its definition is {len(meaning)} characters, and the most is {MAX_MEANING}: shorten it")
     if x.get("word") is not None:
         word = str(x["word"]).strip()
         gs = x.get("glyphs")
@@ -247,6 +255,20 @@ def clean_row(x) -> dict:
             **({"typed": typed} if typed else {})}
 
 
+def clean_rows(sid: str, rows: list, title: str = "") -> list[dict]:
+    """A subtitle's rows, each as clean_row() keeps it; a row that isn't one is named, with its subtitle,
+    so the Builder can say which row to fix."""
+    out = []
+    for i, r in enumerate(rows, 1):
+        try:
+            out.append(clean_row(r))
+        except ValueError as e:
+            name = (r.get("word") or r.get("glyph") or "") if isinstance(r, dict) else ""
+            where = f"{title.strip()} ({sid})" if title.strip() and title.strip() != sid else sid
+            raise ValueError(f"In {where}, row {i}{f', {name}' if name else ''}: {e}. Fix it in Glyphs > Glossary.") from e
+    return out
+
+
 def with_rows(sections: dict[str, dict], rows_by_section: dict) -> dict[str, dict]:
     """`sections` with each section's rows replaced by the Builder's (unsaved ones). Refuses a
     section that isn't there, a row that isn't one, or a glyph or word twice in one section."""
@@ -258,7 +280,7 @@ def with_rows(sections: dict[str, dict], rows_by_section: dict) -> dict[str, dic
             raise ValueError(f"glossary: there's no section {sid}")
         if not isinstance(rows, list):
             raise ValueError(f"glossary: section {sid}'s rows are a list")
-        out[sid]["rows"] = [clean_row(r) for r in rows]
+        out[sid]["rows"] = clean_rows(sid, rows, str(out[sid].get("title", "")))
     return out
 
 
@@ -337,7 +359,7 @@ def with_layout(sections: dict[str, dict], layout, rows_by_section: dict | None 
         rows = rows_by_section[sid] if sid in rows_by_section else sections.get(sid, {}).get("rows", [])
         if not isinstance(rows, list):
             raise ValueError(f"glossary: section {sid}'s rows are a list")
-        out[sid] = {**metas[sid], "rows": [clean_row(r) for r in rows]}
+        out[sid] = {**metas[sid], "rows": clean_rows(sid, rows, metas[sid].get("title", ""))}
     if extra := [sid for sid in rows_by_section if sid not in out]:
         raise ValueError(f"glossary: there's no section {extra[0]}")
     return out, groups
@@ -520,10 +542,8 @@ def section_rows(sid: str, sec: dict, rows: dict[str, dict]) -> list[Row]:
     ex = default_example(sec)
     out: list[Row] = []
     numbers: list[dict] = []
-    for e in entries(sid, sec) + [None]:
-        if e is not None:
-            for g in e.glyphs:
-                _rec(rows, sid, e, g)
+    # a row with a glyph the font hasn't got waits for it (waiting()): the page shows it once a release has it
+    for e in [e for e in entries(sid, sec) if all(g in rows for g in e.glyphs)] + [None]:
         if ex is None and e is not None and not e.word and not e.meaning and not e.usage and _is_number(rows[e.glyph]):
             numbers.append(rows[e.glyph])
             continue
@@ -555,7 +575,8 @@ def table_html(sid: str, sec: dict, rows: dict[str, dict], start: int = 1) -> st
     lines += ["    </tr>", "  </thead>"]
     for n, r in enumerate(body, start):
         rid = str(n)                  # by position: a row added above renumbers the ones below it
-        lines += [f'  <tr id="{rid}">', f'    <td class="gid"><a href="#{rid}">{rid}</a></td>',
+        # data-g: the row's glyphs, so a release candidate's page can mark the rows whose glyphs are new in it
+        lines += [f'  <tr id="{rid}" data-g="{_esc(" ".join(r.glyphs))}">', f'    <td class="gid"><a href="#{rid}">{rid}</a></td>',
                   f'    <td class="zh">{_zh_cell(r)}</td>', f'    <td class="ascii">{r.ascii}</td>',
                   f'    <td class="ex">{_example_cell(r)}</td>',
                   *([f'    <td class="meaning">{r.meaning}</td>'] if meaning else []), "  </tr>"]
@@ -580,6 +601,21 @@ def _example_cell(r: Row) -> str:
             f'{INDENT}      </div>\n{INDENT}    ')
 
 
+def waiting(rows: dict[str, dict], sections: dict[str, dict]) -> list[dict]:
+    """The rows the page leaves out because a glyph of theirs isn't in the font (components.csv) yet:
+    {section, name, glyphs: the ones it lacks}. The glossary is kept apart from the font (the Builder's
+    Glyphs > Glossary saves it online), so a row can be there before its glyph is released; a glyph
+    renamed or deleted in the font leaves its row here too."""
+    out = []
+    for sid, sec in sections.items():
+        if is_hidden(sec):
+            continue
+        for e in entries(sid, sec):
+            if lacks := [g for g in e.glyphs if g not in rows]:
+                out.append({"section": sid, "name": e.word or e.glyph, "glyphs": lacks})
+    return out
+
+
 def missing(rows: dict[str, dict], sections: dict[str, dict]) -> list[str]:
     """Problems that leave a glyph out of the glossary, or a row the page can't show."""
     problems = []
@@ -595,8 +631,7 @@ def missing(rows: dict[str, dict], sections: dict[str, dict]) -> list[str]:
                 problems.append(f"glossary {sid}: the word {e.word} is one glyph; give the glyph its own row instead.")
             for g in e.glyphs:
                 if g not in rows:
-                    problems.append(f"glossary {sid}: {e.name} uses {g}, which isn't a glyph in components.csv (renamed or deleted?).")
-                    continue
+                    continue                      # waits for its glyph (waiting())
                 shown.add(g)
                 if default_example(sec) is None and not e.word and _partner(rows, g):
                     shown.add(rows[g]["vert_variant"])
@@ -707,6 +742,83 @@ def _render(page: str, rows: dict[str, dict], sections: dict[str, dict], groups:
     if unused := [s for s in sections if s not in seen and not is_hidden(sections[s])]:
         raise GlossaryError(f"site/index.html has no glossary marker for section(s) {', '.join(unused)}.")
     return out
+
+
+def fragment(rows: dict[str, dict], sections: dict[str, dict], groups: list[dict],
+             vertical_only: frozenset | None = None) -> dict:
+    """The glossary as the page shows it, for Publish glossary (the Builder) to store where the page
+    loads it from: {html: everything between the `glossary all` markers, nav: the contents links,
+    rows: how many it numbered, waiting: the rows left out until their glyphs are in the font}.
+    `vertical_only`: the glyphs the font sets vertically without their colon (default the released font's)."""
+    sections = effective(sections, groups)
+    token = _VO.set(frozenset(site_vertical_only(rows=rows) if vertical_only is None else vertical_only))
+    try:
+        body, n = page_html(sections, groups, rows)
+        return {"html": body, "nav": nav_html(sections, groups), "rows": n, "waiting": waiting(rows, sections)}
+    finally:
+        _VO.reset(token)
+
+
+# ---------------------------------------------------------------- the published glossary (kept online)
+
+PUBLISHED = "storage/v1/object/public/glossary/published.json"
+
+
+def supabase_url(page: str | None = None) -> str | None:
+    """The Supabase project the font page talks to (its window.FEEDBACK_URL), or SUPABASE_URL when set."""
+    import os
+    if os.environ.get("SUPABASE_URL"):
+        return os.environ["SUPABASE_URL"].rstrip("/")
+    page = config.SITE_INDEX.read_text(encoding="utf-8") if page is None and config.SITE_INDEX.exists() else page or ""
+    m = re.search(r"FEEDBACK_URL\s*=\s*'(https://[a-z0-9-]+\.supabase\.co)/", page)
+    return m.group(1) if m else None
+
+
+def fetch_published(url: str | None = None, timeout: float = 15) -> dict | None:
+    """What Publish glossary last stored: {id, published_at, rows: {section: [row…]}, layout, …}; None
+    when nothing has been published yet. Raises GlossaryError when it can't be read."""
+    import urllib.error
+    import urllib.request
+    base = url or supabase_url()
+    if not base:
+        raise GlossaryError("can't tell where the published glossary is: set SUPABASE_URL")
+    try:
+        # a query of its own each time: the storage's cache keeps a file for a minute, and a publish may be seconds old
+        with urllib.request.urlopen(f"{base}/{PUBLISHED}?t={int(__import__('time').time())}", timeout=timeout) as r:
+            got = json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code in (400, 404):                 # no such file yet
+            return None
+        raise GlossaryError(f"the published glossary couldn't be read: HTTP {e.code}") from e
+    except (OSError, ValueError) as e:
+        raise GlossaryError(f"the published glossary couldn't be read: {e}") from e
+    if not isinstance(got, dict) or not isinstance(got.get("rows"), dict) or not isinstance(got.get("layout"), dict):
+        raise GlossaryError("the published glossary isn't in the form Publish glossary writes")
+    return got
+
+
+def with_published(doc: dict, published: dict) -> dict:
+    """site/glossary.json's contents with the published glossary's titles and rows (its `about` stays)."""
+    try:
+        sections, groups = with_layout({}, published["layout"], published["rows"])
+    except ValueError as e:
+        raise GlossaryError(f"the published glossary can't be used: {e}") from e
+    return {**doc, "groups": groups, "sections": sections}
+
+
+def pull(path: Path | None = None, url: str | None = None) -> bool | None:
+    """Copy the published glossary into site/glossary.json (the repository's copy: what the page file's
+    tables are written from, for readers without JavaScript and for search engines). True when the file
+    changed, None when nothing has been published yet."""
+    path = path or config.GLOSSARY_SECTIONS
+    published = fetch_published(url)
+    if published is None:
+        return None
+    old = path.read_text(encoding="utf-8")
+    new = dumps(with_published(json.loads(old), published))
+    if new != old:
+        path.write_text(new, encoding="utf-8")
+    return new != old
 
 
 def descriptions_html(sections: dict[str, dict], groups: list[dict]) -> str:
@@ -840,6 +952,7 @@ def _check(rows, design, font, svg, sections, groups) -> dict:
     order = [sid for sid in section_order(sections, groups) if not is_hidden(sections[sid])]
     try:
         out["problems"] = missing(rows, sections) + missing_layout(sections, groups)
+        out["waiting"] = waiting(rows, sections)
         render(page, rows, sections, groups)          # the same errors a release would stop on
         count = 0
         for sid in order:
@@ -909,7 +1022,17 @@ def write(path: Path | None = None, csv_path: Path | None = None, sections_path:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="jzpbuild.glossary", description=__doc__.split("\n\n")[0])
     ap.add_argument("--check", action="store_true", help="change nothing; exit 1 if the page is out of date")
+    ap.add_argument("--pull", action="store_true",
+                    help="first copy the glossary published from the Builder into site/glossary.json (a release does this too)")
     args = ap.parse_args(argv)
+    if args.pull:
+        try:
+            got = pull()
+        except GlossaryError as e:
+            print(f"error: {e}", file=sys.stderr)
+            return 1
+        print("nothing has been published yet: site/glossary.json stays" if got is None
+              else f"wrote {config.GLOSSARY_SECTIONS}" if got else "site/glossary.json is the published glossary")
     # site/index.html, and site/vnext.html (the next release's page) while there is one
     pages = [p for p in (config.SITE_INDEX, config.SITE_VNEXT) if p.exists()]
     try:
@@ -922,6 +1045,8 @@ def main(argv=None) -> int:
         return 1
     for p in problems:
         print(f"error: {p}", file=sys.stderr)
+    for w in waiting(rows, effective(sections, groups)):
+        print(f"waiting: {w['name']} ({w['section']}) is left off the page until the font has {', '.join(w['glyphs'])}")
     stale = [p for p in pages if news[p] != texts[p]]
     if args.check:
         for p in stale:

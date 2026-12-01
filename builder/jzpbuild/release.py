@@ -33,15 +33,19 @@ REPO = config.BUILDER_DIR.parent
 PREFIX = "release/"
 # What a release changes, and the only paths a release branch may touch (repo-relative; a trailing
 # slash is a folder). Code branches may touch none of them.
-FONT_PATHS = ("builder/inputs/", "builder/VERSION", "site/JianZiPu.ttf", "site/version.json", "site/glossary.json")
+FONT_PATHS = ("builder/inputs/", "builder/VERSION", "site/JianZiPu.ttf", "site/version.json")
 # open to every branch: a release writes its section, a code change queues a line under Unreleased
 SHARED_PATHS = ("CHANGELOG.md",)
-# also allowed on a release branch (the classic-positioning golden, if a release refreshes it)
-RELEASE_EXTRA = ("builder/tests/JianZiPu.ttf",)
+# also allowed on a release branch: the classic-positioning golden, if a release refreshes it, and the
+# repository's copy of the glossary, which a candidate takes from the published one (the glossary is kept
+# online, apart from the font, so the copy is no font file: a code branch may change it too)
+RELEASE_EXTRA = ("builder/tests/JianZiPu.ttf", "site/glossary.json")
 # the font page, whose glossary tables a release regenerates from site/glossary.json and components.csv (glossary.py):
 # allowed on a release branch when nothing else in it changed
 GLOSSARY_PAGE = "site/index.html"
-GLOSSARY_FILE = "site/glossary.json"     # its sections and rows (a font file, edited in Glyphs > Glossary)
+# the repository's copy of the glossary. The glossary itself is kept online (the Builder's Glyphs > Glossary saves
+# it to Supabase, Publish glossary puts it on the page); a candidate copies the published one here (pull_glossary)
+GLOSSARY_FILE = "site/glossary.json"
 VERSION_RE = re.compile(r"\d+\.\d{3}")
 
 
@@ -172,6 +176,27 @@ def _check_scope(repo: Path, branch: str):
                            + ". Builder code goes to main on its own branch.")
 
 
+def pull_glossary(repo: Path = REPO, log: Log = print) -> bool:
+    """Copy the glossary published from the Builder (it's kept online, apart from the font) into
+    site/glossary.json, so the page file's tables are written from it; True when the file changed.
+    A page with no Supabase address, nothing published yet, or no network leaves the file as it is."""
+    from . import glossary
+    page, sections = repo / GLOSSARY_PAGE, repo / GLOSSARY_FILE
+    if not (page.exists() and sections.exists()):
+        return False
+    url = glossary.supabase_url(page.read_text(encoding="utf-8"))
+    if not url:
+        return False
+    try:
+        got = glossary.pull(sections, url)
+    except glossary.GlossaryError as e:
+        log(f"the published glossary wasn't fetched ({e}): the page keeps the glossary in site/glossary.json")
+        return False
+    if got is None:
+        log("no glossary has been published from the Builder yet: the page keeps the one in site/glossary.json")
+    return bool(got)
+
+
 def regenerate_glossary(repo: Path = REPO) -> bool:
     """Rewrite the font page's glossary tables from site/glossary.json and components.csv; True when they changed."""
     from . import glossary
@@ -272,15 +297,18 @@ def run_tests(log: Log = print):
 
 def candidate(notes: str, message: str = "", repo: Path = REPO, log: Log = print, push: bool = True,
               build: Callable[[Path, str, Log], None] = build_release_font, tests: Callable[[Log], None] = run_tests,
-              today: str | None = None) -> dict:
+              today: str | None = None, glossary: Callable[[Path, Log], bool] = pull_glossary) -> dict:
     """Commit the design on the release branch, build the font into site/, write the version and
-    the changelog, and tag the next release candidate."""
+    the changelog, and tag the next release candidate. The page file's glossary is the one published
+    from the Builder (`glossary` fetches it), written with this release's spellings."""
     branch = current_branch(repo)
     if not branch.startswith(PREFIX):
         raise ReleaseError(f"Start a release first: you're on {branch}, not a {PREFIX}… branch.")
     version = branch[len(PREFIX):]
     parse_version(version)
     _check_scope(repo, branch)
+    if glossary(repo, log):
+        log("took the published glossary into site/glossary.json")
     if regenerate_glossary(repo):
         log("updated the glossary on the font page")
     tests(log)

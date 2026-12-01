@@ -8,7 +8,7 @@ import type { BuildInputs } from './api';
 import { diffSvgs, fromStored, makeBundle, toJson, type Bundle, type SvgMap } from './bundle';
 import { applyMerge, designItems, diffBundle, glossaryItems, type Current, type Item } from './merge';
 import * as T from './typing';
-import { glyphsOfRow, rowExampleMarked } from './glossary';
+import { glyphsOfRow, rowExampleMarked, type GlossaryLayout, type GlossaryRows } from './glossary';
 import { verticalOnlyGlyphs } from './vertical';
 
 export const TABLE = 'change_requests';
@@ -211,11 +211,31 @@ export async function withdraw(c: SupabaseClient, id: string): Promise<boolean> 
   return data === true;
 }
 
-/** Admin: save the Keep / Skip decisions and the reply. All skipped declines the request. */
-export async function saveDecisions(c: SupabaseClient, r: ChangeRequest, decisions: Record<string, Decision>, reply: string) {
+/** A glossary change (a row, a subtitle, the section titles): it goes into the glossary, kept online, not into a release. */
+export const isGlossaryId = (id: string) => id === 'glossary-titles' || id.startsWith('glossary:') || id.startsWith('glossary-row:');
+
+/** A request's kept glossary changes on top of a glossary (`cur`): the glossary with them, and how many it
+ *  brought. Null when the request keeps none, or `cur` has them all already. */
+export function keptGlossary(r: Pick<ChangeRequest, 'bundle'>, kept: string[], fontSvgs: SvgMap, cur: Current):
+    { glossary: GlossaryRows; glossaryLayout: GlossaryLayout; n: number } | null {
+  const ids = kept.filter(isGlossaryId);
+  if (!ids.length || !cur.glossary || !cur.glossaryLayout) return null;
+  const { bundle } = snapshot(r.bundle, fontSvgs, ids);
+  const items = bundle.glossary || bundle.glossaryLayout ? glossaryItems(bundle, cur) : [];
+  if (!items.length) return null;
+  const m = applyMerge(items, Object.fromEntries(items.map((i) => [i.id, true])), cur);
+  return { glossary: m.glossary ?? cur.glossary, glossaryLayout: m.glossaryLayout ?? cur.glossaryLayout, n: m.applied.length };
+}
+
+/** Admin: save the Keep / Skip decisions and the reply. All skipped declines the request. `inGlossary`:
+ *  everything kept was a glossary change and is saved in the glossary already, so the request is done
+ *  (released, with no font version): nothing of it waits for a release. */
+export async function saveDecisions(c: SupabaseClient, r: ChangeRequest, decisions: Record<string, Decision>, reply: string, inGlossary = false) {
   const all = r.item_ids.every((id) => decisions[id] === 'skip');
+  const now = new Date().toISOString();
   const { error } = await c.from(TABLE).update({
-    decisions, reply: reply.trim(), status: all ? 'declined' : 'in_review', reviewed_at: new Date().toISOString()
+    decisions, reply: reply.trim(), status: all ? 'declined' : inGlossary ? 'released' : 'in_review', reviewed_at: now,
+    ...(inGlossary && !all ? { released_at: now } : {})
   }).eq('id', r.id);
   if (error) throw new Error(error.message);
 }

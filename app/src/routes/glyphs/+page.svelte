@@ -15,6 +15,7 @@
   import TypingCards from '$lib/components/TypingCards.svelte';
   import TypingFields from '$lib/components/TypingFields.svelte';
   import GlossaryTable from '$lib/components/GlossaryTable.svelte';
+  import GlossaryPublish from '$lib/components/GlossaryPublish.svelte';
   import { describeUses, glossarySearchText, leftOut, usesOf } from '$lib/glossary';
   import TryIt from '$lib/components/TryIt.svelte';
   import GlyphFacts from '$lib/components/GlyphFacts.svelte';
@@ -303,6 +304,7 @@
 
     <section class="grid-wrap">
       {#if view === 'glossary'}
+        <GlossaryPublish onnotice={say} />
         <GlossaryTable {q} focus={glossaryShown} onnotice={say} onopen={showGlyph} />
       {:else}
       {#if d.areas[group]}

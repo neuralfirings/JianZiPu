@@ -4,8 +4,10 @@ Testers improve the font in the online Builder (builder.jianzipufont.com). Each
 tester works in a private **draft**. When some of their changes are ready, they
 send them as a **Change Request** (a CR). The maintainer decides on each change
 on the Review screen, in the local Builder or in the online one (where only
-admins see Review). Kept changes reach the font only through a release, made in
-the **local** Builder ([releasing.md](releasing.md)).
+admins see Review). Kept font changes (glyphs, spellings, the design) reach the
+font only through a release, made in the **local** Builder
+([releasing.md](releasing.md)). Kept glossary changes go into the glossary, which
+is kept apart from the font: see [The glossary](#the-glossary) below.
 
 ```
 tester (online Builder)          maintainer (Review: online or local; Release: local)
@@ -134,10 +136,18 @@ the tester's guide. In short:
    email. If you skipped everything, it becomes **Declined** instead. Keep /
    Skip and the reply stay on the page until then: leaving the request first
    asks whether to save them.
+   - Kept **glossary** changes (rows, a subtitle's settings, the titles) are
+     saved into the glossary right then, as a new version with the note "Change
+     Request: *title*". They aren't public yet: **Review and publish…** (Glyphs › Glossary) does that.
+   - A request whose kept changes were all glossary ones is finished: its status
+     is **In the glossary** (stored as `released`, with no font version), its
+     author gets that email, and its changes unlock in their draft.
 
-Saving decisions doesn't change the font or your files. The kept changes wait
-for the next release candidate. Until then, you can open the request again and
-change your decisions.
+Saving decisions doesn't change the font or your files. The kept font changes
+wait for the next release candidate. Until then, you can open the request again
+and change your decisions. A glossary change you kept is in the glossary
+already: switching it to Skip later doesn't take it out, so edit the glossary
+(or bring an older version back with **History…**) to undo it.
 
 **Sending changes back** (a missing definition, say): write what's needed in the
 reply, **Skip** those changes, then **Save decisions**. Every skipped change
@@ -154,6 +164,67 @@ To try kept changes together, use the Release screen's **Add kept changes** on
 a release branch ([releasing.md](releasing.md)). Or open the tester's current
 draft (below) and **Apply** it, then look in Build & test's **Test the design**
 without saving.
+
+## The glossary
+
+The glossary on the font page is a guide to writing with the font, not part of
+the font, so it doesn't go through releases. It lives in Supabase
+(`glossary_versions`, `supabase/010_glossary.sql`) and you edit it in Glyphs ›
+**Glossary**, signed in as an admin, in either Builder.
+
+```
+tester's draft ──Change Request──▶ Review: Keep ──Save decisions──▶ a glossary version (not public)
+your own edits in Glyphs › Glossary ──Save──▶ a glossary version (not public)
+                          Review and publish… ──▶ jianzipufont.com
+```
+
+- **Who writes.** Only admins (`profiles.role = 'admin'`); the database
+  enforces it. A tester's glossary rows stay in their draft, where nobody else
+  sees them, until you keep them in Review. So spam, nonsense, or five people's
+  versions of the same row never reach the public: you skip them, or keep one.
+- **Save** stores the whole glossary as a new version. Online, autosave leaves
+  the glossary alone, so each version is one you meant to make.
+- **Review and publish…** shows how many rows would go on the page and which
+  wait. Nothing is public until you press **Publish glossary** in that box,
+  which puts the saved version on jianzipufont.com (within a minute or so). The bar
+  above the glossary says **On the font page** or **Saved, not on the font page
+  yet**.
+- **Rows that wait become drafts.** A row can name a glyph the released font
+  hasn't got: one you drew in your own draft, or one kept from a Change Request
+  before its release. The page can't type it, so publishing draws it: each
+  waiting row goes on the page as a faded **Draft (not live yet)** row, with its
+  words and a picture of its example, drawn from the glyphs in your Builder
+  (`drafts.json` in the `glossary` bucket). A glyph that's only in a kept Change
+  Request is drawn alone, from the request's file. Visitors can comment on a
+  draft. Once a release has the glyph, the row is typed like the rest, by
+  itself. A row whose glyph your Builder can't draw is listed in the box and
+  left off the page. If a waiting row's glyph was renamed or deleted, edit the
+  row or remove it.
+- **Publish draft to glossary** (step 6 above) is still there for a request you
+  haven't kept yet, or to link a drawing to a visitor's request: a character in
+  both lists shows once. The coming character wins when it has a drawing (its
+  comments stay with it); a Planned one, with no drawing, gives way to the
+  glossary's draft. The Review and publish box marks the drafts that are
+  **already coming**.
+- **History…** lists every version with its author and note. **Bring back**
+  makes an older one your unsaved changes; Save makes it the newest.
+- **Two admins at once.** A save made on top of an older version than the
+  newest is refused with a choice: load the other version, or keep yours.
+- **On your own computer**, sign in as an admin (the Review screen) to edit the
+  glossary. Not signed in, Glyphs › Glossary shows `site/glossary.json`, the
+  repository's copy, and Save writes that file; the next release replaces it
+  with the published glossary.
+
+What the page shows, and when:
+
+- A visitor's browser loads the published glossary when the page opens and puts
+  it in place of the tables written in the page file. Those tables are the copy
+  for readers without JavaScript and for search engines; each release writes
+  them again from the published glossary ([releasing.md](releasing.md), "The
+  glossary").
+- The published glossary is written with the released font's spellings, and the
+  page uses it only while that is the font it serves. After a release, the
+  Release screen's Publish step writes it again for the new font.
 
 ## Feedback and Glossary drafts
 
@@ -191,6 +262,7 @@ and the page, and write the same rows.
 | Withdrawn | Taken back by the tester | the tester, until a change is kept |
 | In a release candidate | Its kept changes are in `v<version>-rc.N` | Build candidate |
 | Released | Its kept changes are in `v<version>` | Publish |
+| In the glossary | Its kept changes were all glossary ones, saved in the glossary (stored as Released, with no version) | you, Save decisions |
 
 A request can be partly kept. The tester sees, for example, "3 of 5 changes in
 v3.300". Its skipped changes unlock in their draft as soon as you save your

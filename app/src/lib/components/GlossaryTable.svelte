@@ -116,7 +116,8 @@
   let outFolded = $state(false);
   /** The row a drag holds: a glossary row, or a glyph from Not in the glossary (a row of its own). */
   const dragged = (sid: string, i: number): GRow | undefined => (sid === OUT ? (outGlyphs[i] ? { glyph: outGlyphs[i] } : undefined) : rowsOf(sid)[i]);
-  /** A glyph the row names that isn't one any more (renamed or deleted elsewhere). */
+  /** A glyph the row names that this Builder's font hasn't got: kept from a Change Request and not released yet
+   *  (the glossary is saved apart from the font), or renamed or deleted elsewhere. */
   const lost = (r: GRow) => glyphsOfRow(r).filter((g) => !app.known.has(g) && !(g in app.typing) && !(g in app.svgs));
   /** Not in the saved file at this place: marked until Save. */
   const changed = (sid: string, i: number) => JSON.stringify(saved[sid]?.[i] ?? null) !== JSON.stringify(rowsOf(sid)[i]);
@@ -149,12 +150,28 @@
   const hasComing = (sid: string) => ghosts.some((g) => g.section === sid);
   // their drawings, fetched (the content policy loads images only from the Builder): id → blob: URL
   let ghostPics = $state<Record<string, string>>({});
+  /** A drawing's size on screen. A whole example word is drawn in font units (1000 to the em): it's set at the
+   *  rows' own examples' size (0.04 px a unit), so a draft row reads like the rows around it. A lone glyph's
+   *  drawing (its own small box) keeps a fixed size. */
+  let ghostSizes = $state<Record<string, { w: number; h: number }>>({});
+  const EX_SCALE = 0.04;
+  function drawingSize(svg: string): { w: number; h: number } | null {
+    const vb = svg.match(/viewBox="([^"]+)"/)?.[1]?.trim().split(/[\s,]+/).map(Number);
+    if (!vb || vb.length !== 4 || !(vb[2] > 0) || !(vb[3] > 0)) return null;
+    if (vb[3] < 700) return { w: Math.round((40 * vb[2]) / vb[3]), h: 40 };
+    return { w: Math.max(16, Math.round(vb[2] * EX_SCALE)), h: Math.min(160, Math.round(vb[3] * EX_SCALE)) };
+  }
   const fetchingPics = new Set<string>();
   $effect(() => {
     for (const g of ghosts) {
       if (!g.drawing || fetchingPics.has(g.id)) continue;
       fetchingPics.add(g.id);
-      void fetch(g.drawing).then((r) => (r.ok ? r.blob() : null)).then((b) => { if (b) ghostPics = { ...ghostPics, [g.id]: URL.createObjectURL(b) }; }).catch(() => {});
+      void fetch(g.drawing).then((r) => (r.ok ? r.blob() : null)).then(async (b) => {
+        if (!b) return;
+        const size = /svg/.test(b.type) ? drawingSize(await b.text()) : null;
+        if (size) ghostSizes = { ...ghostSizes, [g.id]: size };
+        ghostPics = { ...ghostPics, [g.id]: URL.createObjectURL(b) };
+      }).catch(() => {});
     }
   });
   $effect(() => () => { for (const u of Object.values(ghostPics)) URL.revokeObjectURL(u); });
@@ -905,7 +922,7 @@
                       {/if}
                     {/each}
                   </div>
-                {#if gone.length}<span class="bad small" title="{gone.join(', ')} isn't a glyph any more: edit the row or remove it"><I.Problem size={12} /> {gone.join(', ')}</span>{/if}
+                {#if gone.length}<span class="muted small waits" data-tip="This Builder's font has no {gone.join(', ')}. A glyph kept from a Change Request arrives with its release: until then the font page leaves this row out. If the glyph was renamed or deleted, edit the row or remove it."><I.Draft size={12} /> waits for {gone.join(', ')}</span>{/if}
                 {#if usageBusy === key}<span class="small muted"><I.Working size={12} /> typing it…</span>{/if}
                 {#if disagree(r, s) && usageNote?.key !== key}
                   {@const [la, lz] = lines(r, s)}
@@ -923,7 +940,8 @@
               </td>
               <td class="def"><textarea class="meaning" rows="1" use:grow={r.meaning ?? ''} value={r.meaning ?? ''} aria-label="Definition of {rowName(r)} in {s.id}" placeholder="its definition"
                 onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }}
-                onchange={(e) => setMeaning(s.id, i, (e.target as HTMLTextAreaElement).value)}></textarea></td>
+                onchange={(e) => { const t = e.target as HTMLTextAreaElement; setMeaning(s.id, i, t.value); t.value = app.glossary[s.id]?.[i]?.meaning ?? ''; }}></textarea>
+                {#if (r.meaning ?? '').length > 300}<span class="bad small toolong"><I.Problem size={12} /> {(r.meaning ?? '').length} characters: the most is 300, so the glossary can't be published until this is shorter</span>{/if}</td>
               <td class="act">
                 <button class="quiet ic" data-picks onclick={(e) => openGlyph(r, key, e)}
                   aria-label={isWord(r) ? `Choose a glyph of ${rowName(r)} to show in the glyph panel` : `Show ${glyphsOfRow(r)[0]} in the glyph panel`}
@@ -973,7 +991,7 @@
     <td class="mono">{#if g.ascii}{g.ascii}{:else}<span class="tbd">to come</span>{/if}</td>
     <td>{g.pinyin ?? ''}</td>
     <td class="use">{#if g.example}<div class="lines"><span class="zh">{plainLine(g.example[0])}</span><span class="mono">{plainLine(g.example[1])}</span></div>{/if}</td>
-    <td class="out">{#if ghostPics[g.id]}<img class="gdraw" src={ghostPics[g.id]} alt="Draft drawing of {g.zh}" />{:else}<span class="notdrawn">not drawn yet</span>{/if}</td>
+    <td class="out">{#if ghostPics[g.id]}<img class="gdraw" src={ghostPics[g.id]} alt="Draft drawing of {g.zh}" width={ghostSizes[g.id]?.w} height={ghostSizes[g.id]?.h} />{:else}<span class="notdrawn">not drawn yet</span>{/if}</td>
     <td class="def"><span class="pill sm {g.stage === 'planned' ? '' : g.stage === 'draft' ? 'draft' : 'info'}">{stageLabel(g)}</span>{#if g.meaning}<span class="gmean">{g.meaning}</span>{/if}</td>
     <td class="act">
       {#if g.stage === 'planned'}
@@ -1018,7 +1036,7 @@
   <p class="muted small intro">
     The font page's glossary, a section at a time, in page order. A row is one glyph, or a word written together (:少息);
     its 中文, ASCII and 拼音 come from the spellings. Drag a row by its grip to move it, within a section or to another.
-    Fold a section or a subsection by its title. Save writes site/glossary.json; a release puts it on jianzipufont.com.
+    Fold a section or a subsection by its title. The glossary is kept apart from the font: it reaches jianzipufont.com when an admin publishes it, not with a release.
     <span class="folds">
       <button class="lnk" onclick={() => (gfolded = layout.groups.map((g) => g.id))}>Fold all sections</button> ·
       <button class="lnk" onclick={() => (gfolded = [])}>Unfold all sections</button> ·
@@ -1207,11 +1225,13 @@
   .gloss.dragging { user-select: none; cursor: grabbing; }
   /* the font page's coming characters, faded in their sections */
   .comingbar { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: center; }
+  .toolong { display: block; }
   tr.ghost-row td { background: var(--bg-field); border-bottom-style: dashed; color: var(--ink-muted); }
   tr.ghost-row.planned td.zh, tr.ghost-row.planned .gmean { opacity: .8; }
   tr.ghost-row .tbd { font-style: italic; color: var(--ink-faint); }
   tr.ghost-row .notdrawn { display: inline-grid; place-items: center; width: 48px; height: 48px; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); font-size: var(--t-caption); color: var(--ink-faint); text-align: center; line-height: 1.1; }
-  tr.ghost-row .gdraw { display: block; max-width: 64px; max-height: 64px; }
+  tr.ghost-row .gdraw { display: block; margin: 0 auto; max-width: 100%; max-height: 160px; }
+  tr.ghost-row .gdraw:not([width]) { max-width: 64px; max-height: 64px; }
   tr.ghost-row .gmean { display: block; margin-top: var(--space-1); }
   tr.ghost-row .lines { display: flex; flex-direction: column; }
   .pill.sm { height: 20px; padding: 0 var(--space-3); font-size: var(--t-caption); }

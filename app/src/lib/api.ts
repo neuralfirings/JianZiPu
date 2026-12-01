@@ -89,6 +89,8 @@ export type TypingPreview = {
 export type GlossaryCheck = {
   ok: boolean; error?: string; problems?: string[]; typing?: string[]; not_built?: string[]; drawn?: string[]; missing_chars?: string[];
   tables?: { id: string; title: string; html: string }[]; font?: 'build' | 'released'; font_url?: string;
+  /** Rows left out because these spellings lack one of their glyphs (kept from a Change Request before its release). */
+  waiting?: { section: string; name: string; glyphs: string[] }[];
 };
 /** The font the glossary check types with when it isn't one of this server's builds. */
 export const GLOSSARY_FONT = '/api/glossary/font';
@@ -161,6 +163,10 @@ export const api = {
   /** Unsaved spellings compiled into the last build (GSUB only): typed words, round trip, words that change. */
   typingPreview: (body: { design?: Design; rows: Record<string, string>[]; words?: string[]; base_rows?: Record<string, string>[]; compare_words?: string[]; roundtrip?: boolean; svg_names?: string[]; svgs?: Record<string, string> }) =>
     call<TypingPreview>('POST', '/api/typing/preview', body),
+  /** Publish glossary: this glossary as the font page shows it with the released font's spellings (what waits for a
+   *  glyph too); `candidate`: with the release branch's, for a candidate's page. */
+  glossaryRender: (glossary: GlossaryRows, layout: GlossaryLayout, candidate = false) =>
+    call<import('./glossaryStore').Rendered>('POST', '/api/glossary/render', { glossary, layout, ...(candidate ? { for: 'candidate' } : {}) }),
   /** The font page's glossary made from these (unsaved) spellings; the font it typed with is at `font_url`. */
   glossaryCheck: (rows: Record<string, string>[], design?: Design, svgs?: Record<string, string>, glossary?: GlossaryRows, layout?: GlossaryLayout) =>
     call<GlossaryCheck>('POST', '/api/glossary/check', { rows, design, svgs, glossary, layout }),

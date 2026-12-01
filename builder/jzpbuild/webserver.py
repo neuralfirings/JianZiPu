@@ -32,6 +32,8 @@ API (all JSON):
   POST /api/typing/preview         {design?, rows, words?, base_rows?, compare_words?} -> unsaved spellings
                                    compiled into the last build (GSUB only): typed words, round trip,
                                    clashes, characters the font doesn't carry yet, words that change
+ POST /api/glossary/render        {glossary, layout} -> the glossary as the font page shows it with this server's
+                                   font files: html, nav, the rows waiting for a glyph, the font version (Publish glossary)
   POST /api/glossary/check         {design?, rows, glossary?} -> the font page's glossary with these spellings (hosted: the
                                    tester's draft): problems, examples that type another glyph (in the last
                                    build), its tables, and `font_url`, the font they were typed with
@@ -775,6 +777,73 @@ def glossary_payload(body: dict, owner: str = "local") -> dict:
     return {**out, "font": "released" if font == config.SITE_FONT else "build", "font_url": url}
 
 
+def glossary_render(body: dict) -> dict:
+    """Publish glossary: the glossary the Builder sends ({glossary: rows by section, layout}) as the
+    font page shows it with this server's font files (components.csv): its HTML, its contents links,
+    the rows that wait for a glyph the font hasn't got, and what a check would complain about.
+    `font` is the version those spellings make: the page uses a published glossary only when that is the
+    font it serves. On a release branch the live page's glossary is written with the released font's
+    spellings (origin/main's), not the branch's; `for: "candidate"` asks for the branch's, and `new` then
+    lists the glyphs it has that main's font doesn't, for the candidate's page."""
+    g, layout = body.get("glossary"), body.get("layout")
+    if not isinstance(g, dict) or sum(len(v) for v in g.values() if isinstance(v, list)) > MAX_ROWS:
+        return {"ok": False, "error": "glossary: the rows by section, please."}
+    released = None
+    try:
+        sections, groups = glossary.with_layout({}, layout, g)
+        # for the live page: the released font's spellings, whatever branch this Builder is on (on a release
+        # branch the files here are the next font's); `for: candidate` asks for these files
+        released = None if body.get("for") == "candidate" else _released_files()
+        rows = released[0] if released else glossary.load_rows()
+        out = glossary.fragment(rows, sections, groups, glossary.site_vertical_only(released[2], rows) if released else None)
+        problems = glossary.missing(rows, glossary.effective(sections, groups)) + glossary.missing_layout(sections, groups)
+    except (ValueError, glossary.GlossaryError) as e:
+        return {"ok": False, "error": str(e)}
+    finally:
+        if released and released[2]:
+            released[2].unlink(missing_ok=True)
+    return {"ok": True, **out, "problems": problems, "font": released[1] if released else config.FONT_VERSION,
+            "new": [] if released else _new_glyphs(rows)}
+
+
+def _released_files():
+    """On a release branch (the local Builder): the released font's spellings, version and font file, from
+    origin/main, as (rows, version, a temporary copy of the font or None). None anywhere else: the files
+    here are the released ones (main, a code branch, the hosted server)."""
+    if SETTINGS.hosted:
+        return None
+    try:
+        if not release.current_branch().startswith(release.PREFIX):
+            return None
+        text = release.git("show", "origin/main:builder/inputs/components.csv")
+        version = release.git("show", "origin/main:builder/VERSION").strip()
+    except Exception:  # noqa: BLE001 — no git: the files here are all there is
+        return None
+    recs = [{k: str(r.get(k) or "").strip() for k in glossary.FIELDS} for r in csv.DictReader(io.StringIO(text))]
+    rows = {r["glyph_name"]: r for r in recs if r["glyph_name"]}
+    font = None
+    try:
+        raw = subprocess.run(["git", "show", "origin/main:site/JianZiPu.ttf"], cwd=release.REPO, capture_output=True, check=True).stdout
+        with tempfile.NamedTemporaryFile(suffix=".ttf", delete=False) as f:
+            f.write(raw)
+            font = Path(f.name)
+    except Exception:  # noqa: BLE001 — the font beside the page then
+        font = None
+    return rows, version, font
+
+
+def _new_glyphs(rows: dict) -> list[str]:
+    """The glyphs with spellings here that origin/main's components.csv hasn't got (none when git can't say)."""
+    if SETTINGS.hosted:
+        return []
+    try:
+        text = release.git("show", "origin/main:builder/inputs/components.csv")
+    except Exception:  # noqa: BLE001 — no git, no remote: nothing to mark
+        return []
+    main = {r.get("glyph_name") for r in csv.DictReader(io.StringIO(text))}
+    return sorted(n for n, r in rows.items() if n not in main and glossary.has_spelling(r))
+
+
 def glossary_font(owner: str = "local") -> Path:
     """The font the glossary check types with and its preview draws in: the latest build, else the
     released one (never font_for()'s last resort, the golden: too old to type the page's examples)."""
@@ -1120,6 +1189,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(typing_payload(body, owner))
             if path == "/api/glossary/check":
                 return self._json(glossary_payload(body, owner))
+            if path == "/api/glossary/render":
+                return self._json(glossary_render(body))
             if path == "/api/svg/check":
                 try:
                     return self._json({"ok": True, **glyphs.flatten_svg_text(body["svg"])})

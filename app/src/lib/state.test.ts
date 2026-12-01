@@ -36,8 +36,27 @@ vi.mock('./drafts', async () => {
     saveRequestDraft: vi.fn(async () => {})
   };
 });
-const hosted = vi.hoisted(() => ({ isHosted: false, client: {}, user: { id: 'u1', name: 'Mei', email: 'mei@example.com' } as { id: string; name: string; email: string } | null, signedOut: false, firstName: 'Mei' }));
+const hosted = vi.hoisted(() => ({ isHosted: false, isAdmin: false, client: {}, user: { id: 'u1', name: 'Mei', email: 'mei@example.com' } as { id: string; name: string; email: string } | null, signedOut: false, firstName: 'Mei' }));
 vi.mock('./hosted.svelte', () => ({ hosted }));
+// the glossary kept online (supabase/010_glossary.sql): versions, newest last; a save only on top of the newest
+const online = vi.hoisted(() => ({ versions: [] as { id: number; created_at: string; author: string; note: string; published_at: string | null; rows: unknown; layout: unknown }[], published: [] as unknown[] }));
+vi.mock('./glossaryStore', async (orig) => {
+  const real = await orig<typeof import('./glossaryStore')>();
+  const meta = (v: (typeof online.versions)[number]) => ({ id: v.id, created_at: v.created_at, author: v.author, note: v.note, published_at: v.published_at });
+  return {
+    ...real,
+    loadGlossary: vi.fn(async () => online.versions.at(-1) ?? null),
+    saveGlossary: vi.fn(async (_c: unknown, doc: { rows: unknown; layout: unknown }, expected: number | null, note: string, author: string) => {
+      if ((online.versions.at(-1)?.id ?? null) !== expected) throw new real.GlossaryConflict();
+      const v = { id: (expected ?? 0) + 1, created_at: '2026-12-01T10:00:00Z', author, note, published_at: null, rows: JSON.parse(JSON.stringify(doc.rows)), layout: JSON.parse(JSON.stringify(doc.layout)) };
+      online.versions.push(v);
+      return meta(v);
+    }),
+    loadVersion: vi.fn(async (_c: unknown, id: number) => { const v = online.versions.find((x) => x.id === id)!; return { rows: v.rows, layout: v.layout }; }),
+    publishedVersion: vi.fn(async () => { const v = [...online.versions].reverse().find((x) => x.published_at); return v ? meta(v) : null; }),
+    publish: vi.fn(async (_c: unknown, _u: unknown, doc: unknown, r: unknown, id: number) => { online.published.push({ doc, r, id }); online.versions.find((x) => x.id === id)!.published_at = '2026-12-01T11:00:00Z'; return '2026-12-01T11:00:00Z'; })
+  };
+});
 
 const { app, withPending } = await import('./state.svelte');
 
@@ -53,6 +72,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   store.draft = null;
   hosted.isHosted = false;
+  hosted.isAdmin = false;
+  online.versions = [];
+  online.published = [];
   serve();
 });
 
@@ -413,6 +435,144 @@ describe('the glossary', () => {
     expect(app.glossary['1a'].map((r) => ('glyph' in r ? r.glyph : ''))).toEqual(['md_ming', 'md_7']);   // its order: refused
     app.editGlossary('drop md_7', (rows) => ({ ...rows, '1a': rows['1a'].slice(0, 1) }));
     expect(app.glossary['1a']).toHaveLength(1);                                              // a row out: fine
+    app.requests = [];
+  });
+});
+
+describe('the glossary kept online', () => {
+  const sections = [{ id: '1a', title: '1a: Left Hand Finger', rows: [{ glyph: 'md_ming' }] }];
+  const layout = { groups: [{ id: 'left', title: '1. Left hand', sections: ['1a'] }], sections: { '1a': { title: '1a: Left Hand Finger' } } };
+  const version = (id: number, rows: unknown) => ({ id, created_at: '2026-11-30T10:00:00Z', author: 'Nancy', note: 'earlier', published_at: null, rows, layout });
+  beforeEach(() => {
+    api.glyphs.mockResolvedValue({ fields: [], glyphs: [{ glyph: 'md_ming', svg: true, areas: ['left'], latin: 'ming' }, { glyph: 'md_7', svg: true, areas: [] }], control: [], order: ['md_ming'], hash: 'c0', glossary_sections: sections, glossary_hash: 'g0' });
+    (api as unknown as { saveGlossary: unknown }).saveGlossary = vi.fn(async () => ({ ok: true, hash: 'g1' }));
+    (api as unknown as { glossaryRender: unknown }).glossaryRender = vi.fn(async () => ({ ok: true, html: '<table></table>', nav: '', rows: 2, waiting: [], problems: [], font: '3.301' }));
+  });
+  const fileSave = () => (api as unknown as { saveGlossary: ReturnType<typeof vi.fn> }).saveGlossary;
+
+  it("an admin's Save makes a version online, never the file or the draft; autosave leaves the glossary alone", async () => {
+    hosted.isHosted = true; hosted.isAdmin = true;
+    online.versions = [version(3, { '1a': [{ glyph: 'md_ming' }, { glyph: 'md_7', meaning: 'seven' }] })];
+    await app.load();
+    expect(app.glossaryDirect).toBe(true);
+    expect(app.glossary['1a']).toHaveLength(2);                       // the online glossary, not the font files' one
+    expect(app.glossaryVersion?.id).toBe(3);
+    app.editGlossary('meaning', (rows) => ({ ...rows, '1a': [{ glyph: 'md_ming', meaning: 'ring finger' }, rows['1a'][1]] }));
+    expect(app.dirty).toBe(true);
+    expect(app.draftDirty).toBe(false);                                // nothing for a draft save
+    expect(await app.save(false, true)).toBe(true);                    // an autosave
+    expect(online.versions).toHaveLength(1);
+    expect(app.glossaryDirty).toBe(true);
+    expect(await app.save()).toBe(true);                               // Save
+    expect(online.versions.at(-1)).toMatchObject({ id: 4, author: 'Mei', note: '1 row edited in 1a' });
+    expect(app.glossaryDirty).toBe(false);
+    expect(app.glossaryVersion?.id).toBe(4);
+    expect(fileSave()).not.toHaveBeenCalled();
+    expect(store.draft).toBeNull();                                    // no draft was written for it
+    expect(app.bundle().glossary).toEqual(app.bundle().base.glossary); // and a draft never carries it
+    // publish: the saved version goes to the page
+    await app.publishGlossary(await app.renderGlossary());
+    expect(online.published).toHaveLength(1);
+    expect(app.glossaryPublished?.id).toBe(4);
+  });
+
+  it('a save on top of an older version is refused until the admin chooses; History brings a version back', async () => {
+    hosted.isAdmin = true;                                            // the local Builder, signed in as an admin
+    online.versions = [version(1, { '1a': [{ glyph: 'md_ming' }] })];
+    await app.load();
+    online.versions.push(version(2, { '1a': [{ glyph: 'md_ming', meaning: 'theirs' }] }));   // another admin saved
+    app.editGlossary('meaning', (rows) => ({ ...rows, '1a': [{ glyph: 'md_ming', meaning: 'mine' }] }));
+    expect(await app.save()).toBe(false);
+    expect(app.glossaryConflict).toBe(true);
+    expect(online.versions).toHaveLength(2);
+    expect(await app.keepMyGlossary()).toBe(true);
+    expect(online.versions.at(-1)).toMatchObject({ id: 3, rows: { '1a': [{ glyph: 'md_ming', meaning: 'mine' }] } });
+    expect(fileSave()).not.toHaveBeenCalled();
+    await app.restoreGlossary(2);
+    expect(app.glossary['1a'][0].meaning).toBe('theirs');
+    expect(app.glossaryDirty).toBe(true);
+    expect(await app.save()).toBe(true);
+    expect(online.versions.at(-1)).toMatchObject({ id: 4, note: 'Version 2 brought back' });
+  });
+
+  it("a tester's draft starts from the online glossary and keeps their changes to itself", async () => {
+    hosted.isHosted = true;
+    online.versions = [version(3, { '1a': [{ glyph: 'md_ming' }, { glyph: 'md_7' }] })];
+    await app.load();
+    expect(app.glossaryDirect).toBe(false);
+    expect(app.glossary['1a']).toHaveLength(2);
+    app.editGlossary('meaning', (rows) => ({ ...rows, '1a': [rows['1a'][0], { glyph: 'md_7', meaning: 'seven' }] }));
+    expect(await app.save()).toBe(true);
+    expect(online.versions).toHaveLength(1);                           // nothing online changed
+    const b = app.bundle();
+    expect(b.glossary?.['1a'][1]).toEqual({ glyph: 'md_7', meaning: 'seven' });
+    expect(b.base.glossary?.['1a'][1]).toEqual({ glyph: 'md_7' });
+  });
+
+  it('with nothing saved online yet, the font files\' glossary shows and the first save makes version 1', async () => {
+    hosted.isAdmin = true;
+    await app.load();
+    expect(app.glossaryVersion).toBeNull();
+    expect(app.glossary).toEqual({ '1a': [{ glyph: 'md_ming' }] });
+    expect(await app.saveGlossaryNow()).toBe(true);
+    expect(online.versions).toHaveLength(1);
+    expect(online.versions[0].note).toBe('The glossary as the font files had it');
+  });
+  it("Review keeps a Change Request's glossary rows into the glossary online, on top of what it gained since", async () => {
+    const { makeBundle } = await import('./bundle');
+    const { snapshot } = await import('./requests');
+    hosted.isAdmin = true;
+    online.versions = [version(5, { '1a': [{ glyph: 'md_ming' }, { glyph: 'md_7' }] })];     // md_7 came in after the tester's draft started
+    await app.load();
+    const d = design();
+    const draft = makeBundle({ design: d, typing: {}, svgs: {}, baseDesign: d, baseTyping: {}, baseSvgs: {}, base: { commit: null, design_hash: '', csv_hash: '' }, author: {},
+      glossary: { '1a': [{ glyph: 'md_ming' }, { glyph: 'md_new', meaning: 'a new one' }] }, baseGlossary: { '1a': [{ glyph: 'md_ming' }] }, glossaryLayout: layout, baseGlossaryLayout: layout });
+    const id = 'glossary-row:1a:g:md_new';
+    const r = { id: 'r1', title: '新', bundle: snapshot(draft, {}, [id]).bundle } as never;
+    expect(await app.keepGlossaryFrom(r, [id])).toBe(1);
+    expect(online.versions.at(-1)).toMatchObject({ id: 6, note: 'Change Request: 新' });
+    expect((online.versions.at(-1)!.rows as Record<string, { glyph: string }[]>)['1a'].map((x) => x.glyph).sort()).toEqual(['md_7', 'md_ming', 'md_new']);
+    expect(app.glossaryDirty).toBe(false);
+    expect(await app.keepGlossaryFrom(r, [id])).toBe(0);              // saving the decisions again brings nothing twice
+    expect(online.versions).toHaveLength(2);
+    expect(online.published).toHaveLength(0);                          // kept isn't published
+  });
+  it("an admin's draft from before this held glossary changes: they come over as unsaved changes and stay in the draft until Save", async () => {
+    const { makeBundle, toJson } = await import('./bundle');
+    hosted.isHosted = true; hosted.isAdmin = true;
+    const d = design();
+    // the draft as the old Builder stored it: one row added to the font files' glossary
+    const old = makeBundle({ design: d, typing: { md_ming: { latin: 'ming' } } as never, svgs: disk, baseDesign: d, baseTyping: { md_ming: { latin: 'ming' } } as never, baseSvgs: disk,
+      base: { commit: 'abc', design_hash: 'd0', csv_hash: 'c0' }, author: {},
+      glossary: { '1a': [{ glyph: 'md_ming' }, { glyph: 'md_7', meaning: 'seven' }] }, baseGlossary: { '1a': [{ glyph: 'md_ming' }] }, glossaryLayout: layout, baseGlossaryLayout: layout });
+    store.draft = { text: toJson(old), stamp: 't0' };
+    await app.load();                                                  // nothing online yet: the files' glossary is the base
+    expect(app.carried?.n).toBe(1);
+    expect(app.glossary['1a'][1]).toEqual({ glyph: 'md_7', meaning: 'seven' });
+    expect(app.glossaryDirty).toBe(true);
+    // an autosave of the draft keeps the changes in it
+    app.edit('Area left: resize', (x) => { x.areas.left.size = [380, 350]; });
+    expect(await app.save(false, true)).toBe(true);
+    expect(JSON.parse(store.draft!.text).glossary['1a']).toHaveLength(2);
+    expect(online.versions).toHaveLength(0);
+    // Save: online as a version, and out of the draft
+    expect(await app.save()).toBe(true);
+    expect(online.versions.at(-1)).toMatchObject({ id: 1, note: "1 glossary change from Mei's draft" });
+    expect(app.carried).toBeNull();
+    const stored = JSON.parse(store.draft!.text);
+    expect(stored.glossary).toEqual(stored.base.glossary);
+    await app.load();                                                  // next visit: nothing to bring over
+    expect(app.carried).toBeNull();
+    expect(app.glossaryDirty).toBe(false);
+    expect(app.glossary['1a']).toHaveLength(2);
+  });
+  it("a row an admin once sent in their own Change Request doesn't lock the glossary online", async () => {
+    hosted.isAdmin = true;
+    online.versions = [version(1, { '1a': [{ glyph: 'md_ming' }, { glyph: 'md_7', meaning: 'far too long' }] })];
+    await app.load();
+    app.requests = [{ id: 'r1', title: 'Add 七', status: 'sent', item_ids: ['glossary-row:1a:g:md_7'], decisions: {}, created_at: '2026-11-23T10:00:00Z' } as never];
+    app.editGlossary('meaning', (rows) => ({ ...rows, '1a': [rows['1a'][0], { glyph: 'md_7', meaning: 'short' }] }));
+    expect(app.glossary['1a'][1].meaning).toBe('short');
     app.requests = [];
   });
 });

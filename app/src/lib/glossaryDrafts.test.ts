@@ -1,0 +1,64 @@
+// The published glossary's drafts: rows whose glyphs aren't in the released font, drawn for the page.
+import { describe, expect, it } from 'vitest';
+import { alreadyComing, draftId, drawDrafts, planDrafts } from './glossaryDrafts';
+import type { Typing } from './typing';
+import type { WordPiece } from './api';
+
+const SVG = (d: string) => `<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`;
+const sp = (o: Record<string, string>) => ({ common: '', latin: '', latin_alt: '', simplified: '', traditional: '', pinyin: '', vert_variant: '', ...o });
+const typing = {
+  lg_gou: sp({ latin: 'k', simplified: '勾', pinyin: 'gōu' }),
+  md_fu: sp({ latin: 'fu2', simplified: '伏', pinyin: 'fú' }),
+  md_la: sp({ latin: 'la', simplified: '剌', pinyin: 'là' }),
+  md_suo: sp({ latin: 'suoling', simplified: '索铃', traditional: '索鈴', pinyin: 'suǒ líng' })
+} as unknown as Typing;
+const svgs = { lg_gou: SVG('M0 0h9v9z'), md_fu: SVG('M1 1h9v9z'), md_la: SVG('M2 2h9v9z'), md_suo: SVG('M3 3h9v9z') };
+const layout = { groups: [{ id: 'r', title: 'Right', sections: ['2a', '9'] }], sections: { '2a': { title: '2a', usage: ['0{}5', '散{}五'] as [string, string] }, '9': { title: 'Future' } } };
+const rows = {
+  '2a': [{ glyph: 'lg_gou' }, { glyph: 'md_fu', meaning: 'tap the strings' }, { word: '剌伏', glyphs: ['md_la', 'md_fu'], meaning: 'flick then tap' }, { glyph: 'md_gone' }],
+  '9': [{ glyph: 'md_suo', meaning: 'like hanging bells' }]
+};
+const waiting = [
+  { section: '2a', name: 'md_fu', glyphs: ['md_fu'] }, { section: '2a', name: '剌伏', glyphs: ['md_la', 'md_fu'] },
+  { section: '2a', name: 'md_gone', glyphs: ['md_gone'] }, { section: '9', name: 'md_suo', glyphs: ['md_suo'] }
+];
+const piece = (glyph: string, x = 0): WordPiece => ({ word: '', layout: 'x', elements: [{ name: 'a', area: 'a', glyph, x, y: 0, size: [350, 350] }] } as unknown as WordPiece);
+
+describe('drafts for rows that wait for the font', () => {
+  it("plans each row's words, its place after the nearest row the page shows, and the example to draw", () => {
+    const { plans, undrawn } = planDrafts(waiting, rows, layout, typing, svgs, new Set());
+    expect(plans.map((p) => p.id)).toEqual(['g-md-fu', 'g-md-la-md-fu', 'g-md-suo']);
+    expect(plans[0]).toMatchObject({ zh: '伏', pinyin: 'fú', ascii: 'fu2', meaning: 'tap the strings', section: '2a', after: '勾', glyphs: ['md_fu'],
+      example: ['散<r>伏</r>五', '0<r>fu2</r>5'], word: '0fu25', mark: ['md_fu'] });       // the section's example, its glyph red
+    expect(plans[1]).toMatchObject({ zh: '剌伏', ascii: 'lafu2', after: '勾', word: ':lafu2', mark: [] });   // a word: typed on its own; still after 勾
+    expect(plans[2]).toMatchObject({ zh: '索铃 · 索鈴', after: null, word: ':suoling' });   // first in its subtitle
+    expect(undrawn).toEqual([{ section: '2a', name: 'md_gone', why: 'this Builder has no drawing for md_gone' }]);
+  });
+  it('draws them from the live layout; a word that draws nothing is said', () => {
+    const { plans } = planDrafts(waiting, rows, layout, typing, svgs, new Set());
+    const laid = { '0fu25': [piece('lg_gou'), piece('md_fu', 400)], ':lafu2': [piece('md_la'), piece('md_fu', 0)] };
+    const { drafts, undrawn } = drawDrafts(plans, laid, svgs, {}, []);
+    expect(drafts.map((d) => d.id)).toEqual(['g-md-fu', 'g-md-la-md-fu']);
+    expect(drafts[0].svg).toContain('#a3352b');                         // its glyph in the page's red
+    expect(drafts[0]).not.toHaveProperty('word');
+    expect(undrawn).toEqual([{ section: '9', name: '索铃 · 索鈴', why: "its example :suoling couldn't be drawn (check it in Build & test)" }]);
+  });
+  it("a glyph only a kept Change Request has is drawn alone, from the request's file", () => {
+    const mine = { lg_gou: typing.lg_gou } as Typing;
+    const { plans, undrawn } = planDrafts([waiting[0], waiting[1]], rows, layout, mine, { lg_gou: svgs.lg_gou }, new Set(),
+      { typing: { md_fu: typing.md_fu }, svgs: { md_fu: svgs.md_fu } });
+    expect(plans).toHaveLength(1);
+    expect(plans[0]).toMatchObject({ id: 'g-md-fu', zh: '伏', alone: 'md_fu', example: null });
+    expect(undrawn[0].name).toBe('剌伏');                                // a word needs this Builder's design
+    expect(drawDrafts(plans, {}, { lg_gou: svgs.lg_gou }, { md_fu: svgs.md_fu }, []).drafts[0].svg).toBe(svgs.md_fu);
+  });
+  it('gives each a link id of letters, digits and hyphens', () => {
+    expect(draftId({ glyph: 'la4fu2_md' })).toBe('g-la4fu2-md');
+    expect(draftId({ word: '剌伏', glyphs: ['md_la', 'md_fu'] })).toMatch(/^[a-z0-9][a-z0-9-]{0,39}$/);
+  });
+  it('knows which drafts the page shows as a coming character instead: one with a drawing, the same character or glyph', () => {
+    const drafts = [{ id: 'a', zh: '引', glyphs: ['yin3_md'] }, { id: 'b', zh: '索铃 · 索鈴', glyphs: ['suo_md'] }, { id: 'c', zh: '伏', glyphs: ['fu2_md'] }];
+    const ghosts = [{ zh: '引', drawing: 'u1.svg', glyphs: [] }, { zh: '索铃', drawing: null, glyphs: [] }, { zh: '別', drawing: 'u3.svg', glyphs: ['fu2_md'] }];
+    expect([...alreadyComing(drafts, ghosts)]).toEqual(['a', 'c']);     // the Planned 索铃 has no drawing: the draft shows
+  });
+});

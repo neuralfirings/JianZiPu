@@ -1,6 +1,8 @@
 {
   "about": [
-    "The font page's glossary (site/index.html, 6. Glossary), written by the Builder's Glyphs > Glossary.",
+    "The repository's copy of the font page's glossary (site/index.html, 6. Glossary). The glossary itself is kept online, apart from",
+    "the font (supabase/010_glossary.sql): admins edit it in the Builder's Glyphs > Glossary and Publish glossary puts it on the page.",
+    "A release candidate copies the published one here (python3 -m jzpbuild.glossary --pull) and writes the page file's tables from it.",
     "`groups` are the section titles (\"1: Left Hand\"; `nav` is the contents' short name for one), each with a",
     "description and its subtitles in page order; `sections` are the subtitles (\"1a: Left Hand Finger\"), each with a",
     "title, a description, its default example and its rows in page order. Descriptions are a little Markdown:",
@@ -8,6 +10,7 @@
     "<small> and <br>; any other HTML shows as text. A section title whose subtitles are all hidden isn't on the page either.",
     "`cd builder && python3 -m jzpbuild.glossary` rewrites the glossary between the <!-- glossary all --> markers and the",
     "contents links between <!-- glossary nav --> (a release does it too); the rest of the page stays as written.",
+    "A row whose glyph isn't in components.csv yet (kept from a Change Request before its release) waits: the tables leave it out.",
     "A row is a glyph, {\"glyph\": \"lg_gou\"}, or a word written together, {\"word\": \"少息\", \"glyphs\": [\"md_shao\", \"md_xi\"]};",
     "its ASCII, 中文 and 拼音 come from the glyphs' spellings in builder/inputs/components.csv. \"meaning\" (optional) fills",
     "the Definition column, which a section gets once one of its rows has one. \"typed\" (optional) is what was typed to add or edit the row.",
