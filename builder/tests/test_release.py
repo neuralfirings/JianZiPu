@@ -71,9 +71,10 @@ def test_scope_lets_a_release_regenerate_only_the_glossary():
     assert release.scope(["site/index.html"], "release/3.200") == ["site/index.html"]
     assert release.scope(["site/index.html"], "release/3.200", glossary_only=True) == []
     assert release.scope(["site/index.html"], "fix/site") == []
-    # the glossary's rows are the font's, edited in the Builder: they go through a release
+    # the glossary is kept online, apart from the font: the repository's copy is no font file. A candidate
+    # writes it (from the published glossary), and a code branch may change it too
     assert release.scope(["site/glossary.json"], "release/3.200") == []
-    assert release.scope(["site/glossary.json"], "fix/site") == ["site/glossary.json"]
+    assert release.scope(["site/glossary.json"], "fix/site") == []
 
 
 CSV_HEAD = "glyph_name,vert_variant,common,latin,latin_alt,simplified,traditional,pinyin\n"
@@ -303,3 +304,30 @@ def test_candidate_logs_the_failure_and_names_the_test(monkeypatch):
         release.run_tests(said.append)
     assert "  FAILED tests/test_shaping.py::test_shaping_matches_current_font" in said
     assert "  E   AssertionError: assert 5 == 0" in said
+
+
+def test_a_candidate_takes_the_published_glossary_and_writes_the_page_from_it(repo):
+    # the glossary is kept online: main's copy has one row; the published one has a row for the release's new glyph
+    (repo / "builder" / "inputs" / "components.csv").write_text(CSV_HEAD + "lg_gou,,,k,,勾,,gōu\n")
+    sec = {"title": "2a: Basic Right Hand", "usage": ["0{}5", "散{}五"], "rows": [{"glyph": "lg_gou"}]}
+    (repo / "site" / "glossary.json").write_text(json.dumps({"sections": {"2a": sec}}))
+    (repo / "site" / "index.html").write_text(PAGE)
+    sh(repo, "add", "-A")
+    sh(repo, "commit", "-m", "glossary")
+    sh(repo, "push", "origin", "main")
+    release.start("3.200", repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "components.csv").write_text(CSV_HEAD + "lg_gou,,,k,,勾,,gōu\nlg_tiao,,,u,,挑,,tiāo\n")
+
+    def published(r, log):                         # as pull_glossary() leaves the file
+        sec2 = {**sec, "rows": [*sec["rows"], {"glyph": "lg_tiao", "meaning": "pluck outward"}]}
+        (r / "site" / "glossary.json").write_text(json.dumps({"sections": {"2a": sec2}}))
+        return True
+
+    candidate(repo, glossary=published)
+    page = (repo / "site" / "index.html").read_text()
+    assert 'data-g="lg_tiao"' in page and "pluck outward" in page           # the waiting row is on the page now
+    files = sh(repo, "diff", "--name-only", "origin/main...HEAD").split()
+    assert "site/glossary.json" in files
+    assert release.scope(files, "release/3.200", release.glossary_only("origin/main", "HEAD", repo=repo)) == []
+    # no Supabase address on the page, nothing published, no network: the copy in the repository stays
+    assert release.pull_glossary(repo, log=lambda _: None) is False

@@ -1,6 +1,13 @@
 """The glossary on the public font page (site/index.html, "6. Glossary"), generated from
 site/glossary.json and components.csv so its spellings can't drift from the font's.
 
+The glossary itself is kept online, apart from the font (supabase/010_glossary.sql): admins edit it
+in the Builder's Glyphs > Glossary, and Publish glossary stores it, written by fragment() here, where
+the page loads it from. site/glossary.json is the repository's copy of the published one (pull(); a
+release candidate takes it), and the tables this module writes into the page file are what a reader
+without JavaScript and a search engine see. A row whose glyph isn't in components.csv yet waits
+(waiting()): the tables leave it out until a release has the glyph.
+
 site/glossary.json lists the sections (by id: "1c"), each with its title, how its table is laid out
 (an example word per row, or a vertical table) and its rows in page order. A row is one glyph
 ({"glyph": "lg_gou"}) or a word written together ({"word": "少息", "glyphs": ["md_shao", "md_xi"]}),
@@ -11,6 +18,7 @@ around the tables stay as written.
 
     python3 -m jzpbuild.glossary            # rewrite the tables
     python3 -m jzpbuild.glossary --check    # exit 1 if a table is out of date or a glyph has no row
+    python3 -m jzpbuild.glossary --pull     # first copy the published glossary into site/glossary.json
 
 `check_typing()` (tests/test_glossary.py) also types every example on the page, the lessons
 included, through the spellings in components.csv, and reports the ones whose spellings give
@@ -761,7 +769,8 @@ def fetch_published(url: str | None = None, timeout: float = 15) -> dict | None:
     if not base:
         raise GlossaryError("can't tell where the published glossary is: set SUPABASE_URL")
     try:
-        with urllib.request.urlopen(f"{base}/{PUBLISHED}", timeout=timeout) as r:
+        # a query of its own each time: the storage's cache keeps a file for a minute, and a publish may be seconds old
+        with urllib.request.urlopen(f"{base}/{PUBLISHED}?t={int(__import__('time').time())}", timeout=timeout) as r:
             got = json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
         if e.code in (400, 404):                 # no such file yet

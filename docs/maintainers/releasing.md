@@ -17,7 +17,10 @@ one looks like.
    comments with **Publish draft to glossary**.
 2. Release → **Start release** `3.300`.
 3. **Add kept changes**, check them in Layouts and Build & test, then **Save**.
-4. **Build candidate**. This tags `v3.300-rc.1` and GitHub publishes a pre-release.
+4. **Publish glossary** if the release's new glyphs have glossary rows you
+   haven't published (the Release screen says so), then **Build candidate**. This
+   tags `v3.300-rc.1`, GitHub publishes a pre-release, and the candidate gets a
+   glossary page of its own to send to people who should try it.
 5. Open the pull request, test the candidate, and build `rc.2` and so on if
    something needs fixing.
 6. Merge the pull request with **Create a merge commit**, not squash or rebase.
@@ -100,8 +103,9 @@ you want). A warning under a word says, when you hover over or tap it, which
 glyph isn't drawn and why: usually a new glyph in no area (add it in Layouts ›
 Area Properties) or one the word type's spacing rules don't name. Glyphs ›
 Glossary shows the same for a row. Fix anything you like here: you are the last
-reviewer. Then **Save**, which writes `builder/inputs/` (and
-`site/glossary.json`).
+reviewer. Then **Save**, which writes `builder/inputs/`. Glossary changes
+you make here are saved into the glossary online, as on any other branch: the
+glossary isn't a font file ([The glossary](#the-glossary)).
 
 ### 4. Build the candidate
 
@@ -116,9 +120,13 @@ and the GitHub release notes. Use the Keep a Changelog headings: `### Added`,
 **Build candidate** then does this:
 
 1. Checks the branch carries only font files.
-2. Rewrites the glossary tables on the font page (`site/index.html`) from
-   `components.csv` (`python3 -m jzpbuild.glossary`), so a new or changed
-   spelling shows there. See [The glossary](#the-glossary).
+2. Copies the **published** glossary from Supabase into `site/glossary.json`
+   (the repository's copy), then rewrites the glossary tables on the font page
+   (`site/index.html`) from it and `components.csv`
+   (`python3 -m jzpbuild.glossary --pull`), so the page file has the published
+   glossary with this release's spellings: rows that waited for the release's
+   new glyphs are in it now. With no network, or nothing published yet, the file
+   stays as it is and the log says so. See [The glossary](#the-glossary).
 3. Runs the builder tests (`cd builder && python3 -m pytest tests`). If they
    fail, it stops and the log shows which test failed and why; see
    [Troubleshooting](#troubleshooting).
@@ -138,6 +146,14 @@ and the GitHub release notes. Use the Keep a Changelog headings: `### Added`,
    published has no row, and shows only once released. A character drawn with
    two glyphs moves when both are in. A **Planned** row (a request set to WIP, not
    drawn yet) has no glyphs and stays as it is.
+10. Puts up the candidate's own glossary page,
+   `https://jianzipufont.com/?rc=3.300-rc.1#glossary` (the Release screen links
+   it): the saved glossary written with the candidate's spellings, drawn with
+   the candidate's font, the rows whose glyphs are new in it marked **new** and
+   listed at the top. It's a file pair in the public `glossary` bucket
+   (`rc/3.300-rc.1.json` and `.ttf`). Each candidate gets its own; send the
+   address to people who should try the candidate. The page shows the glossary
+   as saved, published or not, so look it over before you send it.
 
 So every candidate is **two commits**: the design, then the built font. The
 font records the hash of the design commit it was built from, and that hash
@@ -205,6 +221,11 @@ Go back to the Release screen while still on `release/3.300`, and choose
    never show at once. Set the visitors' requests for them to `done` in Supabase
    and write to the people who asked.
 5. Switches your copy back to `main` and pulls.
+6. Writes the published glossary again for the new font. The live page uses a
+   published glossary only when it was written for the font it serves, so until
+   this step the page shows the tables in its file (which the candidate wrote
+   from the same glossary). If it fails, **Publish glossary** in Glyphs ›
+   Glossary does the same.
 
 After that:
 
@@ -277,8 +298,28 @@ so the rule holds without anyone having to remember it.
 
 ## The glossary
 
-The glossary on the font page ("6. Glossary") is made from `site/glossary.json`
-and the spellings in `components.csv`, so its spellings are the font's:
+The glossary on the font page ("6. Glossary") is a guide to writing with the
+font, not part of it. It's kept online, apart from the font: admins edit it in
+Glyphs › Glossary and **Publish glossary** puts it on the page, whenever they
+choose ([reviewing.md](reviewing.md), "The glossary"). A release doesn't change
+the glossary. It does two things with it:
+
+- A candidate copies the published glossary into `site/glossary.json` and
+  writes the page file's tables from it with the release's spellings (step 2 of
+  Build candidate). Those tables are what a reader without JavaScript and a
+  search engine see; everyone else's browser loads the published glossary when
+  the page opens.
+- A glossary row whose glyph isn't in the released font waits: the page leaves
+  it out. The release that brings the glyph brings the row onto the page, in the
+  page file at once and in the published glossary at Publish.
+
+So `site/glossary.json` is the repository's copy of the published glossary, not
+the source, and no longer a font file: a release branch may change it (a
+candidate does) and so may a code branch. `cd builder && python3 -m
+jzpbuild.glossary --pull` copies the published glossary in by hand.
+
+The tables are made from that glossary and the spellings in `components.csv`, so
+their spellings are the font's:
 
 - `site/glossary.json` holds the whole glossary: its section titles (`groups`:
   "1: Left Hand", a short `nav` name for the page's contents, a description, and
@@ -302,11 +343,8 @@ and the spellings in `components.csv`, so its spellings are the font's:
 - The rows are edited in the Builder's Glyphs → **Glossary**: drag a row to
   move it, + Add to put a glyph or a word in a section, a definition and (in a
   usage section) an example per row. The
-  Builder writes the file one row per line, so a diff shows the rows that moved.
-  It's a font file (`FONT_PATHS` in `jzpbuild/release.py`), so it changes through
-  a release, or a pull request with the `font-files` label (a new section or a
-  changed example template is such a change: add its `<!-- glossary <id> -->`
-  marker to `site/index.html` in the same pull request).
+  Builder saves them online (not signed in as an admin on your own computer, it
+  writes the file, one row per line, so a diff shows the rows that moved).
 - Every glyph with a spelling is in some section, on its own or in a word.
   `4: Uncategorized` is for a glyph that doesn't fit a section yet. A subtitle
   or a section title with `"hidden": true` (the Builder's eye switch) is left
@@ -319,7 +357,9 @@ and the spellings in `components.csv`, so its spellings are the font's:
 - A Change Request carries the glossary a row at a time: Review keeps or skips
   each row added, taken out or edited on its own (a kept new row goes between
   the same rows as in the draft), with its example shown under it; a
-  subtitle's title, description, example and order are one more change.
+  subtitle's title, description, example and order are one more change. Kept
+  glossary changes are saved into the glossary at Save decisions; they don't
+  wait for a release.
 - A glyph only a vertical word can hold (上, 退…) gets its colon from the font,
   so the page writes its spellings without one, but only once `site/JianZiPu.ttf`
   does that (the generator types one such spelling with it to see). A
@@ -342,7 +382,10 @@ and the spellings in `components.csv`, so its spellings are the font's:
 `builder/tests/test_glossary.py` fails when the page's tables are out of date,
 when a glyph with a spelling has no row, or when an example anywhere on the
 page (the lessons too) doesn't type what it shows. A new glyph in a release
-needs a Glossary section before the candidate's tests pass.
+needs a row in the **published** glossary before the candidate's tests pass:
+keep its row in Review, then **Publish glossary** (the Release screen offers it
+when the saved glossary isn't the published one). The row waits, off the live
+page, until the release.
 
 ## The next release's page (vnext)
 
@@ -526,7 +569,7 @@ tester's draft, then sent again.
 | The version | `builder/VERSION` |
 | What each version changed | `CHANGELOG.md` |
 | The released font (built, committed by each candidate) | `site/JianZiPu.ttf`, plus `site/version.json` for the website |
-| The glossary on the font page | `site/glossary.json` (sections and rows) with the spellings in `components.csv`, written by `builder/jzpbuild/glossary.py` |
+| The glossary on the font page | Supabase `glossary_versions` and the public `glossary` bucket (`supabase/010_glossary.sql`), edited and published in the Builder (`app/src/lib/glossaryStore.ts`); the page loads the published one (the script after its glossary). `site/glossary.json` is the repository's copy, and `builder/jzpbuild/glossary.py` writes the tables from it with the spellings in `components.csv` |
 | Coming characters (the glossary's ghost rows) | Supabase `upcoming` table and bucket (`supabase/009_upcoming.sql`), listed by `supabase/functions/feedback/` (`GET`), written by `app/src/lib/upcoming.ts` |
 | Downloads of every version | [GitHub Releases](https://github.com/neuralfirings/JianZiPu/releases) |
 | The release steps | `builder/jzpbuild/release.py`, the screen `app/src/routes/release/` |

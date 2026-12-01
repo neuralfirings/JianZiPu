@@ -680,3 +680,17 @@ def test_pull_copies_the_published_glossary_into_the_repository_copy(tmp_path, m
     monkeypatch.setattr(glossary, "fetch_published", lambda url=None: None)   # nothing published yet
     assert glossary.pull(f) is None
     assert glossary.supabase_url("window.FEEDBACK_URL = 'https://abc123.supabase.co/functions/v1/feedback';") == "https://abc123.supabase.co"
+
+
+def test_on_a_release_branch_the_live_glossary_is_written_with_the_released_spellings(monkeypatch):
+    from jzpbuild import webserver
+    rows_by, layout = _app_shape()
+    released = {n: r for n, r in glossary.load_rows().items() if n != "lg_gou"}       # main's font has no 勾 yet
+    monkeypatch.setattr(webserver, "_released_files", lambda: (released, "3.200", None))
+    live = webserver.glossary_render({"glossary": rows_by, "layout": layout})
+    assert live["ok"] and live["font"] == "3.200" and live["new"] == []
+    assert any(w["glyphs"] == ["lg_gou"] for w in live["waiting"])                    # its rows wait for the release
+    assert 'data-g="lg_gou"' not in live["html"]
+    cand = webserver.glossary_render({"glossary": rows_by, "layout": layout, "for": "candidate"})
+    assert cand["ok"] and cand["font"] == config.FONT_VERSION and cand["waiting"] == []
+    assert 'data-g="lg_gou"' in cand["html"]                                          # the candidate's page has them

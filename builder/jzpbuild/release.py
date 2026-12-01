@@ -33,11 +33,13 @@ REPO = config.BUILDER_DIR.parent
 PREFIX = "release/"
 # What a release changes, and the only paths a release branch may touch (repo-relative; a trailing
 # slash is a folder). Code branches may touch none of them.
-FONT_PATHS = ("builder/inputs/", "builder/VERSION", "site/JianZiPu.ttf", "site/version.json", "site/glossary.json")
+FONT_PATHS = ("builder/inputs/", "builder/VERSION", "site/JianZiPu.ttf", "site/version.json")
 # open to every branch: a release writes its section, a code change queues a line under Unreleased
 SHARED_PATHS = ("CHANGELOG.md",)
-# also allowed on a release branch (the classic-positioning golden, if a release refreshes it)
-RELEASE_EXTRA = ("builder/tests/JianZiPu.ttf",)
+# also allowed on a release branch: the classic-positioning golden, if a release refreshes it, and the
+# repository's copy of the glossary, which a candidate takes from the published one (the glossary is kept
+# online, apart from the font, so the copy is no font file: a code branch may change it too)
+RELEASE_EXTRA = ("builder/tests/JianZiPu.ttf", "site/glossary.json")
 # the font page, whose glossary tables a release regenerates from site/glossary.json and components.csv (glossary.py):
 # allowed on a release branch when nothing else in it changed
 GLOSSARY_PAGE = "site/index.html"

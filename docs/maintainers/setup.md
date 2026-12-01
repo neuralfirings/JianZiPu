@@ -45,6 +45,7 @@ where the settings live. Secrets never go in this repository.
    | `007_feedback_kind.sql` | each message's `kind`: a glossary row, the page, or Contact me |
    | `008_feedback_requests.sql` | two more kinds, `request` (Request a character) and `comment` (on a coming character), with `upcoming_id` and `details` |
    | `009_upcoming.sql` | coming characters (the glossary's ghost rows): the `upcoming` table, statuses `wip` and `done`, the trigger that makes a row when a request is set to `wip`, the public `upcoming` bucket |
+   | `010_glossary.sql` | the glossary, kept apart from the font: the `glossary_versions` table (every save a version; admins write, signed-in people read) and the public `glossary` bucket the font page loads the published glossary from |
 
 2. **Auth**, following the comments at the top of `001_setup.sql`:
    - Turn off sign-ups.

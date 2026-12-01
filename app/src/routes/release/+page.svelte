@@ -104,6 +104,19 @@
     addKept();
   }
 
+  let publishing = $state(false);
+  /** Publish the saved glossary from here, so the candidate takes it (rows kept for this release's glyphs). */
+  async function publishGlossary() {
+    publishing = true; err = null;
+    try {
+      const r = await app.renderGlossary();
+      if (!r.ok) throw new Error(r.error ?? "the glossary couldn't be written for the page");
+      await app.publishGlossary(r);
+      pilot.say(`Glossary published${r.waiting.length ? `: ${r.waiting.length} ${r.waiting.length === 1 ? 'row waits' : 'rows wait'} for this release's font` : ''}.`);
+    } catch (e) { err = `The glossary wasn't published: ${(e as Error).message}`; }
+    finally { publishing = false; }
+  }
+
   async function buildCandidate() {
     if (app.dirty && !(await app.save())) { err = 'Save the design first.'; return; }
     const res = await step('candidate', { notes, message: commitMessage(rel, taking) });
@@ -123,7 +136,7 @@
     try {
       const tag = (res.tag ?? rel).replace(/^v/, '');
       if (app.glossaryDirect && app.glossaryVersion) {
-        const r = await app.renderGlossary();
+        const r = await api.glossaryRender(app.glossary, app.glossaryLayout, true);
         if (!r.ok) throw new Error(r.error ?? "the glossary couldn't be written");
         const font = await fetch('/site/JianZiPu.ttf', { cache: 'no-store' });
         if (!font.ok) throw new Error(`the candidate's font wasn't found (${font.status})`);
@@ -229,6 +242,11 @@
       <li class:off={!onRelease}>
         <h3>Build the candidate</h3>
         <p class="muted">Runs the builder tests, commits the design, builds the font into <code>site/JianZiPu.ttf</code>, writes version {rel}, adds this entry to <code>CHANGELOG.md</code>, and tags <code>v{rel}-rc.{(g?.candidates.length ?? 0) + 1}</code>. GitHub publishes it as a pre-release, and the requests' authors get an email.</p>
+        {#if app.glossaryDirect && app.glossaryVersion && app.glossaryVersion.id !== app.glossaryPublished?.id}
+          <div class="banner draft"><span class="ic"><I.Warn /></span>
+            <span><b>The saved glossary isn't published.</b> A candidate writes the font page's file from the published glossary{app.glossaryPublished ? ` (version ${app.glossaryPublished.id}; yours is ${app.glossaryVersion.id})` : ' (nothing is published yet, so it keeps the one in the repository)'}. Publish first if this release's new glyphs have rows that aren't published: the tests ask for a row for every glyph with a spelling.</span>
+            <button onclick={publishGlossary} disabled={running || publishing}>{publishing ? 'Publishing…' : 'Publish glossary'}</button></div>
+        {/if}
         <label class="notes">Changelog entry (Markdown)
           <textarea id="rel-notes" rows="6" bind:value={notes}></textarea>
         </label>

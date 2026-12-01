@@ -431,8 +431,9 @@ Columns:
   spellings (e.g. `半轮` for 半轮) become multi-glyph ligature rules;
   single-character ones become single substitution rules.
 - `pinyin` — reference only: never typed and never clash-checked. Where the
-  font page's glossary shows a glyph is `site/glossary.json` (see `docs/maintainers/releasing.md`,
-  "The glossary"), edited in the Builder's Glyphs → Glossary; an older CSV's
+  font page's glossary shows a glyph is the glossary itself, kept online apart from the font
+  (`supabase/010_glossary.sql`; `site/glossary.json` is the repository's copy of the published one:
+  see `docs/maintainers/reviewing.md`, "The glossary"), edited in the Builder's Glyphs → Glossary; an older CSV's
   `glossary`, `glossary_order` and `meaning` columns are ignored.
 
 A blank cell means "not applicable," not "unset" — e.g. chord glyphs
