@@ -11,7 +11,7 @@ import { deleteDraft, DraftConflict, draftStamp, loadDraft, loadRequestDraft, sa
 import { hosted } from './hosted.svelte';
 import { applyMerge, fontUpdateItems, unitOf, type Item } from './merge';
 import { day, fontOf, pilot } from './pilot.svelte';
-import { lockedItems, myRequests, type ChangeRequest, type Lock, type RequestDraft } from './requests';
+import { keptGlossary, lockedItems, myRequests, type ChangeRequest, type Lock, type RequestDraft } from './requests';
 import { isNetworkError } from './net';
 import { renameIn, renameProblem, type RenameImpact } from './rename';
 import { changeNote, GlossaryConflict, loadGlossary, loadVersion, publish as publishGlossaryFile, publishedVersion, saveGlossary, type GlossaryDoc, type GlossaryVersion, type Rendered } from './glossaryStore';
@@ -420,6 +420,20 @@ class DesignState {
       if (ok) this.persistDraft();
       return ok;
     } finally { this.saving = false; }
+  }
+  /** Review, Save decisions: a Change Request's kept glossary changes go into the glossary online, now (a new
+   *  version; Publish glossary puts it on the page). Returns how many came in; throws when it couldn't save. */
+  async keepGlossaryFrom(r: ChangeRequest, kept: string[]): Promise<number> {
+    if (!this.design || !this.glossaryDirect) return 0;
+    const got = keptGlossary(r, kept, this.mainSvgs, { design: this.design, typing: this.typing, svgs: this.svgs, glossary: this.glossary, glossaryLayout: this.glossaryLayout });
+    if (!got) return 0;
+    this.glossary = got.glossary;
+    this.glossaryLayout = got.glossaryLayout;
+    this.glossaryNote = `Change Request: ${r.title}`;
+    if (!(await this.saveGlossaryNow()))
+      throw new Error(this.glossaryConflict ? 'The glossary was saved somewhere else meanwhile: choose which one stays, then save the decisions again.'
+        : `The glossary couldn't be saved, so the decisions weren't either. ${this.error ?? ''}`.trim());
+    return got.n;
   }
   private forceGlossary = false;
   /** The glossary was saved elsewhere: save this one on top of that version all the same. */

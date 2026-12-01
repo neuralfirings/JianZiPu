@@ -115,7 +115,7 @@ def test_rows_show_every_spelling_and_an_id():
     assert '<td class="zh"><span class="nw">绰</span><span class="sep"> · </span><span class="nw">綽</span>' in out and "<txs><r>綽</r>名九挑六</txs>" in out
     assert "<span class=\"nw\">:bl</span>" in out and "<span class=\"nw\">:半輪</span>" in out
     # one count down the whole page: 1c has rows 1 and 2, so 2c starts at 3
-    assert '<tr id="1">' in out and '<a href="#2">2</a>' in out and '<tr id="3">' in out and 'id="4"' not in out
+    assert '<tr id="1" data-g=' in out and '<a href="#2">2</a>' in out and '<tr id="3" data-g=' in out and 'id="4"' not in out
     ex = [e for w, e in glossary.examples(out, r, sec)]          # every spelling gets typed
     assert ["泛音名九挑六", "fanyins9u6", "fys9u6"] in ex and ["绰名九挑六", "綽名九挑六", "/s9u6"] in ex
 
@@ -514,7 +514,7 @@ def test_the_page_is_generated_from_titles_subtitles_and_descriptions():
     assert '<label id="glossary-2a">2a: Basic</label>' in out and '<div class="glossary-subdesc">' in out
     assert '<label id="glossary-3b">' not in out                            # the same title as its section title: once
     assert out.index("<h4 id=\"glossary-right\"") < out.index("2a: Basic") < out.index("<h4 id=\"glossary-other\"") < out.index("<p>after</p>")
-    assert '<tr id="2">' in out and "zz" not in out                          # one count down the page; hidden left out
+    assert '<tr id="2" data-g=' in out and "zz" not in out                          # one count down the page; hidden left out
     assert glossary.render(out, r, sec, groups) == out
     assert glossary.strip_generated(out) == glossary.strip_generated(page_)
     # the descriptions' examples are typed like the page's

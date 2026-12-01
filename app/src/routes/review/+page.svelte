@@ -14,7 +14,7 @@
   import { diffBundle } from '$lib/merge';
   import { app } from '$lib/state.svelte';
   import { day, downloadZip, hhmm, markReviewed, pilot, reviewedMarks } from '$lib/pilot.svelte';
-  import { allRequests, keptIds, OPEN, saveDecisions, STATUS_LABEL, type ChangeRequest, type RequestStatus } from '$lib/requests';
+  import { allRequests, isGlossaryId, keptIds, OPEN, saveDecisions, STATUS_LABEL, type ChangeRequest, type RequestStatus } from '$lib/requests';
   import ReviewView from '$lib/components/ReviewView.svelte';
   import RequestStatusPill from '$lib/components/RequestStatus.svelte';
   import ComingDrafts from '$lib/components/ComingDrafts.svelte';
@@ -80,9 +80,14 @@
   async function decide(d: Record<string, 'keep' | 'skip'>): Promise<boolean> {
     const r = current!;
     try {
-      await saveDecisions(hosted.client!, r, d, reply);
-      const kept = Object.values(d).filter((v) => v === 'keep').length;
-      pilot.say(kept ? `Saved: keeping ${kept} of ${r.item_ids.length} from "${r.title}". ${r.author_name} gets an email. Kept changes go into the next release candidate.` : `Declined "${r.title}". ${r.author_name} gets an email, and its changes unlock in their draft.`);
+      // kept glossary changes go into the glossary now (it's kept apart from the font); the rest waits for a release
+      const keptNow = Object.keys(d).filter((id) => d[id] === 'keep'), gloss = keptNow.filter(isGlossaryId);
+      const brought = gloss.length ? await app.keepGlossaryFrom(r, gloss) : 0;
+      const onlyGlossary = app.glossaryDirect && gloss.length > 0 && gloss.length === keptNow.length;
+      await saveDecisions(hosted.client!, r, d, reply, onlyGlossary);
+      const kept = keptNow.length;
+      const glossNote = !gloss.length ? '' : !app.glossaryDirect ? '' : ` Its glossary ${gloss.length === 1 ? 'change is' : 'changes are'} saved in the glossary${brought ? '' : ' already'}: Publish glossary (Glyphs › Glossary) puts ${gloss.length === 1 ? 'it' : 'them'} on the font page.`;
+      pilot.say(kept ? `Saved: keeping ${kept} of ${r.item_ids.length} from "${r.title}". ${r.author_name} gets an email.${onlyGlossary ? '' : ' Kept font changes go into the next release candidate.'}${glossNote}` : `Declined "${r.title}". ${r.author_name} gets an email, and its changes unlock in their draft.`);
       current = null;
       requests = null;
       return true;

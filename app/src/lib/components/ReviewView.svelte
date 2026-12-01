@@ -390,7 +390,7 @@
               <span class="tag {it.status}">{it.status}</span>
               {#if it.kind === 'design'}<span class="muted sum">{it.summary.join(' · ')}</span>{/if}
               <span class="spacer"></span>
-              {#if r}<a class="pill saved" href="/requests#{r.id}"><I.Check size={14} />Released{r.release ? ` in v${r.release}` : ''} · {r.title}</a>
+              {#if r}<a class="pill saved" href="/requests#{r.id}"><I.Check size={14} />{r.release ? `Released in v${r.release}` : 'In the glossary'} · {r.title}</a>
               {:else}<span class="pill saved"><I.Check size={14} />Same as the font</span>{/if}
             </li>
           {/each}

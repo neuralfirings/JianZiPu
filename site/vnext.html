@@ -472,6 +472,10 @@
     .fb-link { background: none; border: 0; padding: 0; color: var(--link); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .fb-inline { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.15em; color: var(--ink-muted); }
     /* in the sticky bar: beside Download, quieter than it */
+    /* a release candidate's page (?rc=3.400-rc.2): the note under the title, and the rows whose glyphs are new in it */
+    .rc-note { border: 1px solid var(--gh-test); background: var(--gh-test-bg); border-radius: 6px; padding: 10px 14px; margin: 0 0 14px; }
+    tr.rc-new > td { background-color: var(--gh-test-bg); box-shadow: none; }
+    tr.rc-new > td.gid::after { content: 'new'; display: block; width: max-content; margin-top: 4px; font-size: 0.7rem; font-weight: 600; line-height: 1; color: var(--gh-test); border: 1px solid currentColor; border-radius: 999px; padding: 3px 7px; }
     /* Coming next: characters on their way into the font ("ghost" rows, from the feedback function's
        list), each faded in its section with a badge for its stage, and the note above the search */
     :root { --gh-planned: #6b5a8e; --gh-planned-bg: #efebf5; --gh-draft: #8a5a12; --gh-draft-bg: #f6ecd9; --gh-test: #23663a; --gh-test-bg: #e3efe3; }
@@ -609,6 +613,30 @@
   <script>window.FEEDBACK_URL = 'https://lpezoqdnhtwvokzdfduf.supabase.co/functions/v1/feedback';
     // Cloudflare Turnstile's site key for the feedback form (supabase/functions/feedback/README.md); empty: no spam check
     window.TURNSTILE_SITEKEY = '';</script>
+  <!-- The glossary is kept online, apart from the font: admins edit it in the Builder (Glyphs > Glossary) and
+       Publish glossary stores it where this page loads it from (supabase/010_glossary.sql, the public `glossary`
+       bucket). The tables written into this file are the copy for readers without JavaScript and for search
+       engines: each release writes them again from the published glossary. Here the published one is fetched as
+       early as the page can, and put in place before the page's other scripts run (below the glossary).
+       ?rc=3.400-rc.2 shows a release candidate instead: its glossary, drawn with its font, the new rows marked. -->
+  <script>
+    (function () {
+      var base = (window.FEEDBACK_URL || '').replace(/\/functions\/.*$/, '');
+      var rc = (new URLSearchParams(location.search).get('rc') || '').replace(/[^0-9A-Za-z.-]/g, '');
+      var get = function (url) {       // JSON, or null: never later than 2.5 s, never an error
+        return new Promise(function (ok) {
+          var ctl = window.AbortController ? new AbortController() : null, t = setTimeout(function () { if (ctl) ctl.abort(); ok(null); }, 2500);
+          fetch(url, { cache: 'no-cache', signal: ctl ? ctl.signal : undefined })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (j) { clearTimeout(t); ok(j); }, function () { clearTimeout(t); ok(null); });
+        });
+      };
+      var files = base + '/storage/v1/object/public/glossary/';
+      window.JZP_GLOSSARY = !base ? Promise.resolve(null) : Promise.all([
+        get(files + (rc ? 'rc/' + encodeURIComponent(rc) + '.json' : 'published.json')), rc ? null : get('./version.json')
+      ]).then(function (got) { return { file: got[0], font: got[1] && got[1].version, rc: rc, files: files }; });
+    })();
+  </script>
 </head>
 <body>
 
@@ -827,7 +855,7 @@
               <th width="26%">Definition</th>
             </tr>
           </thead>
-          <tr id="1">
+          <tr id="1" data-g="md_ming">
             <td class="gid"><a href="#1">1</a></td>
             <td class="zh">名<span class="py">míng</span></td>
             <td class="ascii">s</td>
@@ -843,7 +871,7 @@
             </td>
             <td class="meaning">ring finger, or 4th finger</td>
           </tr>
-          <tr id="2">
+          <tr id="2" data-g="md_zhong">
             <td class="gid"><a href="#2">2</a></td>
             <td class="zh">中<span class="py">zhōng</span></td>
             <td class="ascii">d</td>
@@ -859,7 +887,7 @@
             </td>
             <td class="meaning">middle finger, or 3rd finger</td>
           </tr>
-          <tr id="3">
+          <tr id="3" data-g="md_shi">
             <td class="gid"><a href="#3">3</a></td>
             <td class="zh">食<span class="py">shí</span></td>
             <td class="ascii">f</td>
@@ -875,7 +903,7 @@
             </td>
             <td class="meaning">index finger, or 2nd finger</td>
           </tr>
-          <tr id="4">
+          <tr id="4" data-g="md_da">
             <td class="gid"><a href="#4">4</a></td>
             <td class="zh">大<span class="py">dà</span></td>
             <td class="ascii"><span class="nw">v</span>, <span class="nw">da</span></td>
@@ -892,7 +920,7 @@
             </td>
             <td class="meaning">thumb, or 1st finger</td>
           </tr>
-          <tr id="5">
+          <tr id="5" data-g="md_gui">
             <td class="gid"><a href="#5">5</a></td>
             <td class="zh">跪<span class="py">guì</span></td>
             <td class="ascii">x</td>
@@ -923,7 +951,7 @@
               <th width="26%">Definition</th>
             </tr>
           </thead>
-          <tr id="6">
+          <tr id="6" data-g="mod_ji">
             <td class="gid"><a href="#6">6</a></td>
             <td class="zh">急<span class="py">jí</span></td>
             <td class="ascii">&gt;</td>
@@ -951,7 +979,7 @@
               <th width="26%">Definition</th>
             </tr>
           </thead>
-          <tr id="7">
+          <tr id="7" data-g="lg_yan">
             <td class="gid"><a href="#7">7</a></td>
             <td class="zh">掩<span class="py">yǎn</span></td>
             <td class="ascii">V</td>
@@ -967,7 +995,7 @@
             </td>
             <td class="meaning">hit the string with force with thumb, bam!</td>
           </tr>
-          <tr id="8">
+          <tr id="8" data-g="lg_qiaqi">
             <td class="gid"><a href="#8">8</a></td>
             <td class="zh">掐起<span class="py">qiā qǐ</span></td>
             <td class="ascii">c</td>
@@ -983,7 +1011,7 @@
             </td>
             <td class="meaning">pluck with left thumb inward while holding down hui</td>
           </tr>
-          <tr id="9">
+          <tr id="9" data-g="mod_fanyin">
             <td class="gid"><a href="#9">9</a></td>
             <td class="zh">泛音<span class="py">fànyīn</span></td>
             <td class="ascii"><span class="nw">fanyin</span>, <span class="nw">fy</span></td>
@@ -999,7 +1027,7 @@
             </td>
             <td class="meaning">lightly tap instead of pressing down, plays a harmonic</td>
           </tr>
-          <tr id="10">
+          <tr id="10" data-g="md_fan md_qi">
             <td class="gid"><a href="#10">10</a></td>
             <td class="zh">泛起<span class="py">fàn qǐ</span></td>
             <td class="ascii">fanqi</td>
@@ -1015,7 +1043,7 @@
             </td>
             <td class="meaning">subsequent section are all fanyin</td>
           </tr>
-          <tr id="11">
+          <tr id="11" data-g="md_fan md_zhi">
             <td class="gid"><a href="#11">11</a></td>
             <td class="zh">泛止<span class="py">fàn zhì</span></td>
             <td class="ascii">fanzhi</td>
@@ -1031,7 +1059,7 @@
             </td>
             <td class="meaning">stop playing fanyin notes</td>
           </tr>
-          <tr id="12">
+          <tr id="12" data-g="md_dai md_qi">
             <td class="gid"><a href="#12">12</a></td>
             <td class="zh">带起<span class="py">dài qǐ</span></td>
             <td class="ascii">daiqi</td>
@@ -1047,7 +1075,7 @@
             </td>
             <td class="meaning">pluck inwards with left hand (usually ring finger)</td>
           </tr>
-          <tr id="13">
+          <tr id="13" data-g="md_dui md_qi">
             <td class="gid"><a href="#13">13</a></td>
             <td class="zh">对起<span class="py">duì qǐ</span></td>
             <td class="ascii">duiqi</td>
@@ -1063,7 +1091,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="14">
+          <tr id="14" data-g="md_zhua md_qi">
             <td class="gid"><a href="#14">14</a></td>
             <td class="zh">抓起<span class="py">zhuā qǐ</span></td>
             <td class="ascii">zhuaqi</td>
@@ -1079,7 +1107,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="15">
+          <tr id="15" data-g="md_pie md_qi">
             <td class="gid"><a href="#15">15</a></td>
             <td class="zh">撇起<span class="py">piē qǐ</span></td>
             <td class="ascii">pieqi</td>
@@ -1095,7 +1123,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="16">
+          <tr id="16" data-g="tui1chu1_md">
             <td class="gid"><a href="#16">16</a></td>
             <td class="zh">推出<span class="py">tuīchū</span></td>
             <td class="ascii"><span class="nw">tc</span>, <span class="nw">tuichu</span></td>
@@ -1123,7 +1151,7 @@
               <th width="26%">Definition</th>
             </tr>
           </thead>
-          <tr id="17">
+          <tr id="17" data-g="mod_chuo">
             <td class="gid"><a href="#17">17</a></td>
             <td class="zh"><span class="nw">绰</span><span class="sep"> · </span><span class="nw">綽</span><span class="py">chuò</span></td>
             <td class="ascii">/</td>
@@ -1139,7 +1167,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="18">
+          <tr id="18" data-g="md_shang">
             <td class="gid"><a href="#18">18</a></td>
             <td class="zh">上<span class="py">shàng</span></td>
             <td class="ascii">shang</td>
@@ -1155,7 +1183,7 @@
             </td>
             <td class="meaning">slide up to hui 6.4</td>
           </tr>
-          <tr id="19">
+          <tr id="19" data-g="mod_zhu">
             <td class="gid"><a href="#19">19</a></td>
             <td class="zh"><span class="nw">注</span><span class="sep"> · </span><span class="nw">註</span><span class="py">zhù</span></td>
             <td class="ascii">\</td>
@@ -1171,7 +1199,7 @@
             </td>
             <td class="meaning">slide down into this note</td>
           </tr>
-          <tr id="20">
+          <tr id="20" data-g="md_xia">
             <td class="gid"><a href="#20">20</a></td>
             <td class="zh">下<span class="py">xià</span></td>
             <td class="ascii">xia</td>
@@ -1187,7 +1215,7 @@
             </td>
             <td class="meaning">slide down to hui 7.9</td>
           </tr>
-          <tr id="21">
+          <tr id="21" data-g="md_tui">
             <td class="gid"><a href="#21">21</a></td>
             <td class="zh">退<span class="py">tuì</span></td>
             <td class="ascii">tui</td>
@@ -1203,7 +1231,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="22">
+          <tr id="22" data-g="md_jin">
             <td class="gid"><a href="#22">22</a></td>
             <td class="zh"><span class="nw">进</span><span class="sep"> · </span><span class="nw">進</span><span class="py">jìn</span></td>
             <td class="ascii">jin</td>
@@ -1220,7 +1248,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="23">
+          <tr id="23" data-g="md_fu">
             <td class="gid"><a href="#23">23</a></td>
             <td class="zh">復<span class="py">fù</span></td>
             <td class="ascii">fu4</td>
@@ -1236,7 +1264,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="24">
+          <tr id="24" data-g="md_zhuang">
             <td class="gid"><a href="#24">24</a></td>
             <td class="zh">撞<span class="py">zhuàng</span></td>
             <td class="ascii">zhuang</td>
@@ -1252,7 +1280,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="25">
+          <tr id="25" data-g="md_yin">
             <td class="gid"><a href="#25">25</a></td>
             <td class="zh">吟<span class="py">yín</span></td>
             <td class="ascii">yin</td>
@@ -1268,7 +1296,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="26">
+          <tr id="26" data-g="md_nao">
             <td class="gid"><a href="#26">26</a></td>
             <td class="zh">猱<span class="py">náo</span></td>
             <td class="ascii">nao</td>
@@ -1284,7 +1312,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="27">
+          <tr id="27" data-g="md_chang md_yin">
             <td class="gid"><a href="#27">27</a></td>
             <td class="zh">长吟<span class="py">zhǎng yín</span></td>
             <td class="ascii">zhangyin</td>
@@ -1300,7 +1328,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="28">
+          <tr id="28" data-g="md_xi4 md_yin">
             <td class="gid"><a href="#28">28</a></td>
             <td class="zh">细吟<span class="py">xì yín</span></td>
             <td class="ascii">xi4yin</td>
@@ -1316,7 +1344,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="29">
+          <tr id="29" data-g="md_ding md_yin">
             <td class="gid"><a href="#29">29</a></td>
             <td class="zh">定吟<span class="py">dìng yín</span></td>
             <td class="ascii">dingyin</td>
@@ -1332,7 +1360,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="30">
+          <tr id="30" data-g="md_xiao md_yin">
             <td class="gid"><a href="#30">30</a></td>
             <td class="zh">小吟<span class="py">xiǎo yín</span></td>
             <td class="ascii">xiaoyin</td>
@@ -1348,7 +1376,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="31">
+          <tr id="31" data-g="md_fenkai">
             <td class="gid"><a href="#31">31</a></td>
             <td class="zh"><span class="nw">分开</span><span class="sep"> · </span><span class="nw">分開</span><span class="py">fēnkāi</span></td>
             <td class="ascii">fenkai</td>
@@ -1365,7 +1393,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="32">
+          <tr id="32" data-g="md_yinghe">
             <td class="gid"><a href="#32">32</a></td>
             <td class="zh"><span class="nw">应合</span><span class="sep"> · </span><span class="nw">應合</span><span class="py">yīng hé</span></td>
             <td class="ascii">yinghe</td>
@@ -1382,7 +1410,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="33">
+          <tr id="33" data-g="md_tang">
             <td class="gid"><a href="#33">33</a></td>
             <td class="zh">淌</td>
             <td class="ascii">tang</td>
@@ -1398,7 +1426,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="34">
+          <tr id="34" data-g="you2yin2_md">
             <td class="gid"><a href="#34">34</a></td>
             <td class="zh">游吟<span class="py">yóuyín</span></td>
             <td class="ascii">youyin</td>
@@ -1427,7 +1455,7 @@
               <th width="56%">Example</th>
             </tr>
           </thead>
-          <tr id="35">
+          <tr id="35" data-g="lg_pi">
             <td class="gid"><a href="#35">35</a></td>
             <td class="zh">劈<span class="py">pī</span></td>
             <td class="ascii">n</td>
@@ -1442,7 +1470,7 @@
               </div>
             </td>
           </tr>
-          <tr id="36">
+          <tr id="36" data-g="lg_tuo">
             <td class="gid"><a href="#36">36</a></td>
             <td class="zh">托<span class="py">tuō</span></td>
             <td class="ascii">h</td>
@@ -1457,7 +1485,7 @@
               </div>
             </td>
           </tr>
-          <tr id="37">
+          <tr id="37" data-g="lg_mo">
             <td class="gid"><a href="#37">37</a></td>
             <td class="zh">抹<span class="py">mǒ</span></td>
             <td class="ascii">j</td>
@@ -1472,7 +1500,7 @@
               </div>
             </td>
           </tr>
-          <tr id="38">
+          <tr id="38" data-g="lg_tiao">
             <td class="gid"><a href="#38">38</a></td>
             <td class="zh">挑<span class="py">tiāo</span></td>
             <td class="ascii">u</td>
@@ -1487,7 +1515,7 @@
               </div>
             </td>
           </tr>
-          <tr id="39">
+          <tr id="39" data-g="lg_gou">
             <td class="gid"><a href="#39">39</a></td>
             <td class="zh">勾<span class="py">gōu</span></td>
             <td class="ascii">k</td>
@@ -1502,7 +1530,7 @@
               </div>
             </td>
           </tr>
-          <tr id="40">
+          <tr id="40" data-g="lg_ti">
             <td class="gid"><a href="#40">40</a></td>
             <td class="zh">剔<span class="py">tī</span></td>
             <td class="ascii">i</td>
@@ -1517,7 +1545,7 @@
               </div>
             </td>
           </tr>
-          <tr id="41">
+          <tr id="41" data-g="lg_da">
             <td class="gid"><a href="#41">41</a></td>
             <td class="zh">打<span class="py">dǎ</span></td>
             <td class="ascii">l</td>
@@ -1532,7 +1560,7 @@
               </div>
             </td>
           </tr>
-          <tr id="42">
+          <tr id="42" data-g="lg_zhai">
             <td class="gid"><a href="#42">42</a></td>
             <td class="zh">摘<span class="py">zhāi</span></td>
             <td class="ascii">o</td>
@@ -1547,7 +1575,7 @@
               </div>
             </td>
           </tr>
-          <tr id="43">
+          <tr id="43" data-g="lg_motiao">
             <td class="gid"><a href="#43">43</a></td>
             <td class="zh">抹挑<span class="py">mǒ tiāo</span></td>
             <td class="ascii">ju</td>
@@ -1562,7 +1590,7 @@
               </div>
             </td>
           </tr>
-          <tr id="44">
+          <tr id="44" data-g="lg_gouti">
             <td class="gid"><a href="#44">44</a></td>
             <td class="zh">勾剔<span class="py">gōu tī</span></td>
             <td class="ascii">ki</td>
@@ -1577,7 +1605,7 @@
               </div>
             </td>
           </tr>
-          <tr id="45">
+          <tr id="45" data-g="lg_dazhai">
             <td class="gid"><a href="#45">45</a></td>
             <td class="zh">打摘<span class="py">dǎ zhāi</span></td>
             <td class="ascii">lo</td>
@@ -1592,7 +1620,7 @@
               </div>
             </td>
           </tr>
-          <tr id="46">
+          <tr id="46" data-g="lg_li">
             <td class="gid"><a href="#46">46</a></td>
             <td class="zh"><span class="nw">历</span><span class="sep"> · </span><span class="nw">歴</span><span class="py">lì</span></td>
             <td class="ascii">U</td>
@@ -1623,7 +1651,7 @@
               <th width="56%">Example</th>
             </tr>
           </thead>
-          <tr id="47">
+          <tr id="47" data-g="xl_cuo">
             <td class="gid"><a href="#47">47</a></td>
             <td class="zh">撮<span class="py">cuō</span></td>
             <td class="ascii">C</td>
@@ -1638,7 +1666,7 @@
               </div>
             </td>
           </tr>
-          <tr id="48">
+          <tr id="48" data-g="xl_dacuo">
             <td class="gid"><a href="#48">48</a></td>
             <td class="zh">大撮<span class="py">dà cuō</span></td>
             <td class="ascii">DC</td>
@@ -1653,7 +1681,7 @@
               </div>
             </td>
           </tr>
-          <tr id="49">
+          <tr id="49" data-g="xl_fancuo">
             <td class="gid"><a href="#49">49</a></td>
             <td class="zh">反撮<span class="py">fǎn cuō</span></td>
             <td class="ascii">FC</td>
@@ -1668,7 +1696,7 @@
               </div>
             </td>
           </tr>
-          <tr id="50">
+          <tr id="50" data-g="xl_bo">
             <td class="gid"><a href="#50">50</a></td>
             <td class="zh"><span class="nw">拨</span><span class="sep"> · </span><span class="nw">撥</span><span class="py">bō</span></td>
             <td class="ascii">B</td>
@@ -1684,7 +1712,7 @@
               </div>
             </td>
           </tr>
-          <tr id="51">
+          <tr id="51" data-g="xl_la">
             <td class="gid"><a href="#51">51</a></td>
             <td class="zh">剌<span class="py">là</span></td>
             <td class="ascii">L</td>
@@ -1699,7 +1727,7 @@
               </div>
             </td>
           </tr>
-          <tr id="52">
+          <tr id="52" data-g="xl_bola">
             <td class="gid"><a href="#52">52</a></td>
             <td class="zh"><span class="nw">拨剌</span><span class="sep"> · </span><span class="nw">撥剌</span><span class="py">bō là</span></td>
             <td class="ascii">BL</td>
@@ -1715,7 +1743,7 @@
               </div>
             </td>
           </tr>
-          <tr id="53">
+          <tr id="53" data-g="xl_tt">
             <td class="gid"><a href="#53">53</a></td>
             <td class="zh"><span class="nw">双弹</span><span class="sep"> · </span><span class="nw">雙彈</span><span class="py">shuāng dàn</span></td>
             <td class="ascii">TT</td>
@@ -1731,7 +1759,7 @@
               </div>
             </td>
           </tr>
-          <tr id="54">
+          <tr id="54" data-g="xl_ttt">
             <td class="gid"><a href="#54">54</a></td>
             <td class="zh"><span class="nw">三弹</span><span class="sep"> · </span><span class="nw">三彈</span><span class="py">sān dàn</span></td>
             <td class="ascii">TTT</td>
@@ -1762,7 +1790,7 @@
               <th width="26%">Definition</th>
             </tr>
           </thead>
-          <tr id="55">
+          <tr id="55" data-g="lg_lun">
             <td class="gid"><a href="#55">55</a></td>
             <td class="zh"><span class="nw">轮</span><span class="sep"> · </span><span class="nw">輪</span><span class="py">lún</span></td>
             <td class="ascii">lun</td>
@@ -1778,7 +1806,7 @@
             </td>
             <td class="meaning">pluck a string with the ring, middle and index finger out in quick succession</td>
           </tr>
-          <tr id="56">
+          <tr id="56" data-g="lg_banlun">
             <td class="gid"><a href="#56">56</a></td>
             <td class="zh"><span class="nw">半轮</span><span class="sep"> · </span><span class="nw">半輪</span><span class="py">bàn lún</span></td>
             <td class="ascii"><span class="nw">banlun</span>, <span class="nw">bl</span></td>
@@ -1794,7 +1822,7 @@
             </td>
             <td class="meaning">pluck a string with the ring, middle out in quick succession</td>
           </tr>
-          <tr id="57">
+          <tr id="57" data-g="md_dayuan">
             <td class="gid"><a href="#57">57</a></td>
             <td class="zh"><span class="nw">打圆</span><span class="sep"> · </span><span class="nw">打圓</span><span class="py">dǎ yuán</span></td>
             <td class="ascii">dayuan</td>
@@ -1810,7 +1838,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="58">
+          <tr id="58" data-g="md_gun">
             <td class="gid"><a href="#58">58</a></td>
             <td class="zh"><span class="nw">滚</span><span class="sep"> · </span><span class="nw">滾</span><span class="py">gǔn</span></td>
             <td class="ascii">gun</td>
@@ -1826,7 +1854,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="59">
+          <tr id="59" data-g="md_fu2">
             <td class="gid"><a href="#59">59</a></td>
             <td class="zh">沸<span class="py">fèi</span></td>
             <td class="ascii">fu</td>
@@ -1842,7 +1870,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="60">
+          <tr id="60" data-g="md_bai md_suo">
             <td class="gid"><a href="#60">60</a></td>
             <td class="zh">背璅<span class="py">bèi suǒ</span></td>
             <td class="ascii">beisuo</td>
@@ -1858,7 +1886,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="61">
+          <tr id="61" data-g="md_duan md_suo">
             <td class="gid"><a href="#61">61</a></td>
             <td class="zh">短璅<span class="py">duǎn suǒ</span></td>
             <td class="ascii">duansuo</td>
@@ -1874,7 +1902,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="62">
+          <tr id="62" data-g="md_chang md_suo">
             <td class="gid"><a href="#62">62</a></td>
             <td class="zh">长璅<span class="py">zhǎng suǒ</span></td>
             <td class="ascii">zhangsuo</td>
@@ -1890,7 +1918,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="63">
+          <tr id="63" data-g="md_diejuan">
             <td class="gid"><a href="#63">63</a></td>
             <td class="zh"><span class="nw">叠蠲</span><span class="sep"> · </span><span class="nw">疊蠲</span><span class="py">dié juān</span></td>
             <td class="ascii"><span class="nw">diejuan</span>, <span class="nw">dj</span></td>
@@ -1908,7 +1936,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="64">
+          <tr id="64" data-g="md_yuanlou">
             <td class="gid"><a href="#64">64</a></td>
             <td class="zh"><span class="nw">圆搂</span><span class="sep"> · </span><span class="nw">圓摟</span><span class="py">yuán lǒu</span></td>
             <td class="ascii"><span class="nw">yanlou</span>, <span class="nw">yl</span></td>
@@ -1926,7 +1954,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="65">
+          <tr id="65" data-g="md_banfu">
             <td class="gid"><a href="#65">65</a></td>
             <td class="zh">半扶<span class="py">bàn fú</span></td>
             <td class="ascii"><span class="nw">banfu</span>, <span class="nw">bf</span></td>
@@ -1943,7 +1971,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="66">
+          <tr id="66" data-g="md_quanfu">
             <td class="gid"><a href="#66">66</a></td>
             <td class="zh">全扶<span class="py">quán fú</span></td>
             <td class="ascii"><span class="nw">quanfu</span>, <span class="nw">qf</span></td>
@@ -1960,7 +1988,7 @@
             </td>
             <td class="meaning"></td>
           </tr>
-          <tr id="67">
+          <tr id="67" data-g="md_ru">
             <td class="gid"><a href="#67">67</a></td>
             <td class="zh">如<span class="py">rú</span></td>
             <td class="ascii">ru</td>
@@ -1991,7 +2019,7 @@
               <th width="56%">Example</th>
             </tr>
           </thead>
-          <tr id="68">
+          <tr id="68" data-g="md_san">
             <td class="gid"><a href="#68">68</a></td>
             <td class="zh">散<span class="py">sàn</span></td>
             <td class="ascii">0</td>
@@ -2006,7 +2034,7 @@
               </div>
             </td>
           </tr>
-          <tr id="69">
+          <tr id="69" data-g="md_jiu">
             <td class="gid"><a href="#69">69</a></td>
             <td class="zh">就<span class="py">jiù</span></td>
             <td class="ascii">jiu</td>
@@ -2021,7 +2049,7 @@
               </div>
             </td>
           </tr>
-          <tr id="70">
+          <tr id="70" data-g="md_1">
             <td class="gid"><a href="#70">70</a></td>
             <td class="zh">一<span class="py">yī</span></td>
             <td class="ascii">1</td>
@@ -2036,7 +2064,7 @@
               </div>
             </td>
           </tr>
-          <tr id="71">
+          <tr id="71" data-g="md_2">
             <td class="gid"><a href="#71">71</a></td>
             <td class="zh">二<span class="py">èr</span></td>
             <td class="ascii">2</td>
@@ -2051,7 +2079,7 @@
               </div>
             </td>
           </tr>
-          <tr id="72">
+          <tr id="72" data-g="md_3">
             <td class="gid"><a href="#72">72</a></td>
             <td class="zh">三<span class="py">sān</span></td>
             <td class="ascii">3</td>
@@ -2066,7 +2094,7 @@
               </div>
             </td>
           </tr>
-          <tr id="73">
+          <tr id="73" data-g="md_4">
             <td class="gid"><a href="#73">73</a></td>
             <td class="zh">四<span class="py">sì</span></td>
             <td class="ascii">4</td>
@@ -2081,7 +2109,7 @@
               </div>
             </td>
           </tr>
-          <tr id="74">
+          <tr id="74" data-g="md_5">
             <td class="gid"><a href="#74">74</a></td>
             <td class="zh">五<span class="py">wǔ</span></td>
             <td class="ascii">5</td>
@@ -2096,7 +2124,7 @@
               </div>
             </td>
           </tr>
-          <tr id="75">
+          <tr id="75" data-g="md_6">
             <td class="gid"><a href="#75">75</a></td>
             <td class="zh">六<span class="py">liù</span></td>
             <td class="ascii">6</td>
@@ -2111,7 +2139,7 @@
               </div>
             </td>
           </tr>
-          <tr id="76">
+          <tr id="76" data-g="md_7">
             <td class="gid"><a href="#76">76</a></td>
             <td class="zh">七<span class="py">qī</span></td>
             <td class="ascii">7</td>
@@ -2126,7 +2154,7 @@
               </div>
             </td>
           </tr>
-          <tr id="77">
+          <tr id="77" data-g="md_8">
             <td class="gid"><a href="#77">77</a></td>
             <td class="zh">八<span class="py">bā</span></td>
             <td class="ascii">8</td>
@@ -2141,7 +2169,7 @@
               </div>
             </td>
           </tr>
-          <tr id="78">
+          <tr id="78" data-g="md_9">
             <td class="gid"><a href="#78">78</a></td>
             <td class="zh">九<span class="py">jiǔ</span></td>
             <td class="ascii">9</td>
@@ -2156,7 +2184,7 @@
               </div>
             </td>
           </tr>
-          <tr id="79">
+          <tr id="79" data-g="md_10">
             <td class="gid"><a href="#79">79</a></td>
             <td class="zh">十<span class="py">shí</span></td>
             <td class="ascii">10</td>
@@ -2171,7 +2199,7 @@
               </div>
             </td>
           </tr>
-          <tr id="80">
+          <tr id="80" data-g="md_11">
             <td class="gid"><a href="#80">80</a></td>
             <td class="zh">十一<span class="py">shí yī</span></td>
             <td class="ascii">11</td>
@@ -2186,7 +2214,7 @@
               </div>
             </td>
           </tr>
-          <tr id="81">
+          <tr id="81" data-g="md_12">
             <td class="gid"><a href="#81">81</a></td>
             <td class="zh">十二<span class="py">shí èr</span></td>
             <td class="ascii">12</td>
@@ -2201,7 +2229,7 @@
               </div>
             </td>
           </tr>
-          <tr id="82">
+          <tr id="82" data-g="md_13">
             <td class="gid"><a href="#82">82</a></td>
             <td class="zh">十三<span class="py">shí sān</span></td>
             <td class="ascii">13</td>
@@ -2216,7 +2244,7 @@
               </div>
             </td>
           </tr>
-          <tr id="83">
+          <tr id="83" data-g="md_wai">
             <td class="gid"><a href="#83">83</a></td>
             <td class="zh">外<span class="py">wài</span></td>
             <td class="ascii"><span class="nw">wai</span>, <span class="nw">13+</span></td>
@@ -2231,7 +2259,7 @@
               </div>
             </td>
           </tr>
-          <tr id="84">
+          <tr id="84" data-g="md_ban">
             <td class="gid"><a href="#84">84</a></td>
             <td class="zh">半<span class="py">bàn</span></td>
             <td class="ascii">ban</td>
@@ -2246,7 +2274,7 @@
               </div>
             </td>
           </tr>
-          <tr id="85">
+          <tr id="85" data-g="md_zhi4">
             <td class="gid"><a href="#85">85</a></td>
             <td class="zh">至<span class="py">zhì</span></td>
             <td class="ascii">zhi4</td>
@@ -2278,7 +2306,7 @@
               <th width="26%">Definition</th>
             </tr>
           </thead>
-          <tr id="86">
+          <tr id="86" data-g="cong2_md bracket_left_md zai4_md zuo4_md">
             <td class="gid"><a href="#86">86</a></td>
             <td class="zh">从【再作<span class="py">cóng zài zuò</span></td>
             <td class="ascii">cong[zaizuo</td>
@@ -2294,7 +2322,7 @@
             </td>
             <td class="meaning">start from the bracket symbol</td>
           </tr>
-          <tr id="87">
+          <tr id="87" data-g="tou2_md">
             <td class="gid"><a href="#87">87</a></td>
             <td class="zh"><span class="nw">头</span><span class="sep"> · </span><span class="nw">頭</span><span class="py">tóu</span></td>
             <td class="ascii">tou</td>
@@ -2310,7 +2338,7 @@
             </td>
             <td class="meaning">start from the beginning</td>
           </tr>
-          <tr id="88">
+          <tr id="88" data-g="you4_md">
             <td class="gid"><a href="#88">88</a></td>
             <td class="zh">又<span class="py">yòu</span></td>
             <td class="ascii">you</td>
@@ -2326,7 +2354,7 @@
             </td>
             <td class="meaning">again</td>
           </tr>
-          <tr id="89">
+          <tr id="89" data-g="qu3_md zhong1_var2_md">
             <td class="gid"><a href="#89">89</a></td>
             <td class="zh">曲终<span class="py">qǔ zhōng</span></td>
             <td class="ascii">quzhong</td>
@@ -2354,7 +2382,7 @@
               <th width="26%">Definition</th>
             </tr>
           </thead>
-          <tr id="90">
+          <tr id="90" data-g="md_da md_xi">
             <td class="gid"><a href="#90">90</a></td>
             <td class="zh">大息<span class="py">dà xī</span></td>
             <td class="ascii">vxi</td>
@@ -2370,7 +2398,7 @@
             </td>
             <td class="meaning">longer pause, like a sigh</td>
           </tr>
-          <tr id="91">
+          <tr id="91" data-g="md_shao md_xi">
             <td class="gid"><a href="#91">91</a></td>
             <td class="zh">少息<span class="py">shǎo xī</span></td>
             <td class="ascii">shaoxi</td>
@@ -2398,7 +2426,7 @@
               <th width="26%">Definition</th>
             </tr>
           </thead>
-          <tr id="92">
+          <tr id="92" data-g="md_placeholder">
             <td class="gid"><a href="#92">92</a></td>
             <td class="zh"></td>
             <td class="ascii">*</td>
@@ -2490,6 +2518,94 @@
     <div id="fb-done" hidden></div>
   </dialog>
   <script>
+    // The published glossary goes in here, in place of the tables written into this file, and only then do the
+    // scripts below run (they're held back as type="text/plain" data-late): they find the rows, the titles and
+    // the contents links the visitor sees. Nothing published, another font than this page's, or no answer in
+    // 2.5 s: the tables in the file stay.
+    (function () {
+      function block(name) {          // the two comments round a generated block
+        var w = document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT), n, a = null;
+        while ((n = w.nextNode())) {
+          var t = n.data.trim();
+          if (!a && t.indexOf('glossary ' + name) === 0) a = n;
+          else if (a && t === '/glossary ' + name) return a.parentNode === n.parentNode ? [a, n] : null;
+        }
+        return null;
+      }
+      function put(name, html) {
+        var m = block(name);
+        if (!m || typeof html !== 'string') return false;
+        while (m[0].nextSibling && m[0].nextSibling !== m[1]) m[0].parentNode.removeChild(m[0].nextSibling);
+        var r = document.createRange();
+        r.selectNode(m[1]);
+        m[1].parentNode.insertBefore(r.createContextualFragment('\n' + html + '\n'), m[1]);
+        return true;
+      }
+      function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+      function candidate(g) {         // ?rc=…: that candidate's glossary, its font, and what's new in it
+        var f = g.file, note = el('div', 'rc-note'), at = document.getElementById('glossary');
+        if (at) at.after(note);
+        note.setAttribute('role', 'status');
+        if (!f || !f.html || !f.rc) {
+          note.append(el('strong', null, 'No release candidate ' + g.rc + ' here.'), ' This is the released glossary. ');
+        } else {
+          put('all', f.html); put('nav', f.nav);
+          if (f.ttf) {                // the candidate's font, in place of the released one
+            var css = el('style');
+            css.textContent = "@font-face { font-family: 'JianZiPu'; src: url('" + g.files + f.ttf + "?v=" + encodeURIComponent(f.published_at || '') + "'); font-weight: 400; font-style: normal; font-display: swap; font-feature-settings: 'kern', 'liga'; }";
+            document.head.appendChild(css);
+          }
+          var fresh = {}, rows = [];
+          (f.fresh || []).forEach(function (n) { fresh[n] = 1; });
+          Array.prototype.forEach.call(document.querySelectorAll('tr[data-g]'), function (tr) {
+            if (tr.getAttribute('data-g').split(' ').some(function (n) { return fresh[n]; })) { tr.classList.add('rc-new'); rows.push(tr); }
+          });
+          note.append(el('strong', null, 'Release candidate ' + f.rc + '.'),
+            ' This page is drawn with a test version of the font, not the one you download. ');
+          if (rows.length) {
+            note.append(rows.length + (rows.length === 1 ? ' row is' : ' rows are') + ' new in it, marked below: ');
+            rows.forEach(function (tr, i) {
+              var a = el('a', null, (tr.querySelector('td.zh') ? tr.querySelector('td.zh').childNodes[0].textContent.trim() : '') || tr.id);
+              a.href = '#' + tr.id;
+              note.append(a, i < rows.length - 1 ? ', ' : '. ');
+            });
+          } else note.append('No glossary row is new in it. ');
+        }
+        var back = el('a', null, 'Back to the released page');
+        back.href = location.pathname + '#glossary';
+        note.append(back);
+      }
+      function show(g) {
+        if (!g) return;
+        if (g.rc) return candidate(g);
+        var f = g.file;
+        // only a glossary written for the font this page serves (a release changes spellings and what the font can type)
+        if (f && f.html && g.font && f.font === g.font) { put('all', f.html); put('nav', f.nav); }
+      }
+      function runLate() {
+        // the scripts were written to run while the page loads: hand them the events that have already passed
+        var waiting = [], add = document.addEventListener, addW = window.addEventListener;
+        document.addEventListener = function (type, fn, o) { if (type === 'DOMContentLoaded') waiting.push([document, fn]); else add.call(document, type, fn, o); };
+        window.addEventListener = function (type, fn, o) { if (type === 'load' && document.readyState === 'complete') waiting.push([window, fn]); else addW.call(window, type, fn, o); };
+        Array.prototype.forEach.call(document.querySelectorAll('script[data-late]'), function (old) {
+          var s = document.createElement('script');
+          s.textContent = old.textContent;
+          try { old.replaceWith(s); } catch (e) { if (window.console) console.error(e); }
+        });
+        delete document.addEventListener; delete window.addEventListener;
+        waiting.forEach(function (w) { try { w[1].call(w[0], new Event(w[0] === window ? 'load' : 'DOMContentLoaded')); } catch (e) { if (window.console) console.error(e); } });
+        // a link to a row or a title (#57, #glossary-left): the element it named may be a new one now
+        var id = location.hash.length > 1 && decodeURIComponent(location.hash.slice(1)), to = id && document.getElementById(id);
+        if (to && to.closest && to.closest('table, h4, label') && !/^coming/.test(id)) to.scrollIntoView();
+      }
+      var parsed = new Promise(function (ok) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ok, { once: true }); else ok(); });
+      Promise.all([window.JZP_GLOSSARY || null, parsed]).then(function (got) {
+        try { show(got[0]); } catch (e) { if (window.console) console.error(e); }
+        runLate();
+      }, runLate);
+    })();
+  </script>
+  <script type="text/plain" data-late>
     // Feedback: the button each glossary row gets here (in a cell of its own at the end, which the
     // search skips), the form above, and sending it to Supabase (window.FEEDBACK_URL in the head) as multipart, so
     // photos and drawings go along as files. A row's values are read from the page itself.
@@ -3025,7 +3141,7 @@
       plain.addEventListener('click', function () { submit(false); });
     })();
   </script>
-  <script>
+  <script type="text/plain" data-late>
 
     // Font loading detection: the notation shows once the JianZiPu font is in
     document.addEventListener("DOMContentLoaded", () => {
@@ -3162,7 +3278,7 @@
       });
     });
   </script>
-  <script>
+  <script type="text/plain" data-late>
     // The released version (site/version.json, written by each release): "Version 3.200 · Release notes · Older versions"
     fetch('./version.json', { cache: 'no-cache' })
       .then((r) => (r.ok ? r.json() : null))
@@ -3177,7 +3293,7 @@
       })
       .catch(() => {});
   </script>
-  <script>
+  <script type="text/plain" data-late>
     // Safari -- removes <r> tags from <jzp> -- causes formatting issues
     (function () {
       const ua = navigator.userAgent;
@@ -3205,7 +3321,7 @@
     })();
     </script>
 
-  <script>
+  <script type="text/plain" data-late>
     // On a phone: the contents line names the section you're in; picking one closes it; the bar steps
     // aside while you type; the demo boxes wrap; the preview under them can't be edited by accident
     (function () {
@@ -3241,7 +3357,7 @@
       if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', phoneDemos); else phoneDemos();
     })();
   </script>
-  <script>
+  <script type="text/plain" data-late>
     // On a wide screen: the contents down the left (.toc, styled above). Built from the phone menu's links
     // (the glossary's section titles come from glossary.py's nav markers) and each section title's subtitles
     // on the page; it starts under the download bar, and marks the part you're reading.
@@ -3403,7 +3519,7 @@
       <p>The link is in your inbox too. Not there in a few minutes? Check your spam folder, or <a href="https://guqintabs.com/contact" target="_blank" rel="noopener" data-fb-contact>write to me</a> and I&rsquo;ll send you the font the old-fashioned way.</p>
     </div>
   </dialog>
-  <script>
+  <script type="text/plain" data-late>
     // Download: the EmailOctopus form in a dialog, which emails the font's link (EmailOctopus sends it,
     // an automation on the form's tag). The form's script loads the first time it opens. Without a
     // form id, or with no <dialog> support, the link downloads the font straight away.
@@ -3442,7 +3558,7 @@
       observer.observe(box, { subtree: true, childList: true, attributes: true, attributeFilter: ['style', 'class', 'hidden'] });
     })();
   </script>
-  <script>
+  <script type="text/plain" data-late>
     // Glossary search: shows the rows whose 中文 (with its 拼音), ASCII or Definition holds the search
     // (tone marks, case and spaces don't count, so "banfu" finds bàn fú), or every row of a section whose
     // title holds it. The Example isn't searched: nearly every example has 勾 in it. The Builder's
@@ -3505,7 +3621,7 @@
       input.addEventListener('input', run);
     })();
   </script>
-  <script>
+  <script type="text/plain" data-late>
     // an old link to a lesson (#modifiers) opens the fold that holds it now
     (function () {
       function openTarget() {

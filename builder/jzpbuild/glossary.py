@@ -553,7 +553,8 @@ def table_html(sid: str, sec: dict, rows: dict[str, dict], start: int = 1) -> st
     lines += ["    </tr>", "  </thead>"]
     for n, r in enumerate(body, start):
         rid = str(n)                  # by position: a row added above renumbers the ones below it
-        lines += [f'  <tr id="{rid}">', f'    <td class="gid"><a href="#{rid}">{rid}</a></td>',
+        # data-g: the row's glyphs, so a release candidate's page can mark the rows whose glyphs are new in it
+        lines += [f'  <tr id="{rid}" data-g="{_esc(" ".join(r.glyphs))}">', f'    <td class="gid"><a href="#{rid}">{rid}</a></td>',
                   f'    <td class="zh">{_zh_cell(r)}</td>', f'    <td class="ascii">{r.ascii}</td>',
                   f'    <td class="ex">{_example_cell(r)}</td>',
                   *([f'    <td class="meaning">{r.meaning}</td>'] if meaning else []), "  </tr>"]

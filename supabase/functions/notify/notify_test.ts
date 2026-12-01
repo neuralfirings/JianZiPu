@@ -38,6 +38,10 @@ Deno.test('status emails say how much was kept and where it went', () => {
   assertStringIncludes(rel.text, "The maintainer's reply:\nLovely, thank you");
   assertStringIncludes(rel.html, 'href="https://builder.example/requests#r1"');
   assertEquals(statusChanged(ctx(row({ status: 'declined' }))).subject, 'Not taken this time: Hui spacing');
+  // kept glossary changes only: saved in the glossary, which needs no release, so there's no version to name
+  const gl = statusChanged(ctx(row({ status: 'released', release: null, decisions: decided })));
+  assertEquals(gl.subject, 'In the glossary: Hui spacing');
+  assert(!/v(null|undefined)/.test(gl.subject + gl.text + gl.html), 'no font version');
   assertEquals(withdrawn(ctx(row({ status: 'withdrawn' }))).subject, 'Withdrawn: Hui spacing');
   for (const m of [rel, newRequest(ctx(row()))]) assert(!/!/.test(m.subject + m.text), 'no exclamation marks');
 });
