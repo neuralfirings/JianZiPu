@@ -489,6 +489,8 @@
     tr.ghost.planned td.zh, tr.ghost.planned .gh-def { opacity: 0.75; }
     tr.ghost td.meaning .gh-def, tr.ghost td.meaning .gh-note { display: block; margin-top: 6px; }   /* under the badge; the cell stays a table cell */
     tr.ghost td.meaning .gh-acts { margin-top: 8px; }
+    td.gid a.gh-link { display: inline-flex; color: var(--ink-faint); }
+    td.gid a.gh-link:hover, td.gid a.gh-link:focus-visible { color: var(--link); }
     .gh-tbd { color: var(--ink-faint); font-style: italic; font-size: 0.9rem; }
     .gh-badge { display: inline-flex; align-items: center; font-size: 0.75rem; font-weight: 600; line-height: 1; border-radius: 999px; padding: 4px 9px; border: 1px solid currentColor; white-space: nowrap; }
     .gh-badge.planned { color: var(--gh-planned); background: var(--gh-planned-bg); border-style: dashed; }
@@ -3025,7 +3027,12 @@
       }
       function ghostRow(g) {
         var tr = el('tr', 'ghost ' + g.stage); tr.id = 'coming-' + g.id;
-        tr.appendChild(el('td', 'gid')).appendChild(el('span', 'gh-tbd', '—'));
+        // no number yet (the rows are numbered once it's in the font): a link to this row instead (Lucide's link icon)
+        var link = tr.appendChild(el('td', 'gid')).appendChild(el('a', 'gh-link'));
+        link.href = '#coming-' + g.id;
+        link.setAttribute('aria-label', 'Link to ' + g.zh.split(' · ')[0] + ', a coming character');
+        link.title = 'Link to this row';
+        link.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
         var zh = el('td', 'zh');
         g.zh.split(' · ').forEach(function (part, i) {
           if (i) zh.appendChild(el('span', 'sep', ' · '));
