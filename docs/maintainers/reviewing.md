@@ -202,10 +202,11 @@ your own edits in Glyphs › Glossary ──Save──▶ a glossary version (no
   row or remove it.
 - **Publish draft to glossary** (step 6 above) is still there for a request you
   haven't kept yet, or to link a drawing to a visitor's request: a character in
-  both lists shows once. The coming character wins when it has a drawing (its
-  comments stay with it); a Planned one, with no drawing, gives way to the
-  glossary's draft. The Review and publish box marks the drafts that are
-  **already coming**.
+  both lists shows once, with the glossary's words and drawing (the glossary is
+  where they're edited; a coming character's words are a copy from when its
+  draft was published) under the coming character's link, so its comments stay
+  with it. The Review and publish box marks the drafts that are **already
+  coming**.
 - **History…** lists every version with its author and note. **Bring back**
   makes an older one your unsaved changes; Save makes it the newest.
 - **Two admins at once.** A save made on top of an older version than the
