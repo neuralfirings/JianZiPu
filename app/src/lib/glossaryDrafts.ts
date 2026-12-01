@@ -99,3 +99,12 @@ export function drawDrafts(plans: DraftPlan[], laid: Record<string, WordPiece[]>
   }
   return { drafts, undrawn };
 }
+
+/** The drafts the page shows as a coming character instead (site/index.html): one that has a drawing and is the
+ *  same character (its first 中文) or draws one of the same glyphs. Published from a Change Request, it keeps its
+ *  own row and comments; the glossary's draft stays in the file and takes over if that row goes. */
+export function alreadyComing(drafts: Pick<PageDraft, 'id' | 'zh' | 'glyphs'>[], ghosts: { zh: string; drawing: string | null; glyphs?: string[] }[]): Set<string> {
+  const taken = new Set<string>();
+  for (const g of ghosts) if (g.drawing) { taken.add('zh:' + g.zh.split(' · ')[0]); for (const n of g.glyphs ?? []) taken.add(n); }
+  return new Set(drafts.filter((d) => taken.has('zh:' + d.zh.split(' · ')[0]) || d.glyphs.some((n) => taken.has(n))).map((d) => d.id));
+}

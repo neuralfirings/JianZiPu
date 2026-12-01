@@ -7,7 +7,8 @@
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
   import { listVersions, type GlossaryVersion, type Rendered } from '$lib/glossaryStore';
-  import type { PageDraft, Undrawn } from '$lib/glossaryDrafts';
+  import { alreadyComing, type PageDraft, type Undrawn } from '$lib/glossaryDrafts';
+  import { publicGhosts } from '$lib/upcoming';
 
   let { onnotice }: { onnotice: (text: string) => void } = $props();
 
@@ -18,6 +19,8 @@
   /** The waiting rows drawn as drafts for the page, and the ones that couldn't be. */
   let drafts = $state<PageDraft[]>([]);
   let undrawn = $state<Undrawn[]>([]);
+  /** The drafts that are coming characters with a drawing already (published from a Change Request): the page keeps those rows. */
+  let coming = $state<Set<string>>(new Set());
   let versions = $state<GlossaryVersion[]>([]);
 
   const when = (iso: string) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -37,6 +40,8 @@
       // the rows the font can't type yet go on the page as drafts, drawn here
       const d = await app.glossaryDrafts({ rows: app.glossary, layout: app.glossaryLayout }, r.waiting);
       drafts = d.drafts; undrawn = d.undrawn;
+      const url = hosted.config?.supabase_url;
+      coming = url && drafts.length ? alreadyComing(drafts, await publicGhosts(url)) : new Set();
       rendered = r;
     } catch (e) { problem = `Couldn't reach the Builder: ${(e as Error).message}`; }
     finally { busy = false; }
@@ -138,8 +143,9 @@
         {#if drafts.length}
           <div class="banner info"><span class="ic"><I.Info /></span>
             <div><strong>{drafts.length} {drafts.length === 1 ? 'row goes' : 'rows go'} on the page as {drafts.length === 1 ? 'a draft' : 'drafts'}.</strong> The released font hasn't got their glyphs, so the page can't type them: each shows as a faded row marked <em>Draft (not live yet)</em>, with a picture drawn from this Builder's glyphs, until a release has the glyph.
+              {#if coming.size}{coming.size} of them {coming.size === 1 ? 'is' : 'are'} on the page already as {coming.size === 1 ? 'a coming character' : 'coming characters'} with a drawing (published from a Change Request): {coming.size === 1 ? 'that row stays' : 'those rows stay'} as {coming.size === 1 ? 'it is' : 'they are'}, with {coming.size === 1 ? 'its' : 'their'} comments, and nothing shows twice.{/if}
               <details class="drafts"><summary>Show them</summary>
-                <ul class="pics">{#each drafts as d (d.id)}<li><img src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg)} alt="" /><span>{d.zh.split(' · ')[0]}<span class="muted small"> · {title(d.section)}</span></span></li>{/each}</ul>
+                <ul class="pics">{#each drafts as d (d.id)}<li><img src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg)} alt="" /><span>{d.zh.split(' · ')[0]}<span class="muted small"> · {title(d.section)}</span>{#if coming.has(d.id)}<span class="tag">already coming</span>{/if}</span></li>{/each}</ul>
               </details></div></div>
         {/if}
         {#if undrawn.length}
