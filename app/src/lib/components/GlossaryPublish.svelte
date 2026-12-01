@@ -96,6 +96,12 @@
   {/if}
 </div>
 
+{#if app.glossaryDirect && app.carried && app.glossaryDirty}
+  <div class="banner info carried"><span class="ic"><I.Info /></span>
+    <span><strong>{app.carried.n} glossary {app.carried.n === 1 ? 'change' : 'changes'} from your draft {app.carried.n === 1 ? 'is' : 'are'} here as unsaved changes.</strong>
+      The glossary used to be part of your draft; now it's saved on its own. Look them over, then <strong>Save</strong> to put them into the glossary (they stay in your draft until you do). Nothing is public until you publish.</span></div>
+{/if}
+
 {#if app.glossaryConflict}
   <div class="modal-bg" role="presentation">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="gc-title">
@@ -167,6 +173,7 @@
   .gpub { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3) var(--space-4); margin-bottom: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-panel); }
   .gpub .spacer { flex: 1; }
   .gpub .muted { flex: 1 1 320px; min-width: 0; }
+  .carried { margin-bottom: var(--space-4); }
   .wait { margin: var(--space-2) 0 0; padding-left: var(--space-5); font-size: var(--t-small); }
   .modal.wide { width: min(720px, 94vw); }
   .versions { list-style: none; margin: var(--space-3) 0; padding: 0; max-height: 50vh; overflow: auto; border-top: 1px solid var(--border); }

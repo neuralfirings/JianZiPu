@@ -9,7 +9,7 @@ import { api, type BaseInfo, type BuildInputs, type Design, type GlyphRow, type 
 import { BundleError, diffSvgs, isEmptyBundle, makeBundle, type BaseVersion, type Bundle, type SvgMap } from './bundle';
 import { deleteDraft, DraftConflict, draftStamp, loadDraft, loadRequestDraft, saveDraft, saveRequestDraft } from './drafts';
 import { hosted } from './hosted.svelte';
-import { applyMerge, fontUpdateItems, unitOf, type Item } from './merge';
+import { applyMerge, fontUpdateItems, glossaryItems, unitOf, type Item } from './merge';
 import { day, fontOf, pilot } from './pilot.svelte';
 import { keptGlossary, lockedItems, myRequests, type ChangeRequest, type Lock, type RequestDraft } from './requests';
 import { isNetworkError } from './net';
@@ -399,6 +399,7 @@ class DesignState {
       this.mainGlossary = clone(this.glossary);
       this.mainLayout = clone(this.glossaryLayout);
       if (this.draftBase) this.draftBase = { ...this.draftBase, glossary: clone(this.glossary), glossaryLayout: clone(this.glossaryLayout) };
+      this.carried = null;
       return true;
     } catch (e) {
       if (e instanceof GlossaryConflict) { this.glossaryConflict = true; return false; }
@@ -406,6 +407,9 @@ class DesignState {
       return false;
     }
   }
+  /** An admin's draft held glossary changes when it loaded (from before the glossary was kept online): they are
+   *  the unsaved glossary changes now, and the stored draft keeps them until Save has put them online. */
+  carried = $state<{ glossary?: GlossaryRows; glossaryLayout?: GlossaryLayout; baseGlossary?: GlossaryRows; baseGlossaryLayout?: GlossaryLayout; n: number } | null>(null);
   /** What the next glossary version's note says, when something other than an edit made it (a kept Change Request). */
   glossaryNote: string | null = null;
 
@@ -540,6 +544,23 @@ class DesignState {
     const svgs = { ...this.mainSvgs, ...b.svgs };
     for (const n of b.manifest.svgs.deleted) delete svgs[n];
     this.setSaved(b.design, b.typing, svgs, (own && b.glossary) || this.mainGlossary, (own && b.glossaryLayout) || this.mainLayout);
+    // an admin's draft from before the glossary was kept online may hold glossary changes: bring them onto the
+    // glossary as unsaved changes (Save puts them online), and keep them in the stored draft until then
+    this.carried = null;
+    if (!own && (b.glossary || b.glossaryLayout)) {
+      const cur = { design: b.design, typing: b.typing, svgs, glossary: this.mainGlossary, glossaryLayout: this.mainLayout };
+      const items = glossaryItems(b, cur);
+      if (items.length) {
+        const m = applyMerge(items, Object.fromEntries(items.map((i) => [i.id, true])), cur);
+        this.glossary = m.glossary ?? this.glossary;
+        this.glossaryLayout = m.glossaryLayout ?? this.glossaryLayout;
+        if (this.glossaryDirty) {
+          this.carried = { glossary: b.glossary, glossaryLayout: b.glossaryLayout, baseGlossary: b.base.glossary, baseGlossaryLayout: b.base.glossaryLayout, n: m.applied.length };
+          this.glossaryNote = `${m.applied.length} glossary ${m.applied.length === 1 ? 'change' : 'changes'} from ${hosted.user?.name || hosted.firstName || 'an admin'}'s draft`;
+          this.changes = [`Glossary: ${m.applied.length} ${m.applied.length === 1 ? 'change' : 'changes'} from your draft`];
+        }
+      }
+    }
   }
 
   /** Edits that never reached the files or the draft (crash, offline, closed tab). */
@@ -852,7 +873,8 @@ class DesignState {
       let ok = false;
       try { ok = await this.saveGlossaryOnline(this.forceGlossary); } finally { this.saving = false; this.forceGlossary = false; }
       if (!ok) return false;
-      if (!this.draftDirty) { this.changes = []; this.lastSaved = new Date(); this.persistDraft(); return true; }
+      // (hosted) the stored draft is written again all the same: it may still hold glossary changes that are online now
+      if (!this.draftDirty && !(hosted.isHosted && this.draftStamp)) { this.changes = []; this.lastSaved = new Date(); this.persistDraft(); return true; }
     }
     if (hosted.isHosted) return this.saveDraft(force);
     this.saving = true;
@@ -930,9 +952,12 @@ class DesignState {
     return makeBundle({
       design: this.design!, typing: this.typing, svgs: this.svgs,
       baseDesign: b.design, baseTyping: b.typing,
-      // an admin's glossary isn't in the draft: it's saved online
-      glossary: this.glossaryDirect ? this.mainGlossary : this.glossary, baseGlossary: this.glossaryDirect ? this.mainGlossary : b.glossary ?? this.mainGlossary,
-      glossaryLayout: this.glossaryDirect ? this.mainLayout : this.glossaryLayout, baseGlossaryLayout: this.glossaryDirect ? this.mainLayout : b.glossaryLayout ?? this.mainLayout,
+      // an admin's glossary isn't in the draft: it's saved online (glossary changes an older draft held stay in
+      // it, as they were, until Save has put them online: `carried`)
+      glossary: this.carried ? this.carried.glossary : this.glossaryDirect ? this.mainGlossary : this.glossary,
+      baseGlossary: this.carried ? this.carried.baseGlossary : this.glossaryDirect ? this.mainGlossary : b.glossary ?? this.mainGlossary,
+      glossaryLayout: this.carried ? this.carried.glossaryLayout : this.glossaryDirect ? this.mainLayout : this.glossaryLayout,
+      baseGlossaryLayout: this.carried ? this.carried.baseGlossaryLayout : this.glossaryDirect ? this.mainLayout : b.glossaryLayout ?? this.mainLayout,
       // glyphs the draft never touched ride the font: their base is the font's current file
       baseSvgs: { ...this.mainSvgs, ...b.svgs }, base: b.version,
       author: hosted.user ? { id: hosted.user.id, name: hosted.user.name || hosted.firstName } : {}, note

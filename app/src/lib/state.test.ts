@@ -537,4 +537,33 @@ describe('the glossary kept online', () => {
     expect(online.versions).toHaveLength(2);
     expect(online.published).toHaveLength(0);                          // kept isn't published
   });
+  it("an admin's draft from before this held glossary changes: they come over as unsaved changes and stay in the draft until Save", async () => {
+    const { makeBundle, toJson } = await import('./bundle');
+    hosted.isHosted = true; hosted.isAdmin = true;
+    const d = design();
+    // the draft as the old Builder stored it: one row added to the font files' glossary
+    const old = makeBundle({ design: d, typing: { md_ming: { latin: 'ming' } } as never, svgs: disk, baseDesign: d, baseTyping: { md_ming: { latin: 'ming' } } as never, baseSvgs: disk,
+      base: { commit: 'abc', design_hash: 'd0', csv_hash: 'c0' }, author: {},
+      glossary: { '1a': [{ glyph: 'md_ming' }, { glyph: 'md_7', meaning: 'seven' }] }, baseGlossary: { '1a': [{ glyph: 'md_ming' }] }, glossaryLayout: layout, baseGlossaryLayout: layout });
+    store.draft = { text: toJson(old), stamp: 't0' };
+    await app.load();                                                  // nothing online yet: the files' glossary is the base
+    expect(app.carried?.n).toBe(1);
+    expect(app.glossary['1a'][1]).toEqual({ glyph: 'md_7', meaning: 'seven' });
+    expect(app.glossaryDirty).toBe(true);
+    // an autosave of the draft keeps the changes in it
+    app.edit('Area left: resize', (x) => { x.areas.left.size = [380, 350]; });
+    expect(await app.save(false, true)).toBe(true);
+    expect(JSON.parse(store.draft!.text).glossary['1a']).toHaveLength(2);
+    expect(online.versions).toHaveLength(0);
+    // Save: online as a version, and out of the draft
+    expect(await app.save()).toBe(true);
+    expect(online.versions.at(-1)).toMatchObject({ id: 1, note: "1 glossary change from Mei's draft" });
+    expect(app.carried).toBeNull();
+    const stored = JSON.parse(store.draft!.text);
+    expect(stored.glossary).toEqual(stored.base.glossary);
+    await app.load();                                                  // next visit: nothing to bring over
+    expect(app.carried).toBeNull();
+    expect(app.glossaryDirty).toBe(false);
+    expect(app.glossary['1a']).toHaveLength(2);
+  });
 });
