@@ -56,9 +56,9 @@ describe('drafts for rows that wait for the font', () => {
     expect(draftId({ glyph: 'la4fu2_md' })).toBe('g-la4fu2-md');
     expect(draftId({ word: '剌伏', glyphs: ['md_la', 'md_fu'] })).toMatch(/^[a-z0-9][a-z0-9-]{0,39}$/);
   });
-  it('knows which drafts the page shows as a coming character instead: one with a drawing, the same character or glyph', () => {
-    const drafts = [{ id: 'a', zh: '引', glyphs: ['yin3_md'] }, { id: 'b', zh: '索铃 · 索鈴', glyphs: ['suo_md'] }, { id: 'c', zh: '伏', glyphs: ['fu2_md'] }];
-    const ghosts = [{ zh: '引', drawing: 'u1.svg', glyphs: [] }, { zh: '索铃', drawing: null, glyphs: [] }, { zh: '別', drawing: 'u3.svg', glyphs: ['fu2_md'] }];
-    expect([...alreadyComing(drafts, ghosts)]).toEqual(['a', 'c']);     // the Planned 索铃 has no drawing: the draft shows
+  it('knows which drafts are a coming character too: the same character, or one of the same glyphs', () => {
+    const drafts = [{ id: 'a', zh: '引', glyphs: ['yin3_md'] }, { id: 'b', zh: '索铃 · 索鈴', glyphs: ['suo_md'] }, { id: 'c', zh: '伏', glyphs: ['fu2_md'] }, { id: 'd', zh: '逗', glyphs: ['dou_md'] }];
+    const ghosts = [{ zh: '引', glyphs: [] }, { zh: '索铃', glyphs: [] }, { zh: '別', glyphs: ['fu2_md'] }];
+    expect([...alreadyComing(drafts, ghosts)]).toEqual(['a', 'b', 'c']);
   });
 });

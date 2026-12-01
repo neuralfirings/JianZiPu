@@ -19,7 +19,7 @@
   /** The waiting rows drawn as drafts for the page, and the ones that couldn't be. */
   let drafts = $state<PageDraft[]>([]);
   let undrawn = $state<Undrawn[]>([]);
-  /** The drafts that are coming characters with a drawing already (published from a Change Request): the page keeps those rows. */
+  /** The drafts that are coming characters on the page already: each shows once, with the glossary's words. */
   let coming = $state<Set<string>>(new Set());
   let versions = $state<GlossaryVersion[]>([]);
 
@@ -143,7 +143,7 @@
         {#if drafts.length}
           <div class="banner info"><span class="ic"><I.Info /></span>
             <div><strong>{drafts.length} {drafts.length === 1 ? 'row goes' : 'rows go'} on the page as {drafts.length === 1 ? 'a draft' : 'drafts'}.</strong> The released font hasn't got their glyphs, so the page can't type them: each shows as a faded row marked <em>Draft (not live yet)</em>, with a picture drawn from this Builder's glyphs, until a release has the glyph.
-              {#if coming.size}{coming.size} of them {coming.size === 1 ? 'is' : 'are'} on the page already as {coming.size === 1 ? 'a coming character' : 'coming characters'} with a drawing (published from a Change Request): {coming.size === 1 ? 'that row stays' : 'those rows stay'} as {coming.size === 1 ? 'it is' : 'they are'}, with {coming.size === 1 ? 'its' : 'their'} comments, and nothing shows twice.{/if}
+              {#if coming.size}{coming.size} of them {coming.size === 1 ? 'is a coming character' : 'are coming characters'} on the page already: {coming.size === 1 ? 'that row' : 'each of those rows'} now shows the glossary's words and this picture, keeps its comments and its link, and nothing shows twice.{/if}
               <details class="drafts"><summary>Show them</summary>
                 <ul class="pics">{#each drafts as d (d.id)}<li><img src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg)} alt="" /><span>{d.zh.split(' · ')[0]}<span class="muted small"> · {title(d.section)}</span>{#if coming.has(d.id)}<span class="tag">already coming</span>{/if}</span></li>{/each}</ul>
               </details></div></div>
