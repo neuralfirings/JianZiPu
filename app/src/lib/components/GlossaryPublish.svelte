@@ -1,0 +1,177 @@
+<script lang="ts">
+  // Above Glyphs > Glossary: where the glossary is kept and whether the font page has it.
+  // The glossary is saved online, apart from the font (lib/glossaryStore.ts): an admin's Save makes a
+  // new version, Publish glossary puts the saved one on jianzipufont.com, History brings an older one
+  // back. Everyone else's glossary changes stay in their draft until an admin keeps them in Review.
+  import * as I from '$lib/icons';
+  import { app } from '$lib/state.svelte';
+  import { hosted } from '$lib/hosted.svelte';
+  import { listVersions, waitingLines, type GlossaryVersion, type Rendered } from '$lib/glossaryStore';
+
+  let { onnotice }: { onnotice: (text: string) => void } = $props();
+
+  let dialog = $state<null | 'publish' | 'history'>(null);
+  let busy = $state(false);
+  let problem = $state<string | null>(null);
+  let rendered = $state<Rendered | null>(null);
+  let versions = $state<GlossaryVersion[]>([]);
+
+  const when = (iso: string) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  let v = $derived(app.glossaryVersion);
+  let live = $derived(app.glossaryPublished);
+  /** The saved glossary is the one on the page. */
+  let onPage = $derived(!!v && !!live && v.id === live.id);
+  const title = (sid: string) => app.glossarySections.find((s) => s.id === sid)?.title || sid;
+
+  async function openPublish() {
+    dialog = 'publish'; problem = null; rendered = null;
+    if (app.glossaryDirty || !v) return;
+    busy = true;
+    try {
+      const r = await app.renderGlossary();
+      if (r.ok) rendered = r; else problem = r.error ?? "The glossary couldn't be written for the page.";
+    } catch (e) { problem = `Couldn't reach the Builder: ${(e as Error).message}`; }
+    finally { busy = false; }
+  }
+  async function saveFirst() {
+    busy = true;
+    try { if (await app.saveGlossaryNow()) await openPublish(); else if (!app.glossaryConflict) problem = app.error ?? "The glossary couldn't be saved."; }
+    finally { busy = false; }
+  }
+  async function publish() {
+    if (!rendered) return;
+    busy = true; problem = null;
+    try {
+      await app.publishGlossary(rendered);
+      dialog = null;
+      onnotice('Glossary published: jianzipufont.com shows it within a minute or so');
+    } catch (e) { problem = (e as Error).message; }
+    finally { busy = false; }
+  }
+  async function openHistory() {
+    dialog = 'history'; problem = null; versions = [];
+    busy = true;
+    try { if (hosted.client) versions = await listVersions(hosted.client); }
+    catch (e) { problem = (e as Error).message; }
+    finally { busy = false; }
+  }
+  async function bringBack(id: number) {
+    busy = true; problem = null;
+    try {
+      await app.restoreGlossary(id);
+      dialog = null;
+      onnotice(`Version ${id} is back as unsaved changes: Save keeps it, Undo takes it away`);
+    } catch (e) { problem = (e as Error).message; }
+    finally { busy = false; }
+  }
+</script>
+
+<div class="gpub">
+  {#if app.glossaryDirect}
+    {#if app.glossaryDirty}
+      <span class="pill draft"><I.Unsaved size={14} />Unsaved glossary changes</span>
+    {:else if !v}
+      <span class="pill info"><I.Draft size={14} />Not saved online yet</span>
+    {:else if onPage}
+      <span class="pill saved"><I.Check size={14} />On the font page</span>
+    {:else}
+      <span class="pill info"><I.Draft size={14} />Saved, not on the font page yet</span>
+    {/if}
+    <span class="muted small">
+      {#if !v}This is the font files' copy of the glossary. Save puts it online as version 1; from then on it's edited here, apart from the font's releases.
+      {:else}Version {v.id}{v.author ? ` by ${v.author}` : ''}, {when(v.created_at)}.
+        {#if live && !onPage}The page has version {live.id}{live.published_at ? `, published ${when(live.published_at)}` : ''}.{:else if !live}Nothing is published yet: the page shows the glossary of its last release.{/if}{/if}
+    </span>
+    <span class="spacer"></span>
+    <button onclick={openHistory} disabled={!v}>History…</button>
+    <button onclick={openPublish} disabled={onPage && !app.glossaryDirty} title="Put the saved glossary on jianzipufont.com">Publish glossary…</button>
+  {:else if hosted.isHosted}
+    <span class="pill info"><I.Draft size={14} />In your draft</span>
+    <span class="muted small">Your glossary changes stay in your draft. Send them in a Change Request; an admin keeps them and publishes the glossary.</span>
+  {:else}
+    <span class="pill info"><I.Info size={14} />The repository's copy</span>
+    <span class="muted small">The glossary is kept online, apart from the font.
+      {#if hosted.canSignIn}Sign in as an admin (on the Review screen) to edit and publish it. Until then, changes here go to site/glossary.json, the repository's copy, which the next release replaces with the published glossary.
+      {:else}This Builder has no Supabase settings, so it shows site/glossary.json, the repository's copy, and Save writes that file.{/if}</span>
+  {/if}
+</div>
+
+{#if app.glossaryConflict}
+  <div class="modal-bg" role="presentation">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="gc-title">
+      <h3 id="gc-title">The glossary was saved somewhere else</h3>
+      <p>Another admin, or another tab, saved the glossary after you opened it here. Which one should stay? The other one stays in History either way.</p>
+      <div class="row end">
+        <button onclick={() => app.takeStoredGlossary()}>Load that version</button>
+        <button class="primary" onclick={() => app.keepMyGlossary()}>Keep this one</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+{#if dialog === 'publish'}
+  <div class="modal-bg" role="presentation" onclick={(e) => { if (e.target === e.currentTarget && !busy) dialog = null; }}>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="gp-title">
+      <h3 id="gp-title">Publish the glossary</h3>
+      {#if app.glossaryDirty || !v}
+        <p>{v ? 'The glossary has unsaved changes.' : "The glossary isn't saved online yet."} Publish puts the saved glossary on the font page, so save it first.</p>
+        {#if problem}<div class="banner danger"><span class="ic"><I.Problem /></span> {problem}</div>{/if}
+        <div class="row end"><button onclick={() => (dialog = null)} disabled={busy}>Cancel</button><button class="primary" onclick={saveFirst} disabled={busy}>{busy ? 'Saving…' : 'Save the glossary'}</button></div>
+      {:else if busy && !rendered}
+        <p class="muted">Writing the glossary as the page shows it…</p>
+      {:else if rendered}
+        <p>Version {v.id} goes on jianzipufont.com: <strong>{rendered.rows} rows</strong>, written with font {rendered.font}. The page shows it within a minute or so. The font itself doesn't change.</p>
+        {#if rendered.waiting.length}
+          <div class="banner info"><span class="ic"><I.Info /></span>
+            <div><strong>{rendered.waiting.length} {rendered.waiting.length === 1 ? 'row waits' : 'rows wait'} for the font.</strong> The released font hasn't got their glyphs, so the page leaves them out until a release has them. A coming character with a drawing still shows as a draft.
+              <ul class="wait">{#each waitingLines(rendered.waiting, title) as line}<li>{line}</li>{/each}</ul></div></div>
+        {/if}
+        {#if rendered.problems.length}
+          <div class="banner draft"><span class="ic"><I.Warn /></span>
+            <div><strong>The glossary check has {rendered.problems.length === 1 ? 'a note' : `${rendered.problems.length} notes`}.</strong> You can publish all the same.
+              <ul class="wait">{#each rendered.problems.slice(0, 8) as line}<li>{line}</li>{/each}{#if rendered.problems.length > 8}<li>and {rendered.problems.length - 8} more</li>{/if}</ul></div></div>
+        {/if}
+        {#if problem}<div class="banner danger"><span class="ic"><I.Problem /></span> {problem}</div>{/if}
+        <div class="row end"><button onclick={() => (dialog = null)} disabled={busy}>Cancel</button><button class="primary" onclick={publish} disabled={busy}>{busy ? 'Publishing…' : 'Publish glossary'}</button></div>
+      {:else}
+        <div class="banner danger"><span class="ic"><I.Problem /></span> {problem ?? "The glossary couldn't be written for the page."}</div>
+        <div class="row end"><button onclick={() => (dialog = null)}>Close</button></div>
+      {/if}
+    </div>
+  </div>
+{/if}
+
+{#if dialog === 'history'}
+  <div class="modal-bg" role="presentation" onclick={(e) => { if (e.target === e.currentTarget && !busy) dialog = null; }}>
+    <div class="modal wide" role="dialog" aria-modal="true" aria-labelledby="gh-title">
+      <h3 id="gh-title">The glossary's history</h3>
+      <p class="muted small">Every Save is a version. Bringing one back makes it your unsaved changes; nothing is lost, and Save makes it the newest version.</p>
+      {#if problem}<div class="banner danger"><span class="ic"><I.Problem /></span> {problem}</div>{/if}
+      {#if busy && !versions.length}<p class="muted">Loading…</p>{/if}
+      <ol class="versions">
+        {#each versions as x (x.id)}
+          <li>
+            <span class="mono">{x.id}</span>
+            <span class="what">{x.note || 'saved'}<span class="muted small"> · {x.author || 'someone'}, {when(x.created_at)}</span></span>
+            {#if x.id === live?.id}<span class="pill saved"><I.Check size={12} />on the page</span>{:else if x.published_at}<span class="tag">published {when(x.published_at)}</span>{/if}
+            {#if x.id === v?.id}<span class="tag">now</span>{:else}<button class="sm" onclick={() => bringBack(x.id)} disabled={busy}>Bring back</button>{/if}
+          </li>
+        {/each}
+      </ol>
+      <div class="row end"><button onclick={() => (dialog = null)}>Close</button></div>
+    </div>
+  </div>
+{/if}
+
+<style>
+  .gpub { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-3) var(--space-4); margin-bottom: var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-panel); }
+  .gpub .spacer { flex: 1; }
+  .gpub .muted { flex: 1 1 320px; min-width: 0; }
+  .wait { margin: var(--space-2) 0 0; padding-left: var(--space-5); font-size: var(--t-small); }
+  .modal.wide { width: min(720px, 94vw); }
+  .versions { list-style: none; margin: var(--space-3) 0; padding: 0; max-height: 50vh; overflow: auto; border-top: 1px solid var(--border); }
+  .versions li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-bottom: 1px solid var(--border); }
+  .versions .mono { font-family: var(--font-mono); width: 3em; text-align: right; color: var(--ink-muted, inherit); }
+  .versions .what { flex: 1; min-width: 0; }
+  .row.end { display: flex; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-4); }
+</style>

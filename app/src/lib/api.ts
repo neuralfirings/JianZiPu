@@ -161,6 +161,9 @@ export const api = {
   /** Unsaved spellings compiled into the last build (GSUB only): typed words, round trip, words that change. */
   typingPreview: (body: { design?: Design; rows: Record<string, string>[]; words?: string[]; base_rows?: Record<string, string>[]; compare_words?: string[]; roundtrip?: boolean; svg_names?: string[]; svgs?: Record<string, string> }) =>
     call<TypingPreview>('POST', '/api/typing/preview', body),
+  /** Publish glossary: this glossary as the font page shows it with the server's font files (what waits for a glyph too). */
+  glossaryRender: (glossary: GlossaryRows, layout: GlossaryLayout) =>
+    call<import('./glossaryStore').Rendered>('POST', '/api/glossary/render', { glossary, layout }),
   /** The font page's glossary made from these (unsaved) spellings; the font it typed with is at `font_url`. */
   glossaryCheck: (rows: Record<string, string>[], design?: Design, svgs?: Record<string, string>, glossary?: GlossaryRows, layout?: GlossaryLayout) =>
     call<GlossaryCheck>('POST', '/api/glossary/check', { rows, design, svgs, glossary, layout }),

@@ -1018,7 +1018,7 @@
   <p class="muted small intro">
     The font page's glossary, a section at a time, in page order. A row is one glyph, or a word written together (:少息);
     its 中文, ASCII and 拼音 come from the spellings. Drag a row by its grip to move it, within a section or to another.
-    Fold a section or a subsection by its title. Save writes site/glossary.json; a release puts it on jianzipufont.com.
+    Fold a section or a subsection by its title. The glossary is kept apart from the font: it reaches jianzipufont.com when an admin publishes it, not with a release.
     <span class="folds">
       <button class="lnk" onclick={() => (gfolded = layout.groups.map((g) => g.id))}>Fold all sections</button> ·
       <button class="lnk" onclick={() => (gfolded = [])}>Unfold all sections</button> ·

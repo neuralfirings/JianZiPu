@@ -147,7 +147,7 @@ def test_missing_names_glyphs_with_no_row_and_rows_that_cant_be_shown():
     problems = glossary.missing(r, sec)
     assert any(p.startswith("lg_gou") and "no row" in p and "Glyphs > Glossary" in p for p in problems)
     assert any("lg_tiao is in the section twice" in p for p in problems)
-    assert any("uses lg_gone, which isn't a glyph" in p for p in problems)
+    assert not any("lg_gone" in p for p in problems)                 # not in the font yet: it waits (below)
     assert not any("挑挑" in p for p in problems)                     # a word fits an example-word section too
 
 
@@ -161,12 +161,25 @@ def test_a_glyph_can_have_a_row_in_two_sections():
 
 def test_the_files_must_agree():
     r = rows("lg_gou,,,k,,勾,,gōu")
-    with pytest.raises(GlossaryError, match="uses md_nope, which isn't a glyph"):
-        glossary.render(page("2a"), r, {"2a": vertical("2a", w("勾勾", "lg_gou", "md_nope"))})
     with pytest.raises(GlossaryError, match="no glossary marker"):
         glossary.render(page(), r, {"2a": usage("2a", g("lg_gou"))})
     with pytest.raises(GlossaryError, match="doesn't define"):
         glossary.render(page("2a"), r, {})
+
+
+def test_a_row_waits_while_the_font_lacks_one_of_its_glyphs():
+    # the glossary is saved apart from the font, so a row can be there before its glyph is released
+    r = rows("lg_gou,,,k,,勾,,gōu")
+    sec = {"2a": usage("2a", g("lg_gou"), g("lg_new"), w("勾新", "lg_gou", "lg_new")),
+           "2b": {**vertical("2b", g("lg_new")), "hidden": True}}
+    assert glossary.waiting(r, sec) == [{"section": "2a", "name": "lg_new", "glyphs": ["lg_new"]},
+                                        {"section": "2a", "name": "勾新", "glyphs": ["lg_new"]}]   # a hidden subtitle's don't count
+    out = glossary.render(page("2a"), r, sec)
+    assert out.count('<tr id="') == 1 and "lg_new" not in out       # the page shows the row it can type
+    assert glossary.missing(r, sec) == []
+    r2 = {**r, **rows("lg_new,,,n,,新,,xīn")}                         # released: all three are on the page
+    assert glossary.waiting(r2, sec) == []
+    assert glossary.render(page("2a"), r2, sec).count('<tr id="') == 3
 
 
 def test_a_row_with_one_language_of_example_still_makes_its_row():
@@ -624,3 +637,46 @@ def test_a_default_example_decides_the_table_and_older_files_kind_still_reads():
     out, _ = glossary.with_layout({}, lay, {"2a": [g("lg_gou")], "2b": []})
     assert out["2a"]["usage"] == ["0{}5", "散{}五"] and "usage" not in out["2b"] and "kind" not in out["2a"]   # no kind written
     assert "<jzp>0<r>k</r>5</jzp>" in glossary.render(page("2a"), r, {"2a": out["2a"]})
+
+
+# ---------------------------------------------------------------- the glossary kept online (published from the Builder)
+
+def _app_shape():
+    """site/glossary.json as the Builder holds it: rows by section, and the titles (its layout)."""
+    doc = glossary.load_file()
+    rows_by = {sid: sec.get("rows", []) for sid, sec in doc["sections"].items()}
+    layout = {"groups": doc["groups"], "sections": {sid: {k: v for k, v in sec.items() if k != "rows"} for sid, sec in doc["sections"].items()}}
+    return rows_by, layout
+
+
+def test_publish_renders_the_glossary_the_page_has():
+    from jzpbuild import webserver
+    rows_by, layout = _app_shape()
+    res = webserver.glossary_render({"glossary": rows_by, "layout": layout})
+    assert res["ok"] and res["font"] == config.FONT_VERSION and res["waiting"] == [] and res["problems"] == []
+    page = config.SITE_INDEX.read_text(encoding="utf-8")
+    assert res["html"] in page and res["nav"] in page          # the page file's tables are this glossary's
+    # a row for a glyph the font hasn't got yet is held back, and said
+    sid = next(iter(rows_by))
+    res = webserver.glossary_render({"glossary": {**rows_by, sid: [*rows_by[sid], {"glyph": "md_not_yet", "meaning": "soon"}]}, "layout": layout})
+    assert res["ok"] and res["waiting"] == [{"section": sid, "name": "md_not_yet", "glyphs": ["md_not_yet"]}]
+    assert "md_not_yet" not in res["html"] and "soon" not in res["html"]
+    assert webserver.glossary_render({"glossary": "nope", "layout": layout})["ok"] is False
+    assert webserver.glossary_render({"glossary": rows_by, "layout": {"groups": [{"id": "x", "title": "X", "sections": ["zz"]}], "sections": {}}})["ok"] is False
+
+
+def test_pull_copies_the_published_glossary_into_the_repository_copy(tmp_path, monkeypatch):
+    rows_by, layout = _app_shape()
+    f = tmp_path / "glossary.json"
+    f.write_text(config.GLOSSARY_SECTIONS.read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(glossary, "fetch_published", lambda url=None: {"id": 7, "rows": rows_by, "layout": layout})
+    assert glossary.pull(f) is False                          # the same glossary: the file stays byte for byte
+    sid = next(iter(rows_by))
+    changed = {**rows_by, sid: [*rows_by[sid], {"glyph": "md_not_yet", "meaning": "soon"}]}
+    monkeypatch.setattr(glossary, "fetch_published", lambda url=None: {"id": 8, "rows": changed, "layout": layout})
+    assert glossary.pull(f) is True
+    doc = json.loads(f.read_text(encoding="utf-8"))
+    assert doc["sections"][sid]["rows"][-1] == {"glyph": "md_not_yet", "meaning": "soon"} and doc["about"]
+    monkeypatch.setattr(glossary, "fetch_published", lambda url=None: None)   # nothing published yet
+    assert glossary.pull(f) is None
+    assert glossary.supabase_url("window.FEEDBACK_URL = 'https://abc123.supabase.co/functions/v1/feedback';") == "https://abc123.supabase.co"

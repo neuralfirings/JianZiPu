@@ -14,6 +14,7 @@ import { day, fontOf, pilot } from './pilot.svelte';
 import { lockedItems, myRequests, type ChangeRequest, type Lock, type RequestDraft } from './requests';
 import { isNetworkError } from './net';
 import { renameIn, renameProblem, type RenameImpact } from './rename';
+import { changeNote, GlossaryConflict, loadGlossary, loadVersion, publish as publishGlossaryFile, publishedVersion, saveGlossary, type GlossaryDoc, type GlossaryVersion, type Rendered } from './glossaryStore';
 import { changedLayout, changedSections, cleanLayout, cleanRows, emptyLayout, renameInRows, rowKey, sectionList, type GlossaryLayout, type GlossaryRows, type GRow, type Section } from './glossary';
 import * as T from './typing';
 import { verticalOnlyGlyphs } from './vertical';
@@ -73,6 +74,17 @@ class DesignState {
   glossaryLayout = $state<GlossaryLayout>(emptyLayout());
   savedLayoutJson = $state(JSON.stringify(emptyLayout()));
   mainLayout = $state<GlossaryLayout>(emptyLayout());
+  /** The glossary kept online (supabase/010_glossary.sql): the version this Builder loaded (null: none saved yet,
+   *  the font files' glossary is shown), and the one on the font page now. */
+  glossaryVersion = $state<GlossaryVersion | null>(null);
+  glossaryPublished = $state<GlossaryVersion | null>(null);
+  /** An admin's Save found a newer version of the glossary than the one it started from. */
+  glossaryConflict = $state(false);
+  /** Signed in as an admin, with the online glossary in reach: Glyphs > Glossary saves there (a new version),
+   *  not into a draft or site/glossary.json. Everyone else's glossary changes stay in their draft. */
+  get glossaryDirect() {
+    return !!hosted.client && !!hosted.user && hosted.isAdmin;
+  }
   csvHash = $state('');
   csvOrder = $state<string[]>([]);
   /** Set when Save was refused because spellings clash or are malformed. */
@@ -214,6 +226,11 @@ class DesignState {
   get dirty() {
     return this.designDirty || this.typingDirty || this.svgsDirty || this.glossaryDirty;
   }
+  /** Something a draft save writes. An admin's glossary changes aren't: they wait for Save (each one is a
+   *  version in the glossary's history, so autosave leaves them alone). */
+  get draftDirty() {
+    return this.designDirty || this.typingDirty || this.svgsDirty || (this.glossaryDirty && !this.glossaryDirect);
+  }
   /** Number of unsaved edits for the header chip. */
   get unsavedCount() {
     return Math.max(this.changes.length, this.dirty ? 1 : 0);
@@ -309,6 +326,7 @@ class DesignState {
       this.mainLayout = cleanLayout({ groups: g.glossary_groups ?? [{ id: 'glossary', title: '', sections: (g.glossary_sections ?? []).map((s) => s.id) }],
         sections: Object.fromEntries((g.glossary_sections ?? []).map((s) => [s.id, s])) }) ?? emptyLayout();
       this.glossaryHash = g.glossary_hash ?? '';
+      await this.loadOnlineGlossary();
       this.savedElsewhere = null;
       this.offline = false;
       this.saveRefused = null;
@@ -338,6 +356,110 @@ class DesignState {
     } finally {
       this.loading = false;
     }
+  }
+
+  /** The glossary kept online, when someone is signed in: it replaces the font files' copy as "the font's"
+   *  glossary (what a draft starts from, what an admin edits). None saved yet, or the table not made: the
+   *  files' copy stays, and an admin's first Save makes version 1 from it. */
+  private async loadOnlineGlossary() {
+    this.glossaryVersion = null;
+    this.glossaryPublished = null;
+    this.glossaryConflict = false;
+    const c = hosted.client;
+    if (!c || !hosted.user) return;
+    try {
+      const g = await loadGlossary(c);
+      if (!g) return;
+      this.mainGlossary = g.rows;
+      this.mainLayout = g.layout;
+      this.glossaryVersion = { id: g.id, created_at: g.created_at, author: g.author, note: g.note, published_at: g.published_at };
+      this.glossaryPublished = g.published_at ? this.glossaryVersion : await publishedVersion(c);
+    } catch (e) {
+      console.warn('the online glossary could not be loaded', e);
+    }
+  }
+
+  /** An admin's Save: the glossary as a new version online. False (with a message, or glossaryConflict) when it
+   *  didn't save. `force`: on top of whatever the newest version is now. */
+  private async saveGlossaryOnline(force: boolean): Promise<boolean> {
+    const c = hosted.client;
+    if (!c) return false;
+    const doc: GlossaryDoc = { rows: this.glossary, layout: this.glossaryLayout };
+    const before: GlossaryDoc = { rows: JSON.parse(this.savedGlossaryJson), layout: JSON.parse(this.savedLayoutJson) };
+    try {
+      let expected = this.glossaryVersion?.id ?? null;
+      if (force) expected = (await loadGlossary(c))?.id ?? null;
+      const note = this.glossaryNote ?? changeNote(before, doc);
+      const v = await saveGlossary(c, doc, expected, note, hosted.user?.name || hosted.firstName || '');
+      this.glossaryVersion = v;
+      this.glossaryNote = null;
+      this.glossaryConflict = false;
+      this.savedGlossaryJson = JSON.stringify(this.glossary);
+      this.savedLayoutJson = JSON.stringify(this.glossaryLayout);
+      this.mainGlossary = clone(this.glossary);
+      this.mainLayout = clone(this.glossaryLayout);
+      if (this.draftBase) this.draftBase = { ...this.draftBase, glossary: clone(this.glossary), glossaryLayout: clone(this.glossaryLayout) };
+      return true;
+    } catch (e) {
+      if (e instanceof GlossaryConflict) { this.glossaryConflict = true; return false; }
+      this.fail(`The glossary wasn't saved: ${(e as Error).message} Your changes are kept in this browser.`, 'save');
+      return false;
+    }
+  }
+  /** What the next glossary version's note says, when something other than an edit made it (a kept Change Request). */
+  glossaryNote: string | null = null;
+
+  /** Save the glossary online now, changed or not (its first version; before Publish). */
+  async saveGlossaryNow(): Promise<boolean> {
+    if (!this.glossaryDirect || this.saving) return false;
+    if (!this.glossaryDirty && this.glossaryVersion) return true;
+    this.saving = true;
+    try {
+      if (!this.glossaryNote && !this.glossaryVersion) this.glossaryNote = "The glossary as the font files had it";
+      const ok = await this.saveGlossaryOnline(false);
+      if (ok) this.persistDraft();
+      return ok;
+    } finally { this.saving = false; }
+  }
+  private forceGlossary = false;
+  /** The glossary was saved elsewhere: save this one on top of that version all the same. */
+  async keepMyGlossary() {
+    this.forceGlossary = true;
+    this.glossaryConflict = false;
+    return this.save();
+  }
+  /** The glossary was saved elsewhere: take that version and drop the glossary changes here. */
+  async takeStoredGlossary() {
+    await this.loadOnlineGlossary();
+    this.glossary = clone(this.mainGlossary);
+    this.glossaryLayout = clone(this.mainLayout);
+    this.savedGlossaryJson = JSON.stringify(this.glossary);
+    this.savedLayoutJson = JSON.stringify(this.glossaryLayout);
+    if (this.draftBase) this.draftBase = { ...this.draftBase, glossary: clone(this.glossary), glossaryLayout: clone(this.glossaryLayout) };
+    this.persistDraft();
+  }
+
+  /** Publish glossary: what the font page would show of the saved glossary (the server writes it with its font
+   *  files), for the dialog to confirm. */
+  async renderGlossary(): Promise<Rendered> {
+    return api.glossaryRender(this.glossary, this.glossaryLayout);
+  }
+  /** Put the saved glossary on the font page. Returns when it was published. */
+  async publishGlossary(r: Rendered): Promise<string> {
+    const c = hosted.client, v = this.glossaryVersion;
+    if (!c || !v) throw new Error('Save the glossary first.');
+    const at = await publishGlossaryFile(c, hosted.user?.id ?? null, { rows: this.glossary, layout: this.glossaryLayout }, r, v.id);
+    this.glossaryVersion = { ...v, published_at: at };
+    this.glossaryPublished = this.glossaryVersion;
+    return at;
+  }
+  /** History: bring an older version back as unsaved changes (one undo step); Save makes it the newest. */
+  async restoreGlossary(id: number) {
+    const c = hosted.client;
+    if (!c) return;
+    const doc = await loadVersion(c, id);
+    this.applyChanges(`Glossary: version ${id} brought back`, { glossary: doc.rows, glossaryLayout: doc.layout });
+    this.glossaryNote = `Version ${id} brought back`;
   }
 
   /** Show (or clear, with null) the error banner, and what its button does. */
@@ -383,17 +505,19 @@ class DesignState {
     }
     const b = got.bundle;
     // a draft from before the glossary was its own file takes the font's, as its own and as what it started from
+    // an admin's glossary is the one online, never the draft's
+    const own = !this.glossaryDirect;
     this.draftBase = { version: b.manifest.base, design: b.base.design, typing: b.base.typing, svgs: b.base.svgs,
-      glossary: b.base.glossary ?? clone(this.mainGlossary), glossaryLayout: b.base.glossaryLayout ?? clone(this.mainLayout) };
+      glossary: (own && b.base.glossary) || clone(this.mainGlossary), glossaryLayout: (own && b.base.glossaryLayout) || clone(this.mainLayout) };
     this.draftStamp = got.stamp;
     const svgs = { ...this.mainSvgs, ...b.svgs };
     for (const n of b.manifest.svgs.deleted) delete svgs[n];
-    this.setSaved(b.design, b.typing, svgs, b.glossary ?? this.mainGlossary, b.glossaryLayout ?? this.mainLayout);
+    this.setSaved(b.design, b.typing, svgs, (own && b.glossary) || this.mainGlossary, (own && b.glossaryLayout) || this.mainLayout);
   }
 
   /** Edits that never reached the files or the draft (crash, offline, closed tab). */
   private restoreBuffer() {
-    let buf: { hash?: string; stamp?: string | null; design: Design; changes: string[]; csvHash?: string; typing?: T.Typing; svgs?: PendingSvgs; glossaryHash?: string; glossary?: GlossaryRows; glossaryLayout?: GlossaryLayout } | null = null;
+    let buf: { hash?: string; stamp?: string | null; design: Design; changes: string[]; csvHash?: string; typing?: T.Typing; svgs?: PendingSvgs; glossaryHash?: string; glossaryVersion?: number | null; glossary?: GlossaryRows; glossaryLayout?: GlossaryLayout } | null = null;
     try {
       const raw = localStorage.getItem(this.draftKey);
       buf = raw ? JSON.parse(raw) : null;
@@ -405,7 +529,9 @@ class DesignState {
     const same = hosted.isHosted ? (buf.stamp ?? null) === this.draftStamp : buf.hash === this.diskHash;
     if (!same) return;
     const typing = buf.typing && (hosted.isHosted || buf.csvHash === this.csvHash) ? buf.typing : null;
-    const sameGlossary = hosted.isHosted || buf.glossaryHash === this.glossaryHash;
+    // an admin's unsaved glossary changes: on top of the same online version; else as the draft or the file
+    const sameGlossary = this.glossaryDirect ? (buf.glossaryVersion ?? null) === (this.glossaryVersion?.id ?? null)
+      : hosted.isHosted || buf.glossaryHash === this.glossaryHash;
     const glossary = buf.glossary && !Array.isArray(buf.glossary) && sameGlossary ? buf.glossary : null;
     const layout = sameGlossary ? cleanLayout(buf.glossaryLayout) ?? null : null;
     const svgs = buf.svgs ?? {};
@@ -638,7 +764,8 @@ class DesignState {
       if (this.dirty) {
         localStorage.setItem(this.draftKey, JSON.stringify({
           hash: this.diskHash, stamp: this.draftStamp, design: this.design, changes: this.changes,
-          csvHash: this.csvHash, typing: this.typing, svgs: this.pendingSvgs, glossaryHash: this.glossaryHash, glossary: this.glossary,
+          csvHash: this.csvHash, typing: this.typing, svgs: this.pendingSvgs, glossaryHash: this.glossaryHash,
+          glossaryVersion: this.glossaryVersion?.id ?? null, glossary: this.glossary,
           glossaryLayout: this.glossaryLayout
         }));
       } else {
@@ -655,12 +782,12 @@ class DesignState {
   scheduleAutosave(ms = AUTOSAVE_MS) {
     if (!hosted.isHosted) return;
     if (this.autosaveTimer) clearTimeout(this.autosaveTimer);
-    if (!this.dirty) return;
-    this.autosaveTimer = setTimeout(() => { this.autosaveTimer = null; void this.save(); }, ms);
+    if (!this.draftDirty) return;
+    this.autosaveTimer = setTimeout(() => { this.autosaveTimer = null; void this.save(false, true); }, ms);
   }
   /** Save now if there is anything to save (screen change, tab hidden). */
   flush() {
-    if (hosted.isHosted && this.dirty && !this.saving) void this.save();
+    if (hosted.isHosted && this.draftDirty && !this.saving) void this.save(false, true);
   }
 
   private checkTimer: ReturnType<typeof setTimeout> | null = null;
@@ -686,11 +813,19 @@ class DesignState {
   /** Write design.json, components.csv and pending glyph files (whichever changed). A spelling
    *  clash pauses Save: the font build would fail on it. `force` overwrites a file that changed on
    *  disk. Hosted: saves the draft instead (`force` keeps this one over one saved elsewhere). */
-  async save(force = false): Promise<boolean> {
+  async save(force = false, auto = false): Promise<boolean> {
     if (!this.design || this.saving) return false;
     if (this.typingDirty) {
       const errs = this.typingErrors;
       if (errs.length) { this.paused = errs; return false; }
+    }
+    // an admin's glossary goes online, as a new version (never on an autosave: each save is in its history)
+    if (this.glossaryDirect && this.glossaryDirty && !auto) {
+      this.saving = true;
+      let ok = false;
+      try { ok = await this.saveGlossaryOnline(this.forceGlossary); } finally { this.saving = false; this.forceGlossary = false; }
+      if (!ok) return false;
+      if (!this.draftDirty) { this.changes = []; this.lastSaved = new Date(); this.persistDraft(); return true; }
     }
     if (hosted.isHosted) return this.saveDraft(force);
     this.saving = true;
@@ -730,7 +865,7 @@ class DesignState {
         this.savedTypingJson = JSON.stringify(this.typing);
         this.csvOrder = [...this.csvOrder, ...Object.keys(this.typing).filter((g) => !this.csvOrder.includes(g))];
       }
-      if (this.glossaryDirty) {
+      if (this.glossaryDirty && !this.glossaryDirect) {
         const r = await api.saveGlossary(this.glossary, force ? '' : this.glossaryHash, this.glossaryLayout);
         if (!r.ok) {
           if (r.conflict) { this.conflictFile = 'site/glossary.json'; this.conflict = r.error ?? 'conflict'; return false; }
@@ -768,8 +903,9 @@ class DesignState {
     return makeBundle({
       design: this.design!, typing: this.typing, svgs: this.svgs,
       baseDesign: b.design, baseTyping: b.typing,
-      glossary: this.glossary, baseGlossary: b.glossary ?? this.mainGlossary,
-      glossaryLayout: this.glossaryLayout, baseGlossaryLayout: b.glossaryLayout ?? this.mainLayout,
+      // an admin's glossary isn't in the draft: it's saved online
+      glossary: this.glossaryDirect ? this.mainGlossary : this.glossary, baseGlossary: this.glossaryDirect ? this.mainGlossary : b.glossary ?? this.mainGlossary,
+      glossaryLayout: this.glossaryDirect ? this.mainLayout : this.glossaryLayout, baseGlossaryLayout: this.glossaryDirect ? this.mainLayout : b.glossaryLayout ?? this.mainLayout,
       // glyphs the draft never touched ride the font: their base is the font's current file
       baseSvgs: { ...this.mainSvgs, ...b.svgs }, base: b.version,
       author: hosted.user ? { id: hosted.user.id, name: hosted.user.name || hosted.firstName } : {}, note
@@ -807,8 +943,10 @@ class DesignState {
       }
       this.savedJson = JSON.stringify(this.design);
       this.savedTypingJson = JSON.stringify(this.typing);
-      this.savedGlossaryJson = JSON.stringify(this.glossary);
-      this.savedLayoutJson = JSON.stringify(this.glossaryLayout);
+      if (!this.glossaryDirect) {
+        this.savedGlossaryJson = JSON.stringify(this.glossary);
+        this.savedLayoutJson = JSON.stringify(this.glossaryLayout);
+      }
       this.savedSvgs = this.svgs;
       this.pendingSvgs = {};
       this.changes = [];
