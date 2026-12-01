@@ -518,5 +518,23 @@ describe('the glossary kept online', () => {
     expect(online.versions).toHaveLength(1);
     expect(online.versions[0].note).toBe('The glossary as the font files had it');
   });
+  it("Review keeps a Change Request's glossary rows into the glossary online, on top of what it gained since", async () => {
+    const { makeBundle } = await import('./bundle');
+    const { snapshot } = await import('./requests');
+    hosted.isAdmin = true;
+    online.versions = [version(5, { '1a': [{ glyph: 'md_ming' }, { glyph: 'md_7' }] })];     // md_7 came in after the tester's draft started
+    await app.load();
+    const d = design();
+    const draft = makeBundle({ design: d, typing: {}, svgs: {}, baseDesign: d, baseTyping: {}, baseSvgs: {}, base: { commit: null, design_hash: '', csv_hash: '' }, author: {},
+      glossary: { '1a': [{ glyph: 'md_ming' }, { glyph: 'md_new', meaning: 'a new one' }] }, baseGlossary: { '1a': [{ glyph: 'md_ming' }] }, glossaryLayout: layout, baseGlossaryLayout: layout });
+    const id = 'glossary-row:1a:g:md_new';
+    const r = { id: 'r1', title: '新', bundle: snapshot(draft, {}, [id]).bundle } as never;
+    expect(await app.keepGlossaryFrom(r, [id])).toBe(1);
+    expect(online.versions.at(-1)).toMatchObject({ id: 6, note: 'Change Request: 新' });
+    expect((online.versions.at(-1)!.rows as Record<string, { glyph: string }[]>)['1a'].map((x) => x.glyph).sort()).toEqual(['md_7', 'md_ming', 'md_new']);
+    expect(app.glossaryDirty).toBe(false);
+    expect(await app.keepGlossaryFrom(r, [id])).toBe(0);              // saving the decisions again brings nothing twice
+    expect(online.versions).toHaveLength(2);
+    expect(online.published).toHaveLength(0);                          // kept isn't published
+  });
 });
-
