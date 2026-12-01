@@ -2979,10 +2979,33 @@
         var target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
         if (target && target.classList.contains('ghost')) target.scrollIntoView({ block: 'center' });
       }
-      fetch(FORM, { method: 'GET' })
+      // Two lists: the coming characters (the upcoming table: requests taken on, drafts published from a Change
+      // Request), and the published glossary's own drafts: its rows whose glyphs aren't in the font yet, each
+      // drawn by the Builder at Publish (drafts.json beside the published glossary). A row in both shows once,
+      // as the coming character (its comments are linked to it).
+      var ownDrafts = (window.JZP_GLOSSARY || Promise.resolve(null)).then(function (g) {
+        if (!g || g.rc || !g.files) return [];
+        return fetch(g.files + 'drafts.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+          return (j && Array.isArray(j.drafts) ? j.drafts : []).map(function (d) {
+            // its drawing travels in the file: an image of its own
+            d.drawing = d.svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg) : null;
+            d.stage = 'draft'; d.glyphs = d.glyphs || [];
+            return d;
+          });
+        });
+      }).catch(function () { return []; });
+      var coming = fetch(FORM, { method: 'GET' })
         .then(function (r) { return r.ok ? r.json() : { ghosts: [] }; })
-        .then(function (j) { placeGhosts(Array.isArray(j.ghosts) ? j.ghosts : []); })
-        .catch(function () { /* no list: the glossary as released */ });
+        .then(function (j) { return Array.isArray(j.ghosts) ? j.ghosts : []; })
+        .catch(function () { return []; });
+      Promise.all([coming, ownDrafts]).then(function (got) {
+        var list = got[0], taken = {};
+        list.forEach(function (g) { (g.glyphs || []).forEach(function (n) { taken[n] = 1; }); taken['zh:' + g.zh.split(' · ')[0]] = 1; });
+        var extra = got[1].filter(function (d) {
+          return d.zh && !taken['zh:' + d.zh.split(' · ')[0]] && !d.glyphs.some(function (n) { return taken[n]; });
+        });
+        placeGhosts(list.concat(extra));
+      });
 
       form.addEventListener('submit', function (e) { e.preventDefault(); submit(true); });
       plain.addEventListener('click', function () { submit(false); });

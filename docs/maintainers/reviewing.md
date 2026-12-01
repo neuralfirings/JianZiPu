@@ -189,12 +189,20 @@ your own edits in Glyphs › Glossary ──Save──▶ a glossary version (no
   which puts the saved version on jianzipufont.com (within a minute or so). The bar
   above the glossary says **On the font page** or **Saved, not on the font page
   yet**.
-- **Rows that wait.** A row can name a glyph the released font hasn't got (kept
-  from a Change Request before its release). Publish leaves it off the page and
-  lists it; once a release has the glyph, the row shows by itself. Until then
-  its coming character (**Publish draft to glossary**, step 6 above) shows the
-  drawing as a draft. If a waiting row's glyph was renamed or deleted instead,
-  edit the row or remove it.
+- **Rows that wait become drafts.** A row can name a glyph the released font
+  hasn't got: one you drew in your own draft, or one kept from a Change Request
+  before its release. The page can't type it, so publishing draws it: each
+  waiting row goes on the page as a faded **Draft (not live yet)** row, with its
+  words and a picture of its example, drawn from the glyphs in your Builder
+  (`drafts.json` in the `glossary` bucket). A glyph that's only in a kept Change
+  Request is drawn alone, from the request's file. Visitors can comment on a
+  draft. Once a release has the glyph, the row is typed like the rest, by
+  itself. A row whose glyph your Builder can't draw is listed in the box and
+  left off the page. If a waiting row's glyph was renamed or deleted, edit the
+  row or remove it.
+- **Publish draft to glossary** (step 6 above) is still there for a request you
+  haven't kept yet, or to link a drawing to a visitor's request: a character in
+  both lists shows once, as the coming character.
 - **History…** lists every version with its author and note. **Bring back**
   makes an older one your unsaved changes; Save makes it the newest.
 - **Two admins at once.** A save made on top of an older version than the

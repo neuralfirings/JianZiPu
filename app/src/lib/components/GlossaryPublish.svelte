@@ -6,7 +6,8 @@
   import * as I from '$lib/icons';
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
-  import { listVersions, waitingLines, type GlossaryVersion, type Rendered } from '$lib/glossaryStore';
+  import { listVersions, type GlossaryVersion, type Rendered } from '$lib/glossaryStore';
+  import type { PageDraft, Undrawn } from '$lib/glossaryDrafts';
 
   let { onnotice }: { onnotice: (text: string) => void } = $props();
 
@@ -14,6 +15,9 @@
   let busy = $state(false);
   let problem = $state<string | null>(null);
   let rendered = $state<Rendered | null>(null);
+  /** The waiting rows drawn as drafts for the page, and the ones that couldn't be. */
+  let drafts = $state<PageDraft[]>([]);
+  let undrawn = $state<Undrawn[]>([]);
   let versions = $state<GlossaryVersion[]>([]);
 
   const when = (iso: string) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -24,12 +28,16 @@
   const title = (sid: string) => app.glossarySections.find((s) => s.id === sid)?.title || sid;
 
   async function openPublish() {
-    dialog = 'publish'; problem = null; rendered = null;
+    dialog = 'publish'; problem = null; rendered = null; drafts = []; undrawn = [];
     if (app.glossaryDirty || !v) return;
     busy = true;
     try {
       const r = await app.renderGlossary();
-      if (r.ok) rendered = r; else problem = r.error ?? "The glossary couldn't be written for the page.";
+      if (!r.ok) { problem = r.error ?? "The glossary couldn't be written for the page."; return; }
+      // the rows the font can't type yet go on the page as drafts, drawn here
+      const d = await app.glossaryDrafts({ rows: app.glossary, layout: app.glossaryLayout }, r.waiting);
+      drafts = d.drafts; undrawn = d.undrawn;
+      rendered = r;
     } catch (e) { problem = `Couldn't reach the Builder: ${(e as Error).message}`; }
     finally { busy = false; }
   }
@@ -42,7 +50,7 @@
     if (!rendered) return;
     busy = true; problem = null;
     try {
-      await app.publishGlossary(rendered);
+      await app.publishGlossary(rendered, drafts);
       dialog = null;
       onnotice('Glossary published: jianzipufont.com shows it within a minute or so');
     } catch (e) { problem = (e as Error).message; }
@@ -126,11 +134,18 @@
       {:else if busy && !rendered}
         <p class="muted">Writing the glossary as the page shows it…</p>
       {:else if rendered}
-        <p>Version {v.id} goes on jianzipufont.com: <strong>{rendered.rows} rows</strong>, written with font {rendered.font}. The page shows it within a minute or so. The font itself doesn't change.</p>
-        {#if rendered.waiting.length}
+        <p>Version {v.id} goes on jianzipufont.com: <strong>{rendered.rows} rows</strong> typed in font {rendered.font}{drafts.length ? `, and ${drafts.length} more as drafts` : ''}. The page shows it within a minute or so. The font itself doesn't change.</p>
+        {#if drafts.length}
           <div class="banner info"><span class="ic"><I.Info /></span>
-            <div><strong>{rendered.waiting.length} {rendered.waiting.length === 1 ? 'row waits' : 'rows wait'} for the font.</strong> The released font hasn't got their glyphs, so the page leaves them out until a release has them. A coming character with a drawing still shows as a draft.
-              <ul class="wait">{#each waitingLines(rendered.waiting, title) as line}<li>{line}</li>{/each}</ul></div></div>
+            <div><strong>{drafts.length} {drafts.length === 1 ? 'row goes' : 'rows go'} on the page as {drafts.length === 1 ? 'a draft' : 'drafts'}.</strong> The released font hasn't got their glyphs, so the page can't type them: each shows as a faded row marked <em>Draft (not live yet)</em>, with a picture drawn from this Builder's glyphs, until a release has the glyph.
+              <details class="drafts"><summary>Show them</summary>
+                <ul class="pics">{#each drafts as d (d.id)}<li><img src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg)} alt="" /><span>{d.zh.split(' · ')[0]}<span class="muted small"> · {title(d.section)}</span></span></li>{/each}</ul>
+              </details></div></div>
+        {/if}
+        {#if undrawn.length}
+          <div class="banner draft"><span class="ic"><I.Warn /></span>
+            <div><strong>{undrawn.length} waiting {undrawn.length === 1 ? "row can't" : "rows can't"} be drawn, so the page leaves {undrawn.length === 1 ? 'it' : 'them'} out</strong> until a release has the glyph.
+              <ul class="wait">{#each undrawn as u}<li>{u.name} ({title(u.section)}): {u.why}</li>{/each}</ul></div></div>
         {/if}
         {#if rendered.problems.length}
           <div class="banner draft"><span class="ic"><I.Warn /></span>
@@ -174,6 +189,10 @@
   .gpub .spacer { flex: 1; }
   .gpub .muted { flex: 1 1 320px; min-width: 0; }
   .carried { margin-bottom: var(--space-4); }
+  .drafts summary { cursor: pointer; color: var(--link); margin-top: var(--space-2); }
+  .pics { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); max-height: 40vh; overflow: auto; }
+  .pics li { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+  .pics img { height: 40px; width: auto; max-width: 64px; flex: none; }
   .wait { margin: var(--space-2) 0 0; padding-left: var(--space-5); font-size: var(--t-small); }
   .modal.wide { width: min(720px, 94vw); }
   .versions { list-style: none; margin: var(--space-3) 0; padding: 0; max-height: 50vh; overflow: auto; border-top: 1px solid var(--border); }

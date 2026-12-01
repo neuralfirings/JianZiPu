@@ -15,6 +15,8 @@
 --   bucket glossary    public; what the font page loads:
 --                        published.json      the published glossary: its rows and titles, its HTML as the
 --                                            page shows it, and the font version it was written with
+--                        drafts.json         its rows whose glyphs aren't in the font yet, each with a drawing
+--                                            of its example: the page shows them as drafts
 --                        rc/<version>.json   the same for a release candidate, with the glyphs new in it
 --                        rc/<version>.ttf    that candidate's font
 --                      Only admins write (the Builder does, at Publish glossary and at Build candidate).

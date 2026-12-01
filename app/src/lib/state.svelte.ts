@@ -5,16 +5,18 @@
 // Glyph files from a merge (Review → Apply) wait in `pendingSvgs` until Save too.
 // Hosted (pilot) mode: everything above is the signed-in tester's draft; Save uploads it
 // to Supabase (drafts.ts) instead of writing files, and saves itself every 30 s.
-import { api, type BaseInfo, type BuildInputs, type Design, type GlyphRow, type Stats } from './api';
+import { api, type BaseInfo, type BuildInputs, type Design, type GlyphRow, type Stats, type WordPiece } from './api';
 import { BundleError, diffSvgs, isEmptyBundle, makeBundle, type BaseVersion, type Bundle, type SvgMap } from './bundle';
 import { deleteDraft, DraftConflict, draftStamp, loadDraft, loadRequestDraft, saveDraft, saveRequestDraft } from './drafts';
 import { hosted } from './hosted.svelte';
 import { applyMerge, fontUpdateItems, glossaryItems, unitOf, type Item } from './merge';
 import { day, fontOf, pilot } from './pilot.svelte';
-import { keptGlossary, lockedItems, myRequests, type ChangeRequest, type Lock, type RequestDraft } from './requests';
+import { allRequests, keptGlossary, lockedItems, myRequests, type ChangeRequest, type Lock, type RequestDraft } from './requests';
 import { isNetworkError } from './net';
 import { renameIn, renameProblem, type RenameImpact } from './rename';
-import { changeNote, GlossaryConflict, loadGlossary, loadVersion, publish as publishGlossaryFile, publishedVersion, saveGlossary, type GlossaryDoc, type GlossaryVersion, type Rendered } from './glossaryStore';
+import { drawDrafts, planDrafts, type PageDraft, type Undrawn } from './glossaryDrafts';
+import { fitToInk } from './upcoming';
+import { changeNote, GlossaryConflict, loadGlossary, loadVersion, publish as publishGlossaryFile, publishedVersion, saveGlossary, type GlossaryDoc, type GlossaryVersion, type Rendered, type Waiting } from './glossaryStore';
 import { changedLayout, changedSections, cleanLayout, cleanRows, emptyLayout, renameInRows, rowKey, sectionList, type GlossaryLayout, type GlossaryRows, type GRow, type Section } from './glossary';
 import * as T from './typing';
 import { verticalOnlyGlyphs } from './vertical';
@@ -465,11 +467,44 @@ class DesignState {
   async renderGlossary(): Promise<Rendered> {
     return api.glossaryRender(this.glossary, this.glossaryLayout);
   }
-  /** Put the saved glossary on the font page. Returns when it was published. */
-  async publishGlossary(r: Rendered): Promise<string> {
+  /** The rows a publish leaves out because the font lacks a glyph, drawn as drafts for the page: each one's
+   *  example laid out by the design here, from the drawings here (a draft's included). A glyph that's only in
+   *  a kept Change Request is drawn alone from that request's file. `undrawn`: the rows that stay off the page. */
+  async glossaryDrafts(doc: GlossaryDoc, waiting: Waiting[]): Promise<{ drafts: PageDraft[]; undrawn: Undrawn[] }> {
+    if (!this.design || !waiting.length) return { drafts: [], undrawn: [] };
+    const extra = await this.keptGlyphs(waiting.flatMap((w) => w.glyphs).filter((g) => !this.typing[g] || !this.svgs[g]));
+    const { plans, undrawn } = planDrafts(waiting, doc.rows, doc.layout, this.typing, this.svgs, this.verticalOnly, extra);
+    const words = [...new Set(plans.map((p) => p.word).filter(Boolean))];
+    const laid: Record<string, WordPiece[]> = {};
+    if (words.length) {
+      const res = await api.words(this.design, words, { rows: T.toRecords(this.typing), svgs: this.buildInputs()?.svgs ?? {} });
+      if (res.ok === false) throw new Error(res.error ?? "the drafts' examples couldn't be laid out");
+      words.forEach((w, i) => { if (res.words[i]) laid[w] = res.words[i].pieces; });
+    }
+    const drawn = drawDrafts(plans, laid, this.svgs, extra.svgs, this.control, fitToInk);
+    return { drafts: drawn.drafts, undrawn: [...undrawn, ...drawn.undrawn] };
+  }
+  /** Spellings and drawings of glyphs this Builder hasn't got, from the Change Requests with kept changes (admins). */
+  private async keptGlyphs(names: string[]): Promise<{ typing: T.Typing; svgs: SvgMap }> {
+    const out = { typing: {} as T.Typing, svgs: {} as SvgMap }, c = hosted.client;
+    if (!names.length || !c || !hosted.isAdmin) return out;
+    try {
+      for (const r of await allRequests(c)) {
+        if (!['in_review', 'in_candidate', 'released'].includes(r.status)) continue;
+        for (const g of names) {
+          if (out.svgs[g] || !r.bundle.svgs[g] || !r.bundle.typing[g]) continue;
+          out.svgs[g] = r.bundle.svgs[g];
+          out.typing[g] = r.bundle.typing[g];
+        }
+      }
+    } catch (e) { console.warn("kept Change Requests' glyphs could not be read", e); }
+    return out;
+  }
+  /** Put the saved glossary on the font page, with the drafts of its waiting rows. Returns when it was published. */
+  async publishGlossary(r: Rendered, drafts: PageDraft[] = []): Promise<string> {
     const c = hosted.client, v = this.glossaryVersion;
     if (!c || !v) throw new Error('Save the glossary first.');
-    const at = await publishGlossaryFile(c, hosted.user?.id ?? null, { rows: this.glossary, layout: this.glossaryLayout }, r, v.id);
+    const at = await publishGlossaryFile(c, hosted.user?.id ?? null, { rows: this.glossary, layout: this.glossaryLayout }, r, v.id, drafts);
     this.glossaryVersion = { ...v, published_at: at };
     this.glossaryPublished = this.glossaryVersion;
     return at;
@@ -482,7 +517,9 @@ class DesignState {
     const doc = await loadVersion(c, v.id);
     const r = await api.glossaryRender(doc.rows, doc.layout);
     if (!r.ok) throw new Error(r.error ?? "the glossary couldn't be written for the page");
-    const at = await publishGlossaryFile(c, hosted.user?.id ?? null, doc, r, v.id);
+    // the rows that still wait keep their drafts (the ones this release brought are typed now)
+    const { drafts } = await this.glossaryDrafts(doc, r.waiting).catch(() => ({ drafts: [] as PageDraft[] }));
+    const at = await publishGlossaryFile(c, hosted.user?.id ?? null, doc, r, v.id, drafts);
     this.glossaryPublished = { ...v, published_at: at };
     if (this.glossaryVersion?.id === v.id) this.glossaryVersion = { ...this.glossaryVersion, published_at: at };
     return true;

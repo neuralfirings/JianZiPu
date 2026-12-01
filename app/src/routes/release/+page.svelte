@@ -111,8 +111,10 @@
     try {
       const r = await app.renderGlossary();
       if (!r.ok) throw new Error(r.error ?? "the glossary couldn't be written for the page");
-      await app.publishGlossary(r);
-      pilot.say(`Glossary published${r.waiting.length ? `: ${r.waiting.length} ${r.waiting.length === 1 ? 'row waits' : 'rows wait'} for this release's font` : ''}.`);
+      // the rows this release's glyphs will bring wait for it: on the page as drafts meanwhile
+      const d = await app.glossaryDrafts({ rows: app.glossary, layout: app.glossaryLayout }, r.waiting);
+      await app.publishGlossary(r, d.drafts);
+      pilot.say(`Glossary published${r.waiting.length ? `: ${r.waiting.length} ${r.waiting.length === 1 ? 'row waits' : 'rows wait'} for this release's font (${d.drafts.length} on the page as drafts)` : ''}.`);
     } catch (e) { err = `The glossary wasn't published: ${(e as Error).message}`; }
     finally { publishing = false; }
   }

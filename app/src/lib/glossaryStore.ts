@@ -8,6 +8,8 @@ import { cleanLayout, cleanRows, glyphsOfRow, rowName, type GlossaryLayout, type
 export const TABLE = 'glossary_versions';
 export const BUCKET = 'glossary';
 export const PUBLISHED_FILE = 'published.json';
+/** Beside it: the drafts of its rows that wait for the font, with their drawings (lib/glossaryDrafts.ts). */
+export const DRAFTS_FILE = 'drafts.json';
 
 /** The glossary as the Builder holds it. */
 export type GlossaryDoc = { rows: GlossaryRows; layout: GlossaryLayout };
@@ -106,9 +108,11 @@ async function put(c: SupabaseClient, path: string, body: Blob, type: string) {
   if (error) throw new Error(/bucket/i.test(error.message) ? new NoGlossaryTable().message : `The glossary couldn't be stored for the page: ${error.message}`);
 }
 
-/** Publish: store the file the page loads, then mark the version published. */
-export async function publish(c: SupabaseClient, uid: string | null, doc: GlossaryDoc, r: Rendered, id: number): Promise<string> {
+/** Publish: store the file the page loads and the drafts of its waiting rows, then mark the version published. */
+export async function publish(c: SupabaseClient, uid: string | null, doc: GlossaryDoc, r: Rendered, id: number, drafts: import('./glossaryDrafts').PageDraft[] = []): Promise<string> {
   const file = publishedFile(doc, r, id);
+  // the drafts first: the page reads them after the glossary, so it never shows a waiting row's gap without its draft
+  await put(c, DRAFTS_FILE, new Blob([JSON.stringify({ id, published_at: file.published_at, drafts })], { type: 'application/json' }), 'application/json');
   await put(c, PUBLISHED_FILE, new Blob([JSON.stringify(file)], { type: 'application/json' }), 'application/json');
   const { error } = await c.from(TABLE).update({ published_at: file.published_at, published_by: uid }).eq('id', id);
   if (error) throw new Error(error.message);
