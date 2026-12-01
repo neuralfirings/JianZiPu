@@ -940,7 +940,7 @@
               </td>
               <td class="def"><textarea class="meaning" rows="1" use:grow={r.meaning ?? ''} value={r.meaning ?? ''} aria-label="Definition of {rowName(r)} in {s.id}" placeholder="its definition"
                 onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }}
-                onchange={(e) => setMeaning(s.id, i, (e.target as HTMLTextAreaElement).value)}></textarea>
+                onchange={(e) => { const t = e.target as HTMLTextAreaElement; setMeaning(s.id, i, t.value); t.value = app.glossary[s.id]?.[i]?.meaning ?? ''; }}></textarea>
                 {#if (r.meaning ?? '').length > 300}<span class="bad small toolong"><I.Problem size={12} /> {(r.meaning ?? '').length} characters: the most is 300, so the glossary can't be published until this is shorter</span>{/if}</td>
               <td class="act">
                 <button class="quiet ic" data-picks onclick={(e) => openGlyph(r, key, e)}

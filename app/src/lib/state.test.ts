@@ -566,4 +566,13 @@ describe('the glossary kept online', () => {
     expect(app.glossaryDirty).toBe(false);
     expect(app.glossary['1a']).toHaveLength(2);
   });
+  it("a row an admin once sent in their own Change Request doesn't lock the glossary online", async () => {
+    hosted.isAdmin = true;
+    online.versions = [version(1, { '1a': [{ glyph: 'md_ming' }, { glyph: 'md_7', meaning: 'far too long' }] })];
+    await app.load();
+    app.requests = [{ id: 'r1', title: 'Add 七', status: 'sent', item_ids: ['glossary-row:1a:g:md_7'], decisions: {}, created_at: '2026-11-23T10:00:00Z' } as never];
+    app.editGlossary('meaning', (rows) => ({ ...rows, '1a': [rows['1a'][0], { glyph: 'md_7', meaning: 'short' }] }));
+    expect(app.glossary['1a'][1].meaning).toBe('short');
+    app.requests = [];
+  });
 });

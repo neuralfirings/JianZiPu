@@ -161,6 +161,9 @@ class DesignState {
     const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
     for (const id of Object.keys(this.locks)) {
       const [kind, ...rest] = id.split(':'), key = rest.join(':');
+      // an admin's glossary is the one online, not their draft: a row they once sent in a Change Request of their
+      // own doesn't lock it (the request keeps its own copy)
+      if (kind.startsWith('glossary') && this.glossaryDirect) continue;
       if (kind === 'design' && next.design && !same(unitOf(this.design, key), unitOf(next.design, key))) return id;
       // a new area went out whole, its members with it
       if (kind === 'design' && next.design && key.startsWith('area:') && this.draftBase && !this.draftBase.design.areas[key.slice(5)]
