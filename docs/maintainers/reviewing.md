@@ -138,7 +138,7 @@ the tester's guide. In short:
    asks whether to save them.
    - Kept **glossary** changes (rows, a subtitle's settings, the titles) are
      saved into the glossary right then, as a new version with the note "Change
-     Request: *title*". They aren't public yet: **Publish glossary** does that.
+     Request: *title*". They aren't public yet: **Review and publish…** (Glyphs › Glossary) does that.
    - A request whose kept changes were all glossary ones is finished: its status
      is **In the glossary** (stored as `released`, with no font version), its
      author gets that email, and its changes unlock in their draft.
@@ -175,7 +175,7 @@ the font, so it doesn't go through releases. It lives in Supabase
 ```
 tester's draft ──Change Request──▶ Review: Keep ──Save decisions──▶ a glossary version (not public)
 your own edits in Glyphs › Glossary ──Save──▶ a glossary version (not public)
-                                    Publish glossary ──▶ jianzipufont.com
+                          Review and publish… ──▶ jianzipufont.com
 ```
 
 - **Who writes.** Only admins (`profiles.role = 'admin'`); the database
@@ -184,8 +184,9 @@ your own edits in Glyphs › Glossary ──Save──▶ a glossary version (no
   versions of the same row never reach the public: you skip them, or keep one.
 - **Save** stores the whole glossary as a new version. Online, autosave leaves
   the glossary alone, so each version is one you meant to make.
-- **Publish glossary…** shows how many rows go on the page and which wait, then
-  puts the saved version on jianzipufont.com (within a minute or so). The bar
+- **Review and publish…** shows how many rows would go on the page and which
+  wait. Nothing is public until you press **Publish glossary** in that box,
+  which puts the saved version on jianzipufont.com (within a minute or so). The bar
   above the glossary says **On the font page** or **Saved, not on the font page
   yet**.
 - **Rows that wait.** A row can name a glyph the released font hasn't got (kept

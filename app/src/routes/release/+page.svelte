@@ -166,7 +166,7 @@
     let again = '';
     try {
       if (app.glossaryDirect && (await app.republishGlossary())) again = ' The published glossary was written again for the new font.';
-    } catch (e) { err = `Released ${res.tag}, but the glossary wasn't published again for it (Glyphs › Glossary › Publish glossary does it): ${(e as Error).message}`; }
+    } catch (e) { err = `Released ${res.tag}, but the glossary wasn't published again for it (Glyphs › Glossary › Review and publish does it): ${(e as Error).message}`; }
     pilot.say(`Released ${res.tag}. GitHub publishes it with the font attached, and the site updates from main.${gone}${again}`);
   }
 </script>

@@ -1,7 +1,7 @@
 <script lang="ts">
   // Above Glyphs > Glossary: where the glossary is kept and whether the font page has it.
   // The glossary is saved online, apart from the font (lib/glossaryStore.ts): an admin's Save makes a
-  // new version, Publish glossary puts the saved one on jianzipufont.com, History brings an older one
+  // new version, Review and publish shows what would go on the page and, once confirmed, puts the saved one on jianzipufont.com, History brings an older one
   // back. Everyone else's glossary changes stay in their draft until an admin keeps them in Review.
   import * as I from '$lib/icons';
   import { app } from '$lib/state.svelte';
@@ -84,7 +84,7 @@
     </span>
     <span class="spacer"></span>
     <button onclick={openHistory} disabled={!v}>History…</button>
-    <button onclick={openPublish} disabled={onPage && !app.glossaryDirty} title="Put the saved glossary on jianzipufont.com">Publish glossary…</button>
+    <button onclick={openPublish} disabled={onPage && !app.glossaryDirty} title="See what would go on jianzipufont.com, then publish it or cancel">Review and publish…</button>
   {:else if hosted.isHosted}
     <span class="pill info"><I.Draft size={14} />In your draft</span>
     <span class="muted small">Your glossary changes stay in your draft. Send them in a Change Request; an admin keeps them and publishes the glossary.</span>
@@ -118,9 +118,9 @@
 {#if dialog === 'publish'}
   <div class="modal-bg" role="presentation" onclick={(e) => { if (e.target === e.currentTarget && !busy) dialog = null; }}>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="gp-title">
-      <h3 id="gp-title">Publish the glossary</h3>
+      <h3 id="gp-title">Review and publish the glossary</h3>
       {#if app.glossaryDirty || !v}
-        <p>{v ? 'The glossary has unsaved changes.' : "The glossary isn't saved online yet."} Publish puts the saved glossary on the font page, so save it first.</p>
+        <p>{v ? 'The glossary has unsaved changes.' : "The glossary isn't saved online yet."} Publishing puts the saved glossary on the font page, so save it first.</p>
         {#if problem}<div class="banner danger"><span class="ic"><I.Problem /></span> {problem}</div>{/if}
         <div class="row end"><button onclick={() => (dialog = null)} disabled={busy}>Cancel</button><button class="primary" onclick={saveFirst} disabled={busy}>{busy ? 'Saving…' : 'Save the glossary'}</button></div>
       {:else if busy && !rendered}

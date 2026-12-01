@@ -224,7 +224,7 @@ Go back to the Release screen while still on `release/3.300`, and choose
 6. Writes the published glossary again for the new font. The live page uses a
    published glossary only when it was written for the font it serves, so until
    this step the page shows the tables in its file (which the candidate wrote
-   from the same glossary). If it fails, **Publish glossary** in Glyphs ›
+   from the same glossary). If it fails, **Review and publish…** in Glyphs ›
    Glossary does the same.
 
 After that:
@@ -300,7 +300,7 @@ so the rule holds without anyone having to remember it.
 
 The glossary on the font page ("6. Glossary") is a guide to writing with the
 font, not part of it. It's kept online, apart from the font: admins edit it in
-Glyphs › Glossary and **Publish glossary** puts it on the page, whenever they
+Glyphs › Glossary and **Review and publish…** puts it on the page, whenever they
 choose ([reviewing.md](reviewing.md), "The glossary"). A release doesn't change
 the glossary. It does two things with it:
 
