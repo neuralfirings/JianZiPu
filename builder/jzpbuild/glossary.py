@@ -228,7 +228,7 @@ def clean_row(x) -> dict:
         raise ValueError("a glossary row is an object")
     meaning = str(x.get("meaning") or "").strip()
     if len(meaning) > MAX_MEANING:
-        raise ValueError(f"a definition longer than {MAX_MEANING} characters")
+        raise ValueError(f"its definition is {len(meaning)} characters, and the most is {MAX_MEANING}: shorten it")
     if x.get("word") is not None:
         word = str(x["word"]).strip()
         gs = x.get("glyphs")
@@ -255,6 +255,20 @@ def clean_row(x) -> dict:
             **({"typed": typed} if typed else {})}
 
 
+def clean_rows(sid: str, rows: list, title: str = "") -> list[dict]:
+    """A subtitle's rows, each as clean_row() keeps it; a row that isn't one is named, with its subtitle,
+    so the Builder can say which row to fix."""
+    out = []
+    for i, r in enumerate(rows, 1):
+        try:
+            out.append(clean_row(r))
+        except ValueError as e:
+            name = (r.get("word") or r.get("glyph") or "") if isinstance(r, dict) else ""
+            where = f"{title.strip()} ({sid})" if title.strip() and title.strip() != sid else sid
+            raise ValueError(f"In {where}, row {i}{f', {name}' if name else ''}: {e}. Fix it in Glyphs > Glossary.") from e
+    return out
+
+
 def with_rows(sections: dict[str, dict], rows_by_section: dict) -> dict[str, dict]:
     """`sections` with each section's rows replaced by the Builder's (unsaved ones). Refuses a
     section that isn't there, a row that isn't one, or a glyph or word twice in one section."""
@@ -266,7 +280,7 @@ def with_rows(sections: dict[str, dict], rows_by_section: dict) -> dict[str, dic
             raise ValueError(f"glossary: there's no section {sid}")
         if not isinstance(rows, list):
             raise ValueError(f"glossary: section {sid}'s rows are a list")
-        out[sid]["rows"] = [clean_row(r) for r in rows]
+        out[sid]["rows"] = clean_rows(sid, rows, str(out[sid].get("title", "")))
     return out
 
 
@@ -345,7 +359,7 @@ def with_layout(sections: dict[str, dict], layout, rows_by_section: dict | None 
         rows = rows_by_section[sid] if sid in rows_by_section else sections.get(sid, {}).get("rows", [])
         if not isinstance(rows, list):
             raise ValueError(f"glossary: section {sid}'s rows are a list")
-        out[sid] = {**metas[sid], "rows": [clean_row(r) for r in rows]}
+        out[sid] = {**metas[sid], "rows": clean_rows(sid, rows, metas[sid].get("title", ""))}
     if extra := [sid for sid in rows_by_section if sid not in out]:
         raise ValueError(f"glossary: there's no section {extra[0]}")
     return out, groups

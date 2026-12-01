@@ -940,7 +940,8 @@
               </td>
               <td class="def"><textarea class="meaning" rows="1" use:grow={r.meaning ?? ''} value={r.meaning ?? ''} aria-label="Definition of {rowName(r)} in {s.id}" placeholder="its definition"
                 onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }}
-                onchange={(e) => setMeaning(s.id, i, (e.target as HTMLTextAreaElement).value)}></textarea></td>
+                onchange={(e) => setMeaning(s.id, i, (e.target as HTMLTextAreaElement).value)}></textarea>
+                {#if (r.meaning ?? '').length > 300}<span class="bad small toolong"><I.Problem size={12} /> {(r.meaning ?? '').length} characters: the most is 300, so the glossary can't be published until this is shorter</span>{/if}</td>
               <td class="act">
                 <button class="quiet ic" data-picks onclick={(e) => openGlyph(r, key, e)}
                   aria-label={isWord(r) ? `Choose a glyph of ${rowName(r)} to show in the glyph panel` : `Show ${glyphsOfRow(r)[0]} in the glyph panel`}
@@ -1224,6 +1225,7 @@
   .gloss.dragging { user-select: none; cursor: grabbing; }
   /* the font page's coming characters, faded in their sections */
   .comingbar { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); align-items: center; }
+  .toolong { display: block; }
   tr.ghost-row td { background: var(--bg-field); border-bottom-style: dashed; color: var(--ink-muted); }
   tr.ghost-row.planned td.zh, tr.ghost-row.planned .gmean { opacity: .8; }
   tr.ghost-row .tbd { font-style: italic; color: var(--ink-faint); }

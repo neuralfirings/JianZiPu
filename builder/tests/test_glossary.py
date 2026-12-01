@@ -694,3 +694,16 @@ def test_on_a_release_branch_the_live_glossary_is_written_with_the_released_spel
     cand = webserver.glossary_render({"glossary": rows_by, "layout": layout, "for": "candidate"})
     assert cand["ok"] and cand["font"] == config.FONT_VERSION and cand["waiting"] == []
     assert 'data-g="lg_gou"' in cand["html"]                                          # the candidate's page has them
+
+
+def test_a_row_that_cant_be_kept_is_named_with_its_subtitle():
+    from jzpbuild import webserver
+    rows_by, layout = _app_shape()
+    sid = next(iter(rows_by))
+    title = layout["sections"][sid]["title"]
+    bad = {**rows_by, sid: [rows_by[sid][0], {**rows_by[sid][1], "meaning": "x" * 320}]}
+    res = webserver.glossary_render({"glossary": bad, "layout": layout})
+    name = rows_by[sid][1].get("word") or rows_by[sid][1]["glyph"]
+    assert res["ok"] is False
+    assert res["error"] == (f"In {title} ({sid}), row 2, {name}: its definition is 320 characters, and the most is 300: "
+                            "shorten it. Fix it in Glyphs > Glossary.")
