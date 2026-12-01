@@ -13,6 +13,7 @@
   import { allRequests, keptIds, setStatus, snapshot, type ChangeRequest } from '$lib/requests';
   import { app } from '$lib/state.svelte';
   import { toCandidate, toReleased } from '$lib/upcoming';
+  import { candidatePage, publishCandidate } from '$lib/glossaryStore';
   import ReviewView from '$lib/components/ReviewView.svelte';
   import RequestStatusPill from '$lib/components/RequestStatus.svelte';
 
@@ -59,6 +60,9 @@
     const key = [taking.map((r) => r.id).join('|'), queued, previous].join('\0');
     if (key !== notesFor) { notesFor = key; notes = releaseNotes(taking, queued, previous); }
   });
+
+  /** The page of the candidate just built (the font site with ?rc=…). */
+  let candidateUrl = $state<string | null>(null);
 
   /** Run one step on the server, then follow its log until it's done. */
   async function step(s: 'start' | 'candidate' | 'publish', body: Parameters<typeof api.release>[1] = {}) {
@@ -114,7 +118,21 @@
       const rows = await toCandidate(hosted.client!, new Set(Object.keys(app.svgs)), (res.tag ?? rel).replace(/^v/, ''));
       if (rows.length) moved = ` On the font page, ${rows.map((r) => r.zh.split(' · ')[0]).join(', ')} ${rows.length === 1 ? 'is' : 'are'} In release ${rel} now.`;
     } catch (e) { err = `Tagged ${res.tag}, but the font page's coming characters weren't moved on: ${(e as Error).message}`; }
-    pilot.say(`Built and tagged ${res.tag}. GitHub publishes it as a pre-release; open the pull request next.${moved}`);
+    // the candidate's own glossary page: the saved glossary written with the candidate's spellings, drawn in its font
+    let pageNote = '';
+    try {
+      const tag = (res.tag ?? rel).replace(/^v/, '');
+      if (app.glossaryDirect && app.glossaryVersion) {
+        const r = await app.renderGlossary();
+        if (!r.ok) throw new Error(r.error ?? "the glossary couldn't be written");
+        const font = await fetch('/site/JianZiPu.ttf', { cache: 'no-store' });
+        if (!font.ok) throw new Error(`the candidate's font wasn't found (${font.status})`);
+        await publishCandidate(hosted.client!, tag, { rows: app.glossary, layout: app.glossaryLayout }, r, await font.blob(), app.glossaryVersion.id);
+        candidateUrl = candidatePage(tag);
+        pageNote = ` Its glossary page is up: ${candidateUrl}`;
+      }
+    } catch (e) { err = `Tagged ${res.tag}, but its glossary page wasn't put up: ${(e as Error).message}`; }
+    pilot.say(`Built and tagged ${res.tag}. GitHub publishes it as a pre-release; open the pull request next.${moved}${pageNote}`);
   }
 
   async function publish() {
@@ -131,7 +149,12 @@
       const rows = await toReleased(hosted.client!, new Set(Object.keys(app.svgs)), res.version ?? rel);
       if (rows.length) gone = ` ${rows.map((r) => r.zh.split(' · ')[0]).join(', ')} left Coming next: set their requests to done in Supabase and write to the people who asked.`;
     } catch (e) { err = `Released ${res.tag}, but the font page's coming characters weren't moved on: ${(e as Error).message}`; }
-    pilot.say(`Released ${res.tag}. GitHub publishes it with the font attached, and the site updates from main.${gone}`);
+    // the published glossary was written for the last font: write the same version again for this one
+    let again = '';
+    try {
+      if (app.glossaryDirect && (await app.republishGlossary())) again = ' The published glossary was written again for the new font.';
+    } catch (e) { err = `Released ${res.tag}, but the glossary wasn't published again for it (Glyphs › Glossary › Publish glossary does it): ${(e as Error).message}`; }
+    pilot.say(`Released ${res.tag}. GitHub publishes it with the font attached, and the site updates from main.${gone}${again}`);
   }
 </script>
 
@@ -213,6 +236,8 @@
           <button class="primary" onclick={buildCandidate} disabled={!onRelease || running || !admin || !!waiting.length}>Build candidate</button>
           {#if waiting.length}<span class="muted small">Bring in the kept changes first.</span>{/if}
         </div>
+        {#if g?.candidates.length}{@const last = g.candidates[g.candidates.length - 1].replace(/^v/, '')}
+          <p class="small">The last candidate's glossary page, with its new glyphs marked: <a href={candidateUrl ?? candidatePage(last)} target="_blank" rel="noopener">{candidateUrl ?? candidatePage(last)}</a>. Send it to people who should try the candidate.</p>{/if}
         {#if g?.candidates.length}<p class="small">Candidates so far: {g.candidates.join(', ')}{#if g.repo} · <a href={`https://github.com/${g.repo}/compare/main...${g.branch}?expand=1`} target="_blank" rel="noopener">Open the pull request <I.Opens size={14} /></a>{/if}</p>{/if}
       </li>
 

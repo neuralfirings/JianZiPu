@@ -92,6 +92,11 @@
             <span><b>{plural(res.typing.length, 'example')} type another glyph</b> than the rest of the row:
               <ul class="mono">{#each res.typing as t}<li>{t}</li>{/each}</ul></span></div>
         {/if}
+        {#if res.waiting?.length}
+          <div class="banner info"><span class="ic"><I.Info /></span>
+            <span><b>{plural(res.waiting.length, 'row')} wait{res.waiting.length === 1 ? 's' : ''} for a glyph</b> these spellings don't have, so the page leaves {res.waiting.length === 1 ? 'it' : 'them'} out until the font has it:
+              <code>{res.waiting.map((w) => `${w.name} (${w.glyphs.join(', ')})`).join('; ')}</code></span></div>
+        {/if}
         {#if res.not_built?.length}
           <div class="banner info"><span class="ic"><I.Info /></span>
             <span><b>No drawing yet:</b> <code>{res.not_built.join(', ')}</code>. Their rows show below; draw them in the glyph editor, then check again to type their examples.</span></div>

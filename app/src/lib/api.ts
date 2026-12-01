@@ -89,6 +89,8 @@ export type TypingPreview = {
 export type GlossaryCheck = {
   ok: boolean; error?: string; problems?: string[]; typing?: string[]; not_built?: string[]; drawn?: string[]; missing_chars?: string[];
   tables?: { id: string; title: string; html: string }[]; font?: 'build' | 'released'; font_url?: string;
+  /** Rows left out because these spellings lack one of their glyphs (kept from a Change Request before its release). */
+  waiting?: { section: string; name: string; glyphs: string[] }[];
 };
 /** The font the glossary check types with when it isn't one of this server's builds. */
 export const GLOSSARY_FONT = '/api/glossary/font';

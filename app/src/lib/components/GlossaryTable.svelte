@@ -116,7 +116,8 @@
   let outFolded = $state(false);
   /** The row a drag holds: a glossary row, or a glyph from Not in the glossary (a row of its own). */
   const dragged = (sid: string, i: number): GRow | undefined => (sid === OUT ? (outGlyphs[i] ? { glyph: outGlyphs[i] } : undefined) : rowsOf(sid)[i]);
-  /** A glyph the row names that isn't one any more (renamed or deleted elsewhere). */
+  /** A glyph the row names that this Builder's font hasn't got: kept from a Change Request and not released yet
+   *  (the glossary is saved apart from the font), or renamed or deleted elsewhere. */
   const lost = (r: GRow) => glyphsOfRow(r).filter((g) => !app.known.has(g) && !(g in app.typing) && !(g in app.svgs));
   /** Not in the saved file at this place: marked until Save. */
   const changed = (sid: string, i: number) => JSON.stringify(saved[sid]?.[i] ?? null) !== JSON.stringify(rowsOf(sid)[i]);
@@ -905,7 +906,7 @@
                       {/if}
                     {/each}
                   </div>
-                {#if gone.length}<span class="bad small" title="{gone.join(', ')} isn't a glyph any more: edit the row or remove it"><I.Problem size={12} /> {gone.join(', ')}</span>{/if}
+                {#if gone.length}<span class="muted small waits" data-tip="This Builder's font has no {gone.join(', ')}. A glyph kept from a Change Request arrives with its release: until then the font page leaves this row out. If the glyph was renamed or deleted, edit the row or remove it."><I.Draft size={12} /> waits for {gone.join(', ')}</span>{/if}
                 {#if usageBusy === key}<span class="small muted"><I.Working size={12} /> typing it…</span>{/if}
                 {#if disagree(r, s) && usageNote?.key !== key}
                   {@const [la, lz] = lines(r, s)}

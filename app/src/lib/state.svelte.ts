@@ -467,6 +467,19 @@ class DesignState {
     this.glossaryPublished = this.glossaryVersion;
     return at;
   }
+  /** After a release: the version on the page, written again with the new font's spellings (the page uses a
+   *  published glossary only when it was written for the font it serves). False when nothing was published. */
+  async republishGlossary(): Promise<boolean> {
+    const c = hosted.client, v = this.glossaryPublished ?? (c ? await publishedVersion(c) : null);
+    if (!c || !v) return false;
+    const doc = await loadVersion(c, v.id);
+    const r = await api.glossaryRender(doc.rows, doc.layout);
+    if (!r.ok) throw new Error(r.error ?? "the glossary couldn't be written for the page");
+    const at = await publishGlossaryFile(c, hosted.user?.id ?? null, doc, r, v.id);
+    this.glossaryPublished = { ...v, published_at: at };
+    if (this.glossaryVersion?.id === v.id) this.glossaryVersion = { ...this.glossaryVersion, published_at: at };
+    return true;
+  }
   /** History: bring an older version back as unsaved changes (one undo step); Save makes it the newest. */
   async restoreGlossary(id: number) {
     const c = hosted.client;

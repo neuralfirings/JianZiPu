@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { changeNote, publishedFile, waitingLines, candidatePage, type GlossaryDoc, type Rendered } from './glossaryStore';
 import { isGlossaryId, keptGlossary, snapshot } from './requests';
 import { makeBundle } from './bundle';
-import type { Design } from './types';
+import type { Design } from './api';
 
 const layout = { groups: [{ id: 'right', title: '2. Right hand', sections: ['2a'] }], sections: { '2a': { title: '2a. Strokes' } } };
 const doc = (rows: GlossaryDoc['rows']): GlossaryDoc => ({ rows, layout });
