@@ -234,12 +234,14 @@ Review has two more tabs for admins, online and local:
 - **Feedback**: the font page's messages (the `feedback` table) as an inbox,
   with their pictures from the private `feedback` bucket. Set a status (New,
   Read, Need info, WIP, Done, Won't do), a ticket link (whatever the
-  status) and your own note. Opening a New message marks it Read. A character
-  request set to **WIP** adds its coming character (the
-  `feedback_take_on` trigger) when none is linked yet. Under **Coming
-  character** a message shows its linked character as the font page will;
-  **Link…** links it to an existing one (a duplicate request) or makes a **New
-  coming character** from it, and **Unlink** takes the link off. Each message
+  status) and your own note. Opening a New message marks it Read. **WIP** is only a
+  status (since `supabase/011_feedback_wip.sql` it no longer makes a coming
+  character). Under **Coming character**, **Add as a coming character…** makes
+  one from the message, Planned, with a section if you pick one (then the font
+  page shows it at once); **Link to one…** links the message to a character the
+  page shows as coming already, from Glossary drafts or a draft of the published
+  glossary (a duplicate request); **Unlink** takes the link off. A linked
+  character shows as the font page will. Each message
   shows a short id (`#a1b2c3d4`, **Copy** for a "dup of feedback …" note), and
   **Find** looks one up by it or by its words. The admins' email for each
   message opens it here.

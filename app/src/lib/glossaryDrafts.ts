@@ -107,3 +107,29 @@ export function alreadyComing(drafts: Pick<PageDraft, 'id' | 'zh' | 'glyphs'>[],
   const zh1 = (x: { zh: string }) => x.zh.split(' · ')[0];
   return new Set(drafts.filter((d) => ghosts.some((g) => zh1(g) === zh1(d) || (g.glyphs ?? []).some((n) => d.glyphs.includes(n)))).map((d) => d.id));
 }
+
+/** A glossary draft's id (g-…), not a coming character's (u12): what a message on the page links to. */
+export const isDraftId = (id: string | null | undefined) => !!id && id.startsWith('g-');
+
+/** The drafts the font page shows now (drafts.json beside the published glossary, public); [] when there
+ *  are none or they can't be read. */
+export async function publishedDrafts(supabaseUrl: string, f: typeof fetch = fetch): Promise<PageDraft[]> {
+  try {
+    const r = await f(`${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/glossary/drafts.json?t=${Date.now()}`);
+    if (!r.ok) return [];
+    const j = await r.json() as { drafts?: PageDraft[] };
+    return Array.isArray(j.drafts) ? j.drafts.filter((d) => d && typeof d.id === 'string' && typeof d.zh === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Where a message linked to a glossary draft stands when the page no longer has that draft: its row's glyphs
+ *  were released, so the glossary row is typed on the page now (`row`), or the row is gone (null). */
+export function draftRow(id: string, rows: GlossaryRows): { section: string; row: GRow } | null {
+  for (const [section, list] of Object.entries(rows)) {
+    const row = list.find((r) => draftId(r) === id);
+    if (row) return { section, row };
+  }
+  return null;
+}
