@@ -14,6 +14,7 @@
   import { alreadyComing, draftRow, isDraftId, publishedDrafts, type PageDraft } from '$lib/glossaryDrafts';
   import { app } from '$lib/state.svelte';
   import GlossaryPreview from './GlossaryPreview.svelte';
+  import SearchPick, { type Choice } from './SearchPick.svelte';
 
   /** `focus`: a message to open (the admins' email links to it: ?tab=feedback&f=<id>). */
   let { focus = null, onupcoming, oncount }: { focus?: string | null; onupcoming?: (id: string) => void; oncount?: (n: number) => void } = $props();
@@ -62,6 +63,13 @@
     const d = drafts ?? [], taken = alreadyComing(d, linkable);
     return d.filter((x) => !taken.has(x.id));
   });
+  /** The link menu: Glossary drafts' coming characters, then the published glossary's drafts. */
+  let linkChoices = $derived<Choice[]>([
+    ...linkable.map((u) => ({ value: u.id, label: `${u.zh || '(no 中文)'}${u.pinyin ? ` · ${u.pinyin}` : ''}`, note: `${u.id} · ${stageLabel(u)}`,
+      group: 'Coming characters (Glossary drafts)', search: `${u.id} ${u.ascii ?? ''} ${u.section ? sectionTitle(u.section) : ''}` })),
+    ...linkableDrafts.map((d) => ({ value: d.id, label: `${d.zh}${d.pinyin ? ` · ${d.pinyin}` : ''}`, note: sectionTitle(d.section),
+      group: 'Drafts of the published glossary', search: `${d.ascii ?? ''} ${d.glyphs.join(' ')} ${sectionTitle(d.section)}` }))
+  ]);
   let linkedDraft = $derived(isDraftId(current?.upcoming_id) ? (drafts ?? []).find((d) => d.id === current!.upcoming_id) ?? null : null);
   /** A linked glossary draft the page no longer has: its row, typed on the page now that its glyph is released. */
   let draftNow = $derived(isDraftId(current?.upcoming_id) && drafts !== null && !linkedDraft ? draftRow(current!.upcoming_id!, app.glossary) : null);
@@ -278,17 +286,7 @@
           </div>
           {#if linking}
             <div class="linkrow">
-              <select id="fb-link" bind:value={pick} aria-label="Coming character to link">
-                <option value="">Choose a coming character…</option>
-                <optgroup label="Coming characters (Glossary drafts)">
-                  {#each linkable as u (u.id)}<option value={u.id}>{u.zh || '(no 中文)'}{u.pinyin ? ` · ${u.pinyin}` : ''} ({u.id}) · {stageLabel(u)}</option>{/each}
-                </optgroup>
-                {#if linkableDrafts.length}
-                  <optgroup label="Drafts of the published glossary">
-                    {#each linkableDrafts as d (d.id)}<option value={d.id}>{d.zh}{d.pinyin ? ` · ${d.pinyin}` : ''} · {sectionTitle(d.section)}</option>{/each}
-                  </optgroup>
-                {/if}
-              </select>
+              <SearchPick id="fb-link" bind:value={pick} choices={linkChoices} label="Coming character to link" placeholder="Choose a coming character…" search="Search by 中文, pinyin, spelling or section" autoopen />
               <button onclick={() => link(pick)} disabled={!pick || pick === current.upcoming_id}>Link</button>
               <button class="quiet" onclick={() => (linking = false)}>Cancel</button>
             </div>
