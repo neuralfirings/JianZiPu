@@ -472,13 +472,14 @@
       {/if}
       {#if ed.mode === 'text'}
         <div class="pop textbar">
-          {#if !ed.text}<span>Click on the canvas where the text goes: it's typed in TW-Kai, the font's Chinese characters, then becomes shapes you can edit.</span>
+          {#if !ed.text}<span>Click on the canvas where the text goes: it's typed in TW-Kai, the font's Chinese characters, or with <strong>Use JianZiPu font</strong> in the font itself, then becomes shapes you can edit.</span>
           {:else}
             {@const t = ed.text}
-            <label class="f"><span>Text</span><input class="cjk" type="text" bind:this={textInput} value={t.value} placeholder="撇" maxlength="20" aria-label="Characters to type"
+            <label class="f"><span>Text</span><input class="cjk" class:mono={t.jzp} type="text" bind:this={textInput} value={t.value} placeholder={t.jzp ? 'k7 or 勾七' : '撇'} maxlength={t.jzp ? 80 : 20} aria-label={t.jzp ? 'What to type in the JianZiPu font' : 'Characters to type'}
               oninput={(e) => ed.updateText({ value: (e.target as HTMLInputElement).value })}
               onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ed.useText(); } else if (e.key === 'Escape') { e.preventDefault(); ed.endText(); } }} /></label>
             <label class="f"><span>Size</span><input type="number" min="10" max="2000" step="10" value={t.size} onchange={(e) => ed.updateText({ size: num(e) })} style="width: 72px" aria-label="Size, units to the em" /><span class="muted">units</span></label>
+            <label class="asref" data-tip="Type spellings (k7, 勾七, :shang) and get the JianZiPu font's characters, as the Tester draws them: unsaved and unreleased glyphs included"><input type="checkbox" checked={t.jzp} onchange={(e) => ed.updateText({ jzp: (e.target as HTMLInputElement).checked })} /> Use JianZiPu font</label>
             <label class="asref" data-tip="A translucent blue guide to draw over: not part of the glyph, never saved"><input type="checkbox" checked={t.ref} onchange={(e) => ed.updateText({ ref: (e.target as HTMLInputElement).checked })} /> As reference</label>
             {#if t.busy}<span class="muted">…</span>{/if}
             {#if t.error}<span class="error"><I.Warn size={14} /> {t.error}</span>{:else if t.note}<span class="badge-warn"><I.Warn size={14} /> {t.note}</span>{/if}
@@ -615,6 +616,7 @@
   .ref { display: inline-flex; align-items: center; }
   .cjkref { font-family: var(--font-cjk); }
   .textbar input.cjk { width: 10em; font-family: var(--font-cjk); font-size: var(--t-panel); }
+  .textbar input.cjk.mono { font-family: var(--font-mono); width: 14em; }
   .textbar .error, .textbar .badge-warn { display: inline-flex; align-items: center; gap: var(--space-2); }
   .wrap { flex: 1; min-height: 240px; background: var(--bg-canvas); position: relative; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; }
