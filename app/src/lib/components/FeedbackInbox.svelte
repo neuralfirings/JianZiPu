@@ -26,16 +26,20 @@
   let openId = $state<string | null>(null);
   const byStatus = (f: Feedback, v: typeof show) => v === 'all' || (v === 'open' ? OPEN.includes(f.status) : f.status === v);
   const byKind = (f: Feedback, v: typeof kind) => v === 'all' || f.kind === v;
+  /** Coming character: linked to one (from Glossary drafts or a draft of the published glossary), or not. */
+  let coming = $state<'all' | 'linked' | 'none'>('all');
+  const byComing = (f: Feedback, v: typeof coming) => v === 'all' || (v === 'linked') === !!f.upcoming_id;
   /** Find: an id (with or without its #) or words from the message, its sender or what it's about. */
   let q = $state('');
   const byText = (f: Feedback) => {
     const t = q.trim().replace(/^#/, '').toLowerCase();
     return !t || f.id.startsWith(t) || [f.message, f.name, f.email, aboutOf(f), f.note].some((x) => (x ?? '').toLowerCase().includes(t));
   };
-  let shown = $derived((list ?? []).filter((f) => byStatus(f, show) && byKind(f, kind) && byText(f)));
+  let shown = $derived((list ?? []).filter((f) => byStatus(f, show) && byKind(f, kind) && byComing(f, coming) && byText(f)));
   /** How many each choice would show, given the other menu's choice (the Show counts are for the chosen kind). */
-  const nStatus = (v: typeof show) => (list ?? []).filter((f) => byStatus(f, v) && byKind(f, kind)).length;
-  const nKind = (v: typeof kind) => (list ?? []).filter((f) => byStatus(f, show) && byKind(f, v)).length;
+  const nStatus = (v: typeof show) => (list ?? []).filter((f) => byStatus(f, v) && byKind(f, kind) && byComing(f, coming)).length;
+  const nKind = (v: typeof kind) => (list ?? []).filter((f) => byStatus(f, show) && byKind(f, v) && byComing(f, coming)).length;
+  const nComing = (v: typeof coming) => (list ?? []).filter((f) => byStatus(f, show) && byKind(f, kind) && byComing(f, v)).length;
   /** The statuses to offer: the menu's, and an old one (ticket) while any message still has it. */
   let showable = $derived([...STATUSES, ...[...new Set((list ?? []).map((f) => f.status))].filter((s) => !STATUSES.includes(s))]);
   let current = $derived(list?.find((f) => f.id === openId) ?? null);
@@ -127,7 +131,7 @@
     const f = focus && list?.find((x) => x.id === focus || (focus.length >= 6 && x.id.startsWith(focus.replace(/^#/, ''))));
     if (!f || focused === f.id) return;
     focused = f.id;
-    if (!shown.includes(f)) { show = 'all'; kind = 'all'; }
+    if (!shown.includes(f)) { show = 'all'; kind = 'all'; coming = 'all'; }
     void open(f);
   });
 
@@ -183,9 +187,16 @@
       {#each Object.entries(KIND_LABEL) as [k, label]}<option value={k}>{label} ({nKind(k as FeedbackKind)})</option>{/each}
     </select>
   </label>
+  <label class="muted small">Coming character
+    <select id="fb-coming" bind:value={coming}>
+      <option value="all">Any ({nComing('all')})</option>
+      <option value="linked">Linked to one ({nComing('linked')})</option>
+      <option value="none">Not linked ({nComing('none')})</option>
+    </select>
+  </label>
   <label class="muted small">Find <input id="fb-find" type="search" placeholder="#a1b2c3d4, or words" bind:value={q} /></label>
   <span class="spacer"></span>
-  <button class="quiet sm" onclick={() => { list = null; upcoming = null; }} data-tip="Load the messages again" aria-label="Reload"><I.Refresh /></button>
+  <button class="quiet sm" onclick={() => { list = null; upcoming = null; drafts = null; }} data-tip="Load the messages again" aria-label="Reload"><I.Refresh /></button>
 </div>
 
 {#if err}<div class="banner danger"><span class="ic"><I.Problem /></span><span>{err}</span></div>{/if}
