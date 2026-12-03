@@ -26,9 +26,17 @@
   let openId = $state<string | null>(null);
   const byStatus = (f: Feedback, v: typeof show) => v === 'all' || (v === 'open' ? OPEN.includes(f.status) : f.status === v);
   const byKind = (f: Feedback, v: typeof kind) => v === 'all' || f.kind === v;
-  /** Coming character: linked to one (from Glossary drafts or a draft of the published glossary), or not. */
-  let coming = $state<'all' | 'linked' | 'none'>('all');
-  const byComing = (f: Feedback, v: typeof coming) => v === 'all' || (v === 'linked') === !!f.upcoming_id;
+  /** Coming character: drafted (linked to one with a drawing: a draft of the published glossary, or one from Glossary
+   *  drafts at Draft design, In a release candidate or released), or not (no link, or a Planned one, or one gone). */
+  let coming = $state<'all' | 'drafted' | 'undrafted'>('all');
+  const drafted = (f: Feedback) => {
+    const id = f.upcoming_id;
+    if (!id) return false;
+    if (isDraftId(id)) return true;
+    const u = upcoming?.find((x) => x.id === id);
+    return !!u && u.stage !== 'planned';
+  };
+  const byComing = (f: Feedback, v: typeof coming) => v === 'all' || (v === 'drafted') === drafted(f);
   /** Find: an id (with or without its #) or words from the message, its sender or what it's about. */
   let q = $state('');
   const byText = (f: Feedback) => {
@@ -190,8 +198,8 @@
   <label class="muted small">Coming character
     <select id="fb-coming" bind:value={coming}>
       <option value="all">Any ({nComing('all')})</option>
-      <option value="linked">Linked to one ({nComing('linked')})</option>
-      <option value="none">Not linked ({nComing('none')})</option>
+      <option value="drafted">Drafted ({nComing('drafted')})</option>
+      <option value="undrafted">Undrafted ({nComing('undrafted')})</option>
     </select>
   </label>
   <label class="muted small">Find <input id="fb-find" type="search" placeholder="#a1b2c3d4, or words" bind:value={q} /></label>
