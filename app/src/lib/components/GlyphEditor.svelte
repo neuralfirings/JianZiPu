@@ -308,9 +308,9 @@
         <label>x <input type="number" value={sel.x} onchange={(e) => ed.setPointPos(num(e), sel.kind === 'points' ? sel.y : 0)} /></label>
         <label>y <input type="number" value={sel.y} onchange={(e) => ed.setPointPos(sel.kind === 'points' ? sel.x : 0, num(e))} /></label></div>
       <div class="f"><span>Kind</span>
-        <span class="seg"><button class:on={sel.pointKind === 'corner'} onclick={() => ed.setPointKind('corner')}>Corner</button><button class:on={sel.pointKind === 'smooth'} onclick={() => ed.setPointKind('smooth')}>Smooth</button><button class:on={sel.pointKind === 'free'} disabled title="Drag a handle with ⌥ to free it">Free</button></span></div>
+        <span class="seg"><button class:on={sel.pointKind === 'corner'} onclick={() => ed.setPointKind('corner')}>Corner</button><button class:on={sel.pointKind === 'smooth'} onclick={() => ed.setPointKind('smooth')}>Smooth</button><button class:on={sel.pointKind === 'free'} onclick={() => ed.setPointKind('free')} data-tip="Handles that move apart: each one alone">Free</button></span></div>
       {#if sel.n > 1}<div class="f"><span>Turn</span>{@render rotateField()}</div>{/if}
-      <p class="muted small">Drag a handle to bend the curve; ⌥-drag moves one handle alone. Double-click a point to toggle corner / smooth. Pen over the shape adds a point; pen over a point removes it. Two or more points get a box: drag inside it to move them, a corner or an edge to scale them, just outside a corner to turn them (⇧ in 15° steps).</p>
+      <p class="muted small">Drag a handle to bend the curve. Double-click a point for the next kind: corner (no handles), smooth (handles in one line, moving together), free (handles that move apart), then corner again. ⌥-drag moves one handle of a smooth point alone. Pen over the shape adds a point; pen over a point removes it. Two or more points get a box: drag inside it to move them, a corner or an edge to scale them, just outside a corner to turn them (⇧ in 15° steps).</p>
     {:else if sel.kind === 'shapes'}
       <div class="f"><span>{sel.n} shape{sel.n === 1 ? '' : 's'}</span>
         <label>x <input type="number" value={sel.x} onchange={(e) => ed.transform({ dx: num(e) - (sel.kind === 'shapes' ? sel.x : 0) }, 'move')} /></label>
@@ -577,7 +577,7 @@
         <tr><td><kbd>⌥⌘O</kbd></td><td>Outline lines</td><td><kbd>D</kbd> / <kbd>G</kbd> / <kbd>L</kbd></td><td>Dot · compare glyph · last saved</td></tr>
         <tr><td><kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd></td><td>Undo / redo (the glyph)</td><td><kbd>⌘S</kbd></td><td>Save glyph</td></tr>
         <tr><td><kbd>⌘C</kbd> / <kbd>⌘X</kbd></td><td>Copy / cut the selected shapes</td><td><kbd>⌘V</kbd></td><td>Paste them (here, or in another glyph)</td></tr>
-        <tr><td>double-click a point</td><td>Corner ↔ smooth</td><td><kbd>⌥</kbd>-drag a handle</td><td>Move one handle alone</td></tr>
+        <tr><td>double-click a point</td><td>Corner → smooth → free</td><td><kbd>⌥</kbd>-drag a handle</td><td>Move one handle alone</td></tr>
         <tr><td>drag just outside a box corner</td><td>Turn the selection (⇧ 15° steps)</td><td>drag inside picked points' box</td><td>Move those points</td></tr>
       </tbody></table>
       <div class="row"><span class="spacer"></span><button onclick={() => (shortcuts = false)}>Close</button></div>

@@ -219,7 +219,7 @@ export class GlyphEditor {
   center(which: 'both' | 'h' | 'v' = 'both') { if (this.scene) ops.centerInBox(this.scene, this.shapesOrAll, which); }
   fitToBox() { if (this.scene) ops.fitToBox(this.scene, this.scene.paths); }
   transform(t: Parameters<typeof ops.transform>[2], label: string) { if (this.scene) ops.transform(this.scene, this.shapesOrAll, t, label); }
-  setPointKind(k: 'corner' | 'smooth') { this.tools?.setPointKind(k); }
+  setPointKind(k: 'corner' | 'smooth' | 'free') { this.tools?.setPointKind(k); }
   setPointPos(x: number, y: number) {
     const segs = this.tools?.selectedSegments ?? []; if (!segs.length || !this.scene) return;
     const c = segs.reduce((a, g) => a.add(g.point), new paper.Point(0, 0)).divide(segs.length);

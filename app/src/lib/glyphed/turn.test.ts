@@ -149,3 +149,27 @@ describe('turning shapes and points', () => {
     t.destroy();
   });
 });
+
+describe('a double-click on a point', () => {
+  it('cycles corner → smooth → free (handles bent, not in one line) → corner, each one undo step', async () => {
+    const { pointKind } = await import('./tools');
+    scene.loadSvg('<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><path d="M100 100L200 100L200 200L100 200Z" fill="black"/></svg>');
+    const t = new Tools(scene);
+    const p = scene.paths[0] as paper.Path;
+    t.setEditing(p);
+    const s = p.segments[1];                                   // (200, 100)
+    s.selected = true;
+    const at = s.point.clone();
+    const kinds = [pointKind(s)];
+    for (let i = 0; i < 3; i++) { t.doubleClick(at); kinds.push(pointKind(s)); }
+    expect(kinds).toEqual(['corner', 'smooth', 'free', 'corner']);
+    t.doubleClick(at); t.doubleClick(at);
+    expect(pointKind(s)).toBe('free');
+    const turn = Math.abs(s.handleIn.getDirectedAngle(s.handleOut));
+    expect(turn).toBeGreaterThan(100); expect(turn).toBeLessThan(170);
+    expect(scene.undoLabel).toBe('free point');
+    scene.undo();
+    expect(pointKind((scene.paths[0] as paper.Path).segments[1])).toBe('smooth');
+    t.destroy();
+  });
+});
