@@ -182,11 +182,26 @@ export class Scene {
   }
 
   // ---- history (one snapshot per committed edit)
-  snapshot(): string { return JSON.stringify(this.paths.map((p) => p.exportJSON({ asString: false }))); }
-  /** Replace the outline with a snapshot (no history entry). */
+  /** The outline and its box, so undo takes a box change back too. */
+  snapshot(): string { return JSON.stringify({ box: this.box, paths: this.paths.map((p) => p.exportJSON({ asString: false })) }); }
+  /** Replace the outline (and its box) with a snapshot (no history entry). An older snapshot is the paths alone. */
   restoreSnapshot(snap: string) {
+    const j = JSON.parse(snap) as unknown[] | { box?: Box; paths: unknown[] };
+    const list = Array.isArray(j) ? j : j.paths;
+    if (!Array.isArray(j) && j.box && (j.box[0] !== this.box[0] || j.box[1] !== this.box[1])) this.setBox(j.box);
     this.glyph.removeChildren();
-    for (const j of JSON.parse(snap) as unknown[]) this.adopt(paper.project.importJSON(JSON.stringify(j)) as PathLike);
+    for (const x of list) this.adopt(paper.project.importJSON(JSON.stringify(x)) as PathLike);
+  }
+  /** A new box with the drawing scaled into it (uniformly, by the smaller ratio, centred): its file then has
+   *  the area's size. One undo step. */
+  rescaleBox(to: Box): boolean {
+    const [w, h] = this.box;
+    if (!(to[0] > 0 && to[1] > 0) || (w === to[0] && h === to[1])) return false;
+    const k = Math.min(to[0] / w, to[1] / h);
+    const shift = new paper.Point((to[0] - w * k) / 2, (to[1] - h * k) / 2);
+    for (const p of this.paths) { p.scale(k, new paper.Point(0, 0)); p.translate(shift); }
+    this.setBox(to);
+    return this.commit(`box ${to[0]} × ${to[1]}`);
   }
   /** Call after an edit is complete; `label` names it for undo. */
   commit(label: string): boolean {

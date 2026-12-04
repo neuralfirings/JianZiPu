@@ -359,7 +359,15 @@
     {:else}
       <GlyphFacts glyph={name} showName={false} showBox={false} />
     {/if}
-    <div class="f"><span>Box</span><span>{ed.box[0]} × {ed.box[1]} units{#if areaName} · from area <a href="/layouts?area={areaName}&g={encodeURIComponent(name)}" title="Area Properties on the Layouts screen (box size)">{app.areaLabel(areaName)}</a>{/if}</span></div>
+    {@const want = areaObj?.size ?? null}
+    {#if want && (want[0] !== ed.box[0] || want[1] !== ed.box[1])}
+      <div class="f"><span>Box</span><span>{ed.box[0]} × {ed.box[1]} units, from its file</span></div>
+      <div class="banner draft boxwarn"><span class="ic"><I.Warn /></span>
+        <span>The area <a href="/layouts?area={areaName}&g={encodeURIComponent(name)}">{app.areaLabel(areaName!)}</a> is {want[0]} × {want[1]}. The font scales the drawing into that box, so it looks right, but its lines and the reference weight here are measured in the bigger units.
+          <button class="sm" onclick={() => ed.rescaleBox([want[0], want[1]])}>Scale to {want[0]} × {want[1]}</button></span></div>
+    {:else}
+      <div class="f"><span>Box</span><span>{ed.box[0]} × {ed.box[1]} units{#if areaName} · from area <a href="/layouts?area={areaName}&g={encodeURIComponent(name)}" title="Area Properties on the Layouts screen (box size)">{app.areaLabel(areaName)}</a>{/if}</span></div>
+    {/if}
   {:else if id === 'typing'}
     <TypingFields glyph={name} />
     <!-- each spelling typed on its own: does it give this glyph (the words themselves are the Tester's) -->

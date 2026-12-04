@@ -173,3 +173,20 @@ describe('a double-click on a point', () => {
     t.destroy();
   });
 });
+
+describe("a drawing whose box isn't its area's", () => {
+  it('scales into the area box, centred, as one undo step that takes the box back too', () => {
+    scene.loadSvg('<svg viewBox="0 0 660 660" xmlns="http://www.w3.org/2000/svg"><path d="M66 66h528v528H66z" fill="black"/></svg>');
+    expect(scene.box).toEqual([660, 660]);
+    expect(scene.rescaleBox([350, 350])).toBe(true);
+    expect(scene.box).toEqual([350, 350]);
+    expect(r(scene.paths[0].bounds)).toEqual([35, 35, 280, 280]);
+    expect(scene.exportSvg()).toContain('viewBox="0 0 350 350"');
+    expect(scene.dirty).toBe(true);
+    scene.undo();
+    expect(scene.box).toEqual([660, 660]);
+    expect(r(scene.paths[0].bounds)).toEqual([66, 66, 528, 528]);
+    expect(scene.dirty).toBe(false);
+    expect(scene.rescaleBox([660, 660])).toBe(false);        // already that size: nothing to do
+  });
+});

@@ -192,6 +192,8 @@ export class GlyphEditor {
   redo() { this.scene?.redo(); }
   discard() { this.scene?.discard(); }
   fit() { this.scene?.fit(); this.tools?.drawBox(); }
+  /** Scale the drawing into another box (its area's): one undo step. */
+  rescaleBox(to: Box) { if (this.scene?.rescaleBox(to)) { this.box = this.scene.box; this.scene.fit(); this.tools?.drawBox(); } }
   zoom100() { this.userViewed = true; this.scene?.setZoom(1); this.tools?.drawBox(); }
   closePoints() { this.tools?.setEditing(null); }
   fitSelection() { this.userViewed = true; const b = ops.bounds(this.selection.kind === 'none' ? this.scene?.paths ?? [] : this.tools!.selectedPaths); if (b && this.scene) this.scene.fitRect(b); }
