@@ -34,7 +34,7 @@
     if (!id) return false;
     if (isDraftId(id)) return true;
     const u = upcoming?.find((x) => x.id === id);
-    return !!u && u.stage !== 'planned';
+    return !!u && (u.stage !== 'planned' || (u.glyphs ?? []).length > 0);   // a Planned one a glyph draws (linked in Glyphs) counts
   };
   const byComing = (f: Feedback, v: typeof coming) => v === 'all' || (v === 'drafted') === drafted(f);
   /** Find: an id (with or without its #) or words from the message, its sender or what it's about. */

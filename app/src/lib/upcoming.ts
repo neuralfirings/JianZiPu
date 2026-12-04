@@ -253,9 +253,21 @@ export async function toReleased(c: SupabaseClient, glyphs: Set<string>, version
 
 /** What Review › Glossary drafts may change on a row. */
 export type UpcomingPatch = Partial<Pick<UpcomingRow, 'zh' | 'pinyin' | 'ascii' | 'meaning' | 'section' | 'after' | 'stage' | 'note' | 'version'>>;
+/** …and what a glyph's panel changes: the glyphs that draw it. */
+export type UpcomingWrite = UpcomingPatch & Partial<Pick<UpcomingRow, 'glyphs'>>;
+
+/** What linking a glyph to a coming character changes on it (Glyphs › the glyph's panel, admins): the glyph
+ *  joins its glyphs, so the page shows it and the glyph's glossary draft as one row and the release steps move
+ *  it on; one with no section takes the glyph's glossary row's (`place`), so it's on the page. */
+export function linkPatch(row: Pick<UpcomingRow, 'glyphs' | 'section'>, glyph: string, place: { section: string; after: string | null } | null): UpcomingWrite {
+  const glyphs = [...new Set([...(row.glyphs ?? []), glyph])];
+  return { glyphs, ...(!row.section && place ? { section: place.section, after: place.after } : {}) };
+}
+/** Unlinking: the glyph leaves its glyphs (the rest of the row stays). */
+export const unlinkPatch = (row: Pick<UpcomingRow, 'glyphs'>, glyph: string): UpcomingWrite => ({ glyphs: (row.glyphs ?? []).filter((g) => g !== glyph) });
 
 /** Admin: change a coming character's row; returns it as saved. */
-export async function updateUpcoming(c: SupabaseClient, id: string, patch: UpcomingPatch): Promise<UpcomingRow> {
+export async function updateUpcoming(c: SupabaseClient, id: string, patch: UpcomingWrite): Promise<UpcomingRow> {
   const { data, error } = await c.from(TABLE).update(patch).eq('id', id).select().single();
   if (error) throw new Error(error.message);
   return data as UpcomingRow;

@@ -16,6 +16,7 @@
   import TypingFields from '$lib/components/TypingFields.svelte';
   import GlossaryTable from '$lib/components/GlossaryTable.svelte';
   import GlossaryPublish from '$lib/components/GlossaryPublish.svelte';
+  import ComingLink from '$lib/components/ComingLink.svelte';
   import { describeUses, glossarySearchText, leftOut, usesOf } from '$lib/glossary';
   import TryIt from '$lib/components/TryIt.svelte';
   import GlyphFacts from '$lib/components/GlyphFacts.svelte';
@@ -399,6 +400,7 @@
           {/each}
         </div>
         <p class="muted small">Where it appears is changed in the <button class="link" onclick={() => (view = 'glossary')}>Glossary</button> tab.</p>
+        <ComingLink glyph={sel.glyph} />
       </div>
       {#if view === 'tiles' || phone.on}
         <div class="col">
