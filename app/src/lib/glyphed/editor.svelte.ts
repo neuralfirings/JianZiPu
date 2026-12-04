@@ -6,7 +6,7 @@ import { Scene, isOpen, ghostColor, type Box, type PathLike } from './scene';
 import { Tools, type Mode } from './tools';
 import * as ops from './ops';
 import { loadImage, thresholdImage, traceCanvas, TRACE_DEFAULTS, type TraceOptions } from './trace';
-import { defaultTextSize, missingNote, textSvg } from './text';
+import { defaultTextSize, jzpMissingNote, jzpSvg, missingNote, scaledSvg, textSvg } from './text';
 import { api, type BaseOutline, type SvgCheck } from '$lib/api';
 import { app } from '$lib/state.svelte';
 import { hosted } from '$lib/hosted.svelte';
@@ -76,7 +76,11 @@ export class GlyphEditor {
   private tracePreview: paper.Group | null = null;
   private traceTimer: ReturnType<typeof setTimeout> | null = null;
   // the Text tool: characters typed in the base font, shown where the click was until Enter makes them shapes
-  text = $state<null | { at: [number, number]; value: string; size: number; busy: boolean; note: string | null; error: string | null; ready: boolean; ref: boolean }>(null);
+  text = $state<null | { at: [number, number]; value: string; size: number; busy: boolean; note: string | null; error: string | null; ready: boolean; ref: boolean; jzp: boolean }>(null);
+  /** The last "Use JianZiPu font" choice in this session. */
+  private textJzp = false;
+  /** Typed in the JianZiPu font: the words' drawing in font units, laid out by the live preview. */
+  private textJzpSvg: string | null = null;
   /** The last size typed in this session: the next text starts at it. */
   private textSize: number | null = null;
   /** The last "As reference" choice in this session: the next text starts with it. */
@@ -188,6 +192,8 @@ export class GlyphEditor {
   redo() { this.scene?.redo(); }
   discard() { this.scene?.discard(); }
   fit() { this.scene?.fit(); this.tools?.drawBox(); }
+  /** Scale the drawing into another box (its area's): one undo step. */
+  rescaleBox(to: Box) { if (this.scene?.rescaleBox(to)) { this.box = this.scene.box; this.scene.fit(); this.tools?.drawBox(); } }
   zoom100() { this.userViewed = true; this.scene?.setZoom(1); this.tools?.drawBox(); }
   closePoints() { this.tools?.setEditing(null); }
   fitSelection() { this.userViewed = true; const b = ops.bounds(this.selection.kind === 'none' ? this.scene?.paths ?? [] : this.tools!.selectedPaths); if (b && this.scene) this.scene.fitRect(b); }
@@ -215,7 +221,7 @@ export class GlyphEditor {
   center(which: 'both' | 'h' | 'v' = 'both') { if (this.scene) ops.centerInBox(this.scene, this.shapesOrAll, which); }
   fitToBox() { if (this.scene) ops.fitToBox(this.scene, this.scene.paths); }
   transform(t: Parameters<typeof ops.transform>[2], label: string) { if (this.scene) ops.transform(this.scene, this.shapesOrAll, t, label); }
-  setPointKind(k: 'corner' | 'smooth') { this.tools?.setPointKind(k); }
+  setPointKind(k: 'corner' | 'smooth' | 'free') { this.tools?.setPointKind(k); }
   setPointPos(x: number, y: number) {
     const segs = this.tools?.selectedSegments ?? []; if (!segs.length || !this.scene) return;
     const c = segs.reduce((a, g) => a.add(g.point), new paper.Point(0, 0)).divide(segs.length);
@@ -480,16 +486,17 @@ export class GlyphEditor {
   placeText(at: [number, number]) {
     if (this.text) { this.text = { ...this.text, at }; this.showTextPreview(); return; }
     this.tools?.clearSelection();
-    this.text = { at, value: '', size: this.textSize ?? defaultTextSize(this.box), busy: false, note: null, error: null, ready: false, ref: this.textRef };
+    this.text = { at, value: '', size: this.textSize ?? defaultTextSize(this.box), busy: false, note: null, error: null, ready: false, ref: this.textRef, jzp: this.textJzp };
   }
   /** Typed characters (fetched from the server, a moment after the last key) or a new size (redrawn at once). */
-  updateText(patch: { value?: string; size?: number; ref?: boolean }) {
+  updateText(patch: { value?: string; size?: number; ref?: boolean; jzp?: boolean }) {
     const t = this.text; if (!t) return;
     const size = patch.size != null && patch.size > 0 ? patch.size : t.size;
     if (patch.size != null && patch.size > 0) this.textSize = size;
     if (patch.ref != null) this.textRef = patch.ref;
-    this.text = { ...t, value: patch.value ?? t.value, size, ref: patch.ref ?? t.ref };
-    if (patch.value != null && patch.value !== t.value) this.fetchText();
+    if (patch.jzp != null) this.textJzp = patch.jzp;
+    this.text = { ...t, value: patch.value ?? t.value, size, ref: patch.ref ?? t.ref, jzp: patch.jzp ?? t.jzp };
+    if ((patch.value != null && patch.value !== t.value) || (patch.jzp != null && patch.jzp !== t.jzp)) this.fetchText();
     else this.showTextPreview();
   }
   private fetchText() {
@@ -497,8 +504,25 @@ export class GlyphEditor {
     this.textTimer = setTimeout(async () => {
       const t = this.text; if (!t) return;
       const asked = ++this.textAsked;
-      if (!t.value.trim()) { this.textOutline = null; this.text = { ...t, busy: false, note: null, error: null, ready: false }; this.showTextPreview(); return; }
+      if (!t.value.trim()) { this.textOutline = null; this.textJzpSvg = null; this.text = { ...t, busy: false, note: null, error: null, ready: false }; this.showTextPreview(); return; }
       this.text = { ...t, busy: true };
+      if (t.jzp) {
+        // the JianZiPu font, as the Tester types it: the unsaved spellings and drawings (unreleased glyphs too),
+        // and this glyph's own unsaved outline
+        let words: import('$lib/api').WordPayload['words'] = [], error: string | null = null;
+        try {
+          if (!app.design) throw new Error('the design is still loading');
+          const r = await api.words(app.design, t.value.split(/\s+/).filter(Boolean), app.typedWith);
+          if (r.ok) words = r.words; else error = (r as { error?: string }).error ?? "The words couldn't be laid out.";
+        } catch (e) { error = `Could not reach the Builder: ${(e as Error).message}`; }
+        if (asked !== this.textAsked || !this.text) return;
+        const out = jzpSvg(words, (g) => app.preview[g] ?? app.svgs[g], app.control);
+        this.textOutline = null; this.textJzpSvg = out.svg;
+        this.text = { ...this.text, busy: false, error, note: jzpMissingNote(out.missing), ready: !!out.svg };
+        this.showTextPreview();
+        return;
+      }
+      this.textJzpSvg = null;
       let r: BaseOutline | null = null, error: string | null = null;
       try { r = await api.baseOutline(t.value); if (!r.ok) { error = r.error ?? 'The base font could not be read.'; r = null; } }
       catch (e) { error = `Could not reach the Builder: ${(e as Error).message}`; }
@@ -511,8 +535,8 @@ export class GlyphEditor {
   /** The typed characters, centred on the click (Paper's position is the middle of their bounds). */
   private textItems(): paper.Item | null {
     const t = this.text, o = this.textOutline;
-    if (!t || !o) return null;
-    const svg = textSvg(o, t.size);
+    if (!t) return null;
+    const svg = t.jzp ? (this.textJzpSvg ? scaledSvg(this.textJzpSvg, t.size) : null) : o ? textSvg(o, t.size) : null;
     if (!svg) return null;
     const item = paper.project.importSVG(svg, { insert: false, expandShapes: true, applyMatrix: true });
     item.position = new paper.Point(t.at[0], t.at[1]);
@@ -538,7 +562,7 @@ export class GlyphEditor {
     const s = this.scene, t = this.text; if (!s || !t || !t.ready) return;
     const item = this.textItems(); if (!item) return;
     const paths = await_collect(item);
-    const chars = (this.textOutline?.chars ?? []).map((c) => c.char).join('');
+    const chars = t.jzp ? t.value.trim() : (this.textOutline?.chars ?? []).map((c) => c.char).join('');
     if (t.ref) {
       const o = s.addReference(paths, chars);
       item.remove();
@@ -562,6 +586,7 @@ export class GlyphEditor {
     this.textTimer = null; this.textAsked++;
     this.textPreview?.remove(); this.textPreview = null;
     this.textOutline = null;
+    this.textJzpSvg = null;
     if (this.text) { this.text = null; this.sync(); }
   }
 

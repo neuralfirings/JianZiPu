@@ -170,6 +170,13 @@ describe('tools (direct calls)', () => {
     expect(tools.selectedSegments).toHaveLength(1);
     tools.setPointKind('smooth');
     expect((scene.paths[1] as paper.Path).segments[0].hasHandles()).toBe(true);
+    const seg = (scene.paths[1] as paper.Path).segments[0];
+    tools.setPointKind('free');                            // bent off their line: 140° apart
+    expect(seg.isSmooth()).toBe(false);
+    expect(Math.round(Math.abs(seg.handleIn.getDirectedAngle(seg.handleOut)))).toBe(140);
+    expect(scene.undoLabel).toBe('free points');
+    tools.setPointKind('corner');
+    expect(seg.hasHandles()).toBe(false);
     tools.deleteSelection();                               // deletes the point, not the shape
     expect(scene.paths).toHaveLength(2);
     expect((scene.paths[1] as paper.Path).segments).toHaveLength(3);

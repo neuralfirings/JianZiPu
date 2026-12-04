@@ -103,7 +103,7 @@
 </script>
 
 <div class="bar">
-  <p class="muted small">The font page's coming characters. A request set to WIP in Feedback adds one; Publish draft to glossary on a Change Request gives it a drawing; releases move it on.</p>
+  <p class="muted small">The font page's coming characters. Add as a coming character… on a message in Feedback adds one; Publish draft to glossary on a Change Request gives it a drawing; releases move it on.</p>
   <span class="spacer"></span>
   <button class="quiet sm" onclick={() => { rows = null; }} data-tip="Load the list again" aria-label="Reload"><I.Refresh /></button>
 </div>

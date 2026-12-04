@@ -60,8 +60,7 @@ export async function allFeedback(c: SupabaseClient): Promise<Feedback[]> {
   return ((data ?? []) as Feedback[]).map((f) => ({ ...f, kind: f.kind ?? 'page', pictures: f.pictures ?? [] }));
 }
 
-/** Change its status, ticket link or your note; returns the row as saved (a request set to WIP
- *  gets its coming character's id from the database). */
+/** Change its status, ticket link, your note or its coming character; returns the row as saved. */
 export async function updateFeedback(c: SupabaseClient, id: string, patch: Partial<Pick<Feedback, 'status' | 'ticket' | 'note' | 'upcoming_id'>>): Promise<Feedback> {
   const { data, error } = await c.from(TABLE).update(patch).eq('id', id).select().single();
   if (error) throw new Error(error.message);
