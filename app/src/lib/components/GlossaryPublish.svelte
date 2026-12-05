@@ -7,8 +7,9 @@
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
   import { listVersions, type GlossaryVersion, type Rendered } from '$lib/glossaryStore';
-  import { alreadyComing, type PageDraft, type Undrawn } from '$lib/glossaryDrafts';
+  import { alreadyComing, publishedDrafts, type PageDraft, type Undrawn } from '$lib/glossaryDrafts';
   import { publicGhosts } from '$lib/upcoming';
+  import { allRequests, STATUS_LABEL, type ChangeRequest } from '$lib/requests';
 
   let { onnotice }: { onnotice: (text: string) => void } = $props();
 
@@ -21,6 +22,12 @@
   let undrawn = $state<Undrawn[]>([]);
   /** The drafts that are coming characters on the page already: each shows once, with the glossary's words. */
   let coming = $state<Set<string>>(new Set());
+  /** Each draft's badges: on the page as a draft now (a glossary draft or a coming character with a drawing) or
+   *  new to it, and the Change Requests (still open) that hold its glyph. */
+  let draftOnPage = $state<Set<string>>(new Set());
+  let inRequests = $state<Record<string, { title: string; status: string }[]>>({});
+  let nNew = $derived(drafts.filter((d) => !draftOnPage.has(d.id)).length);
+  let nCr = $derived(drafts.filter((d) => inRequests[d.id]).length);
   let versions = $state<GlossaryVersion[]>([]);
 
   const when = (iso: string) => new Date(iso).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -41,7 +48,15 @@
       const d = await app.glossaryDrafts({ rows: app.glossary, layout: app.glossaryLayout }, r.waiting);
       drafts = d.drafts; undrawn = d.undrawn;
       const url = hosted.config?.supabase_url;
-      coming = url && drafts.length ? alreadyComing(drafts, await publicGhosts(url)) : new Set();
+      const [ghosts, before, reqs] = url && drafts.length
+        ? await Promise.all([publicGhosts(url), publishedDrafts(url), hosted.client ? allRequests(hosted.client).catch(() => [] as ChangeRequest[]) : Promise.resolve([] as ChangeRequest[])])
+        : [[], [], [] as ChangeRequest[]];
+      coming = alreadyComing(drafts, ghosts);
+      const drawnComing = alreadyComing(drafts, ghosts.filter((g) => g.drawing));
+      draftOnPage = new Set(drafts.filter((d) => drawnComing.has(d.id) || before.some((b) => b.id === d.id)).map((d) => d.id));
+      const open = reqs.filter((r) => r.status === 'sent' || r.status === 'in_review' || r.status === 'in_candidate');
+      inRequests = Object.fromEntries(drafts.map((d) => [d.id, open.filter((r) => d.glyphs.some((g) => g in (r.bundle.svgs ?? {})))
+        .map((r) => ({ title: r.title, status: STATUS_LABEL[r.status] }))]).filter(([, l]) => (l as unknown[]).length));
       rendered = r;
     } catch (e) { problem = `Couldn't reach the Builder: ${(e as Error).message}`; }
     finally { busy = false; }
@@ -143,9 +158,13 @@
         {#if drafts.length}
           <div class="banner info"><span class="ic"><I.Info /></span>
             <div><strong>{drafts.length} {drafts.length === 1 ? 'row goes' : 'rows go'} on the page as {drafts.length === 1 ? 'a draft' : 'drafts'}.</strong> The released font hasn't got their glyphs, so the page can't type them: each shows as a faded row marked <em>Draft (not live yet)</em>, with a picture drawn from this Builder's glyphs, until a release has the glyph.
-              {#if coming.size}{coming.size} of them {coming.size === 1 ? 'is a coming character' : 'are coming characters'} on the page already: {coming.size === 1 ? 'that row' : 'each of those rows'} now shows the glossary's words and this picture, keeps its comments and its link, and nothing shows twice.{/if}
+              Of these, {nNew} {nNew === 1 ? 'is' : 'are'} <strong>new</strong> to the page and {drafts.length - nNew} {drafts.length - nNew === 1 ? 'is a' : 'are'} <strong>draft{drafts.length - nNew === 1 ? '' : 's'} on the page</strong> already{nCr ? `; ${nCr} ${nCr === 1 ? 'has its glyph' : 'have their glyphs'} in a Change Request (sent, in review or in a release candidate)` : ''}. A coming character on the page shows the glossary's words and this picture, and keeps its link and comments; nothing shows twice.
               <details class="drafts"><summary>Show them</summary>
-                <ul class="pics">{#each drafts as d (d.id)}<li><img src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg)} alt="" /><span>{d.zh.split(' · ')[0]}<span class="muted small"> · {title(d.section)}</span>{#if coming.has(d.id)}<span class="tag">already coming</span>{/if}</span></li>{/each}</ul>
+                <ul class="pics">{#each drafts as d (d.id)}<li><img src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg)} alt="" /><span>{d.zh.split(' · ')[0]}<span class="muted small"> · {title(d.section)}</span><span class="badges">
+                  {#if draftOnPage.has(d.id)}<span class="tag" data-tip="The page shows it as a draft already{coming.has(d.id) ? ', as a coming character: it keeps its link and comments' : ''}">draft on the page</span>
+                  {:else}<span class="tag new" data-tip="Not on the page yet: this publish puts it there">new</span>{/if}
+                  {#if inRequests[d.id]}<span class="tag cr" data-tip={inRequests[d.id].map((r) => `"${r.title}" (${r.status})`).join(' · ')}>in a Change Request</span>{/if}
+                </span></span></li>{/each}</ul>
               </details></div></div>
         {/if}
         {#if undrawn.length}
@@ -198,6 +217,9 @@
   .drafts summary { cursor: pointer; color: var(--link); margin-top: var(--space-2); }
   .pics { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); max-height: 40vh; overflow: auto; }
   .pics li { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+  .badges { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
+  .tag.new { color: var(--status-saved); border-color: currentColor; }
+  .tag.cr { color: var(--status-info); border-color: currentColor; }
   .pics img { height: 40px; width: auto; max-width: 64px; flex: none; }
   .wait { margin: var(--space-2) 0 0; padding-left: var(--space-5); font-size: var(--t-small); }
   .modal.wide { width: min(720px, 94vw); }
