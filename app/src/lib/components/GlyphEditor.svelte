@@ -469,7 +469,7 @@
           <strong>Merge points</strong>
           <input type="range" min="0.5" max="40" step="0.5" bind:value={mergeDist} oninput={() => ed.previewMerge(mergeDist)} aria-label="Merge points closer than this" />
           <input type="number" min="0" step="0.5" bind:value={mergeDist} onchange={() => ed.previewMerge(mergeDist)} style="width: 64px" aria-label="Distance in units" />
-          <span class="muted">units apart or closer · points {ed.preview.from} → {ed.preview.to}{sel.kind === 'shapes' ? ' · selection' : ' · whole glyph'}</span>
+          <span class="muted">units apart or closer · points {ed.preview.from} → {ed.preview.to}{ed.preview.points ? ` · only the ${ed.preview.points} selected points` : sel.kind === 'shapes' ? ' · selection' : ' · whole glyph'}</span>
           <span class="spacer"></span><button onclick={cancelPopover}>Cancel</button><button class="primary" onclick={applyPopover}>Apply</button>
         </div>
       {:else if popover === 'thicken' && ed.preview?.kind === 'thicken'}

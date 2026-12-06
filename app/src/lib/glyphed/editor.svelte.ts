@@ -34,7 +34,10 @@ export type Selection =
   | { kind: 'shapes'; n: number; x: number; y: number; w: number; h: number; lines: number }
   | { kind: 'overlay'; dot: boolean; ghost: boolean; refs: string[] };
 
-export type PreviewOp = { kind: 'simplify' | 'merge'; value: number; from: number; to: number } | { kind: 'thicken'; value: number; sharp: boolean } | { kind: 'combine'; op: ops.BoolOp; swap: boolean };
+/** The single outlines of some shapes, a compound shape's parts in order. */
+const partsOf = (items: PathLike[]): paper.Path[] => items.flatMap((p) => (p instanceof paper.CompoundPath ? (p.children as paper.Path[]) : [p as paper.Path]));
+
+export type PreviewOp = { kind: 'simplify' | 'merge'; value: number; from: number; to: number; points?: number } | { kind: 'thicken'; value: number; sharp: boolean } | { kind: 'combine'; op: ops.BoolOp; swap: boolean };
 
 export class GlyphEditor {
   scene: Scene | null = null;
@@ -140,7 +143,7 @@ export class GlyphEditor {
     this.tools = null; this.scene = null; this.trace = null; this.preview = null;
     // a Simplify / Thicken preview left open: its copy of the outline belongs to this glyph, not the next one
     // (it was restored over the next glyph when that one's preview began)
-    this.previewSnap = null; this.previewIdx = null; this.previewWasSelection = false;
+    this.previewSnap = null; this.previewIdx = null; this.previewWasSelection = false; this.mergePts = null;
   }
   /** Load (or reload) the file text once it is known. */
   async setSource(svg: string) {
@@ -340,14 +343,27 @@ export class GlyphEditor {
     this.preview = { kind: 'simplify', value: tol, from, to: ops.nodeCount(items) };
     this.reselect(items);
   }
-  /** Merge points closer than `distance` units to their neighbour (ops.mergeClose). */
+  /** Merge points closer than `distance` units to their neighbour (ops.mergeClose); with points selected,
+   *  only those. They're found again by their place (shape, part, point) each time the preview restores. */
   previewMerge(distance: number) {
     if (!this.scene) return;
+    if (this.previewSnap == null) this.mergePts = this.pointPlaces();
     const items = this.beginPreview();
+    const pts = this.mergePts;
+    const only = pts?.size ? new Set(partsOf(items).flatMap((p, c) => p.segments.filter((_, k) => pts.has(`${c}:${k}`)))) : undefined;
     const from = ops.nodeCount(items);
-    ops.mergeClose(items, distance);
-    this.preview = { kind: 'merge', value: distance, from, to: ops.nodeCount(items) };
+    ops.mergeClose(items, distance, only);
+    this.preview = { kind: 'merge', value: distance, from, to: ops.nodeCount(items), ...(only ? { points: only.size } : {}) };
     this.reselect(items);
+  }
+  /** The selected points of the preview's targets, as "part:point" over their parts in order. */
+  private mergePts: Set<string> | null = null;
+  private pointPlaces(): Set<string> {
+    const t = this.tools!, s = this.scene!;
+    const items = t.selectedPaths.length ? t.selectedPaths : s.paths;
+    const out = new Set<string>();
+    partsOf(items).forEach((p, c) => p.segments.forEach((g, k) => { if (g.selected) out.add(`${c}:${k}`); }));
+    return out;
   }
   previewThicken(total: number, sharp: boolean) {
     if (!this.scene) return;
@@ -374,7 +390,7 @@ export class GlyphEditor {
     const label = this.preview.kind === 'combine' ? this.preview.op : this.preview.kind === 'thicken' ? (this.preview.value >= 0 ? 'thicken' : 'thin')
       : this.preview.kind === 'merge' ? 'merge points' : 'simplify';
     const keep = this.previewWasSelection ? s.paths.filter((p) => p.selected).map((p) => p.index) : [];
-    this.previewSnap = null; this.previewIdx = null; this.preview = null;
+    this.previewSnap = null; this.previewIdx = null; this.preview = null; this.mergePts = null;
     s.commit(label);
     for (const i of keep) if (s.paths[i]) s.paths[i].selected = true;
     this.sync();
@@ -386,7 +402,7 @@ export class GlyphEditor {
       s.restoreSnapshot(this.previewSnap);
       for (const i of idx) if (s.paths[i]) s.paths[i].selected = true;
     }
-    this.previewSnap = null; this.previewIdx = null; this.preview = null;
+    this.previewSnap = null; this.previewIdx = null; this.preview = null; this.mergePts = null;
     this.sync();
   }
 

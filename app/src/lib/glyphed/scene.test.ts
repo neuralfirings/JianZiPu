@@ -133,6 +133,10 @@ describe('operations', () => {
     ops.mergeClose([q], 3);
     expect(q.segments).toHaveLength(3);
     expect(q.segments.map((x) => [x.point.x, x.point.y])).toContainEqual([0.5, 0.5]);
+    // only the selected points: a close pair outside them stays
+    const r = new paper.Path({ closed: true, segments: [[0, 0], [1, 0], [50, 0], [51, 0], [50, 50], [0, 50]] });
+    ops.mergeClose([r], 3, new Set([r.segments[2], r.segments[3]]));
+    expect(r.segments.map((x) => x.point.x)).toEqual([0, 1, 50.5, 50, 0]);
     const tiny = new paper.Path({ closed: true, segments: [[0, 0], [2, 0], [2, 2]] });
     ops.mergeClose([tiny], 5);
     expect(tiny.segments).toHaveLength(3);
