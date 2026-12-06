@@ -998,8 +998,8 @@
                     onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void saveRow(); } else if (e.key === 'Escape') { rowEdit = null; rowNote = null; } }} />
                   <button class="sm" onclick={saveRow} disabled={rowBusy}>{#if rowBusy}<I.Working size={14} />{/if} Done</button>
                   <button class="sm quiet" onclick={() => { rowEdit = null; rowNote = null; }}>Cancel</button>
-                  <button class="chip sm adv" aria-pressed="false" onclick={() => setAdvanced(s, i, true)} data-tip="Write every cell by hand: a custom row">Advanced</button>
                   {#if rowNote?.sid === s.id && rowNote.i === i}<span class="small bad" role="status"><I.Problem size={12} /> {rowNote.text}</span>{/if}
+                  <div class="advlink"><button class="linkish small" onclick={() => setAdvanced(s, i, true)} data-tip="Write every cell by hand: a custom row">Advanced</button></div>
                 </td>
               {:else if isCustom(r)}
               <td class="zh"><span class="tag custom above" data-tip="Every cell written by hand. Stands for {r.glyphs.join(', ')}">custom</span>{@render zhCell(r.custom.zh ?? '')}</td>
@@ -1443,8 +1443,10 @@
   .redit { white-space: nowrap; }
   .redit input { width: 280px; height: 26px; font-family: var(--font-mono); margin-right: var(--space-2); }
   .redit .bad { margin-left: var(--space-2); white-space: normal; }
-  /* the editor's Advanced switch: off in the simple editor, on in the custom-row one */
-  .redit .adv { margin-left: var(--space-2); }
+  /* Advanced: a link under the simple editor's box, a switch (on) in the custom-row one */
+  .advlink { margin-top: var(--space-1); }
+  .linkish { height: auto; padding: 0; border: 0; background: none; color: var(--link); text-decoration: underline; font: inherit; cursor: pointer; }
+  .linkish.small { font-size: var(--t-small); }
   .cform .banner { white-space: normal; }
   .cform .banner .row { gap: var(--space-2); flex: none; }
   .ga { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; cursor: pointer; vertical-align: middle; }
