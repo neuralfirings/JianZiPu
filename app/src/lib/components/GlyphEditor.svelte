@@ -37,8 +37,9 @@
   let imgInput: HTMLInputElement;
 
   // ui state
-  let popover = $state<null | 'simplify' | 'thicken' | 'import'>(null);
+  let popover = $state<null | 'simplify' | 'merge' | 'thicken' | 'import'>(null);
   let simplifyTol = $state(2);
+  let mergeDist = $state(4);
   let thickTotal = $state(4);
   let thickSharp = $state(false);
   let ghostPick = $state<{ x: number; y: number } | null>(null);
@@ -202,10 +203,12 @@
   }
 
   // ---- popover ops (live preview, Apply = one undo step)
-  function openPopover(p: 'simplify' | 'thicken') {
+  function openPopover(p: 'simplify' | 'merge' | 'thicken') {
     if (popover) cancelPopover();
     popover = p;
-    if (p === 'simplify') ed.previewSimplify(simplifyTol); else ed.previewThicken(thickTotal, thickSharp);
+    if (p === 'simplify') ed.previewSimplify(simplifyTol);
+    else if (p === 'merge') ed.previewMerge(mergeDist);
+    else ed.previewThicken(thickTotal, thickSharp);
   }
   function applyPopover() { if (ed.preview) ed.applyPreview(); popover = null; }
   function cancelPopover() { ed.cancelPreview(); popover = null; }
@@ -435,6 +438,7 @@
           <button disabled={!canCombine} onmouseenter={(e) => combineHover('exclude', e)} onmouseleave={combineLeave} onclick={(e) => combineClick('exclude', e)} data-tip={canCombine ? 'Exclude (⌥⇧E)' : 'Exclude: select 2 shapes first'} aria-label="Exclude"><I.Exclude /></button>
         </span>
         <button class:on={popover === 'simplify'} disabled={!ed.stats.paths || !!ed.trace} onclick={() => (popover === 'simplify' ? cancelPopover() : openPopover('simplify'))} title="Fewer points, same shape">Simplify…</button>
+        <button class:on={popover === 'merge'} disabled={!ed.stats.paths || !!ed.trace} onclick={() => (popover === 'merge' ? cancelPopover() : openPopover('merge'))} title="Merge points that sit close together into one">Merge…</button>
         <button class:on={popover === 'thicken'} disabled={!ed.stats.paths || !!ed.trace} onclick={() => (popover === 'thicken' ? cancelPopover() : openPopover('thicken'))} title="Make the outline heavier or lighter">Thicken…</button>
         <button disabled={!ed.stats.open} onclick={() => ed.outlineLines()} title="Turn open lines into filled outlines at the line weight (⌥⌘O); Save does this too">Outline line{ed.stats.open > 1 ? 's' : ''}</button>
         <button disabled={!ed.stats.paths} onclick={() => ed.cleanUp()} title="Remove self-overlaps and fix winding (what the font build does)">Clean up</button>
@@ -458,6 +462,14 @@
           <input type="range" min="0.5" max="10" step="0.5" bind:value={simplifyTol} oninput={() => ed.previewSimplify(simplifyTol)} />
           <span class="mono">{simplifyTol}</span>
           <span class="muted">points {ed.preview.from} → {ed.preview.to}{sel.kind === 'shapes' ? ' · selection' : ' · whole glyph'}</span>
+          <span class="spacer"></span><button onclick={cancelPopover}>Cancel</button><button class="primary" onclick={applyPopover}>Apply</button>
+        </div>
+      {:else if popover === 'merge' && ed.preview?.kind === 'merge'}
+        <div class="pop">
+          <strong>Merge points</strong>
+          <input type="range" min="0.5" max="40" step="0.5" bind:value={mergeDist} oninput={() => ed.previewMerge(mergeDist)} aria-label="Merge points closer than this" />
+          <input type="number" min="0" step="0.5" bind:value={mergeDist} onchange={() => ed.previewMerge(mergeDist)} style="width: 64px" aria-label="Distance in units" />
+          <span class="muted">units apart or closer · points {ed.preview.from} → {ed.preview.to}{sel.kind === 'shapes' ? ' · selection' : ' · whole glyph'}</span>
           <span class="spacer"></span><button onclick={cancelPopover}>Cancel</button><button class="primary" onclick={applyPopover}>Apply</button>
         </div>
       {:else if popover === 'thicken' && ed.preview?.kind === 'thicken'}

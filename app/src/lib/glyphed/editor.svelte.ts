@@ -34,7 +34,7 @@ export type Selection =
   | { kind: 'shapes'; n: number; x: number; y: number; w: number; h: number; lines: number }
   | { kind: 'overlay'; dot: boolean; ghost: boolean; refs: string[] };
 
-export type PreviewOp = { kind: 'simplify'; value: number; from: number; to: number } | { kind: 'thicken'; value: number; sharp: boolean } | { kind: 'combine'; op: ops.BoolOp; swap: boolean };
+export type PreviewOp = { kind: 'simplify' | 'merge'; value: number; from: number; to: number } | { kind: 'thicken'; value: number; sharp: boolean } | { kind: 'combine'; op: ops.BoolOp; swap: boolean };
 
 export class GlyphEditor {
   scene: Scene | null = null;
@@ -340,6 +340,15 @@ export class GlyphEditor {
     this.preview = { kind: 'simplify', value: tol, from, to: ops.nodeCount(items) };
     this.reselect(items);
   }
+  /** Merge points closer than `distance` units to their neighbour (ops.mergeClose). */
+  previewMerge(distance: number) {
+    if (!this.scene) return;
+    const items = this.beginPreview();
+    const from = ops.nodeCount(items);
+    ops.mergeClose(items, distance);
+    this.preview = { kind: 'merge', value: distance, from, to: ops.nodeCount(items) };
+    this.reselect(items);
+  }
   previewThicken(total: number, sharp: boolean) {
     if (!this.scene) return;
     let items = this.beginPreview();
@@ -362,7 +371,8 @@ export class GlyphEditor {
   private previewWasSelection = false;
   applyPreview() {
     const s = this.scene; if (!s || !this.preview) return;
-    const label = this.preview.kind === 'combine' ? this.preview.op : this.preview.kind === 'thicken' ? (this.preview.value >= 0 ? 'thicken' : 'thin') : 'simplify';
+    const label = this.preview.kind === 'combine' ? this.preview.op : this.preview.kind === 'thicken' ? (this.preview.value >= 0 ? 'thicken' : 'thin')
+      : this.preview.kind === 'merge' ? 'merge points' : 'simplify';
     const keep = this.previewWasSelection ? s.paths.filter((p) => p.selected).map((p) => p.index) : [];
     this.previewSnap = null; this.previewIdx = null; this.preview = null;
     s.commit(label);
