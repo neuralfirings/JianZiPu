@@ -447,8 +447,31 @@
   // ---------------------------------------------------------------- custom rows (every cell written by hand)
 
   /** A custom row's Output, word by word (each drawn on its own, side by side), its red marks taken off. */
-  const outWords = (line: string) => line.replace(/<\/?r>/g, '').split(/\s+/).filter(Boolean);
-  const outTokens = (r: GRow) => (isCustom(r) ? (r.custom.output ?? []).flatMap(outWords) : []);
+  /** A custom row's Output line, word by word, with the text of each word marked <r>…</r> (a mark may
+   *  cross a space: s9<r>xuyan 6</r>). */
+  function outParts(line: string): { word: string; marked: string[] }[] {
+    const out: { word: string; marked: string[] }[] = [];
+    let on = false;
+    for (const tok of line.split(/\s+/).filter(Boolean)) {
+      let word = '', cur = '';
+      const marked: string[] = [];
+      for (const bit of tok.split(/(<\/?r>)/)) {
+        if (bit === '<r>') { on = true; continue; }
+        if (bit === '</r>') { on = false; if (cur) marked.push(cur); cur = ''; continue; }
+        word += bit;
+        if (on) cur += bit;
+      }
+      if (cur) marked.push(cur);
+      if (word) out.push({ word, marked });
+    }
+    return out;
+  }
+  /** What a custom row's Output draws: each word, and each marked text alone (what glyphs it types, to draw them red). */
+  const outTokens = (r: GRow) => (isCustom(r) ? (r.custom.output ?? []).flatMap(outParts).flatMap((p) => [p.word, ...p.marked]) : []);
+  /** The glyphs to draw red in an Output word: what its marked text types, and their vertical partners (the
+   *  text alone may type a glyph's other form). */
+  const outMarks = (p: { marked: string[] }) => p.marked.flatMap((m) => (typedAs[m] ?? '').split(' ').filter(Boolean))
+    .flatMap((g) => [g, T.get(app.typing, g).vert_variant, T.partners(app.typing)[g]].filter(Boolean) as string[]);
   /** A custom row's text with its <r>…</r> marks drawn red (everything else escaped). */
   const redHtml = (t: string) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!).replace(/&lt;r&gt;/g, '<span class="red">').replace(/&lt;\/r&gt;/g, '</span>');
   type CustomEdit = { sid: string; i: number; zh: string; ascii: string; pinyin: string; glyphs: string[]; input: string; output: string; pick: string; note: string | null;
@@ -1037,7 +1060,7 @@
               {#if isCustom(r)}
               <td class="use"><div class="lines">{#each r.custom.input ?? [] as l, k (k)}<span class="line cl" class:mono={!/[\u3400-\u9fff]/.test(l)}>{@html redHtml(l)}</span>{/each}</div>
                 {#if gone.length}<span class="muted small waits"><I.Draft size={12} /> waits for {gone.join(', ')}</span>{/if}</td>
-              <td class="out">{#each r.custom.output ?? [] as l, k (k)}<span class="outline">{#each outWords(l) as w (w)}{#if drawn[w]}<GlossaryExample pieces={drawn[w]} mark={[]} scale={0.04} />{:else}<span class="muted mono small">{w}</span>{/if}{/each}</span>{/each}</td>
+              <td class="out">{#each r.custom.output ?? [] as l, k (k)}<span class="outline">{#each outParts(l) as p, j (j)}{#if drawn[p.word]}<GlossaryExample pieces={drawn[p.word]} mark={outMarks(p)} scale={0.04} />{:else}<span class="muted mono small">{p.word}</span>{/if}{/each}</span>{/each}</td>
               {:else}
               <td class="use" class:def={shared(r, s)}>
                   <div class="lines">
@@ -1154,8 +1177,8 @@
       <div class="cgrid two">
         <label>Input <span class="muted small">(a line each; &lt;r&gt;…&lt;/r&gt; shows red)</span>
           <textarea rows="3" bind:value={e.input} spellcheck="false" placeholder={'<r>牵</r>中七，七｜散六\n<r>牽</r>中七，七｜散六\n<r>qian</r>d7,7|06'}></textarea></label>
-        <label>Output <span class="muted small">(a line each, drawn in the font)</span>
-          <textarea rows="3" class="mono" bind:value={e.output} spellcheck="false" placeholder={'qiand7,7|06\n牽d7,7|06'}></textarea></label>
+        <label>Output <span class="muted small">(a line each, drawn in the font; &lt;r&gt;…&lt;/r&gt; draws red)</span>
+          <textarea rows="3" class="mono" bind:value={e.output} spellcheck="false" placeholder={'<r>qian</r>d7,7|06\n<r>牽</r>d7,7|06'}></textarea></label>
       </div>
       {#if e.note}<p class="small bad" role="status"><I.Problem size={12} /> {e.note}</p>{/if}
       <div class="row">

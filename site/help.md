@@ -93,7 +93,7 @@ A **custom row** is written by hand: nothing in it is made from the spellings. U
 - **中文, ASCII, 拼音:** exactly as the page should show them (`牵 · 牽`, `qian, Q`).
 - **Stands for:** the glyphs the row is for, picked with the search menu, or none, for a term that isn't a glyph of its own (a row for 虚, beside rows for 虚按 and 虛罨). It suggests glyphs whose spelling is in what you typed (*add 牽 · qian1_md_trad?*), but only adds one when you press it. These glyphs count as having their row (the glossary check doesn't ask for them), and the row waits for the font until all of them are released. Their other rows stay: a glyph can have several rows (牵 and 牵甲), each with its own definition.
 - **Input:** what to type, a line each, in any script; `<r>…</r>` shows red. It can say anything, like `s9 (foo)`: nothing checks it.
-- **Output:** what the page draws in the font, a line each, independent of the Input. The glossary check types these lines and says if the font can't draw something in them.
+- **Output:** what the page draws in the font, a line each, independent of the Input; `<r>…</r>` draws the glyphs that text types in red (`s9<r>xuyan</r>6`). The glossary check types these lines and says if the font can't draw something in them.
 
 **Back to generated rows** in the custom row's editor, or turning **Advanced** off and saying so, puts one ordinary row per glyph in its place.
 

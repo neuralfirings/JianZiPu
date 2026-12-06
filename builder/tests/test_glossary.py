@@ -818,3 +818,11 @@ def test_a_custom_row_may_stand_for_no_glyph():
     out = glossary.render(page("2a"), r, sec)
     assert '<td class="ascii">xu</td>' in out and "empty: the left hand only" in out
     assert glossary.missing(r, sec) == [] and glossary.waiting(r, sec) == []
+
+
+def test_a_custom_rows_output_keeps_its_red_marks():
+    r = rows("lg_gou,,,k,,勾,,gōu", "md_7,,7,,,七,,qī")
+    row = {"word": "勾", "glyphs": ["lg_gou"], "custom": {"zh": "勾", "input": ["<r>勾</r>七"], "output": ["s9<r>k</r>7"]}}
+    out = glossary.render(page("2a"), r, {"2a": vertical("2a", row)})
+    assert "<jzp>s9<r>k</r>7</jzp>" in out                      # drawn red on the page, as an example's glyph is
+    assert ["s9k7"] in [x for _, x in glossary.examples("", r, {"2a": vertical("2a", row)})]   # the check types it plain
