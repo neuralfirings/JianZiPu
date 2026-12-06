@@ -804,3 +804,17 @@ def test_a_field_with_several_spellings_shows_them_all_and_writes_with_the_first
             '<span class="nw">勾甲</span>') in out
     assert "<txs><r>勾甲</r>七</txs>" in out and "<txs><r>ggou</r>7</txs>" in out      # an example for each
     assert glossary.spelling_table(r)["lg_gou"] == ["k", "勾", "鉤"]      # the converter writes each field's first
+
+
+def test_a_custom_row_may_stand_for_no_glyph():
+    """A term that isn't a glyph of its own (虚, said of the notes after it), beside rows for its words."""
+    r = rows("lg_gou,,,k,,勾,,gōu")
+    xu = {"word": "虚", "glyphs": [], "meaning": "empty: the left hand only",
+          "custom": {"zh": "虚 · 虛", "ascii": "xu", "pinyin": "xū", "input": ["虚"], "output": []}}
+    assert glossary.clean_row(xu)["glyphs"] == []
+    with pytest.raises(ValueError):
+        glossary.clean_row({"word": "虚", "glyphs": []})           # an ordinary word still needs its glyphs
+    sec = {"2a": vertical("2a", xu, g("lg_gou"))}
+    out = glossary.render(page("2a"), r, sec)
+    assert '<td class="ascii">xu</td>' in out and "empty: the left hand only" in out
+    assert glossary.missing(r, sec) == [] and glossary.waiting(r, sec) == []

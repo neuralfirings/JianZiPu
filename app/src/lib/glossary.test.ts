@@ -41,6 +41,8 @@ describe('the glossary rows', () => {
   it('cleans rows from a draft and tells sections apart', () => {
     expect(cleanRows({ '1a': [{ glyph: ' a ', meaning: '' }, { nope: 1 }, { word: 'x', glyphs: [] }], '3e': 'no' })).toEqual({ '1a': [g('a')] });
     expect(cleanRows([])).toBeUndefined();
+    // a custom row may stand for no glyph (a term like 虚); an ordinary word may not
+    expect(cleanRows({ '1a': [{ word: '虚', glyphs: [], custom: { zh: '虚', ascii: 'xu' } }] })?.['1a'][0]).toMatchObject({ word: '虚', glyphs: [] });
     expect(cleanRows({ '3e': [{ word: '少息', glyphs: ['a', 'b'], typed: ' :shaoxi ' }, { glyph: 'k', typed: '' }] })).toEqual({ '3e': [{ word: '少息', glyphs: ['a', 'b'], typed: ':shaoxi' }, g('k')] });
     expect(cleanRows({ '1a': [{ glyph: 'a', usage: [' s9{} ', ''] }, { glyph: 'b', usage: ['', ''] }] })).toEqual({ '1a': [{ glyph: 'a', usage: ['s9{}', ''] }, g('b')] });
     expect(changedSections({ '1a': [g('a')], '3e': [] }, { '1a': [g('a')], '99': [g('b')] })).toEqual(['99']);

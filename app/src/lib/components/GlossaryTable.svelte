@@ -487,37 +487,61 @@
   }
   function addStands(g: string) { if (customEdit && g && !customEdit.glyphs.includes(g)) customEdit.glyphs = [...customEdit.glyphs, g]; if (customEdit) customEdit.pick = ''; }
   $effect(() => { if (customEdit?.pick) addStands(customEdit.pick); });
-  /** Save the custom row in place: one undo step. A glyph it now stands for loses its own plain row elsewhere
-   *  (one row per glyph: this is it). */
+  /** A new custom row from + Add an entry's Advanced (`i` -1: it goes at the end), started from what was typed.
+   *  `sid`: the subtitle, or `grp:<id>` for an entry straight under a section title (a subtitle of its own, as
+   *  addToGroup makes). */
+  function newCustom(sid: string) {
+    rowEdit = null; rowNote = null;
+    const t = (adding[sid] ?? '').trim(), zh = /[\u3400-\u9fff\uf900-\ufaff]/.test(t);
+    customEdit = { sid, i: -1, zh: zh ? t.replace(/^[:：]/, '') : '', ascii: zh ? '' : t, pinyin: '', glyphs: [], input: t, output: '', pick: '', note: null };
+    opened = null;
+  }
+  /** Save the custom row in place (or, new, at the end): one undo step. Other rows of its glyphs stay: a glyph
+   *  may have several rows (牵 and 牵甲, each with its own definition). */
   function saveCustom() {
     const e = customEdit;
     if (!e) return;
-    if (!e.glyphs.length) { e.note = 'Choose at least one glyph it stands for.'; return; }
     const split = (t: string) => t.split('\n').map((l) => l.trim()).filter(Boolean);
-    const word = (e.zh.split(/[\s·,，、]+/).map((x) => x.replace(/^[:：]/, '')).find(Boolean)) || e.glyphs[0];
+    const first = (t: string) => t.split(/[\s·,，、]+/).map((x) => x.replace(/^[:：]/, '')).find(Boolean);
+    // its name: its 中文, else its ASCII, else its glyph (a row for a term like 虚 stands for no glyph)
+    const word = first(e.zh) || first(e.ascii) || e.glyphs[0];
+    if (!word) { e.note = 'Write its 中文 or ASCII, or pick a glyph it stands for.'; return; }
     const old = rowsOf(e.sid)[e.i];
     const row: GRow = { word, glyphs: [...e.glyphs], ...(old?.meaning ? { meaning: old.meaning } : {}),
       custom: cleanCustom({ zh: e.zh, ascii: e.ascii, pinyin: e.pinyin, input: split(e.input), output: split(e.output) }) };
     const clash = rowsOf(e.sid).some((x, k) => k !== e.i && rowKey(x) === rowKey(row));
     if (clash) { e.note = `${e.sid} has a row named ${word} already: change the 中文.`; return; }
-    let dropped: string[] = [];
-    edit(`Custom row ${word} in ${e.sid}`, (rows) => {
-      rows[e.sid][e.i] = row;
-      for (const sid of Object.keys(rows)) {
-        const before = rows[sid].length;
-        rows[sid] = rows[sid].filter((x, k) => (sid === e.sid && k === e.i) || isWord(x) || !row.glyphs.includes(x.glyph));
-        if (rows[sid].length < before) dropped.push(sid);
-      }
+    const fresh = e.i < 0;
+    if (e.sid.startsWith('grp:')) {                // straight under a section title: in an untitled subtitle of its own
+      const gid = e.sid.slice(4), g = layout.groups.find((x) => x.id === gid);
+      if (!g) return;
+      const id = newId('', taken());
+      app.editGlossaryLayout(`Add the custom row ${word} under ${g.title}`, (l, rows) => {
+        l.sections[id] = { title: '' };
+        l.groups.find((x) => x.id === gid)!.sections.unshift(id);
+        rows[id] = [row];
+        return { layout: l, rows };
+      });
+      customEdit = null; adding[e.sid] = '';
+      onnotice?.(`Added the custom row ${word} under ${g.title}.`, true);
+      return;
+    }
+    edit(`${fresh ? 'Add the custom row' : 'Custom row'} ${word} ${fresh ? 'to' : 'in'} ${e.sid}`, (rows) => {
+      if (fresh) rows[e.sid] = [...(rows[e.sid] ?? []), row];
+      else rows[e.sid][e.i] = row;
       return rows;
     });
     customEdit = null;
-    onnotice?.(`${word} is a custom row: every cell as you wrote it.${dropped.length ? ` Its glyphs' own rows in ${dropped.join(', ')} went: this row stands for them.` : ''}`, true);
+    onnotice?.(fresh ? `Added the custom row ${word} at the end of ${e.sid}: drag it where it goes.` : `${word} is a custom row: every cell as you wrote it.`, true);
   }
   /** Back to generated rows: one plain row per glyph it stood for, in its place. */
   function uncustom(sid: string, i: number) {
     const r = rowsOf(sid)[i];
     if (!r || !isCustom(r)) return;
-    edit(`${r.word}: generated again`, (rows) => { rows[sid].splice(i, 1, ...r.glyphs.map((g, k) => ({ glyph: g, ...(k === 0 && r.meaning ? { meaning: r.meaning } : {}) }))); return rows; });
+    // a glyph the section has a row of already keeps that one
+    const have = new Set(rowsOf(sid).filter((x, k) => k !== i && !isWord(x)).map((x) => (x as { glyph: string }).glyph));
+    const back = r.glyphs.filter((g) => !have.has(g));
+    edit(`${r.word}: generated again`, (rows) => { rows[sid].splice(i, 1, ...back.map((g, k) => ({ glyph: g, ...(k === 0 && r.meaning ? { meaning: r.meaning } : {}) }))); return rows; });
     customEdit = null;
   }
 
@@ -1054,10 +1078,11 @@
                 onchange={(e) => { const t = e.target as HTMLTextAreaElement; setMeaning(s.id, i, t.value); t.value = app.glossary[s.id]?.[i]?.meaning ?? ''; }}></textarea>
                 {#if (r.meaning ?? '').length > 300}<span class="bad small toolong"><I.Problem size={12} /> {(r.meaning ?? '').length} characters: the most is 300, so the glossary can't be published until this is shorter</span>{/if}</td>
               <td class="act">
+                {#if glyphsOfRow(r).length}
                 <button class="quiet ic" data-picks onclick={(e) => openGlyph(r, key, e)}
                   aria-label={isWord(r) ? `Choose a glyph of ${rowName(r)} to show in the glyph panel` : `Show ${glyphsOfRow(r)[0]} in the glyph panel`}
                   aria-haspopup={isWord(r) ? 'menu' : undefined} aria-expanded={isWord(r) ? picking?.key === key : undefined}
-                  data-tip={picking?.key === key ? null : isWord(r) ? 'Show one of its glyphs in the glyph panel' : `Show ${glyphsOfRow(r)[0]} in the glyph panel`}><I.GlyphPanel size={14} /></button>
+                  data-tip={picking?.key === key ? null : isWord(r) ? 'Show one of its glyphs in the glyph panel' : `Show ${glyphsOfRow(r)[0]} in the glyph panel`}><I.GlyphPanel size={14} /></button>{/if}
                 <button class="quiet ic" onclick={() => toggleEdit(s, i)} aria-pressed={editOpen(s.id, i)}
                   aria-label={editOpen(s.id, i) ? `Close the editor of ${rowName(r)}` : `Edit ${rowName(r)}`}
                   data-tip={editOpen(s.id, i) ? 'Close the editor (as Cancel)' : isCustom(r) ? 'Edit its cells' : 'Edit: type it again, as it was entered'}><I.EditRow size={14} /></button>
@@ -1081,13 +1106,15 @@
                     onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void add(s.id); } else if (e.key === 'Escape') close(); }} />
                   <button class="sm" onclick={() => add(s.id)} disabled={busy === s.id || !adding[s.id]?.trim()}>{#if busy === s.id}<I.Working size={14} />{/if} Add an entry</button>
                   <button class="sm quiet" onclick={close}>Done</button>
-                {:else}
+                  <span class="advlink addadv"><button class="linkish small" onclick={() => newCustom(s.id)} data-tip="Write every cell by hand: a custom row">Advanced</button></span>
+                {:else if !(customEdit?.sid === s.id && customEdit.i < 0)}
                   <button class="sm quiet" onclick={() => open(`row:${s.id}`)}><I.Plus size={14} /> Add an entry</button>
                 {/if}
                 {#if addNote?.sid === s.id}<span class="small" class:bad={addNote.level === 'error'} role="status">{#if addNote.level === 'error'}<I.Problem size={12} />{:else}<I.Check size={12} />{/if} {addNote.text}</span>{/if}
               </span>
             </td>
           </tr>
+          {#if customEdit?.sid === s.id && customEdit.i < 0}{@render customEditor(customEdit, null)}{/if}
           {/if}
         </tbody>
       </table>
@@ -1099,18 +1126,19 @@
 
 {#snippet zhCell(t: string)}{#each t.split(' · ') as z, k (k)}{#if k}<span class="sep"> · </span>{/if}{z}{/each}{/snippet}
 
-{#snippet customEditor(e: CustomEdit, r: GRow)}
+{#snippet customEditor(e: CustomEdit, r: GRow | null)}
   <tr class="cedit"><td colspan="8">
     <div class="cform">
-      <div class="row"><button class="chip sm adv" aria-pressed="true" onclick={() => setAdvanced(sec(e.sid), e.i, false)}
-        data-tip={isCustom(r) ? 'Back to typing the row: one generated row per glyph' : 'Back to typing the row again'}>Advanced</button></div>
-      {#if e.leaving}
+      <div class="row"><button class="chip sm adv" aria-pressed="true"
+        onclick={() => { if (e.i < 0) { customEdit = null; open(e.sid.startsWith('grp:') ? e.sid : `row:${e.sid}`); } else setAdvanced(sec(e.sid), e.i, false); }}
+        data-tip={!r ? 'Back to typing the entry' : isCustom(r) ? 'Back to typing the row: one generated row per glyph' : 'Back to typing the row again'}>Advanced</button></div>
+      {#if e.leaving && r}
       <div class="banner info" role="status"><span class="ic"><I.Info size={14} /></span>
         <span>Without Advanced, {rowName(r)} goes back to generated rows: one per glyph it stands for ({glyphsOfRow(r).join(', ')}), each typed from its spellings. Its hand-written cells go (Undo brings them back).</span>
         <span class="row"><button class="sm" onclick={() => uncustom(e.sid, e.i)}>Back to generated rows</button>
         <button class="sm quiet" onclick={() => (e.leaving = false)}>Stay advanced</button></span></div>
       {:else}
-      <p class="small muted">{isCustom(r) ? 'A custom row: every cell is written by hand, nothing is made from the spellings.' : "Advanced makes this a custom row: every cell written by hand, nothing made from the spellings. For a row like 牵 · 牽 that stands for two glyphs, or an example with a note in it. Its cells start as the row's now."}</p>
+      <p class="small muted">{!r ? 'A new custom row: every cell written by hand, nothing made from the spellings. Pick the glyphs it stands for; it goes at the end of the section.' : isCustom(r) ? 'A custom row: every cell is written by hand, nothing is made from the spellings.' : "Advanced makes this a custom row: every cell written by hand, nothing made from the spellings. For a row like 牵 · 牽 that stands for two glyphs, or an example with a note in it. Its cells start as the row's now."}</p>
       <div class="cgrid">
         <label>中文 <input type="text" bind:value={e.zh} placeholder="牵 · 牽" spellcheck="false" /></label>
         <label>ASCII <input type="text" class="mono" bind:value={e.ascii} placeholder="qian, Q" spellcheck="false" /></label>
@@ -1122,7 +1150,7 @@
         <SearchPick id="cg-{e.sid}-{e.i}" bind:value={e.pick} choices={glyphChoices.filter((c) => !e.glyphs.includes(c.value))} label="Add a glyph it stands for" placeholder="Add a glyph…" search="Search by 中文, spelling or name" />
         {#each suggested(e) as g (g)}<button class="sm quiet sugg" onclick={() => addStands(g)} data-tip="Its spelling is in what you typed">add {app.charOf(g) || g} · {g}?</button>{/each}
       </div>
-      <p class="small muted">The glyphs this row is for: the glossary check counts them as having a row, and the row waits for the font until all of them are released. One row per glyph: saving takes their own rows out of the glossary.</p>
+      <p class="small muted">The glyphs this row is for (none, for a term like 虚 that isn't a glyph of its own): the glossary check counts them as having a row, and the row waits for the font until all of them are released. Their other rows stay: a glyph can have several (牵, 牵甲), each with its own definition.</p>
       <div class="cgrid two">
         <label>Input <span class="muted small">(a line each; &lt;r&gt;…&lt;/r&gt; shows red)</span>
           <textarea rows="3" bind:value={e.input} spellcheck="false" placeholder={'<r>牵</r>中七，七｜散六\n<r>牽</r>中七，七｜散六\n<r>qian</r>d7,7|06'}></textarea></label>
@@ -1131,9 +1159,9 @@
       </div>
       {#if e.note}<p class="small bad" role="status"><I.Problem size={12} /> {e.note}</p>{/if}
       <div class="row">
-        <button class="primary sm" onclick={saveCustom}>{isCustom(r) ? 'Save the row' : 'Make it custom'}</button>
+        <button class="primary sm" onclick={saveCustom}>{!r ? 'Add the row' : isCustom(r) ? 'Save the row' : 'Make it custom'}</button>
         <button class="sm" onclick={() => (customEdit = null)}>Cancel</button>
-        {#if isCustom(r)}<span class="spacer"></span><button class="sm quiet" onclick={() => uncustom(e.sid, e.i)} data-tip="One generated row per glyph it stands for, in its place">Back to generated rows</button>{/if}
+        {#if r && isCustom(r)}<span class="spacer"></span><button class="sm quiet" onclick={() => uncustom(e.sid, e.i)} data-tip="One generated row per glyph it stands for, in its place">Back to generated rows</button>{/if}
       </div>
       {/if}
     </div>
@@ -1283,11 +1311,13 @@
               onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void addToGroup(g.id); } else if (e.key === 'Escape') close(); }} />
             <button class="sm" onclick={() => addToGroup(g.id)} disabled={busy === `grp:${g.id}` || !adding[`grp:${g.id}`]?.trim()}>{#if busy === `grp:${g.id}`}<I.Working size={14} />{/if} Add an entry</button>
             <button class="sm quiet" onclick={close}>Done</button>
-          {:else}
+            <span class="advlink addadv"><button class="linkish small" onclick={() => newCustom(`grp:${g.id}`)} data-tip="Write every cell by hand: a custom row">Advanced</button></span>
+          {:else if customEdit?.sid !== `grp:${g.id}`}
             <button class="sm quiet" onclick={() => open(`grp:${g.id}`)} data-tip="An entry straight under the section title, before its subtitles"><I.Plus size={14} /> Add an entry</button>
           {/if}
           {#if addNote?.sid === `grp:${g.id}`}<span class="small" class:bad={addNote.level === 'error'} role="status"><I.Problem size={12} /> {addNote.text}</span>{/if}
         </div>
+        {#if customEdit?.sid === `grp:${g.id}`}<table class="solo"><tbody>{@render customEditor(customEdit, null)}</tbody></table>{/if}
       {/if}
       {#each subs as s (s.id)}{@render subtitle(s)}{/each}
       {#if !q.trim()}
@@ -1376,7 +1406,7 @@
 
 <style>
   tr.cedit > td { background: var(--bg-panel); padding: var(--space-3) var(--space-4); }
-  .cform { display: flex; flex-direction: column; gap: var(--space-3); max-width: 60rem; }
+  .cform { display: flex; flex-direction: column; gap: var(--space-3); max-width: 60rem; white-space: normal; }
   .cform p { margin: 0; }
   .cgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
   .cgrid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1445,9 +1475,11 @@
   .redit .bad { margin-left: var(--space-2); white-space: normal; }
   /* Advanced: a link under the simple editor's box, a switch (on) in the custom-row one */
   .advlink { margin-top: var(--space-1); }
+  /* under + Add an entry's box: the add row wraps, the link on a line of its own */
+  .addadv { flex-basis: 100%; margin-top: 0; }
+  table.solo { width: 100%; border-collapse: collapse; }
   .linkish { height: auto; padding: 0; border: 0; background: none; color: var(--link); text-decoration: underline; font: inherit; cursor: pointer; }
   .linkish.small { font-size: var(--t-small); }
-  .cform .banner { white-space: normal; }
   .cform .banner .row { gap: var(--space-2); flex: none; }
   .ga { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; cursor: pointer; vertical-align: middle; }
   .ga.vert { width: auto; height: auto; min-width: 28px; min-height: 28px; padding: 2px; }

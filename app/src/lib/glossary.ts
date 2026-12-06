@@ -52,7 +52,8 @@ export function cleanRow(x: unknown): GRow | null {
   if (o.word != null) {
     const word = String(o.word).trim();
     const gs = Array.isArray(o.glyphs) ? o.glyphs.map((g) => String(g).trim()).filter(Boolean) : [];
-    return word && gs.length ? { word, glyphs: gs, ...m, ...usageOf(o), ...(o.custom != null ? { custom: cleanCustom(o.custom) } : {}) } : null;
+    // a custom row may stand for no glyph: a term written out by hand (虚, said of the notes after it)
+    return word && (gs.length || o.custom != null) ? { word, glyphs: gs, ...m, ...usageOf(o), ...(o.custom != null ? { custom: cleanCustom(o.custom) } : {}) } : null;
   }
   const glyph = String(o.glyph ?? '').trim();
   return glyph ? { glyph, ...m, ...usageOf(o) } : null;

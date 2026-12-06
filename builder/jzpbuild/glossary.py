@@ -149,7 +149,7 @@ class Entry:
 
     @property
     def glyph(self) -> str:
-        return self.glyphs[0]
+        return self.glyphs[0] if self.glyphs else ""   # a custom row may stand for none
 
     @property
     def name(self) -> str:
@@ -234,14 +234,14 @@ def clean_row(x) -> dict:
     if x.get("word") is not None:
         word = str(x["word"]).strip()
         gs = x.get("glyphs")
-        if not word or not isinstance(gs, list) or not all(isinstance(g, str) and g.strip() for g in gs):
+        if not word or not isinstance(gs, list) or not all(isinstance(g, str) and g.strip() for g in gs) \
+                or (not gs and x.get("custom") is None):
+            # a custom row may stand for no glyph: a term written out by hand (虚, said of the notes after it)
             raise ValueError("a word's row has the word and its glyphs")
         if len(gs) > MAX_WORD_GLYPHS:
             raise ValueError(f"a word of more than {MAX_WORD_GLYPHS} glyphs")
         out = {"word": word, "glyphs": [g.strip() for g in gs]}
         if x.get("custom") is not None:
-            if not gs:
-                raise ValueError("a custom row stands for at least one glyph")
             out["custom"] = clean_custom(x["custom"])
     elif isinstance(x.get("glyph"), str) and x["glyph"].strip():
         out = {"glyph": x["glyph"].strip()}
