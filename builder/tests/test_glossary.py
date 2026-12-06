@@ -777,7 +777,9 @@ def test_a_custom_row_shows_its_cells_as_written_and_stands_for_its_glyphs():
     sec = {"2a": usage("2a", g("lg_gou"), custom, template=("0{}5", "散{}五"))}
     assert glossary.clean_row(custom)["custom"]["input"][2] == "<r>qian</r>k (both)"
     out = glossary.render(page("2a"), r, sec)
-    assert '<td class="zh">牵 · 牽<span class="py">qiān</span></td>' in out and '<td class="ascii">qian, Q</td>' in out
+    # its 中文's · drawn as a generated row's: the faint dot, each side kept on one line
+    assert ('<td class="zh"><span class="nw">牵</span><span class="sep"> · </span><span class="nw">牽</span><span class="py">qiān</span></td>' in out
+            and '<td class="ascii">qian, Q</td>' in out)
     assert "<txs><r>qian</r>k (both)</txs>" in out                       # its Input as written, red kept
     assert "<jzp>qiank</jzp><br><jzp>牽勾</jzp>" in out                     # its Output, independent of the Input
     assert 'data-g="md_qian md_qian_t"' in out

@@ -93,7 +93,7 @@
   function chinese(r: GRow, s: Section): string {
     if (isWord(r)) return (alone(r, s) ? colonFor(...r.glyphs) : '') + r.glyphs.map((g) => zhOf(g)[0] ?? '?').join('');
     const pre = alone(r, s) ? colonFor(r.glyph) : '';
-    return zhOf(r.glyph).map((z) => pre + z).join(', ');
+    return zhOf(r.glyph).map((z) => pre + z).join(' · ');  // as the font page writes it: 轮 · 輪
   }
   const pinyin = (r: GRow) => glyphsOfRow(r).map(pyOf).filter(Boolean).join(' ');
   /** Why a row's glyph can't be drawn yet: it's in no area (a new glyph not added to one in Layouts). Its
@@ -451,12 +451,15 @@
   const outTokens = (r: GRow) => (isCustom(r) ? (r.custom.output ?? []).flatMap(outWords) : []);
   /** A custom row's text with its <r>…</r> marks drawn red (everything else escaped). */
   const redHtml = (t: string) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!).replace(/&lt;r&gt;/g, '<span class="red">').replace(/&lt;\/r&gt;/g, '</span>');
-  type CustomEdit = { sid: string; i: number; zh: string; ascii: string; pinyin: string; glyphs: string[]; input: string; output: string; pick: string; note: string | null };
+  type CustomEdit = { sid: string; i: number; zh: string; ascii: string; pinyin: string; glyphs: string[]; input: string; output: string; pick: string; note: string | null;
+    /** Advanced turned off on a custom row: it asks before it goes back to generated rows. */
+    leaving?: boolean };
   let customEdit = $state<CustomEdit | null>(null);
   /** Open the editor: a custom row's cells, or (Make this row custom) a row's generated cells as a start. */
   function openCustom(s: Section, i: number) {
     const r = rowsOf(s.id)[i];
     if (!r) return;
+    rowEdit = null; rowNote = null;
     if (isCustom(r)) {
       const c = r.custom;
       customEdit = { sid: s.id, i, zh: c.zh ?? '', ascii: c.ascii ?? '', pinyin: c.pinyin ?? '', glyphs: [...r.glyphs],
@@ -603,7 +606,7 @@
   function entryOf(r: GRow, s: Section): string {
     if (r.typed) return r.typed;
     const a = ascii(r, s).split(', ')[0];
-    return a && !a.includes('?') ? a : chinese(r, s).split(', ')[0] || rowName(r);
+    return a && !a.includes('?') ? a : chinese(r, s).split(' · ')[0] || rowName(r);
   }
   let rowEdit = $state<{ sid: string; i: number; text: string } | null>(null);
   let rowNote = $state<{ sid: string; i: number; text: string } | null>(null);
@@ -634,6 +637,27 @@
       }
     } catch (e) { rowNote = { sid, i, text: (e as Error).message }; }
     finally { rowBusy = false; }
+  }
+
+  /** The row's pencil: opens its editor (a custom row's is the advanced one), or closes it when it's open (as Cancel). */
+  const editOpen = (sid: string, i: number) => (rowEdit?.sid === sid && rowEdit.i === i) || (customEdit?.sid === sid && customEdit.i === i);
+  function toggleEdit(s: Section, i: number) {
+    const r = rowsOf(s.id)[i];
+    if (!r) return;
+    if (editOpen(s.id, i)) { rowEdit = null; rowNote = null; customEdit = null; return; }
+    if (isCustom(r)) { openCustom(s, i); return; }
+    customEdit = null; rowNote = null;
+    rowEdit = { sid: s.id, i, text: entryOf(r, s) };
+  }
+  /** The editor's Advanced switch: on, every cell by hand (a custom row); off, type the row again. Off on a
+   *  custom row asks first: it would go back to generated rows. */
+  function setAdvanced(s: Section, i: number, on: boolean) {
+    const r = rowsOf(s.id)[i];
+    if (!r) return;
+    if (on) { openCustom(s, i); return; }
+    if (isCustom(r)) { if (customEdit) customEdit.leaving = true; return; }
+    customEdit = null; rowNote = null;
+    rowEdit = { sid: s.id, i, text: entryOf(r, s) };
   }
 
   // ---------------------------------------------------------------- + Add
@@ -974,14 +998,15 @@
                     onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void saveRow(); } else if (e.key === 'Escape') { rowEdit = null; rowNote = null; } }} />
                   <button class="sm" onclick={saveRow} disabled={rowBusy}>{#if rowBusy}<I.Working size={14} />{/if} Done</button>
                   <button class="sm quiet" onclick={() => { rowEdit = null; rowNote = null; }}>Cancel</button>
+                  <button class="chip sm adv" aria-pressed="false" onclick={() => setAdvanced(s, i, true)} data-tip="Write every cell by hand: a custom row">Advanced</button>
                   {#if rowNote?.sid === s.id && rowNote.i === i}<span class="small bad" role="status"><I.Problem size={12} /> {rowNote.text}</span>{/if}
                 </td>
               {:else if isCustom(r)}
-              <td class="zh">{r.custom.zh ?? ''} <span class="tag custom" data-tip="Every cell written by hand. Stands for {r.glyphs.join(', ')}">custom</span></td>
+              <td class="zh"><span class="tag custom above" data-tip="Every cell written by hand. Stands for {r.glyphs.join(', ')}">custom</span>{@render zhCell(r.custom.zh ?? '')}</td>
               <td class="mono">{r.custom.ascii ?? ''}</td>
               <td class="py">{r.custom.pinyin ?? ''}</td>
               {:else}
-              <td class="zh">{chinese(r, s)}{#if !isWord(r) && linkedTo[r.glyph]}<span class="tag coming" data-tip="Its 中文 matches the font page's coming {linkedTo[r.glyph].zh} ({stageLabel(linkedTo[r.glyph])}): Send Change Request links them">for coming {linkedTo[r.glyph].zh.split(' · ')[0]}</span>{/if}{#if noAreaNote(r)} <button type="button" class="noarea" data-tip={noAreaNote(r)} aria-label={noAreaNote(r)}><I.Warn size={12} /></button>{/if}</td>
+              <td class="zh">{#if !isWord(r) && linkedTo[r.glyph]}<span class="tag coming above" data-tip="Its 中文 matches the font page's coming {linkedTo[r.glyph].zh} ({stageLabel(linkedTo[r.glyph])}): Send Change Request links them">for coming {linkedTo[r.glyph].zh.split(' · ')[0]}</span>{/if}{@render zhCell(chinese(r, s))}{#if noAreaNote(r)} <button type="button" class="noarea" data-tip={noAreaNote(r)} aria-label={noAreaNote(r)}><I.Warn size={12} /></button>{/if}</td>
               <td class="mono">{ascii(r, s)}</td>
               <td class="py">{pinyin(r)}</td>
               {/if}
@@ -1033,13 +1058,9 @@
                   aria-label={isWord(r) ? `Choose a glyph of ${rowName(r)} to show in the glyph panel` : `Show ${glyphsOfRow(r)[0]} in the glyph panel`}
                   aria-haspopup={isWord(r) ? 'menu' : undefined} aria-expanded={isWord(r) ? picking?.key === key : undefined}
                   data-tip={picking?.key === key ? null : isWord(r) ? 'Show one of its glyphs in the glyph panel' : `Show ${glyphsOfRow(r)[0]} in the glyph panel`}><I.GlyphPanel size={14} /></button>
-                {#if isCustom(r)}
-                <button class="quiet ic" onclick={() => openCustom(s, i)} aria-label="Edit the custom row {rowName(r)}" data-tip="Edit its cells"><I.EditRow size={14} /></button>
-                {:else}
-                <button class="quiet ic" onclick={() => { rowNote = null; rowEdit = { sid: s.id, i, text: entryOf(r, s) }; }} disabled={!!rowEdit && rowEdit.sid === s.id && rowEdit.i === i}
-                  aria-label="Edit {rowName(r)}" data-tip="Edit: type it again, as it was entered"><I.EditRow size={14} /></button>
-                <button class="quiet ic" onclick={() => openCustom(s, i)} aria-label="Make {rowName(r)} a custom row" data-tip="Make this row custom: write every cell by hand"><I.Custom size={14} /></button>
-                {/if}
+                <button class="quiet ic" onclick={() => toggleEdit(s, i)} aria-pressed={editOpen(s.id, i)}
+                  aria-label={editOpen(s.id, i) ? `Close the editor of ${rowName(r)}` : `Edit ${rowName(r)}`}
+                  data-tip={editOpen(s.id, i) ? 'Close the editor (as Cancel)' : isCustom(r) ? 'Edit its cells' : 'Edit: type it again, as it was entered'}><I.EditRow size={14} /></button>
                 <button class="quiet ic" onclick={() => remove(s.id, i)} aria-label="Remove {rowName(r)} from {s.id}" data-tip="Remove from this section (Undo brings it back)"><I.Close size={14} /></button>
               </td>
             </tr>
@@ -1076,10 +1097,20 @@
     {/if}
   {/snippet}
 
+{#snippet zhCell(t: string)}{#each t.split(' · ') as z, k (k)}{#if k}<span class="sep"> · </span>{/if}{z}{/each}{/snippet}
+
 {#snippet customEditor(e: CustomEdit, r: GRow)}
   <tr class="cedit"><td colspan="8">
     <div class="cform">
-      <p class="small muted">{isCustom(r) ? 'A custom row: every cell is written by hand, nothing is made from the spellings.' : "Make this row custom: every cell written by hand, nothing made from the spellings. For a row like 牵 · 牽 that stands for two glyphs, or an example with a note in it. Its cells start as the row's now."}</p>
+      <div class="row"><button class="chip sm adv" aria-pressed="true" onclick={() => setAdvanced(sec(e.sid), e.i, false)}
+        data-tip={isCustom(r) ? 'Back to typing the row: one generated row per glyph' : 'Back to typing the row again'}>Advanced</button></div>
+      {#if e.leaving}
+      <div class="banner info" role="status"><span class="ic"><I.Info size={14} /></span>
+        <span>Without Advanced, {rowName(r)} goes back to generated rows: one per glyph it stands for ({glyphsOfRow(r).join(', ')}), each typed from its spellings. Its hand-written cells go (Undo brings them back).</span>
+        <span class="row"><button class="sm" onclick={() => uncustom(e.sid, e.i)}>Back to generated rows</button>
+        <button class="sm quiet" onclick={() => (e.leaving = false)}>Stay advanced</button></span></div>
+      {:else}
+      <p class="small muted">{isCustom(r) ? 'A custom row: every cell is written by hand, nothing is made from the spellings.' : "Advanced makes this a custom row: every cell written by hand, nothing made from the spellings. For a row like 牵 · 牽 that stands for two glyphs, or an example with a note in it. Its cells start as the row's now."}</p>
       <div class="cgrid">
         <label>中文 <input type="text" bind:value={e.zh} placeholder="牵 · 牽" spellcheck="false" /></label>
         <label>ASCII <input type="text" class="mono" bind:value={e.ascii} placeholder="qian, Q" spellcheck="false" /></label>
@@ -1104,6 +1135,7 @@
         <button class="sm" onclick={() => (customEdit = null)}>Cancel</button>
         {#if isCustom(r)}<span class="spacer"></span><button class="sm quiet" onclick={() => uncustom(e.sid, e.i)} data-tip="One generated row per glyph it stands for, in its place">Back to generated rows</button>{/if}
       </div>
+      {/if}
     </div>
   </td></tr>
 {/snippet}
@@ -1353,7 +1385,11 @@
   .stands { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
   .stands .lbl { font-size: var(--t-small); }
   .stands .chip { display: inline-flex; align-items: center; gap: var(--space-1); font-family: var(--font-mono); }
-  .tag.custom { margin-left: var(--space-2); }
+  /* a row's badge (custom, for coming 掐撮二声) on its own line above its 中文 */
+  td.zh .sep { color: var(--ink-faint); }
+  /* the row's pencil while its editor is open: pressing it again closes it */
+  td.act button[aria-pressed='true'] { background: var(--sel-bg); border-color: var(--sel-border); }
+  td.zh .tag.above { display: block; width: fit-content; margin: 0 0 var(--space-1); }
   .line.cl { display: block; }
   .line.cl :global(.red), td.use .line.cl :global(.red) { color: var(--accent); }
   td.out .outline { display: flex; gap: var(--space-2); justify-content: center; align-items: center; }
@@ -1407,6 +1443,10 @@
   .redit { white-space: nowrap; }
   .redit input { width: 280px; height: 26px; font-family: var(--font-mono); margin-right: var(--space-2); }
   .redit .bad { margin-left: var(--space-2); white-space: normal; }
+  /* the editor's Advanced switch: off in the simple editor, on in the custom-row one */
+  .redit .adv { margin-left: var(--space-2); }
+  .cform .banner { white-space: normal; }
+  .cform .banner .row { gap: var(--space-2); flex: none; }
   .ga { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; padding: 0; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; cursor: pointer; vertical-align: middle; }
   .ga.vert { width: auto; height: auto; min-width: 28px; min-height: 28px; padding: 2px; }
   .ga:hover { border-color: var(--sel-border); background: var(--sel-bg); }

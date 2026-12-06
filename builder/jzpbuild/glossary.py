@@ -570,7 +570,9 @@ def _custom_row(e: Entry) -> Row:
     c = e.custom or {}
     outs = c.get("output", [])
     out = "".join(f"<jzp>{_marked(o)}</jzp>" + ("<br>" if i < len(outs) - 1 else "") for i, o in enumerate(outs))
-    return Row(_esc(c.get("ascii", "")), _esc(c.get("zh", "")), _esc(c.get("pinyin", "")), out,
+    # 中文 written 牵 · 牽 reads as a generated row's two spellings: the page's faint dot between them
+    zh = [x.strip() for x in c.get("zh", "").split("·")]
+    return Row(_esc(c.get("ascii", "")), _list([x for x in zh if x]) if len(zh) > 1 else _esc(c.get("zh", "")), _esc(c.get("pinyin", "")), out,
                [[_plain(o)] for o in outs], _esc(e.meaning), e.glyphs, [_marked(x) for x in c.get("input", [])])
 
 
