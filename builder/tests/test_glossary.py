@@ -6,6 +6,7 @@ Run:  cd builder && python3 -m pytest tests/test_glossary.py
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -707,3 +708,62 @@ def test_a_row_that_cant_be_kept_is_named_with_its_subtitle():
     assert res["ok"] is False
     assert res["error"] == (f"In {title} ({sid}), row 2, {name}: its definition is 320 characters, and the most is 300: "
                             "shorten it. Fix it in Glyphs > Glossary.")
+
+
+def _rewrite(font, table, text: str, to: int) -> str:
+    """The page's converter (site/index.html rewrite()), in Python: shape, then each cluster's glyphs in script `to`."""
+    import uharfbuzz as hb
+    to_ascii, to_zh = {"，": ",", "｜": "|", "：": ":"}, {",": "，", "|": "｜"}
+    marks = to_ascii if to == 0 else to_zh
+    out_lines = []
+    for line in text.split("\n"):
+        buf = hb.Buffer()
+        buf.add_str(line)
+        buf.guess_segment_properties()
+        hb.shape(font, buf, {"liga": True})
+        # uharfbuzz's clusters count characters; the page's (harfbuzzjs) count UTF-16 units: both index the text
+        data = line
+        infos = buf.glyph_infos
+        starts = sorted({g.cluster for g in infos})
+        out = ""
+        for k, c in enumerate(starts):
+            src = data[c:starts[k + 1] if k + 1 < len(starts) else len(data)]
+            spelled = []
+            for g in infos:
+                if g.cluster != c:
+                    continue
+                sp = table.get(font.glyph_to_string(g.codepoint))
+                if sp:
+                    spelled.append(sp[3] if to > 0 and len(sp) > 3 and (not out or out[-1].isspace()) else sp[to])
+            spelled = [x for x in spelled if x]
+            out += ("".join(spelled) + "".join(marks.get(ch, ch) for ch in src if ch in to_ascii or ch in to_zh)) if spelled \
+                else "".join(marks.get(ch, ch) for ch in src)
+        out_lines.append(out)
+    return "\n".join(out_lines)
+
+
+def test_the_page_converter_writes_text_in_each_script_and_back():
+    hb = pytest.importorskip("uharfbuzz")
+    font = hb.Font(hb.Face(hb.Blob.from_file_path(str(config.SITE_FONT))))
+    rows = glossary.load_rows()
+    table = glossary.spelling_table(rows)
+    assert table["md_7.5"] == ["7.5", "七半", "七半", "七徽半"] and table["md_10.2"][1] == "十徽二"
+    assert table["md_san2"][1] == "散"                                   # a vertical form takes its partner's Chinese
+
+    def glyphs(text):
+        buf = hb.Buffer()
+        buf.add_str(text)
+        buf.guess_segment_properties()
+        hb.shape(font, buf, {"liga": True})
+        return [font.glyph_to_string(g.codepoint) for g in buf.glyph_infos if font.glyph_to_string(g.codepoint) != "blank_colon"]
+
+    page = config.SITE_INDEX.read_text(encoding="utf-8")
+    examples = re.findall(r"fillIn\(this, \"([^\"]+)\"\)", page)
+    assert len(examples) >= 2
+    for text in examples + [":shang 7.5", "十徽二 名十半"]:
+        want = glyphs(text)
+        for to in (0, 1, 2):
+            got = _rewrite(font, table, text, to)
+            assert glyphs(got) == want, (text, to, got)
+    # the table is on the page, as the page's converter reads it
+    assert 'id="jzp-spellings">' + json.dumps(table, ensure_ascii=False, separators=(",", ":")) in page

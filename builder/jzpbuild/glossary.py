@@ -75,6 +75,7 @@ MAX_TITLE = 120
 MAX_DESCRIPTION = 4000
 ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}")
 ALL, NAV = "all", "nav"
+SPELLINGS = "spellings"     # the font page's converter (中文 / ASCII buttons in its preview): spelling_table() as JSON
 # glyphs the page's font sets vertically by themselves, so their spellings need no colon (render, check)
 _VO: contextvars.ContextVar = contextvars.ContextVar("glossary_vertical_only", default=frozenset())
 
@@ -731,6 +732,8 @@ def _render(page: str, rows: dict[str, dict], sections: dict[str, dict], groups:
             return f"{m.group(1)}\n{body}\n{INDENT}{m.group(4)}"
         if sid == NAV:
             return f"{m.group(1)}\n{nav_html(sections, groups)}\n{INDENT}{m.group(4)}"
+        if sid == SPELLINGS:
+            return f"{m.group(1)}\n{spellings_html(rows)}\n{INDENT}{m.group(4)}"
         if sid not in sections:
             raise GlossaryError(f"site/index.html has a glossary marker for {sid}, which site/glossary.json doesn't define.")
         seen.add(sid)
@@ -819,6 +822,41 @@ def pull(path: Path | None = None, url: str | None = None) -> bool | None:
     if new != old:
         path.write_text(new, encoding="utf-8")
     return new != old
+
+
+def spelling_table(rows: dict[str, dict]) -> dict[str, list[str]]:
+    """Each glyph's main spelling in each script, for the font page's converter (its preview's 简体, 繁體 and
+    ASCII buttons): glyph -> [ASCII, 简体, 繁體]. The page shapes what's typed with the font, then writes each glyph
+    back in the script asked for. A vertical form without spellings of its own takes its partner's; the hui
+    decimals the font makes from two spellings (md_7.5: 7.5, 七半) are written out as the font reads them, with a
+    4th form for one that starts a word (七徽半: 七半 needs a finger before it)."""
+    out: dict[str, list[str]] = {}
+    partner = {r["vert_variant"]: g for g, r in rows.items() if r["vert_variant"]}
+    for g, r in rows.items():
+        p = rows.get(partner.get(g, ""), {})
+        ascii_ = r["latin"] or r["latin_alt"] or r["common"] or p.get("latin") or p.get("latin_alt") or p.get("common") or ""
+        simp = r["simplified"] or r["traditional"] or p.get("simplified") or p.get("traditional") or ""
+        trad = r["traditional"] or r["simplified"] or p.get("traditional") or p.get("simplified") or ""
+        if ascii_ or simp:
+            out[g] = [ascii_, simp, trad]
+    zh = {n: rows[f"md_{n}"]["simplified"] for n in range(1, 14) if rows.get(f"md_{n}", {}).get("simplified")}
+    for h in range(1, 14):
+        for d in range(1, 10):
+            if h not in zh or d not in zh:
+                continue
+            # 十一 十二 十三 are hui 11-13, so 10.1-10.3 are written 十徽一 (features.gen_c2j_char_deci_liga_parts)
+            sep = "徽" if h == 10 and d <= 3 else ""
+            dec = "半" if d == 5 else zh[d]
+            c, alone = zh[h] + sep + dec, zh[h] + "徽" + dec
+            # a 4th form for a hui with no finger before it: 七半 reads as 7.5 only after one (名七半), 七徽半 anywhere
+            out.setdefault(f"md_{h}.{d}", [f"{h}.{d}", c, c, alone])
+    return dict(sorted(out.items()))
+
+
+def spellings_html(rows: dict[str, dict]) -> str:
+    """The table as the page carries it: a JSON script its converter reads (no tag-closing text inside)."""
+    text = json.dumps(spelling_table(rows), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    return f'{INDENT}<script type="application/json" id="jzp-spellings">{text}</script>'
 
 
 def descriptions_html(sections: dict[str, dict], groups: list[dict]) -> str:

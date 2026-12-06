@@ -372,6 +372,13 @@ their spellings are the font's:
   are a little Markdown (`builder/jzpbuild/glossary.py` `markdown()`, the same
   as the Builder's preview): any HTML but the page's `<u>`, `<jzp>`, `<text>`,
   `<small>` and `<br>` is escaped.
+- The page's preview has **Write it in 简体 / 繁體 / ASCII** buttons. They shape
+  what's typed with the page's font (HarfBuzz, as its downloads do) and write
+  each glyph back from a spelling table that `python3 -m jzpbuild.glossary`
+  writes into the page between the `<!-- glossary spellings -->` markers
+  (`spelling_table()`: each glyph's main ASCII, 简体 and 繁體 spelling from
+  `components.csv`, and the hui decimals). It's regenerated with the tables, so
+  a release's new spellings reach the buttons with it.
 - Each row shows every spelling: the ASCII ones (`fanyin, fy`) and the
   Chinese ones (simplified, then traditional when it differs: `绰, 綽`), with
   the example word typed each way.
