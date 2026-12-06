@@ -6,6 +6,7 @@ Run:  cd builder && python3 -m pytest tests/test_glossary.py
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -707,3 +708,121 @@ def test_a_row_that_cant_be_kept_is_named_with_its_subtitle():
     assert res["ok"] is False
     assert res["error"] == (f"In {title} ({sid}), row 2, {name}: its definition is 320 characters, and the most is 300: "
                             "shorten it. Fix it in Glyphs > Glossary.")
+
+
+def _rewrite(font, table, text: str, to: int) -> str:
+    """The page's converter (site/index.html rewrite()), in Python: shape, then each cluster's glyphs in script `to`."""
+    import uharfbuzz as hb
+    to_ascii, to_zh = {"，": ",", "｜": "|", "：": ":"}, {",": "，", "|": "｜"}
+    marks = to_ascii if to == 0 else to_zh
+    out_lines = []
+    for line in text.split("\n"):
+        buf = hb.Buffer()
+        buf.add_str(line)
+        buf.guess_segment_properties()
+        hb.shape(font, buf, {"liga": True})
+        # uharfbuzz's clusters count characters; the page's (harfbuzzjs) count UTF-16 units: both index the text
+        data = line
+        infos = buf.glyph_infos
+        starts = sorted({g.cluster for g in infos})
+        out = ""
+        for k, c in enumerate(starts):
+            src = data[c:starts[k + 1] if k + 1 < len(starts) else len(data)]
+            spelled = []
+            for g in infos:
+                if g.cluster != c:
+                    continue
+                sp = table.get(font.glyph_to_string(g.codepoint))
+                if sp:
+                    spelled.append(sp[3] if to > 0 and len(sp) > 3 and (not out or out[-1].isspace()) else sp[to])
+            spelled = [x for x in spelled if x]
+            out += ("".join(spelled) + "".join(marks.get(ch, ch) for ch in src if ch in to_ascii or ch in to_zh)) if spelled \
+                else "".join(marks.get(ch, ch) for ch in src)
+        out_lines.append(out)
+    return "\n".join(out_lines)
+
+
+def test_the_page_converter_writes_text_in_each_script_and_back():
+    hb = pytest.importorskip("uharfbuzz")
+    font = hb.Font(hb.Face(hb.Blob.from_file_path(str(config.SITE_FONT))))
+    rows = glossary.load_rows()
+    table = glossary.spelling_table(rows)
+    assert table["md_7.5"] == ["7.5", "七半", "七半", "七徽半"] and table["md_10.2"][1] == "十徽二"
+    assert table["md_san2"][1] == "散"                                   # a vertical form takes its partner's Chinese
+
+    def glyphs(text):
+        buf = hb.Buffer()
+        buf.add_str(text)
+        buf.guess_segment_properties()
+        hb.shape(font, buf, {"liga": True})
+        return [font.glyph_to_string(g.codepoint) for g in buf.glyph_infos if font.glyph_to_string(g.codepoint) != "blank_colon"]
+
+    page = config.SITE_INDEX.read_text(encoding="utf-8")
+    examples = re.findall(r"fillIn\(this, \"([^\"]+)\"\)", page)
+    assert len(examples) >= 2
+    for text in examples + [":shang 7.5", "十徽二 名十半"]:
+        want = glyphs(text)
+        for to in (0, 1, 2):
+            got = _rewrite(font, table, text, to)
+            assert glyphs(got) == want, (text, to, got)
+    # the table is on the page, as the page's converter reads it
+    assert 'id="jzp-spellings">' + json.dumps(table, ensure_ascii=False, separators=(",", ":")) in page
+
+
+def test_a_custom_row_shows_its_cells_as_written_and_stands_for_its_glyphs():
+    r = rows("lg_gou,,,k,,勾,,gōu", "md_qian,,,qian,Q,牵,,qiān", "md_qian_t,,,,,,牽,qiān")
+    custom = {"word": "牵", "glyphs": ["md_qian", "md_qian_t"], "meaning": "pull",
+              "custom": {"zh": "牵 · 牽", "ascii": "qian, Q", "pinyin": "qiān",
+                         "input": ["<r>牵</r>勾", "<r>牽</r>勾", "<r>qian</r>k (both)"], "output": ["qiank", "牽勾"]}}
+    sec = {"2a": usage("2a", g("lg_gou"), custom, template=("0{}5", "散{}五"))}
+    assert glossary.clean_row(custom)["custom"]["input"][2] == "<r>qian</r>k (both)"
+    out = glossary.render(page("2a"), r, sec)
+    # its 中文's · drawn as a generated row's: the faint dot, each side kept on one line
+    assert ('<td class="zh"><span class="nw">牵</span><span class="sep"> · </span><span class="nw">牽</span><span class="py">qiān</span></td>' in out
+            and '<td class="ascii">qian, Q</td>' in out)
+    assert "<txs><r>qian</r>k (both)</txs>" in out                       # its Input as written, red kept
+    assert "<jzp>qiank</jzp><br><jzp>牽勾</jzp>" in out                     # its Output, independent of the Input
+    assert 'data-g="md_qian md_qian_t"' in out
+    assert glossary.missing(r, sec) == []                                 # both glyphs have their row; one glyph alone is fine too
+    assert glossary.missing(r, {"2a": usage("2a", g("lg_gou"), {**custom, "glyphs": ["md_qian"]}, g("md_qian_t"))}) == []
+    # the check types its Output lines, not its Input (which may say anything)
+    ex = [x for where, x in glossary.examples("", r, sec) if where == "glossary 2a"]
+    assert ["qiank"] in ex and ["牽勾"] in ex and not any("(both)" in " ".join(x) for x in ex)
+    # it waits while the font lacks a glyph it stands for
+    assert glossary.waiting(rows("lg_gou,,,k,,勾,,gōu", "md_qian,,,qian,Q,牵,,qiān"), sec) == [{"section": "2a", "name": "牵", "glyphs": ["md_qian_t"]}]
+    with pytest.raises(ValueError, match="up to 6 lines"):
+        glossary.clean_row({**custom, "custom": {"input": ["x"] * 7}})
+
+
+def test_a_field_with_several_spellings_shows_them_all_and_writes_with_the_first():
+    r = rows("lg_gou,,,k,gou ggou,勾,鉤 勾甲,gōu", "md_7,,7,,,七,,qī")
+    assert glossary.spellings(r["lg_gou"]) == ["k", "gou", "ggou"]
+    assert glossary.chinese(r["lg_gou"]) == ["勾", "鉤", "勾甲"]
+    out = glossary.render(page("2a"), r, {"2a": usage("2a", g("lg_gou"), template=("{}7", "{}七"))})
+    assert '<td class="ascii"><span class="nw">k</span>, <span class="nw">gou</span>, <span class="nw">ggou</span></td>' in out
+    assert ('<span class="nw">勾</span><span class="sep"> · </span><span class="nw">鉤</span><span class="sep"> · </span>'
+            '<span class="nw">勾甲</span>') in out
+    assert "<txs><r>勾甲</r>七</txs>" in out and "<txs><r>ggou</r>7</txs>" in out      # an example for each
+    assert glossary.spelling_table(r)["lg_gou"] == ["k", "勾", "鉤"]      # the converter writes each field's first
+
+
+def test_a_custom_row_may_stand_for_no_glyph():
+    """A term that isn't a glyph of its own (虚, said of the notes after it), beside rows for its words."""
+    r = rows("lg_gou,,,k,,勾,,gōu")
+    xu = {"word": "虚", "glyphs": [], "meaning": "empty: the left hand only",
+          "custom": {"zh": "虚 · 虛", "ascii": "xu", "pinyin": "xū", "input": ["虚"], "output": []}}
+    assert glossary.clean_row(xu)["glyphs"] == []
+    with pytest.raises(ValueError):
+        glossary.clean_row({"word": "虚", "glyphs": []})           # an ordinary word still needs its glyphs
+    sec = {"2a": vertical("2a", xu, g("lg_gou"))}
+    out = glossary.render(page("2a"), r, sec)
+    assert '<td class="ascii">xu</td>' in out and "empty: the left hand only" in out
+    assert glossary.missing(r, sec) == [] and glossary.waiting(r, sec) == []
+
+
+def test_a_custom_rows_output_keeps_its_red_marks():
+    r = rows("lg_gou,,,k,,勾,,gōu", "md_7,,7,,,七,,qī")
+    row = {"word": "勾", "glyphs": ["lg_gou"], "custom": {"zh": "勾", "input": ["<r>勾</r>七"], "output": ["s9<r>k</r>7"]}}
+    out = glossary.render(page("2a"), r, {"2a": vertical("2a", row)})
+    assert "<jzp>s9<r>k</r>7</jzp>" in out                      # drawn red on the page, as an example's glyph is
+    assert ["s9k7"] in [x for _, x in glossary.examples("", r, {"2a": vertical("2a", row)})]   # the check types it plain

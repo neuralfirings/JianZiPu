@@ -39,6 +39,7 @@ export { default as GlyphPanel } from '@lucide/svelte/icons/panel-bottom-open';
 export { default as Folded } from '@lucide/svelte/icons/chevron-right';
 export { default as Unfolded } from '@lucide/svelte/icons/chevron-down';
 export { default as Dropdown } from '@lucide/svelte/icons/chevron-down';
+export { default as Search } from '@lucide/svelte/icons/search';   // a search box
 export { default as Less } from '@lucide/svelte/icons/chevron-up';
 export { default as Prev } from '@lucide/svelte/icons/chevron-left';
 export { default as Next } from '@lucide/svelte/icons/chevron-right';

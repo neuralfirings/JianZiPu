@@ -144,7 +144,7 @@ and the GitHub release notes. Use the Keep a Changelog headings: `### Added`,
    the candidate's tag in `version`). Only rows you published as drafts
    (Review's **Publish draft to glossary**) move; a kept glyph you never
    published has no row, and shows only once released. A character drawn with
-   two glyphs moves when both are in. A **Planned** row (a request set to WIP, not
+   two glyphs moves when both are in. A **Planned** row (added from a request, not
    drawn yet) has no glyphs and stays as it is.
 10. Puts up the candidate's own glossary page,
    `https://jianzipufont.com/?rc=3.300-rc.1#glossary` (the Release screen links
@@ -337,6 +337,10 @@ their spellings are the font's:
   column, where you type the example in one language and the other is made
   from the spellings), e.g. `[":vxi7", ":大息七"]`. Older files said which with
   `"kind": "usage"` or `"vertical"`; it still reads, and isn't written.
+- A **custom row** is a word row with a `"custom"` object: `zh`, `ascii`, `pinyin`, and `input` and `output`
+  lines, all written by hand in Glyphs → Glossary (**Make this row custom**). Its `glyphs` are what it stands
+  for. The page shows the cells as written; the check types only its `output` lines (each must draw with
+  nothing left over), never its `input`.
 - `"typed"` keeps what was typed to add or edit a row (`:shaoxi`, `勾`); the
   Builder shows it again when the row is edited. A row without one opens with
   its ASCII spelling, or its Chinese when it has none.
@@ -372,6 +376,13 @@ their spellings are the font's:
   are a little Markdown (`builder/jzpbuild/glossary.py` `markdown()`, the same
   as the Builder's preview): any HTML but the page's `<u>`, `<jzp>`, `<text>`,
   `<small>` and `<br>` is escaped.
+- The page's preview has **Write it in 简体 / 繁體 / ASCII** buttons. They shape
+  what's typed with the page's font (HarfBuzz, as its downloads do) and write
+  each glyph back from a spelling table that `python3 -m jzpbuild.glossary`
+  writes into the page between the `<!-- glossary spellings -->` markers
+  (`spelling_table()`: each glyph's main ASCII, 简体 and 繁體 spelling from
+  `components.csv`, and the hui decimals). It's regenerated with the tables, so
+  a release's new spellings reach the buttons with it.
 - Each row shows every spelling: the ASCII ones (`fanyin, fy`) and the
   Chinese ones (simplified, then traditional when it differs: `绰, 綽`), with
   the example word typed each way.
@@ -414,16 +425,17 @@ through the feedback function's `GET`, which gives only what the page shows.
 | Stage | How it gets there | The font page shows |
 | --- | --- | --- |
 | a request | A visitor presses **Request a character** (中文, pinyin, meaning, where seen, photo, email). You get an email; it's in Review › Feedback as a **Character request**. | nothing |
-| **Planned** | In Review › Feedback you set the request to **WIP**. A trigger adds it to Review › Glossary drafts, filled from the request; there you **Edit** it: pick its **Section**, type **After** (the 中文 of the row above; empty for the end) and check the definition. The preview shows it as the page will. | a faded row, "not drawn yet", once it has a section |
+| **Planned** | In Review › Feedback, under **Coming character**, you press **Add as a coming character…**. It's added to Review › Glossary drafts, filled from the request; there you **Edit** it: pick its **Section**, type **After** (the 中文 of the row above; empty for the end) and check the definition. The preview shows it as the page will. | a faded row, "not drawn yet", once it has a section |
 | **Draft design** | A tester draws it and tags the glyph with it when sending the Change Request. In Review, **Publish draft to glossary** (any new glyph with a glossary row, tagged or not). | the example word as the font will set it, and its input lines |
 | **In release 3.300** | **Build candidate** moves every draft whose glyphs are all in it. | the same, with **Download the test font** |
 | released | **Publish** takes it off. | the real row, no badge |
 
 What you do by hand, all in Review (online or on your computer):
 
-- Take a request on (**WIP** in Feedback), and place its row (**Section**
-  and **After** in Glossary drafts). A duplicate request: **Link…** it to the
-  first one's coming character before setting it to WIP.
+- Take a request on (**WIP** in Feedback, only a status), add it as a coming
+  character (**Add as a coming character…**), and place its row (**Section**
+  and **After**). A duplicate request: **Link to one…** the first one's coming
+  character.
 - Reply to people from your inbox: the request's email replies to them.
 - After a release, set those requests to **Done** in Feedback, and write to the
   people who asked. **Show: Done** lists them, each with its email.

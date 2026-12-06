@@ -200,6 +200,12 @@ your own edits in Glyphs › Glossary ──Save──▶ a glossary version (no
   itself. A row whose glyph your Builder can't draw is listed in the box and
   left off the page. If a waiting row's glyph was renamed or deleted, edit the
   row or remove it.
+- **A glyph you drew yourself for a coming character** (one added from a
+  request in Feedback): in Glyphs, click the glyph, and under **Coming
+  character** in its panel use **Link to a coming character…**. That adds the
+  glyph to the coming character's glyphs (and gives it the glyph's glossary
+  section if it had none), so the page shows the two as one row once you
+  publish, and Feedback counts its requests as Drafted.
 - **Publish draft to glossary** (step 6 above) is still there for a request you
   haven't kept yet, or to link a drawing to a visitor's request: a character in
   both lists shows once, with the glossary's words and drawing (the glossary is
@@ -234,12 +240,14 @@ Review has two more tabs for admins, online and local:
 - **Feedback**: the font page's messages (the `feedback` table) as an inbox,
   with their pictures from the private `feedback` bucket. Set a status (New,
   Read, Need info, WIP, Done, Won't do), a ticket link (whatever the
-  status) and your own note. Opening a New message marks it Read. A character
-  request set to **WIP** adds its coming character (the
-  `feedback_take_on` trigger) when none is linked yet. Under **Coming
-  character** a message shows its linked character as the font page will;
-  **Link…** links it to an existing one (a duplicate request) or makes a **New
-  coming character** from it, and **Unlink** takes the link off. Each message
+  status) and your own note. Opening a New message marks it Read. **WIP** is only a
+  status (since `supabase/011_feedback_wip.sql` it no longer makes a coming
+  character). Under **Coming character**, **Add as a coming character…** makes
+  one from the message, Planned, with a section if you pick one (then the font
+  page shows it at once); **Link to one…** links the message to a character the
+  page shows as coming already, from Glossary drafts or a draft of the published
+  glossary (a duplicate request); **Unlink** takes the link off. A linked
+  character shows as the font page will. Each message
   shows a short id (`#a1b2c3d4`, **Copy** for a "dup of feedback …" note), and
   **Find** looks one up by it or by its words. The admins' email for each
   message opens it here.

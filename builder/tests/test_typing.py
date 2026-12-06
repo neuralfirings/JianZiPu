@@ -437,6 +437,27 @@ def test_words_typed_through_unsaved_spellings_and_new_glyphs(monkeypatch):
     assert "md_wang" not in out["words"][0]["glyphs"] and "w" in out["words"][0]["glyphs"]
 
 
+# ---------------------------------------------------------------- several spellings in one field
+
+def test_a_field_holds_several_spellings_each_checked_on_its_own():
+    rows = [row("lg_gou", latin="k", latin_alt="gou ggou", simplified="勾", traditional="鉤 勾甲"), row("lg_tuo", latin="h")]
+    assert tp.issues(rows)["errors"] == []
+    assert {"k", "gou", "ggou"} <= set(features.latin_entries(rows))
+    assert features.chinese_entries(rows, "traditional") == {"鉤": "lg_gou", "勾甲": "lg_gou"}
+    errs = tp.issues(rows + [row("lg_ti", latin_alt="ti ggou", simplified="剔 a")])["errors"]
+    assert [(e["kind"], e["value"]) for e in errs] == [("clash", "ggou"), ("invalid", "a")]
+
+
+def test_every_spelling_of_a_field_types_its_glyph():
+    pytest.importorskip("uharfbuzz")
+    recs = [dict(r, latin_alt="gou ggou", traditional="勾托 鉤") if r["glyph_name"] == "lg_gou" else r for r in csv_records()]
+    p = tp.FONTS.get(config.SITE_FONT, tp.rows_from(recs, DESIGN), DESIGN)
+    for w in ("s9k7", "s9gou7", "s9ggou7", "名九勾七", "名九勾托七"):
+        assert tp.shape(p, [w])[0]["glyphs"] == ["md_ming", "md_9", "lg_gou", "md_7"], w
+    # the round trip types each of them alone (鉤 too, unless the font lacks it: then it's reported, not typed)
+    assert [f for f in tp.roundtrip(p, tp.rows_from(recs, DESIGN)) if f["glyph"] == "lg_gou"] == []
+
+
 # ---------------------------------------------------------------- [ ] and 【 】
 
 @pytest.mark.parametrize("field,value", [("latin", "["), ("latin", "]"), ("latin_alt", "[k"), ("simplified", "【"),

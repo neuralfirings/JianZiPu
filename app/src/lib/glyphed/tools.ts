@@ -42,6 +42,26 @@ const SNAP = 15;           // ⇧ turns in steps of this many degrees
 /** The turn cursor: Lucide's rotate-ccw (CSS has none), black with a white edge so it shows on ink and paper. */
 const TURN_ICON = '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>';
 const TURN_CURSOR = `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="-2 -2 28 28" fill="none" stroke-linecap="round" stroke-linejoin="round"><g stroke="white" stroke-width="5">${TURN_ICON}</g><g stroke="black" stroke-width="2">${TURN_ICON}</g></svg>`)}") 12 12, crosshair`;
+/** A point's kind: corner (no handles), smooth (its handles in one line, moving together), free (handles that
+ *  move alone; bent, or one of them gone). */
+export type PointKind = 'corner' | 'smooth' | 'free';
+export function pointKind(s: paper.Segment): PointKind {
+  if (s.handleIn.isZero() && s.handleOut.isZero()) return 'corner';
+  return s.isSmooth() ? 'smooth' : 'free';
+}
+/** What a double-click on a point makes it. */
+const NEXT_KIND: Record<PointKind, PointKind> = { corner: 'smooth', smooth: 'free', free: 'corner' };
+/** How far each handle turns when a point becomes free (degrees): 140° between them, so it reads as a bend. */
+const FREE_BEND = 20;
+function setKind(s: paper.Segment, kind: PointKind) {
+  if (kind === 'corner') { s.clearHandles(); return; }
+  if (kind === 'smooth' || pointKind(s) === 'corner') s.smooth({ type: 'catmull-rom', factor: 0.5 });
+  if (kind === 'free' && s.isSmooth()) {
+    // off the straight line, both toward the same side, so the point shows as a bend you can shape
+    s.handleIn = s.handleIn.rotate(FREE_BEND, new paper.Point(0, 0));
+    s.handleOut = s.handleOut.rotate(-FREE_BEND, new paper.Point(0, 0));
+  }
+}
 const CORNERS: [number, number][] = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 /** A point's position and both handles moved by a matrix (the handles turn and scale with it). */
 function transformSegment(s: paper.Segment, m: paper.Matrix) {
@@ -570,16 +590,15 @@ export class Tools {
     this.changed();
   }
 
-  /** Double-click: on a shape, open its points; on an open shape's point, toggle corner / smooth. */
+  /** Double-click: on a shape, open its points; on an open shape's point, the next kind: corner → smooth → free → corner. */
   doubleClick(point: paper.Point) {
     if (this.mode !== 'select') return;
     if (this.editing) {
       const hit = this.hit(point, { segments: true, selected: true });
       if (hit && hit.type === 'segment') {
-        const s = hit.segment;
-        if (s.handleIn.isZero() && s.handleOut.isZero()) s.smooth({ type: 'catmull-rom', factor: 0.5 });
-        else s.clearHandles();
-        this.scene.commit(s.hasHandles() ? 'smooth point' : 'corner point');
+        const next = NEXT_KIND[pointKind(hit.segment)];
+        setKind(hit.segment, next);
+        this.scene.commit(`${next} point`);
         this.changed();
         return;
       }
@@ -589,11 +608,11 @@ export class Tools {
     if (item && item !== this.editing) this.setEditing(item);
   }
 
-  /** Make the selected points corners, smooth, or free (handles kept, no longer linked). */
-  setPointKind(kind: 'corner' | 'smooth') {
+  /** Make the selected points corners, smooth, or free (handles bent off a straight line, each moving alone). */
+  setPointKind(kind: PointKind) {
     const segs = this.selectedSegments; if (!segs.length) return;
-    for (const s of segs) { if (kind === 'corner') s.clearHandles(); else s.smooth({ type: 'catmull-rom', factor: 0.5 }); }
-    this.scene.commit(kind === 'corner' ? 'corner points' : 'smooth points');
+    for (const s of segs) setKind(s, kind);
+    this.scene.commit(`${kind} points`);
     this.changed();
   }
 

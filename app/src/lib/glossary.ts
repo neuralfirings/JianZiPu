@@ -7,7 +7,19 @@ import * as T from './typing';
 /** `usage`: the row's own example word as [ASCII, 中文] templates ({} = the glyph's spelling), in a usage section. */
 /** `typed`: what was typed to add or edit the row (k, 勾, :shaoxi), shown again to edit it. */
 export type GlyphRow = { glyph: string; meaning?: string; usage?: [string, string]; typed?: string };
-export type WordRow = { word: string; glyphs: string[]; meaning?: string; typed?: string; usage?: [string, string] };
+export type WordRow = { word: string; glyphs: string[]; meaning?: string; typed?: string; usage?: [string, string]; custom?: Custom };
+/** A custom row (Make this row custom): every cell written by hand, nothing generated. Its `glyphs` (a word row's)
+ *  are what it stands for; its `word` the name it goes by. `input`: what to type, a line each, <r>…</r> red;
+ *  `output`: what the page draws in the font, a line each, independent of the input. */
+export type Custom = { zh?: string; ascii?: string; pinyin?: string; input?: string[]; output?: string[] };
+export const isCustom = (r: GRow): r is WordRow & { custom: Custom } => 'word' in r && !!r.custom;
+/** A custom row's cells as the file keeps them (as clean_custom in glossary.py). */
+export function cleanCustom(x: unknown): Custom {
+  const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+  const text = (k: string) => { const v = String(o[k] ?? '').trim(); return v ? { [k]: v } : {}; };
+  const lines = (k: string) => { const v = Array.isArray(o[k]) ? (o[k] as unknown[]).map((l) => String(l ?? '').trim()).filter(Boolean).slice(0, 6) : []; return v.length ? { [k]: v } : {}; };
+  return { ...text('zh'), ...text('ascii'), ...text('pinyin'), ...lines('input'), ...lines('output') };
+}
 export type GRow = GlyphRow | WordRow;
 /** section id -> its rows, in page order */
 export type GlossaryRows = Record<string, GRow[]>;
@@ -40,7 +52,8 @@ export function cleanRow(x: unknown): GRow | null {
   if (o.word != null) {
     const word = String(o.word).trim();
     const gs = Array.isArray(o.glyphs) ? o.glyphs.map((g) => String(g).trim()).filter(Boolean) : [];
-    return word && gs.length ? { word, glyphs: gs, ...m, ...usageOf(o) } : null;
+    // a custom row may stand for no glyph: a term written out by hand (虚, said of the notes after it)
+    return word && (gs.length || o.custom != null) ? { word, glyphs: gs, ...m, ...usageOf(o), ...(o.custom != null ? { custom: cleanCustom(o.custom) } : {}) } : null;
   }
   const glyph = String(o.glyph ?? '').trim();
   return glyph ? { glyph, ...m, ...usageOf(o) } : null;
@@ -225,7 +238,8 @@ export function rowExampleMarked(r: GRow, t: T.Typing, sectionUsage?: [string, s
 /** The glyph's main spelling in each language, as the page fills the example with. */
 export function mainSpellings(t: T.Typing, g: string): [string, string] {
   const s = T.get(t, g);
-  return [s.latin || s.latin_alt || s.common || T.shown(t, g, 'latin').value, s.simplified || s.traditional || T.shown(t, g, 'simplified').value];
+  // the first of a field's spellings (it may hold several, space-separated)
+  return [T.main(s.latin || s.latin_alt || s.common || T.shown(t, g, 'latin').value), T.main(s.simplified || s.traditional || T.shown(t, g, 'simplified').value)];
 }
 
 const CN = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三'];
@@ -239,9 +253,9 @@ function spellingsIn(t: T.Typing, g: string, zh: boolean): string[] {
   const m = /^md_(\d+)\.(\d)$/.exec(g);
   if (m) return zh ? [`${CN[+m[1]]}点${CN[+m[2]]}`, `${CN[+m[1]]}徽${CN[+m[2]]}`] : [`${m[1]}.${m[2]}`];
   const s = T.get(t, g);
-  const own = zh ? [s.simplified, s.traditional] : [s.latin, s.latin_alt, s.common];
-  const shown = zh ? [T.shown(t, g, 'simplified').value, T.shown(t, g, 'traditional').value] : [T.shown(t, g, 'latin').value, T.shown(t, g, 'latin_alt').value];
-  return [...new Set([...own, ...shown].filter(Boolean))];
+  const own = zh ? T.allSpells(s, ['simplified', 'traditional']) : T.allSpells(s, ['latin', 'latin_alt', 'common']);
+  const shown = (zh ? ['simplified', 'traditional'] : ['latin', 'latin_alt'] as T.SpellField[]).flatMap((f) => T.spells(T.shown(t, g, f as T.SpellField).value));
+  return [...new Set([...own, ...shown])];
 }
 const punct = (text: string, zh: boolean) => [...text].map((c) => (zh && c === '：' ? ':' : PUNCT.find((p) => p[zh ? 1 : 0] === c)?.[zh ? 0 : 1] ?? c)).join('');
 

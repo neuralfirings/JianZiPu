@@ -44,6 +44,7 @@ where the settings live. Secrets never go in this repository.
    | `006_feedback.sql` | the font page's feedback (`feedback` table with a status, private `feedback` bucket) |
    | `007_feedback_kind.sql` | each message's `kind`: a glossary row, the page, or Contact me |
    | `008_feedback_requests.sql` | two more kinds, `request` (Request a character) and `comment` (on a coming character), with `upcoming_id` and `details` |
+   | `011_feedback_wip.sql` | WIP becomes only a status: drops 009's trigger that made a coming character when a request was set to WIP (Review › Feedback's **Add as a coming character…** does that now) |
    | `009_upcoming.sql` | coming characters (the glossary's ghost rows): the `upcoming` table, statuses `wip` and `done`, the trigger that makes a row when a request is set to `wip`, the public `upcoming` bucket |
    | `010_glossary.sql` | the glossary, kept apart from the font: the `glossary_versions` table (every save a version; admins write, signed-in people read) and the public `glossary` bucket the font page loads the published glossary from |
 
@@ -171,16 +172,16 @@ steps:
 ### Coming characters (the glossary's ghost rows)
 
 A visitor's **Request a character** arrives in Review › Feedback as a
-**Character request**. To take one on, set it to **WIP** and Save: it
-appears in Review › Glossary drafts, filled from the request. **Edit** it there:
-check its words (the definition is the visitor's), pick its **Section** and type
-**After** (the 中文 of the row it follows; empty for the section's end). The
-preview shows it as the page will, and the font page shows it as **Planned**
-within a minute. A second request for the same character: under **Coming
-character** in the message, **Link…** it to the one the first request made
-before setting it to WIP (WIP makes a new one only when none is linked).
-Feedback that isn't a request (a glossary row, the page) can get one too:
-**Link…** → **New coming character**.
+**Character request**. Set it to **WIP** when you take it on (only a
+status). To show it on the font page, press **Add as a coming character…**
+under **Coming character** in the message: it's made from the request, marked
+Planned, with the section you pick. Then **Edit** it in Review › Glossary
+drafts: check its words (the definition is the visitor's) and type **After**
+(the 中文 of the row it follows; empty for the section's end). The preview shows
+it as the page will, and the font page shows it as **Planned** within a minute.
+A second request for the same character: **Link to one…** it to the one the
+first request made. Feedback that isn't a request (a glossary row) can get one
+the same way.
 
 From there the Builder moves it on: Review's **Publish draft to glossary** shows a
 tester's drawing (**Draft design**), a release candidate makes it **In release**,

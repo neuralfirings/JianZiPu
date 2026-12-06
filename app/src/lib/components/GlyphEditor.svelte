@@ -37,8 +37,9 @@
   let imgInput: HTMLInputElement;
 
   // ui state
-  let popover = $state<null | 'simplify' | 'thicken' | 'import'>(null);
+  let popover = $state<null | 'simplify' | 'merge' | 'thicken' | 'import'>(null);
   let simplifyTol = $state(2);
+  let mergeDist = $state(4);
   let thickTotal = $state(4);
   let thickSharp = $state(false);
   let ghostPick = $state<{ x: number; y: number } | null>(null);
@@ -202,10 +203,12 @@
   }
 
   // ---- popover ops (live preview, Apply = one undo step)
-  function openPopover(p: 'simplify' | 'thicken') {
+  function openPopover(p: 'simplify' | 'merge' | 'thicken') {
     if (popover) cancelPopover();
     popover = p;
-    if (p === 'simplify') ed.previewSimplify(simplifyTol); else ed.previewThicken(thickTotal, thickSharp);
+    if (p === 'simplify') ed.previewSimplify(simplifyTol);
+    else if (p === 'merge') ed.previewMerge(mergeDist);
+    else ed.previewThicken(thickTotal, thickSharp);
   }
   function applyPopover() { if (ed.preview) ed.applyPreview(); popover = null; }
   function cancelPopover() { ed.cancelPreview(); popover = null; }
@@ -308,9 +311,9 @@
         <label>x <input type="number" value={sel.x} onchange={(e) => ed.setPointPos(num(e), sel.kind === 'points' ? sel.y : 0)} /></label>
         <label>y <input type="number" value={sel.y} onchange={(e) => ed.setPointPos(sel.kind === 'points' ? sel.x : 0, num(e))} /></label></div>
       <div class="f"><span>Kind</span>
-        <span class="seg"><button class:on={sel.pointKind === 'corner'} onclick={() => ed.setPointKind('corner')}>Corner</button><button class:on={sel.pointKind === 'smooth'} onclick={() => ed.setPointKind('smooth')}>Smooth</button><button class:on={sel.pointKind === 'free'} disabled title="Drag a handle with ⌥ to free it">Free</button></span></div>
+        <span class="seg"><button class:on={sel.pointKind === 'corner'} onclick={() => ed.setPointKind('corner')}>Corner</button><button class:on={sel.pointKind === 'smooth'} onclick={() => ed.setPointKind('smooth')}>Smooth</button><button class:on={sel.pointKind === 'free'} onclick={() => ed.setPointKind('free')} data-tip="Handles that move apart: each one alone">Free</button></span></div>
       {#if sel.n > 1}<div class="f"><span>Turn</span>{@render rotateField()}</div>{/if}
-      <p class="muted small">Drag a handle to bend the curve; ⌥-drag moves one handle alone. Double-click a point to toggle corner / smooth. Pen over the shape adds a point; pen over a point removes it. Two or more points get a box: drag inside it to move them, a corner or an edge to scale them, just outside a corner to turn them (⇧ in 15° steps).</p>
+      <p class="muted small">Drag a handle to bend the curve. Double-click a point for the next kind: corner (no handles), smooth (handles in one line, moving together), free (handles that move apart), then corner again. ⌥-drag moves one handle of a smooth point alone. Pen over the shape adds a point; pen over a point removes it. Two or more points get a box: drag inside it to move them, a corner or an edge to scale them, just outside a corner to turn them (⇧ in 15° steps).</p>
     {:else if sel.kind === 'shapes'}
       <div class="f"><span>{sel.n} shape{sel.n === 1 ? '' : 's'}</span>
         <label>x <input type="number" value={sel.x} onchange={(e) => ed.transform({ dx: num(e) - (sel.kind === 'shapes' ? sel.x : 0) }, 'move')} /></label>
@@ -359,7 +362,15 @@
     {:else}
       <GlyphFacts glyph={name} showName={false} showBox={false} />
     {/if}
-    <div class="f"><span>Box</span><span>{ed.box[0]} × {ed.box[1]} units{#if areaName} · from area <a href="/layouts?area={areaName}&g={encodeURIComponent(name)}" title="Area Properties on the Layouts screen (box size)">{app.areaLabel(areaName)}</a>{/if}</span></div>
+    {@const want = areaObj?.size ?? null}
+    {#if want && (want[0] !== ed.box[0] || want[1] !== ed.box[1])}
+      <div class="f"><span>Box</span><span>{ed.box[0]} × {ed.box[1]} units, from its file</span></div>
+      <div class="banner draft boxwarn"><span class="ic"><I.Warn /></span>
+        <span>The area <a href="/layouts?area={areaName}&g={encodeURIComponent(name)}">{app.areaLabel(areaName!)}</a> is {want[0]} × {want[1]}. The font scales the drawing into that box, so it looks right, but its lines and the reference weight here are measured in the bigger units.
+          <button class="sm" onclick={() => ed.rescaleBox([want[0], want[1]])}>Scale to {want[0]} × {want[1]}</button></span></div>
+    {:else}
+      <div class="f"><span>Box</span><span>{ed.box[0]} × {ed.box[1]} units{#if areaName} · from area <a href="/layouts?area={areaName}&g={encodeURIComponent(name)}" title="Area Properties on the Layouts screen (box size)">{app.areaLabel(areaName)}</a>{/if}</span></div>
+    {/if}
   {:else if id === 'typing'}
     <TypingFields glyph={name} />
     <!-- each spelling typed on its own: does it give this glyph (the words themselves are the Tester's) -->
@@ -427,6 +438,7 @@
           <button disabled={!canCombine} onmouseenter={(e) => combineHover('exclude', e)} onmouseleave={combineLeave} onclick={(e) => combineClick('exclude', e)} data-tip={canCombine ? 'Exclude (⌥⇧E)' : 'Exclude: select 2 shapes first'} aria-label="Exclude"><I.Exclude /></button>
         </span>
         <button class:on={popover === 'simplify'} disabled={!ed.stats.paths || !!ed.trace} onclick={() => (popover === 'simplify' ? cancelPopover() : openPopover('simplify'))} title="Fewer points, same shape">Simplify…</button>
+        <button class:on={popover === 'merge'} disabled={!ed.stats.paths || !!ed.trace} onclick={() => (popover === 'merge' ? cancelPopover() : openPopover('merge'))} title="Merge points that sit close together into one">Merge…</button>
         <button class:on={popover === 'thicken'} disabled={!ed.stats.paths || !!ed.trace} onclick={() => (popover === 'thicken' ? cancelPopover() : openPopover('thicken'))} title="Make the outline heavier or lighter">Thicken…</button>
         <button disabled={!ed.stats.open} onclick={() => ed.outlineLines()} title="Turn open lines into filled outlines at the line weight (⌥⌘O); Save does this too">Outline line{ed.stats.open > 1 ? 's' : ''}</button>
         <button disabled={!ed.stats.paths} onclick={() => ed.cleanUp()} title="Remove self-overlaps and fix winding (what the font build does)">Clean up</button>
@@ -452,6 +464,14 @@
           <span class="muted">points {ed.preview.from} → {ed.preview.to}{sel.kind === 'shapes' ? ' · selection' : ' · whole glyph'}</span>
           <span class="spacer"></span><button onclick={cancelPopover}>Cancel</button><button class="primary" onclick={applyPopover}>Apply</button>
         </div>
+      {:else if popover === 'merge' && ed.preview?.kind === 'merge'}
+        <div class="pop">
+          <strong>Merge points</strong>
+          <input type="range" min="0.5" max="40" step="0.5" bind:value={mergeDist} oninput={() => ed.previewMerge(mergeDist)} aria-label="Merge points closer than this" />
+          <input type="number" min="0" step="0.5" bind:value={mergeDist} onchange={() => ed.previewMerge(mergeDist)} style="width: 64px" aria-label="Distance in units" />
+          <span class="muted">units apart or closer · points {ed.preview.from} → {ed.preview.to}{ed.preview.points ? ` · only the ${ed.preview.points} selected points` : sel.kind === 'shapes' ? ' · selection' : ' · whole glyph'}</span>
+          <span class="spacer"></span><button onclick={cancelPopover}>Cancel</button><button class="primary" onclick={applyPopover}>Apply</button>
+        </div>
       {:else if popover === 'thicken' && ed.preview?.kind === 'thicken'}
         <div class="pop">
           <strong>Thicken / thin</strong>
@@ -472,13 +492,14 @@
       {/if}
       {#if ed.mode === 'text'}
         <div class="pop textbar">
-          {#if !ed.text}<span>Click on the canvas where the text goes: it's typed in TW-Kai, the font's Chinese characters, then becomes shapes you can edit.</span>
+          {#if !ed.text}<span>Click on the canvas where the text goes: it's typed in TW-Kai, the font's Chinese characters, or with <strong>Use JianZiPu font</strong> in the font itself, then becomes shapes you can edit.</span>
           {:else}
             {@const t = ed.text}
-            <label class="f"><span>Text</span><input class="cjk" type="text" bind:this={textInput} value={t.value} placeholder="撇" maxlength="20" aria-label="Characters to type"
+            <label class="f"><span>Text</span><input class="cjk" class:mono={t.jzp} type="text" bind:this={textInput} value={t.value} placeholder={t.jzp ? 'k7 or 勾七' : '撇'} maxlength={t.jzp ? 80 : 20} aria-label={t.jzp ? 'What to type in the JianZiPu font' : 'Characters to type'}
               oninput={(e) => ed.updateText({ value: (e.target as HTMLInputElement).value })}
               onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); ed.useText(); } else if (e.key === 'Escape') { e.preventDefault(); ed.endText(); } }} /></label>
             <label class="f"><span>Size</span><input type="number" min="10" max="2000" step="10" value={t.size} onchange={(e) => ed.updateText({ size: num(e) })} style="width: 72px" aria-label="Size, units to the em" /><span class="muted">units</span></label>
+            <label class="asref" data-tip="Type spellings (k7, 勾七, :shang) and get the JianZiPu font's characters, as the Tester draws them: unsaved and unreleased glyphs included"><input type="checkbox" checked={t.jzp} onchange={(e) => ed.updateText({ jzp: (e.target as HTMLInputElement).checked })} /> Use JianZiPu font</label>
             <label class="asref" data-tip="A translucent blue guide to draw over: not part of the glyph, never saved"><input type="checkbox" checked={t.ref} onchange={(e) => ed.updateText({ ref: (e.target as HTMLInputElement).checked })} /> As reference</label>
             {#if t.busy}<span class="muted">…</span>{/if}
             {#if t.error}<span class="error"><I.Warn size={14} /> {t.error}</span>{:else if t.note}<span class="badge-warn"><I.Warn size={14} /> {t.note}</span>{/if}
@@ -576,7 +597,7 @@
         <tr><td><kbd>⌥⌘O</kbd></td><td>Outline lines</td><td><kbd>D</kbd> / <kbd>G</kbd> / <kbd>L</kbd></td><td>Dot · compare glyph · last saved</td></tr>
         <tr><td><kbd>⌘Z</kbd> / <kbd>⇧⌘Z</kbd></td><td>Undo / redo (the glyph)</td><td><kbd>⌘S</kbd></td><td>Save glyph</td></tr>
         <tr><td><kbd>⌘C</kbd> / <kbd>⌘X</kbd></td><td>Copy / cut the selected shapes</td><td><kbd>⌘V</kbd></td><td>Paste them (here, or in another glyph)</td></tr>
-        <tr><td>double-click a point</td><td>Corner ↔ smooth</td><td><kbd>⌥</kbd>-drag a handle</td><td>Move one handle alone</td></tr>
+        <tr><td>double-click a point</td><td>Corner → smooth → free</td><td><kbd>⌥</kbd>-drag a handle</td><td>Move one handle alone</td></tr>
         <tr><td>drag just outside a box corner</td><td>Turn the selection (⇧ 15° steps)</td><td>drag inside picked points' box</td><td>Move those points</td></tr>
       </tbody></table>
       <div class="row"><span class="spacer"></span><button onclick={() => (shortcuts = false)}>Close</button></div>
@@ -615,6 +636,7 @@
   .ref { display: inline-flex; align-items: center; }
   .cjkref { font-family: var(--font-cjk); }
   .textbar input.cjk { width: 10em; font-family: var(--font-cjk); font-size: var(--t-panel); }
+  .textbar input.cjk.mono { font-family: var(--font-mono); width: 14em; }
   .textbar .error, .textbar .badge-warn { display: inline-flex; align-items: center; gap: var(--space-2); }
   .wrap { flex: 1; min-height: 240px; background: var(--bg-canvas); position: relative; }
   canvas { display: block; width: 100%; height: 100%; touch-action: none; }

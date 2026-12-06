@@ -25,11 +25,7 @@ def _dupe_groups(pairs: list[tuple[str, str]]) -> dict[str, list[str]]:
 
 
 def _latin_keys(r: GlyphRow) -> list[str]:
-    keys = []
-    if r.latin:
-        keys.append(r.latin)
-    if r.latin_alt:
-        keys.append(r.latin_alt)
+    keys = r.spells("latin") + r.spells("latin_alt")
     if r.common and len(r.common) > 1 and r.common.isalpha():
         keys.append(r.common)
     return keys
@@ -65,9 +61,9 @@ def validate(rows: list[GlyphRow], raw_rename_rows: list[tuple[str, str]]) -> li
 
     errors += _check_spelling_namespace(rows, "latin", _latin_keys)
     errors += _check_spelling_namespace(
-        rows, "simplified", lambda r: [r.simplified] if r.simplified else [])
+        rows, "simplified", lambda r: r.spells("simplified"))
     errors += _check_spelling_namespace(
-        rows, "traditional", lambda r: [r.traditional] if r.traditional else [])
+        rows, "traditional", lambda r: r.spells("traditional"))
 
     for char, targets in _dupe_groups(raw_rename_rows).items():
         errors.append(

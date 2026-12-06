@@ -5,7 +5,7 @@
 // character, until a release brings its glyph and the row is typed like the rest.
 import * as T from './typing';
 import { exampleSvg } from './upcoming';
-import { glyphsOfRow, isWord, marksGlyph, rowExampleMarked, rowName, rowTemplate, type GlossaryLayout, type GlossaryRows, type GRow } from './glossary';
+import { glyphsOfRow, isCustom, isWord, marksGlyph, rowExampleMarked, rowName, rowTemplate, type GlossaryLayout, type GlossaryRows, type GRow } from './glossary';
 import type { Waiting } from './glossaryStore';
 import type { WordPiece } from './api';
 
@@ -35,8 +35,8 @@ export type Undrawn = { section: string; name: string; why: string };
 /** A draft's id on the page (#coming-g-la4fu2-md) and for comments: letters, digits and hyphens. */
 export const draftId = (r: GRow) => 'g-' + (isWord(r) ? r.glyphs : [r.glyph]).join('-').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 36).replace(/-+$/, '');
 
-const short = (r: GRow, t: T.Typing) => (isWord(r) ? r.word : t[r.glyph]?.simplified || t[r.glyph]?.traditional || '');
-const zhOf = (r: GRow, t: T.Typing) => (isWord(r) ? r.word : [...new Set([t[r.glyph]?.simplified, t[r.glyph]?.traditional].filter(Boolean))].join(' · '));
+const short = (r: GRow, t: T.Typing) => (isWord(r) ? r.word : T.main(t[r.glyph]?.simplified || t[r.glyph]?.traditional));
+const zhOf = (r: GRow, t: T.Typing) => (isWord(r) ? r.word : T.allSpells(t[r.glyph], ['simplified', 'traditional']).join(' · '));
 const plain = (s: string) => s.replace(/<\/?r>/g, '');
 
 /** Plan a draft for each waiting row: its words for the page, where it goes (after the nearest row above it
@@ -65,12 +65,20 @@ export function planDrafts(waiting: Waiting[], rows: GlossaryRows, layout: Gloss
     // the nearest row above that the page shows
     let before: GRow | undefined;
     for (let k = i - 1; k >= 0; k--) if (!waits.has(`${w.section}\0${rowName(list[k])}`)) { before = list[k]; break; }
+    if (isCustom(row)) {           // written by hand: its own words, its Input as the example, its first Output drawn
+      const c = row.custom, input = c.input ?? [];
+      const word = (c.output ?? [])[0]?.replace(/<\/?r>/g, '') ?? '';
+      if (!word) { undrawn.push({ section: w.section, name: w.name, why: 'it has no Output line to draw' }); continue; }
+      plans.push({ id, zh: c.zh || w.name, pinyin: c.pinyin || null, ascii: c.ascii || null, meaning: row.meaning || null, section: w.section,
+        after: before ? short(before, t) || null : null, glyphs, example: input.length ? [input[0], input[1] ?? ''] : null, word, mark: [] });
+      continue;
+    }
     const usage = layout.sections[w.section]?.usage;
     const example = rowExampleMarked(row, t, usage, verticalOnly);
     const sp = glyphs.map((g) => T.get(t, g));
     const base = {
       id, zh: zhOf(row, t) || w.name, pinyin: sp.map((x) => x.pinyin).filter(Boolean).join(' ') || null,
-      ascii: sp.every((x) => x.latin) ? sp.map((x) => x.latin).join('') : null, meaning: row.meaning || null,
+      ascii: sp.every((x) => x.latin) ? sp.map((x) => T.main(x.latin)).join('') : null, meaning: row.meaning || null,
       section: w.section, after: before ? short(before, t) || null : null, glyphs
     };
     if (!here && !isWord(row)) {                 // known only from a Change Request: no design for it here, so the glyph alone
@@ -106,4 +114,30 @@ export function drawDrafts(plans: DraftPlan[], laid: Record<string, WordPiece[]>
 export function alreadyComing(drafts: Pick<PageDraft, 'id' | 'zh' | 'glyphs'>[], ghosts: { zh: string; glyphs?: string[] }[]): Set<string> {
   const zh1 = (x: { zh: string }) => x.zh.split(' · ')[0];
   return new Set(drafts.filter((d) => ghosts.some((g) => zh1(g) === zh1(d) || (g.glyphs ?? []).some((n) => d.glyphs.includes(n)))).map((d) => d.id));
+}
+
+/** A glossary draft's id (g-…), not a coming character's (u12): what a message on the page links to. */
+export const isDraftId = (id: string | null | undefined) => !!id && id.startsWith('g-');
+
+/** The drafts the font page shows now (drafts.json beside the published glossary, public); [] when there
+ *  are none or they can't be read. */
+export async function publishedDrafts(supabaseUrl: string, f: typeof fetch = fetch): Promise<PageDraft[]> {
+  try {
+    const r = await f(`${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/glossary/drafts.json?t=${Date.now()}`);
+    if (!r.ok) return [];
+    const j = await r.json() as { drafts?: PageDraft[] };
+    return Array.isArray(j.drafts) ? j.drafts.filter((d) => d && typeof d.id === 'string' && typeof d.zh === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Where a message linked to a glossary draft stands when the page no longer has that draft: its row's glyphs
+ *  were released, so the glossary row is typed on the page now (`row`), or the row is gone (null). */
+export function draftRow(id: string, rows: GlossaryRows): { section: string; row: GRow } | null {
+  for (const [section, list] of Object.entries(rows)) {
+    const row = list.find((r) => draftId(r) === id);
+    if (row) return { section, row };
+  }
+  return null;
 }

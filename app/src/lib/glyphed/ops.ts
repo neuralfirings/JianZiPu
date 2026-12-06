@@ -46,6 +46,43 @@ export function simplify(items: PathLike[], tolerance: number) {
   eachPath(items, (p) => p.simplify(tolerance));
 }
 
+/** Merge points that sit closer than `distance` units to the next one along their outline: each run of such
+ *  points becomes one, at their average position. Its handles are the run's outer ones (the first point's
+ *  in-handle, the last's out-handle), kept where they were, so the curves on either side keep their shape.
+ *  A shape that would be left with fewer than 3 points (2 for an open line) is left alone. `only`: just these
+ *  points may merge (the selected ones), the rest stay as they are. No commit. */
+export function mergeClose(items: PathLike[], distance: number, only?: Set<paper.Segment>) {
+  if (!(distance > 0)) return;
+  eachPath(items, (p) => {
+    const segs = p.segments, n = segs.length;
+    if (n < 2) return;
+    // link i: point i and the next one along the outline are close
+    const link = segs.map((s, i) => {
+      const next = segs[(i + 1) % n];
+      return (i < n - 1 || p.closed) && (!only || (only.has(s) && only.has(next))) && s.point.getDistance(next.point) < distance;
+    });
+    if (!link.some(Boolean) || link.every(Boolean)) return;
+    // start where a run begins (a closed outline's first point may sit in the middle of one)
+    const start = p.closed ? link.findIndex((_, i) => !link[(i - 1 + n) % n]) : 0;
+    const runs: number[][] = [];
+    let run: number[] = [];
+    for (let k = 0; k < n; k++) {
+      const i = (start + k) % n;
+      run.push(i);
+      if (!link[i] || k === n - 1) { runs.push(run); run = []; }
+    }
+    if (runs.length === n || runs.length < (p.closed ? 3 : 2)) return;
+    const merged = runs.map((r) => {
+      if (r.length === 1) return segs[r[0]].clone();
+      const at = r.reduce((acc, i) => acc.add(segs[i].point), new paper.Point(0, 0)).divide(r.length);
+      const first = segs[r[0]], last = segs[r[r.length - 1]];
+      return new paper.Segment(at, first.point.add(first.handleIn).subtract(at), last.point.add(last.handleOut).subtract(at));
+    });
+    p.removeSegments();
+    p.addSegments(merged);
+  });
+}
+
 export function smooth(scene: Scene, items: PathLike[]) {
   eachPath(items, (p) => p.smooth({ type: 'continuous' }));
   scene.commit('smooth');

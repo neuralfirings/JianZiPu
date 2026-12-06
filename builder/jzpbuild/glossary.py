@@ -75,6 +75,7 @@ MAX_TITLE = 120
 MAX_DESCRIPTION = 4000
 ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}")
 ALL, NAV = "all", "nav"
+SPELLINGS = "spellings"     # the font page's converter (中文 / ASCII buttons in its preview): spelling_table() as JSON
 # glyphs the page's font sets vertically by themselves, so their spellings need no colon (render, check)
 _VO: contextvars.ContextVar = contextvars.ContextVar("glossary_vertical_only", default=frozenset())
 
@@ -107,7 +108,7 @@ def site_vertical_only(font: Path | None = None, rows: dict[str, dict] | None = 
     try:
         import uharfbuzz as hb
         rows = load_rows() if rows is None else rows
-        probe = next((rows[g]["latin"] for g in sorted(vo) if g in rows and rows[g]["latin"]), None)
+        probe = next((first(rows[g], "latin") for g in sorted(vo) if g in rows and first(rows[g], "latin")), None)
         if not probe:
             return frozenset()
         hbfont = hb.Font(hb.Face(hb.Blob.from_file_path(str(font or config.SITE_FONT))))
@@ -115,8 +116,8 @@ def site_vertical_only(font: Path | None = None, rows: dict[str, dict] | None = 
         buf.add_str(probe)
         buf.guess_segment_properties()
         hb.shape(hbfont, buf, {"liga": True})
-        first = hbfont.glyph_to_string(buf.glyph_infos[0].codepoint) if buf.glyph_infos else ""
-        return vo if first == "blank_colon" else frozenset()
+        head = hbfont.glyph_to_string(buf.glyph_infos[0].codepoint) if buf.glyph_infos else ""
+        return vo if head == "blank_colon" else frozenset()
     except Exception:
         return frozenset()     # the page's two markers: every section title, subtitle and table; the contents links
 
@@ -144,10 +145,11 @@ class Entry:
     word: str = ""              # the word's text (少息); "" for a glyph's row
     meaning: str = ""
     usage: tuple[str, str] | None = None   # its own example word as [ASCII, 中文] templates (a usage section)
+    custom: dict | None = None  # a custom row: every cell written by hand (clean_custom), its glyphs what it stands for
 
     @property
     def glyph(self) -> str:
-        return self.glyphs[0]
+        return self.glyphs[0] if self.glyphs else ""   # a custom row may stand for none
 
     @property
     def name(self) -> str:
@@ -232,11 +234,15 @@ def clean_row(x) -> dict:
     if x.get("word") is not None:
         word = str(x["word"]).strip()
         gs = x.get("glyphs")
-        if not word or not isinstance(gs, list) or not all(isinstance(g, str) and g.strip() for g in gs):
+        if not word or not isinstance(gs, list) or not all(isinstance(g, str) and g.strip() for g in gs) \
+                or (not gs and x.get("custom") is None):
+            # a custom row may stand for no glyph: a term written out by hand (虚, said of the notes after it)
             raise ValueError("a word's row has the word and its glyphs")
         if len(gs) > MAX_WORD_GLYPHS:
             raise ValueError(f"a word of more than {MAX_WORD_GLYPHS} glyphs")
         out = {"word": word, "glyphs": [g.strip() for g in gs]}
+        if x.get("custom") is not None:
+            out["custom"] = clean_custom(x["custom"])
     elif isinstance(x.get("glyph"), str) and x["glyph"].strip():
         out = {"glyph": x["glyph"].strip()}
     else:
@@ -253,6 +259,32 @@ def clean_row(x) -> dict:
         raise ValueError(f"an entry longer than {MAX_USAGE} characters")
     return {**out, **({"meaning": meaning} if meaning else {}), **({"usage": usage} if usage and any(usage) else {}),
             **({"typed": typed} if typed else {})}
+
+
+CUSTOM_LINES = 6           # a custom row's Input or Output lines, at most
+
+
+def clean_custom(c) -> dict:
+    """A custom row's cells, written by hand (the Builder's Make this row custom): its 中文, ASCII and 拼音 as shown,
+    its Input lines (what to type, any script, <r>…</r> marking red) and its Output lines (drawn in the font,
+    independent of the Input). ValueError when they aren't that."""
+    if not isinstance(c, dict):
+        raise ValueError("a custom row's cells are an object")
+    out: dict = {}
+    for k in ("zh", "ascii", "pinyin"):
+        v = c.get(k, "")
+        if not isinstance(v, str) or len(v) > MAX_USAGE:
+            raise ValueError(f"a custom row's {k} is text of up to {MAX_USAGE} characters")
+        if v.strip():
+            out[k] = v.strip()
+    for k in ("input", "output"):
+        v = c.get(k, [])
+        if not isinstance(v, list) or len(v) > CUSTOM_LINES or not all(isinstance(x, str) and len(x) <= MAX_USAGE for x in v):
+            raise ValueError(f"a custom row's {k} is up to {CUSTOM_LINES} lines of up to {MAX_USAGE} characters")
+        lines = [x.strip() for x in v if x.strip()]
+        if lines:
+            out[k] = lines
+    return out
 
 
 def clean_rows(sid: str, rows: list, title: str = "") -> list[dict]:
@@ -371,15 +403,22 @@ def entries(sid: str, sec: dict, rows: dict[str, dict] | None = None) -> list[En
     for r in sec.get("rows", []):
         r = clean_row(r)
         if "word" in r:
-            out.append(Entry(tuple(r["glyphs"]), r["word"], r.get("meaning", ""), tuple(r["usage"]) if "usage" in r else None))
+            out.append(Entry(tuple(r["glyphs"]), r["word"], r.get("meaning", ""), tuple(r["usage"]) if "usage" in r else None,
+                             r.get("custom")))
         else:
             out.append(Entry((r["glyph"],), "", r.get("meaning", ""), tuple(r["usage"]) if "usage" in r else None))
     return out
 
 
 def spellings(rec: dict) -> list[str]:
-    """What types the glyph from an English keyboard, main spelling first."""
-    return [rec[f] for f in ("latin", "latin_alt", "common") if rec[f]]
+    """What types the glyph from an English keyboard, main spelling first. A field may hold several,
+    separated by spaces (gou ggou), each a spelling of its own."""
+    return list(dict.fromkeys(w for f in ("latin", "latin_alt", "common") for w in rec[f].split()))
+
+
+def first(rec: dict, f: str) -> str:
+    """A field's main spelling: the first of the ones it holds ('' when none)."""
+    return next(iter(rec.get(f, "").split()), "")
 
 
 def has_spelling(rec: dict) -> bool:
@@ -423,14 +462,14 @@ def _rec(rows: dict[str, dict], sid: str, e: Entry, g: str) -> dict:
 
 
 def chinese(rec: dict) -> list[str]:
-    """The glyph's Chinese spellings: simplified, then traditional when it differs."""
-    return [c for i, c in enumerate((rec["simplified"], rec["traditional"])) if c and c not in (rec["simplified"], rec["traditional"])[:i]]
+    """The glyph's Chinese spellings: simplified, then traditional when it differs (each field may hold several)."""
+    return list(dict.fromkeys(rec["simplified"].split() + rec["traditional"].split()))
 
 
 def _usage_row(default: tuple[str, str], g: str, rec: dict, meaning: str = "", own: tuple[str, str] | None = None) -> Row:
     """`own`: the row's own example ([ASCII, 中文] templates, either may be empty), else the section's default."""
     sp, zh = spellings(rec), chinese(rec)
-    if not sp or not rec["simplified"]:
+    if not sp or not first(rec, "simplified"):
         raise GlossaryError(f"{g} needs an ASCII and a Chinese spelling for an example word.")
     ta, tz = own or default
     # the glyph in red only when the example has more in it than the glyph ({} alone: plain)
@@ -496,10 +535,10 @@ def _vertical_row(rows: dict[str, dict], e: Entry) -> Row:
     col = _colon if alone(e) else (lambda *_: "")    # the colon a glyph needs, where the row is typed on its own
     if e.word:                       # a word: each glyph's main spelling, run together
         recs = [rows[g] for g in e.glyphs]
-        if not all(spellings(r) and r["simplified"] for r in recs):
+        if not all(spellings(r) and first(r, "simplified") for r in recs):
             raise GlossaryError(f"every glyph of the word {e.word} ({' + '.join(e.glyphs)}) needs an ASCII and a Chinese spelling.")
         a = col(*e.glyphs) + "".join(spellings(r)[0] for r in recs)
-        z = col(*e.glyphs) + "".join(r["simplified"] for r in recs)
+        z = col(*e.glyphs) + "".join(first(r, "simplified") for r in recs)
         out, typed, examples = f"<jzp>{_esc(z)}</jzp>", [_esc(z), _esc(a)], [[a, z]]
         if e.usage:                  # the word red where its example has more in it than the word
             out, typed, own = _own_example(e, "", "", mark_word_in(e.usage, recs))
@@ -526,14 +565,32 @@ def _vertical_row(rows: dict[str, dict], e: Entry) -> Row:
                out, examples, _esc(e.meaning), (g,), typed)
 
 
+def _marked(s: str) -> str:
+    """Text for the page, escaped, but its <r>…</r> (what's red) kept."""
+    return _esc(s).replace("&lt;r&gt;", "<r>").replace("&lt;/r&gt;", "</r>")
+
+
+def _custom_row(e: Entry) -> Row:
+    """A custom row (clean_custom): its cells as written. Its Output lines are drawn in the font, one under the
+    other; the check types each to see the font draws all of it (`examples`, one line each), never its Input."""
+    c = e.custom or {}
+    outs = c.get("output", [])
+    out = "".join(f"<jzp>{_marked(o)}</jzp>" + ("<br>" if i < len(outs) - 1 else "") for i, o in enumerate(outs))
+    # 中文 written 牵 · 牽 reads as a generated row's two spellings: the page's faint dot between them
+    zh = [x.strip() for x in c.get("zh", "").split("·")]
+    return Row(_esc(c.get("ascii", "")), _list([x for x in zh if x]) if len(zh) > 1 else _esc(c.get("zh", "")), _esc(c.get("pinyin", "")), out,
+               [[_plain(o)] for o in outs], _esc(e.meaning), e.glyphs, [_marked(x) for x in c.get("input", [])])
+
+
 def _number_row(recs: list[dict]) -> Row:
-    first, last = recs[0], recs[-1]
-    a = f":{first['common']}..:{last['common']}"
-    z = f":{first['simplified']}..:{last['simplified']}"
-    usage = " ".join(f"<jzp>:{_esc(r['simplified'])}</jzp>" for r in (first, last))
-    typed = [_esc(f":{first[k]} :{last[k]}") for k in ("simplified", "common")]
+    lo, hi = recs[0], recs[-1]
+    zh = lambda r: first(r, "simplified")
+    a = f":{lo['common']}..:{hi['common']}"
+    z = f":{zh(lo)}..:{zh(hi)}"
+    usage = " ".join(f"<jzp>:{_esc(zh(r))}</jzp>" for r in (lo, hi))
+    typed = [_esc(f":{zh(lo)} :{zh(hi)}"), _esc(f":{lo['common']} :{hi['common']}")]
     return Row(_esc(a), _esc(z), "", usage,
-               [[f":{r['common']}", f":{r['simplified']}"] for r in recs], glyphs=tuple(r["glyph_name"] for r in recs), typed=typed)
+               [[f":{r['common']}", f":{zh(r)}"] for r in recs], glyphs=tuple(r["glyph_name"] for r in recs), typed=typed)
 
 
 def section_rows(sid: str, sec: dict, rows: dict[str, dict]) -> list[Row]:
@@ -544,6 +601,12 @@ def section_rows(sid: str, sec: dict, rows: dict[str, dict]) -> list[Row]:
     numbers: list[dict] = []
     # a row with a glyph the font hasn't got waits for it (waiting()): the page shows it once a release has it
     for e in [e for e in entries(sid, sec) if all(g in rows for g in e.glyphs)] + [None]:
+        if e is not None and e.custom is not None:      # written by hand: nothing generated
+            if numbers:
+                out.append(_number_row(numbers))
+                numbers = []
+            out.append(_custom_row(e))
+            continue
         if ex is None and e is not None and not e.word and not e.meaning and not e.usage and _is_number(rows[e.glyph]):
             numbers.append(rows[e.glyph])
             continue
@@ -627,7 +690,7 @@ def missing(rows: dict[str, dict], sections: dict[str, dict]) -> list[str]:
             if key in seen:
                 problems.append(f"glossary {sid}: {e.name} is in the section twice.")
             seen.add(key)
-            if e.word and len(e.glyphs) < 2:
+            if e.word and len(e.glyphs) < 2 and e.custom is None:
                 problems.append(f"glossary {sid}: the word {e.word} is one glyph; give the glyph its own row instead.")
             for g in e.glyphs:
                 if g not in rows:
@@ -637,7 +700,7 @@ def missing(rows: dict[str, dict], sections: dict[str, dict]) -> list[str]:
                     shown.add(rows[g]["vert_variant"])
     for g, r in rows.items():
         if has_spelling(r) and g not in shown:
-            problems.append(f"{g} ({r['simplified'] or spellings(r)[0]}) has spellings but no row in the glossary: "
+            problems.append(f"{g} ({first(r, 'simplified') or spellings(r)[0]}) has spellings but no row in the glossary: "
                             f"add it to a section in Glyphs > Glossary (one switched off leaves it out on purpose).")
     return problems
 
@@ -731,6 +794,8 @@ def _render(page: str, rows: dict[str, dict], sections: dict[str, dict], groups:
             return f"{m.group(1)}\n{body}\n{INDENT}{m.group(4)}"
         if sid == NAV:
             return f"{m.group(1)}\n{nav_html(sections, groups)}\n{INDENT}{m.group(4)}"
+        if sid == SPELLINGS:
+            return f"{m.group(1)}\n{spellings_html(rows)}\n{INDENT}{m.group(4)}"
         if sid not in sections:
             raise GlossaryError(f"site/index.html has a glossary marker for {sid}, which site/glossary.json doesn't define.")
         seen.add(sid)
@@ -819,6 +884,42 @@ def pull(path: Path | None = None, url: str | None = None) -> bool | None:
     if new != old:
         path.write_text(new, encoding="utf-8")
     return new != old
+
+
+def spelling_table(rows: dict[str, dict]) -> dict[str, list[str]]:
+    """Each glyph's main spelling in each script, for the font page's converter (its preview's 简体, 繁體 and
+    ASCII buttons): glyph -> [ASCII, 简体, 繁體]. The page shapes what's typed with the font, then writes each glyph
+    back in the script asked for. A vertical form without spellings of its own takes its partner's; the hui
+    decimals the font makes from two spellings (md_7.5: 7.5, 七半) are written out as the font reads them, with a
+    4th form for one that starts a word (七徽半: 七半 needs a finger before it)."""
+    out: dict[str, list[str]] = {}
+    partner = {r["vert_variant"]: g for g, r in rows.items() if r["vert_variant"]}
+    for g, r in rows.items():
+        p = rows.get(partner.get(g, ""), {})
+        # each field's main spelling (the first, where it holds several)
+        one = lambda *fs: next((v for x in (r, p) for f in fs if (v := first(x, f))), "")
+        ascii_ = one("latin", "latin_alt", "common")
+        simp, trad = one("simplified", "traditional"), one("traditional", "simplified")
+        if ascii_ or simp:
+            out[g] = [ascii_, simp, trad]
+    zh = {n: first(rows[f"md_{n}"], "simplified") for n in range(1, 14) if first(rows.get(f"md_{n}", {}), "simplified")}
+    for h in range(1, 14):
+        for d in range(1, 10):
+            if h not in zh or d not in zh:
+                continue
+            # 十一 十二 十三 are hui 11-13, so 10.1-10.3 are written 十徽一 (features.gen_c2j_char_deci_liga_parts)
+            sep = "徽" if h == 10 and d <= 3 else ""
+            dec = "半" if d == 5 else zh[d]
+            c, alone = zh[h] + sep + dec, zh[h] + "徽" + dec
+            # a 4th form for a hui with no finger before it: 七半 reads as 7.5 only after one (名七半), 七徽半 anywhere
+            out.setdefault(f"md_{h}.{d}", [f"{h}.{d}", c, c, alone])
+    return dict(sorted(out.items()))
+
+
+def spellings_html(rows: dict[str, dict]) -> str:
+    """The table as the page carries it: a JSON script its converter reads (no tag-closing text inside)."""
+    text = json.dumps(spelling_table(rows), ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
+    return f'{INDENT}<script type="application/json" id="jzp-spellings">{text}</script>'
 
 
 def descriptions_html(sections: dict[str, dict], groups: list[dict]) -> str:

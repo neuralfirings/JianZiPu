@@ -268,7 +268,7 @@ export function tryWords(b: Bundle): string[] {
   const vo = verticalOnlyGlyphs(b.design), secs = b.glossaryLayout?.sections ?? {};
   for (const g of [...new Set(glyphs)]) {
     const s = b.typing[g];
-    add(s?.latin || s?.latin_alt || s?.common || s?.simplified);
+    add(T.main(s?.latin || s?.latin_alt || s?.common || s?.simplified));
     for (const [sid, rows] of Object.entries(b.glossary ?? {}))
       for (const r of rows) if (glyphsOfRow(r).includes(g)) add(rowExampleMarked(r, b.typing, secs[sid]?.usage, vo)?.[1].replace(/<\/?r>/g, ''));
   }

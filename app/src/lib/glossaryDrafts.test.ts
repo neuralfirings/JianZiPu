@@ -1,6 +1,6 @@
 // The published glossary's drafts: rows whose glyphs aren't in the released font, drawn for the page.
 import { describe, expect, it } from 'vitest';
-import { alreadyComing, draftId, drawDrafts, planDrafts } from './glossaryDrafts';
+import { alreadyComing, draftId, draftRow, drawDrafts, isDraftId, planDrafts, publishedDrafts } from './glossaryDrafts';
 import type { Typing } from './typing';
 import type { WordPiece } from './api';
 
@@ -60,5 +60,27 @@ describe('drafts for rows that wait for the font', () => {
     const drafts = [{ id: 'a', zh: '引', glyphs: ['yin3_md'] }, { id: 'b', zh: '索铃 · 索鈴', glyphs: ['suo_md'] }, { id: 'c', zh: '伏', glyphs: ['fu2_md'] }, { id: 'd', zh: '逗', glyphs: ['dou_md'] }];
     const ghosts = [{ zh: '引', glyphs: [] }, { zh: '索铃', glyphs: [] }, { zh: '別', glyphs: ['fu2_md'] }];
     expect([...alreadyComing(drafts, ghosts)]).toEqual(['a', 'b', 'c']);
+  });
+  it('reads the drafts the page shows, and finds a released one\'s glossary row by its id', async () => {
+    const ok = (body: unknown) => (async () => ({ ok: true, json: async () => body })) as unknown as typeof fetch;
+    const got = await publishedDrafts('https://x.supabase.co/', ok({ id: 9, drafts: [{ id: 'g-md-fu', zh: '伏', glyphs: ['md_fu'], svg: '<svg/>' }, { nope: 1 }] }));
+    expect(got.map((d) => d.id)).toEqual(['g-md-fu']);
+    expect(await publishedDrafts('https://x.supabase.co', (async () => ({ ok: false })) as unknown as typeof fetch)).toEqual([]);
+    expect(await publishedDrafts('https://x.supabase.co', (async () => { throw new Error('offline'); }) as unknown as typeof fetch)).toEqual([]);
+    expect(isDraftId('g-md-fu')).toBe(true);
+    expect(isDraftId('u14')).toBe(false);
+    expect(draftRow('g-md-la-md-fu', rows)).toEqual({ section: '2a', row: rows['2a'][2] });
+    expect(draftRow('g-nothing', rows)).toBeNull();
+  });
+});
+
+describe('a custom row', () => {
+  it('is kept by the file with its cells, and drawn as a draft from its own words and Output', async () => {
+    const { cleanRow, isCustom } = await import('./glossary');
+    const r = cleanRow({ word: '牵', glyphs: ['md_fu', 'md_la'], custom: { zh: ' 牵 · 牽 ', input: ['<r>牵</r>勾', ''], output: ['fu2', '  '], extra: 1 } })!;
+    expect(isCustom(r)).toBe(true);
+    expect(r).toEqual({ word: '牵', glyphs: ['md_fu', 'md_la'], custom: { zh: '牵 · 牽', input: ['<r>牵</r>勾'], output: ['fu2'] } });
+    const { plans } = planDrafts([{ section: '9', name: '牵', glyphs: ['md_fu'] }], { '9': [r] }, layout, typing, svgs, new Set());
+    expect(plans[0]).toMatchObject({ zh: '牵 · 牽', example: ['<r>牵</r>勾', ''], word: 'fu2', mark: [], glyphs: ['md_fu', 'md_la'] });
   });
 });

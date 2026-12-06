@@ -20,11 +20,11 @@ export const LABEL: Record<SpellField, string> = {
   simplified: '简体', traditional: '繁體', vert_variant: 'Vertical form', pinyin: 'PinYin'
 };
 export const HELP: Record<SpellField, string> = {
-  latin: 'What you type on an English keyboard: a one-letter shortcut (k) or the pinyin (lun). Letters, digits, [ and ], not starting with a digit. [ also answers to 【 typed in Chinese, ] to 】.',
-  latin_alt: 'A second way to type it (bl for banlun, fy for fanyin).',
+  latin: 'What you type on an English keyboard: a one-letter shortcut (k) or the pinyin (lun). Letters, digits, [ and ], not starting with a digit. [ also answers to 【 typed in Chinese, ] to 】. Several: separate them with spaces; the first is the main one.',
+  latin_alt: 'Another way to type it (bl for banlun, fy for fanyin). Several: separate them with spaces (bl blun).',
   common: 'Digits and symbols typed the same in any input mode (7, 13+, /). Built into the font\'s number rules; shown, not edited.',
-  simplified: 'The character(s) as typed with a simplified-Chinese input method; Chinese punctuation such as 【 】 too.',
-  traditional: 'The traditional form, only if it differs from 简体.',
+  simplified: 'The character(s) as typed with a simplified-Chinese input method; Chinese punctuation such as 【 】 too. Several: separate them with spaces (牵 牵甲); the first is the main one.',
+  traditional: 'The traditional form, only if it differs from 简体. Several: separate them with spaces (牽 牽甲).',
   vert_variant: 'In vertical notation (after a colon) the font swaps this glyph for its centred version.',
   pinyin: 'Pinyin with tones, for search and labels. Not typed.'
 };
@@ -39,6 +39,15 @@ const RESERVED = new Set(['点', '點', '徽', '。', '，']);
 const NOT_SPELLABLE = ['。', '，', '：', '｜'];
 const PUNCT = '\u3001-\u3003\u3008-\u3011\u3014-\u301f\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff60';
 const CHINESE_RE = new RegExp(HAN_RE.source.replace(/\]\+\$$/, PUNCT + ']+$'), 'u');
+
+/** A field's spellings: one, or several separated by spaces (牽 牽甲, gou ggou). A space can't be part of a
+ *  spelling (it ends a word), so it separates them (builder data.words). */
+export const spells = (v: string | undefined | null): string[] => (v ?? '').split(/\s+/).filter(Boolean);
+/** A field's main spelling: the first it holds. */
+export const main = (v: string | undefined | null): string => spells(v)[0] ?? '';
+/** Every spelling in these fields, in order, each once. */
+export const allSpells = (s: Partial<Spelling> | undefined | null, fields: SpellField[]): string[] =>
+  [...new Set(fields.flatMap((f) => spells(s?.[f])))];
 
 export const empty = (): Spelling => ({ vert_variant: '', common: '', latin: '', latin_alt: '', simplified: '', traditional: '', pinyin: '' });
 export const isEmpty = (s: Spelling | undefined) => !s || FIELDS.every((f) => !s[f]);
@@ -76,7 +85,7 @@ export function shown(t: Typing, g: string, f: SpellField): { value: string; inh
 export function firstSpelling(t: Typing, g: string): { text: string; inherited: string | null } | null {
   for (const f of ['latin', 'common', 'simplified', 'latin_alt', 'traditional'] as SpellField[]) {
     const s = shown(t, g, f);
-    if (s.value) return { text: s.value, inherited: s.inherited };
+    if (s.value) return { text: main(s.value), inherited: s.inherited };
   }
   return null;
 }
@@ -87,15 +96,14 @@ export type Issue =
 
 function latinKeys(s: Spelling): [SpellField, string][] {
   const k: [SpellField, string][] = [];
-  if (s.latin) k.push(['latin', s.latin]);
-  if (s.latin_alt) k.push(['latin_alt', s.latin_alt]);
+  for (const f of ['latin', 'latin_alt'] as SpellField[]) for (const w of spells(s[f])) k.push([f, w]);
   if (s.common && s.common.length > 1 && /^[A-Za-z]+$/.test(s.common)) k.push(['common', s.common]);
   return k;
 }
 const SPACES: Record<'latin' | 'simplified' | 'traditional', (s: Spelling) => [SpellField, string][]> = {
   latin: latinKeys,
-  simplified: (s) => (s.simplified ? [['simplified', s.simplified]] : []),
-  traditional: (s) => (s.traditional ? [['traditional', s.traditional]] : [])
+  simplified: (s) => spells(s.simplified).map((w) => ['simplified', w]),
+  traditional: (s) => spells(s.traditional).map((w) => ['traditional', w])
 };
 const spaceOf = (f: SpellField): 'latin' | 'simplified' | 'traditional' | null =>
   f === 'latin' || f === 'latin_alt' || f === 'common' ? 'latin' : f === 'simplified' || f === 'traditional' ? f : null;
@@ -104,6 +112,7 @@ function isPair(t: Typing, a: string, b: string) {
   return t[a]?.vert_variant === b || t[b]?.vert_variant === a;
 }
 
+/** What's wrong with one spelling (a field holding several is checked a spelling at a time: problems()). */
 function formatProblem(f: SpellField, v: string, known?: Set<string>): string | null {
   if (!v) return null;
   if (f === 'latin' || f === 'latin_alt') {
@@ -117,6 +126,12 @@ function formatProblem(f: SpellField, v: string, known?: Set<string>): string | 
     return `${v} doesn't exist`;
   }
   return null;
+}
+
+/** The problems of a field's value: each of its spellings checked on its own, [spelling, problem]. */
+function problems(f: SpellField, v: string, known?: Set<string>): [string, string][] {
+  const each = f === 'vert_variant' ? [v.trim()] : spells(v);
+  return each.flatMap((w) => { const p = formatProblem(f, w, known); return p ? [[w, p] as [string, string]] : []; });
 }
 
 /** Everything that pauses Save. `known`: every glyph that exists (SVGs, design areas). */
@@ -136,10 +151,8 @@ export function issues(t: Typing, known?: Set<string>): Issue[] {
     }
   }
   for (const [g, s] of Object.entries(t))
-    for (const f of ['latin', 'latin_alt', 'simplified', 'traditional', 'vert_variant'] as SpellField[]) {
-      const p = formatProblem(f, s[f], known);
-      if (p) out.push({ kind: 'invalid', glyph: g, field: f, value: s[f], message: `“${s[f]}”: ${p}.` });
-    }
+    for (const f of ['latin', 'latin_alt', 'simplified', 'traditional', 'vert_variant'] as SpellField[])
+      for (const [w, p] of problems(f, s[f], known)) out.push({ kind: 'invalid', glyph: g, field: f, value: w, message: `“${w}”: ${p}.` });
   return out;
 }
 
@@ -148,24 +161,38 @@ export type CellNote = { level: 'free' | 'error' | 'shared' | 'joins' | 'warn'; 
 export function cellNote(t: Typing, g: string, f: SpellField, value: string, known?: Set<string>, char?: (g: string) => string): CellNote | null {
   const v = value.trim();
   if (!v || f === 'pinyin') return null;
-  const p = formatProblem(f, v, known);
-  if (p) return { level: 'error', text: p };
+  // several spellings (space-separated): each checked on its own, the note naming the one it's about
+  const words = f === 'vert_variant' ? [v] : spells(v), many = words.length > 1;
+  const about = (w: string, text: string) => (many ? `${w}: ${text}` : text);
+  const bad = problems(f, v, known);
+  if (bad.length) return { level: 'error', text: about(bad[0][0], bad[0][1]) };
+  // harmless, but nothing gained: said, not stopped
+  const twice = words.find((w, i) => words.indexOf(w) !== i);
+  if (twice) return { level: 'warn', text: `${twice} is there twice` };
   const space = spaceOf(f);
   if (!space) return null;
   const name = (x: string) => (char?.(x) ? `${char(x)} (${x})` : x);
-  const others = Object.entries(t).filter(([o, s]) => o !== g && SPACES[space](s).some(([, k]) => k === v)).map(([o]) => o);
-  const clash = others.filter((o) => !isPair(t, g, o));
-  if (clash.length) return { level: 'error', text: `already used by ${clash.map(name).join(', ')}` };
-  if (others.length) return { level: 'shared', text: `shared with ${others[0]}, its vertical ${t[g]?.vert_variant === others[0] ? 'form' : 'partner'}` };
-  if (space === 'latin' && v.length > 1) {
+  // the glyph's other fields count too: gou in latin and gou in latin_alt is one spelling twice
+  const mine = SPACES[space](get(t, g)).filter(([of]) => of !== f).map(([, k]) => k);
+  const again = words.find((w) => mine.includes(w));
+  if (again) return { level: 'warn', text: about(again, 'this glyph has it in another column already') };
+  let shared: CellNote | null = null;
+  for (const w of words) {
+    const others = Object.entries(t).filter(([o, s]) => o !== g && SPACES[space](s).some(([, k]) => k === w)).map(([o]) => o);
+    const clash = others.filter((o) => !isPair(t, g, o));
+    if (clash.length) return { level: 'error', text: about(w, `already used by ${clash.map(name).join(', ')}`) };
+    if (others.length && !shared) shared = { level: 'shared', text: about(w, `shared with ${others[0]}, its vertical ${t[g]?.vert_variant === others[0] ? 'form' : 'partner'}`) };
+  }
+  if (space === 'latin') {
     const keys = new Map<string, string>();
     for (const [o, s] of Object.entries(t)) if (o !== g) for (const [, k] of latinKeys(s)) keys.set(k, o);
-    for (let i = 1; i < v.length; i++) {
-      const a = keys.get(v.slice(0, i)), b = keys.get(v.slice(i));
-      if (a && b) return { level: 'joins', text: `joins ${v.slice(0, i)} + ${v.slice(i)}: typing ${v} gives this glyph instead of ${name(a)} then ${name(b)}` };
-    }
+    for (const w of words)
+      for (let i = 1; i < w.length; i++) {
+        const a = keys.get(w.slice(0, i)), b = keys.get(w.slice(i));
+        if (a && b) return { level: 'joins', text: `joins ${w.slice(0, i)} + ${w.slice(i)}: typing ${w} gives this glyph instead of ${name(a)} then ${name(b)}` };
+      }
   }
-  return { level: 'free', text: 'free' };
+  return shared ?? { level: 'free', text: many ? `${words.length} spellings, all free` : 'free' };
 }
 
 /** Glyphs whose spelling differs from the saved one. */

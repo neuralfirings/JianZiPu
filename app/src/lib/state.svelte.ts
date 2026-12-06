@@ -304,7 +304,7 @@ class DesignState {
   /** The 简体 (else 繁體) of a glyph, for messages. */
   charOf(g: string): string {
     const s = this.typing[g];
-    return s?.simplified || s?.traditional || '';
+    return T.main(s?.simplified || s?.traditional);
   }
 
   private get draftKey() {
@@ -683,7 +683,8 @@ class DesignState {
 
   /** Set one spelling field (one undo step). */
   setSpelling(g: string, f: T.SpellField, value: string) {
-    const v = value.trim();
+    // several spellings in one field are separated by one space (an ideographic space typed in Chinese too)
+    const v = f === 'pinyin' ? value.trim() : value.trim().replace(/\s+/g, ' ');
     const old = T.get(this.typing, g)[f];
     if (v === old) return;
     this.editTyping(`${g} · ${T.LABEL[f]} ${old || '—'} → ${v || '—'}`, (t) => { (t[g] ??= T.empty())[f] = v; });

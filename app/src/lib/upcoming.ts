@@ -13,7 +13,7 @@ import { marksGlyph, rowExampleMarked, rowTemplate, type GlossaryLayout, type GR
 import { verticalOnlyGlyphs } from './vertical';
 import { parseSvg } from './svg';
 import type { Item } from './merge';
-import type * as T from './typing';
+import * as T from './typing';
 
 export type Stage = 'planned' | 'draft' | 'test' | 'released';
 /** One ghost as the font page gets it (the feedback function's GET). */
@@ -65,7 +65,7 @@ const chars = (zh: string) => zh.split('·').map((x) => x.trim()).filter(Boolean
  *  spelling, else one with the same pinyin (tones, numbers and spaces aside). */
 export function suggestGhost(sp: Partial<T.Spelling> | undefined, ghosts: Pick<Ghost, 'id' | 'zh' | 'pinyin'>[]): string | null {
   if (!sp) return null;
-  const zh = [sp.simplified, sp.traditional].filter(Boolean) as string[];
+  const zh = T.allSpells(sp, ['simplified', 'traditional']);
   const byZh = ghosts.find((g) => chars(g.zh).some((c) => zh.includes(c)));
   if (byZh) return byZh.id;
   const py = plain(sp.pinyin);
@@ -88,7 +88,7 @@ export type DraftRow = {
 export function zhOf(row: GRow, typing: T.Typing): string {
   if ('word' in row) return row.word;
   const s = typing[row.glyph];
-  return s ? [...new Set([s.simplified, s.traditional].filter(Boolean))].join(' · ') : row.glyph;
+  return s ? T.allSpells(s, ['simplified', 'traditional']).join(' · ') : row.glyph;
 }
 
 /** A Change Request's new glyphs that have a row in its glossary, as drafts for the page, each with
@@ -111,7 +111,7 @@ export function draftRows(b: Bundle, tags: Record<string, string | null | undefi
     const before = found.rows[found.i - 1];
     rows.push({
       glyph, ghost: tags[glyph] || null,
-      zh: zhOf(row, b.typing), pinyin: sp?.pinyin || null, ascii: sp?.latin || null,
+      zh: zhOf(row, b.typing), pinyin: sp?.pinyin || null, ascii: T.main(sp?.latin) || null,
       meaning: row.meaning || null, section: found.section,
       after: before ? zhOf(before, b.typing).split(' · ')[0] : null,
       example: rowExampleMarked(row, b.typing, sections[found.section]?.usage, vo),
@@ -253,17 +253,29 @@ export async function toReleased(c: SupabaseClient, glyphs: Set<string>, version
 
 /** What Review › Glossary drafts may change on a row. */
 export type UpcomingPatch = Partial<Pick<UpcomingRow, 'zh' | 'pinyin' | 'ascii' | 'meaning' | 'section' | 'after' | 'stage' | 'note' | 'version'>>;
+/** …and what a glyph's panel changes: the glyphs that draw it. */
+export type UpcomingWrite = UpcomingPatch & Partial<Pick<UpcomingRow, 'glyphs'>>;
+
+/** What linking a glyph to a coming character changes on it (Glyphs › the glyph's panel, admins): the glyph
+ *  joins its glyphs, so the page shows it and the glyph's glossary draft as one row and the release steps move
+ *  it on; one with no section takes the glyph's glossary row's (`place`), so it's on the page. */
+export function linkPatch(row: Pick<UpcomingRow, 'glyphs' | 'section'>, glyph: string, place: { section: string; after: string | null } | null): UpcomingWrite {
+  const glyphs = [...new Set([...(row.glyphs ?? []), glyph])];
+  return { glyphs, ...(!row.section && place ? { section: place.section, after: place.after } : {}) };
+}
+/** Unlinking: the glyph leaves its glyphs (the rest of the row stays). */
+export const unlinkPatch = (row: Pick<UpcomingRow, 'glyphs'>, glyph: string): UpcomingWrite => ({ glyphs: (row.glyphs ?? []).filter((g) => g !== glyph) });
 
 /** Admin: change a coming character's row; returns it as saved. */
-export async function updateUpcoming(c: SupabaseClient, id: string, patch: UpcomingPatch): Promise<UpcomingRow> {
+export async function updateUpcoming(c: SupabaseClient, id: string, patch: UpcomingWrite): Promise<UpcomingRow> {
   const { data, error } = await c.from(TABLE).update(patch).eq('id', id).select().single();
   if (error) throw new Error(error.message);
   return data as UpcomingRow;
 }
 
-/** Admin: a new coming character (Planned, no section yet: not on the page until it has one), from a
- *  message; returns its row. The message is linked to it separately (feedback.upcoming_id). */
-export async function createUpcoming(c: SupabaseClient, row: { zh: string; pinyin?: string | null; meaning?: string | null; feedback_id?: string | null }): Promise<UpcomingRow> {
+/** Admin: a new coming character (Planned; on the page once it has a section), from a message; returns its
+ *  row. The message is linked to it separately (feedback.upcoming_id). */
+export async function createUpcoming(c: SupabaseClient, row: { zh: string; pinyin?: string | null; meaning?: string | null; feedback_id?: string | null; section?: string | null; after?: string | null }): Promise<UpcomingRow> {
   const { data, error } = await c.from(TABLE).insert({ stage: 'planned', ...row }).select().single();
   if (error) throw new Error(error.message);
   return data as UpcomingRow;

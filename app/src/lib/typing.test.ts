@@ -53,6 +53,28 @@ describe('issues', () => {
   });
 });
 
+describe('several spellings in one field', () => {
+  it('checks each spelling on its own, in issues and in the cell', () => {
+    const t = base(); t.lg_gou.latin_alt = 'gou ggou'; t.lg_gou.traditional = '牽 牽甲';
+    expect(issues(t)).toEqual([]);
+    t.lg_tuo.latin_alt = 'tuo ggou';
+    expect(issues(t)).toMatchObject([{ kind: 'clash', value: 'ggou', glyphs: ['lg_gou', 'lg_tuo'] }]);
+    t.lg_tuo.latin_alt = 'tuo';
+    t.lg_ti.simplified = '剔 a';
+    expect(issues(t)).toMatchObject([{ kind: 'invalid', glyph: 'lg_ti', field: 'simplified', value: 'a' }]);
+    t.lg_ti.simplified = '剔';
+    expect(cellNote(t, 'lg_tuo', 'latin_alt', 'tuo ggou')?.text).toBe('ggou: already used by lg_gou');
+    expect(cellNote(t, 'lg_tuo', 'traditional', '托 托甲')).toEqual({ level: 'free', text: '2 spellings, all free' });
+    expect(cellNote(t, 'lg_tuo', 'simplified', '托 a')?.text).toContain('a: Chinese characters');
+    expect(cellNote(t, 'lg_tuo', 'latin_alt', 'h')?.level).toBe('warn');            // already its Latin Entry
+    expect(cellNote(t, 'lg_tuo', 'latin_alt', 'to to')?.level).toBe('warn');
+  });
+  it('labels a tile with the main (first) spelling', () => {
+    const t = base(); t.lg_gou.latin = 'k gou';
+    expect(firstSpelling(t, 'lg_gou')?.text).toBe('k');
+  });
+});
+
 describe('cellNote', () => {
   it('says free, taken, shared, joins, invalid', () => {
     const t = base();

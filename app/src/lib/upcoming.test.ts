@@ -110,3 +110,14 @@ describe('publishDrafts', () => {
     expect(updates[0]).toMatchObject({ meaning: 'a wide vibrato' });
   });
 });
+
+describe('a glyph linked to a coming character (Glyphs, admins)', async () => {
+  const { linkPatch, unlinkPatch } = await import('./upcoming');
+  it('joins its glyphs, and gives one with no section the glyph row\'s', () => {
+    expect(linkPatch({ glyphs: [], section: null }, 'yang3tuo1_lg', { section: 's2', after: null })).toEqual({ glyphs: ['yang3tuo1_lg'], section: 's2', after: null });
+    expect(linkPatch({ glyphs: ['a'], section: '1c' }, 'b', { section: 's2', after: '勾' })).toEqual({ glyphs: ['a', 'b'] });   // its own section stays
+    expect(linkPatch({ glyphs: ['b'], section: '1c' }, 'b', null)).toEqual({ glyphs: ['b'] });
+    expect(unlinkPatch({ glyphs: ['a', 'b'] }, 'b')).toEqual({ glyphs: ['a'] });
+  });
+});
+

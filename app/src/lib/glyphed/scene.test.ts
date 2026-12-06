@@ -116,6 +116,31 @@ describe('operations', () => {
     expect(scene.undoLabel).toBe('clean up');
     expect(scene.paths[0] instanceof paper.CompoundPath || scene.paths.length >= 1).toBe(true);
   });
+  it('merge joins points closer than the distance, at their average place, keeping the outer handles', () => {
+    const p = new paper.Path({ closed: true, segments: [[0, 0], [100, 0], [102, 0], [100, 100], [0, 100]] });
+    p.segments[1].handleIn = new paper.Point(-30, 0);
+    p.segments[2].handleOut = new paper.Point(0, 20);
+    scene.adopt(p);
+    ops.mergeClose(scene.paths, 1);                         // nothing that close
+    expect(ops.nodeCount(scene.paths)).toBe(5);
+    ops.mergeClose(scene.paths, 4);
+    const s = (scene.paths[0] as paper.Path).segments;
+    expect(s).toHaveLength(4);
+    expect([s[1].point.x, s[1].point.y]).toEqual([101, 0]);
+    expect([s[1].handleIn.x, s[1].handleOut.y]).toEqual([-31, 20]);   // the outer handles' ends stay put
+    // a closed run across its first point; a shape left with under 3 points isn't touched
+    const q = new paper.Path({ closed: true, segments: [[0, 0], [50, 0], [50, 50], [1, 1]] });
+    ops.mergeClose([q], 3);
+    expect(q.segments).toHaveLength(3);
+    expect(q.segments.map((x) => [x.point.x, x.point.y])).toContainEqual([0.5, 0.5]);
+    // only the selected points: a close pair outside them stays
+    const r = new paper.Path({ closed: true, segments: [[0, 0], [1, 0], [50, 0], [51, 0], [50, 50], [0, 50]] });
+    ops.mergeClose([r], 3, new Set([r.segments[2], r.segments[3]]));
+    expect(r.segments.map((x) => x.point.x)).toEqual([0, 1, 50.5, 50, 0]);
+    const tiny = new paper.Path({ closed: true, segments: [[0, 0], [2, 0], [2, 2]] });
+    ops.mergeClose([tiny], 5);
+    expect(tiny.segments).toHaveLength(3);
+  });
   it('simplify reduces points; smooth, flip, center, fit, transform', () => {
     const wobbly = new paper.Path({ closed: true });
     for (let i = 0; i < 60; i++) { const a = (i / 60) * Math.PI * 2; wobbly.add(new paper.Point(100 + 40 * Math.cos(a), 100 + 40 * Math.sin(a))); }
@@ -170,6 +195,13 @@ describe('tools (direct calls)', () => {
     expect(tools.selectedSegments).toHaveLength(1);
     tools.setPointKind('smooth');
     expect((scene.paths[1] as paper.Path).segments[0].hasHandles()).toBe(true);
+    const seg = (scene.paths[1] as paper.Path).segments[0];
+    tools.setPointKind('free');                            // bent off their line: 140° apart
+    expect(seg.isSmooth()).toBe(false);
+    expect(Math.round(Math.abs(seg.handleIn.getDirectedAngle(seg.handleOut)))).toBe(140);
+    expect(scene.undoLabel).toBe('free points');
+    tools.setPointKind('corner');
+    expect(seg.hasHandles()).toBe(false);
     tools.deleteSelection();                               // deletes the point, not the shape
     expect(scene.paths).toHaveLength(2);
     expect((scene.paths[1] as paper.Path).segments).toHaveLength(3);
