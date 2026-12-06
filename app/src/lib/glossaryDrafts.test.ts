@@ -73,3 +73,14 @@ describe('drafts for rows that wait for the font', () => {
     expect(draftRow('g-nothing', rows)).toBeNull();
   });
 });
+
+describe('a custom row', () => {
+  it('is kept by the file with its cells, and drawn as a draft from its own words and Output', async () => {
+    const { cleanRow, isCustom } = await import('./glossary');
+    const r = cleanRow({ word: '牵', glyphs: ['md_fu', 'md_la'], custom: { zh: ' 牵 · 牽 ', input: ['<r>牵</r>勾', ''], output: ['fu2', '  '], extra: 1 } })!;
+    expect(isCustom(r)).toBe(true);
+    expect(r).toEqual({ word: '牵', glyphs: ['md_fu', 'md_la'], custom: { zh: '牵 · 牽', input: ['<r>牵</r>勾'], output: ['fu2'] } });
+    const { plans } = planDrafts([{ section: '9', name: '牵', glyphs: ['md_fu'] }], { '9': [r] }, layout, typing, svgs, new Set());
+    expect(plans[0]).toMatchObject({ zh: '牵 · 牽', example: ['<r>牵</r>勾', ''], word: 'fu2', mark: [], glyphs: ['md_fu', 'md_la'] });
+  });
+});

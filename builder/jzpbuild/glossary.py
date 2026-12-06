@@ -145,6 +145,7 @@ class Entry:
     word: str = ""              # the word's text (少息); "" for a glyph's row
     meaning: str = ""
     usage: tuple[str, str] | None = None   # its own example word as [ASCII, 中文] templates (a usage section)
+    custom: dict | None = None  # a custom row: every cell written by hand (clean_custom), its glyphs what it stands for
 
     @property
     def glyph(self) -> str:
@@ -238,6 +239,10 @@ def clean_row(x) -> dict:
         if len(gs) > MAX_WORD_GLYPHS:
             raise ValueError(f"a word of more than {MAX_WORD_GLYPHS} glyphs")
         out = {"word": word, "glyphs": [g.strip() for g in gs]}
+        if x.get("custom") is not None:
+            if not gs:
+                raise ValueError("a custom row stands for at least one glyph")
+            out["custom"] = clean_custom(x["custom"])
     elif isinstance(x.get("glyph"), str) and x["glyph"].strip():
         out = {"glyph": x["glyph"].strip()}
     else:
@@ -254,6 +259,32 @@ def clean_row(x) -> dict:
         raise ValueError(f"an entry longer than {MAX_USAGE} characters")
     return {**out, **({"meaning": meaning} if meaning else {}), **({"usage": usage} if usage and any(usage) else {}),
             **({"typed": typed} if typed else {})}
+
+
+CUSTOM_LINES = 6           # a custom row's Input or Output lines, at most
+
+
+def clean_custom(c) -> dict:
+    """A custom row's cells, written by hand (the Builder's Make this row custom): its 中文, ASCII and 拼音 as shown,
+    its Input lines (what to type, any script, <r>…</r> marking red) and its Output lines (drawn in the font,
+    independent of the Input). ValueError when they aren't that."""
+    if not isinstance(c, dict):
+        raise ValueError("a custom row's cells are an object")
+    out: dict = {}
+    for k in ("zh", "ascii", "pinyin"):
+        v = c.get(k, "")
+        if not isinstance(v, str) or len(v) > MAX_USAGE:
+            raise ValueError(f"a custom row's {k} is text of up to {MAX_USAGE} characters")
+        if v.strip():
+            out[k] = v.strip()
+    for k in ("input", "output"):
+        v = c.get(k, [])
+        if not isinstance(v, list) or len(v) > CUSTOM_LINES or not all(isinstance(x, str) and len(x) <= MAX_USAGE for x in v):
+            raise ValueError(f"a custom row's {k} is up to {CUSTOM_LINES} lines of up to {MAX_USAGE} characters")
+        lines = [x.strip() for x in v if x.strip()]
+        if lines:
+            out[k] = lines
+    return out
 
 
 def clean_rows(sid: str, rows: list, title: str = "") -> list[dict]:
@@ -372,7 +403,8 @@ def entries(sid: str, sec: dict, rows: dict[str, dict] | None = None) -> list[En
     for r in sec.get("rows", []):
         r = clean_row(r)
         if "word" in r:
-            out.append(Entry(tuple(r["glyphs"]), r["word"], r.get("meaning", ""), tuple(r["usage"]) if "usage" in r else None))
+            out.append(Entry(tuple(r["glyphs"]), r["word"], r.get("meaning", ""), tuple(r["usage"]) if "usage" in r else None,
+                             r.get("custom")))
         else:
             out.append(Entry((r["glyph"],), "", r.get("meaning", ""), tuple(r["usage"]) if "usage" in r else None))
     return out
@@ -527,6 +559,21 @@ def _vertical_row(rows: dict[str, dict], e: Entry) -> Row:
                out, examples, _esc(e.meaning), (g,), typed)
 
 
+def _marked(s: str) -> str:
+    """Text for the page, escaped, but its <r>…</r> (what's red) kept."""
+    return _esc(s).replace("&lt;r&gt;", "<r>").replace("&lt;/r&gt;", "</r>")
+
+
+def _custom_row(e: Entry) -> Row:
+    """A custom row (clean_custom): its cells as written. Its Output lines are drawn in the font, one under the
+    other; the check types each to see the font draws all of it (`examples`, one line each), never its Input."""
+    c = e.custom or {}
+    outs = c.get("output", [])
+    out = "".join(f"<jzp>{_marked(o)}</jzp>" + ("<br>" if i < len(outs) - 1 else "") for i, o in enumerate(outs))
+    return Row(_esc(c.get("ascii", "")), _esc(c.get("zh", "")), _esc(c.get("pinyin", "")), out,
+               [[_plain(o)] for o in outs], _esc(e.meaning), e.glyphs, [_marked(x) for x in c.get("input", [])])
+
+
 def _number_row(recs: list[dict]) -> Row:
     first, last = recs[0], recs[-1]
     a = f":{first['common']}..:{last['common']}"
@@ -545,6 +592,12 @@ def section_rows(sid: str, sec: dict, rows: dict[str, dict]) -> list[Row]:
     numbers: list[dict] = []
     # a row with a glyph the font hasn't got waits for it (waiting()): the page shows it once a release has it
     for e in [e for e in entries(sid, sec) if all(g in rows for g in e.glyphs)] + [None]:
+        if e is not None and e.custom is not None:      # written by hand: nothing generated
+            if numbers:
+                out.append(_number_row(numbers))
+                numbers = []
+            out.append(_custom_row(e))
+            continue
         if ex is None and e is not None and not e.word and not e.meaning and not e.usage and _is_number(rows[e.glyph]):
             numbers.append(rows[e.glyph])
             continue
@@ -628,7 +681,7 @@ def missing(rows: dict[str, dict], sections: dict[str, dict]) -> list[str]:
             if key in seen:
                 problems.append(f"glossary {sid}: {e.name} is in the section twice.")
             seen.add(key)
-            if e.word and len(e.glyphs) < 2:
+            if e.word and len(e.glyphs) < 2 and e.custom is None:
                 problems.append(f"glossary {sid}: the word {e.word} is one glyph; give the glyph its own row instead.")
             for g in e.glyphs:
                 if g not in rows:

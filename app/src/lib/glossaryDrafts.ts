@@ -5,7 +5,7 @@
 // character, until a release brings its glyph and the row is typed like the rest.
 import * as T from './typing';
 import { exampleSvg } from './upcoming';
-import { glyphsOfRow, isWord, marksGlyph, rowExampleMarked, rowName, rowTemplate, type GlossaryLayout, type GlossaryRows, type GRow } from './glossary';
+import { glyphsOfRow, isCustom, isWord, marksGlyph, rowExampleMarked, rowName, rowTemplate, type GlossaryLayout, type GlossaryRows, type GRow } from './glossary';
 import type { Waiting } from './glossaryStore';
 import type { WordPiece } from './api';
 
@@ -65,6 +65,14 @@ export function planDrafts(waiting: Waiting[], rows: GlossaryRows, layout: Gloss
     // the nearest row above that the page shows
     let before: GRow | undefined;
     for (let k = i - 1; k >= 0; k--) if (!waits.has(`${w.section}\0${rowName(list[k])}`)) { before = list[k]; break; }
+    if (isCustom(row)) {           // written by hand: its own words, its Input as the example, its first Output drawn
+      const c = row.custom, input = c.input ?? [];
+      const word = (c.output ?? [])[0]?.replace(/<\/?r>/g, '') ?? '';
+      if (!word) { undrawn.push({ section: w.section, name: w.name, why: 'it has no Output line to draw' }); continue; }
+      plans.push({ id, zh: c.zh || w.name, pinyin: c.pinyin || null, ascii: c.ascii || null, meaning: row.meaning || null, section: w.section,
+        after: before ? short(before, t) || null : null, glyphs, example: input.length ? [input[0], input[1] ?? ''] : null, word, mark: [] });
+      continue;
+    }
     const usage = layout.sections[w.section]?.usage;
     const example = rowExampleMarked(row, t, usage, verticalOnly);
     const sp = glyphs.map((g) => T.get(t, g));

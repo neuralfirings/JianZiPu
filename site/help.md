@@ -87,6 +87,15 @@ On a phone, List view is a list of cards, one per glyph: its spellings and anyth
 
 **Glossary**, the third view, is the glossary on jianzipufont.com: its sections in page order, each with its rows in the order the page shows them. A row is one glyph, or a word written together, such as :少息. Its 中文, ASCII and 拼音 come from the glyphs' spellings; its **Definition** is its own, a few plain words on what it means or asks the player to do (`pluck the string inward with the middle finger`). The columns are 中文, ASCII, 拼音, **Input**, **Output** and Definition, as on the page; a section on the page shows a Definition column, last, once one of its rows has one.
 
+A **custom row** is written by hand: nothing in it is made from the spellings. Use it for the few rows that need it, such as one row for a character with a simplified and a traditional glyph (牵 · 牽), or an example with a note in it. On a row, **Make this row custom** (the ruler-and-pencil button) opens its cells, filled with the row's as a start:
+
+- **中文, ASCII, 拼音:** exactly as the page should show them (`牵 · 牽`, `qian, Q`).
+- **Stands for:** the glyphs the row is for, picked with the search menu. It suggests glyphs whose spelling is in what you typed (*add 牽 · qian1_md_trad?*), but only adds one when you press it. These glyphs count as having their row (the glossary check doesn't ask for them), and the row waits for the font until all of them are released. One row per glyph: saving takes their own rows out of the glossary.
+- **Input:** what to type, a line each, in any script; `<r>…</r>` shows red. It can say anything, like `s9 (foo)`: nothing checks it.
+- **Output:** what the page draws in the font, a line each, independent of the Input. The glossary check types these lines and says if the font can't draw something in them.
+
+**Back to generated rows** in the custom row's editor puts one ordinary row per glyph in its place.
+
 The glossary is a guide to writing with the font, not part of it, so it's kept apart from the font and its releases. It's saved online, and it reaches jianzipufont.com when an admin publishes it. The bar above the sections says where yours stands:
 
 - **In your draft** (everyone who isn't an admin): your glossary changes stay in your draft, where nobody else sees them. Send them in a Change Request. An admin keeps the rows they want, and only what an admin publishes is public.

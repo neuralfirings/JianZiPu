@@ -147,6 +147,14 @@
 
         <h3 id="glossary">The glossary</h3>
         <p><strong>Glossary</strong>, the third view, is the glossary on jianzipufont.com: its sections in page order, each with its rows in the order the page shows them. A row is one glyph, or a word written together, such as :少息. Its 中文, ASCII and 拼音 come from the glyphs' spellings; its <strong>Definition</strong> is its own, a few plain words on what it means or asks the player to do (<code>pluck the string inward with the middle finger</code>). The columns are 中文, ASCII, 拼音, <strong>Input</strong>, <strong>Output</strong> and Definition, as on the page; a section on the page shows a Definition column, last, once one of its rows has one.</p>
+        <p id="glossary-custom">A <strong>custom row</strong> is written by hand: nothing in it is made from the spellings. Use it for the few rows that need it, such as one row for a character with a simplified and a traditional glyph (牵 · 牽), or an example with a note in it. On a row, <strong>Make this row custom</strong> (the ruler-and-pencil button) opens its cells, filled with the row's as a start:</p>
+        <ul>
+          <li><strong>中文, ASCII, 拼音:</strong> exactly as the page should show them (<code>牵 · 牽</code>, <code>qian, Q</code>).</li>
+          <li><strong>Stands for:</strong> the glyphs the row is for, picked with the search menu. It suggests glyphs whose spelling is in what you typed (<em>add 牽 · qian1_md_trad?</em>), but only adds one when you press it. These glyphs count as having their row (the glossary check doesn't ask for them), and the row waits for the font until all of them are released. One row per glyph: saving takes their own rows out of the glossary.</li>
+          <li><strong>Input:</strong> what to type, a line each, in any script; <code>&lt;r&gt;…&lt;/r&gt;</code> shows red. It can say anything, like <code>s9 (foo)</code>: nothing checks it.</li>
+          <li><strong>Output:</strong> what the page draws in the font, a line each, independent of the Input. The glossary check types these lines and says if the font can't draw something in them.</li>
+        </ul>
+        <p><strong>Back to generated rows</strong> in the custom row's editor puts one ordinary row per glyph in its place.</p>
         <p id="glossary-online">The glossary is a guide to writing with the font, not part of it, so it's kept apart from the font and its releases. It's saved online, and it reaches jianzipufont.com when an admin publishes it. The bar above the sections says where yours stands:</p>
         <ul>
           <li><strong>In your draft</strong> (everyone who isn't an admin): your glossary changes stay in your draft, where nobody else sees them. Send them in a Change Request. An admin keeps the rows they want, and only what an admin publishes is public.</li>

@@ -767,3 +767,26 @@ def test_the_page_converter_writes_text_in_each_script_and_back():
             assert glyphs(got) == want, (text, to, got)
     # the table is on the page, as the page's converter reads it
     assert 'id="jzp-spellings">' + json.dumps(table, ensure_ascii=False, separators=(",", ":")) in page
+
+
+def test_a_custom_row_shows_its_cells_as_written_and_stands_for_its_glyphs():
+    r = rows("lg_gou,,,k,,勾,,gōu", "md_qian,,,qian,Q,牵,,qiān", "md_qian_t,,,,,,牽,qiān")
+    custom = {"word": "牵", "glyphs": ["md_qian", "md_qian_t"], "meaning": "pull",
+              "custom": {"zh": "牵 · 牽", "ascii": "qian, Q", "pinyin": "qiān",
+                         "input": ["<r>牵</r>勾", "<r>牽</r>勾", "<r>qian</r>k (both)"], "output": ["qiank", "牽勾"]}}
+    sec = {"2a": usage("2a", g("lg_gou"), custom, template=("0{}5", "散{}五"))}
+    assert glossary.clean_row(custom)["custom"]["input"][2] == "<r>qian</r>k (both)"
+    out = glossary.render(page("2a"), r, sec)
+    assert '<td class="zh">牵 · 牽<span class="py">qiān</span></td>' in out and '<td class="ascii">qian, Q</td>' in out
+    assert "<txs><r>qian</r>k (both)</txs>" in out                       # its Input as written, red kept
+    assert "<jzp>qiank</jzp><br><jzp>牽勾</jzp>" in out                     # its Output, independent of the Input
+    assert 'data-g="md_qian md_qian_t"' in out
+    assert glossary.missing(r, sec) == []                                 # both glyphs have their row; one glyph alone is fine too
+    assert glossary.missing(r, {"2a": usage("2a", g("lg_gou"), {**custom, "glyphs": ["md_qian"]}, g("md_qian_t"))}) == []
+    # the check types its Output lines, not its Input (which may say anything)
+    ex = [x for where, x in glossary.examples("", r, sec) if where == "glossary 2a"]
+    assert ["qiank"] in ex and ["牽勾"] in ex and not any("(both)" in " ".join(x) for x in ex)
+    # it waits while the font lacks a glyph it stands for
+    assert glossary.waiting(rows("lg_gou,,,k,,勾,,gōu", "md_qian,,,qian,Q,牵,,qiān"), sec) == [{"section": "2a", "name": "牵", "glyphs": ["md_qian_t"]}]
+    with pytest.raises(ValueError, match="up to 6 lines"):
+        glossary.clean_row({**custom, "custom": {"input": ["x"] * 7}})

@@ -29,6 +29,7 @@ export { default as TabRequests } from '@lucide/svelte/icons/inbox';
 export { default as Grip } from '@lucide/svelte/icons/grip-vertical';
 /** edit a row by typing it again (Glyphs > Glossary) */
 export { default as EditRow } from '@lucide/svelte/icons/pencil-line';
+export { default as Custom } from '@lucide/svelte/icons/pencil-ruler';   // make a glossary row custom: every cell written by hand
 /** add or edit a description (Glyphs > Glossary) */
 export { default as Description } from '@lucide/svelte/icons/text-align-start';
 /** a glossary section shown on the page / hidden from it (its switch) */

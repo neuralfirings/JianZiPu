@@ -7,7 +7,19 @@ import * as T from './typing';
 /** `usage`: the row's own example word as [ASCII, 中文] templates ({} = the glyph's spelling), in a usage section. */
 /** `typed`: what was typed to add or edit the row (k, 勾, :shaoxi), shown again to edit it. */
 export type GlyphRow = { glyph: string; meaning?: string; usage?: [string, string]; typed?: string };
-export type WordRow = { word: string; glyphs: string[]; meaning?: string; typed?: string; usage?: [string, string] };
+export type WordRow = { word: string; glyphs: string[]; meaning?: string; typed?: string; usage?: [string, string]; custom?: Custom };
+/** A custom row (Make this row custom): every cell written by hand, nothing generated. Its `glyphs` (a word row's)
+ *  are what it stands for; its `word` the name it goes by. `input`: what to type, a line each, <r>…</r> red;
+ *  `output`: what the page draws in the font, a line each, independent of the input. */
+export type Custom = { zh?: string; ascii?: string; pinyin?: string; input?: string[]; output?: string[] };
+export const isCustom = (r: GRow): r is WordRow & { custom: Custom } => 'word' in r && !!r.custom;
+/** A custom row's cells as the file keeps them (as clean_custom in glossary.py). */
+export function cleanCustom(x: unknown): Custom {
+  const o = (x && typeof x === 'object' ? x : {}) as Record<string, unknown>;
+  const text = (k: string) => { const v = String(o[k] ?? '').trim(); return v ? { [k]: v } : {}; };
+  const lines = (k: string) => { const v = Array.isArray(o[k]) ? (o[k] as unknown[]).map((l) => String(l ?? '').trim()).filter(Boolean).slice(0, 6) : []; return v.length ? { [k]: v } : {}; };
+  return { ...text('zh'), ...text('ascii'), ...text('pinyin'), ...lines('input'), ...lines('output') };
+}
 export type GRow = GlyphRow | WordRow;
 /** section id -> its rows, in page order */
 export type GlossaryRows = Record<string, GRow[]>;
@@ -40,7 +52,7 @@ export function cleanRow(x: unknown): GRow | null {
   if (o.word != null) {
     const word = String(o.word).trim();
     const gs = Array.isArray(o.glyphs) ? o.glyphs.map((g) => String(g).trim()).filter(Boolean) : [];
-    return word && gs.length ? { word, glyphs: gs, ...m, ...usageOf(o) } : null;
+    return word && gs.length ? { word, glyphs: gs, ...m, ...usageOf(o), ...(o.custom != null ? { custom: cleanCustom(o.custom) } : {}) } : null;
   }
   const glyph = String(o.glyph ?? '').trim();
   return glyph ? { glyph, ...m, ...usageOf(o) } : null;

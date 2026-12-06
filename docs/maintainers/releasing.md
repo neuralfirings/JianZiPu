@@ -337,6 +337,10 @@ their spellings are the font's:
   column, where you type the example in one language and the other is made
   from the spellings), e.g. `[":vxi7", ":大息七"]`. Older files said which with
   `"kind": "usage"` or `"vertical"`; it still reads, and isn't written.
+- A **custom row** is a word row with a `"custom"` object: `zh`, `ascii`, `pinyin`, and `input` and `output`
+  lines, all written by hand in Glyphs → Glossary (**Make this row custom**). Its `glyphs` are what it stands
+  for. The page shows the cells as written; the check types only its `output` lines (each must draw with
+  nothing left over), never its `input`.
 - `"typed"` keeps what was typed to add or edit a row (`:shaoxi`, `勾`); the
   Builder shows it again when the row is edited. A row without one opens with
   its ASCII spelling, or its Chinese when it has none.

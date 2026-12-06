@@ -15,9 +15,10 @@
   import { app } from '$lib/state.svelte';
   import { Hold } from '$lib/hold';
   import * as T from '$lib/typing';
-  import { exampleHtml, exampleText, glyphsOfRow, isWord, leftOut, mainSpellings, markdown, markWordIn, marksGlyph, moveRow, newId, refuse, rowKey, rowName, usageFrom, usesOf, verticalTemplate,
+  import { cleanCustom, exampleHtml, exampleText, glyphsOfRow, isCustom, isWord, leftOut, mainSpellings, markdown, markWordIn, marksGlyph, moveRow, newId, refuse, rowKey, rowName, usageFrom, usesOf, verticalTemplate,
     type GRow, type Section } from '$lib/glossary';
   import GlossaryExample from './GlossaryExample.svelte';
+  import SearchPick from './SearchPick.svelte';
   import { hosted } from '$lib/hosted.svelte';
   import { publicGhosts, stageLabel, suggestGhost, type Ghost } from '$lib/upcoming';
   import Glyph from './Glyph.svelte';
@@ -421,6 +422,7 @@
   /** The example a row shows: its own, else a glyph in a usage section the section's, else the row
    *  typed on its own after a colon (a vertical section's row, and a word anywhere). */
   const templateOf = (r: GRow, s: Section): [string, string] => {
+    if (isCustom(r)) return ['', ''];
     const t = r.usage || (s.usage && !isWord(r) ? s.usage : verticalTemplate(app.typing, r, app.verticalOnly)) || ['', ''];
     // a line whose glyph has no spelling in that language (the placeholder * has no Chinese) is empty, not ":"
     const sp = isWord(r) ? ['', ''] : mainSpellings(app.typing, r.glyph);
@@ -442,6 +444,80 @@
   const marks = (r: GRow) => glyphsOfRow(r).flatMap((g) => [g, T.get(app.typing, g).vert_variant].filter(Boolean));
   /** Faded: a usage row showing its section's default example, not one of its own. */
   const shared = (r: GRow, s: Section) => !!s.usage && !isWord(r) && !r.usage;
+  // ---------------------------------------------------------------- custom rows (every cell written by hand)
+
+  /** A custom row's Output, word by word (each drawn on its own, side by side), its red marks taken off. */
+  const outWords = (line: string) => line.replace(/<\/?r>/g, '').split(/\s+/).filter(Boolean);
+  const outTokens = (r: GRow) => (isCustom(r) ? (r.custom.output ?? []).flatMap(outWords) : []);
+  /** A custom row's text with its <r>…</r> marks drawn red (everything else escaped). */
+  const redHtml = (t: string) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!).replace(/&lt;r&gt;/g, '<span class="red">').replace(/&lt;\/r&gt;/g, '</span>');
+  type CustomEdit = { sid: string; i: number; zh: string; ascii: string; pinyin: string; glyphs: string[]; input: string; output: string; pick: string; note: string | null };
+  let customEdit = $state<CustomEdit | null>(null);
+  /** Open the editor: a custom row's cells, or (Make this row custom) a row's generated cells as a start. */
+  function openCustom(s: Section, i: number) {
+    const r = rowsOf(s.id)[i];
+    if (!r) return;
+    if (isCustom(r)) {
+      const c = r.custom;
+      customEdit = { sid: s.id, i, zh: c.zh ?? '', ascii: c.ascii ?? '', pinyin: c.pinyin ?? '', glyphs: [...r.glyphs],
+        input: (c.input ?? []).join('\n'), output: (c.output ?? []).join('\n'), pick: '', note: null };
+    } else {
+      const [a, z] = lines(r, s), ex = exampleOf(r, s);
+      customEdit = { sid: s.id, i, zh: chinese(r, s), ascii: ascii(r, s), pinyin: pinyin(r), glyphs: glyphsOfRow(r),
+        input: [z, a].filter(Boolean).join('\n'), output: ex, pick: '', note: null };
+    }
+  }
+  /** Glyphs a custom row could stand for: any with a spelling, by its 中文 and name. */
+  let glyphChoices = $derived(Object.keys(app.typing).sort().map((g) => {
+    const sp = T.get(app.typing, g), zh = [sp.simplified, sp.traditional].filter(Boolean).join(' · ');
+    return { value: g, label: zh ? `${zh} · ${g}` : g, search: [sp.latin, sp.latin_alt, sp.common, sp.pinyin].filter(Boolean).join(' ') };
+  }));
+  /** Glyphs whose Chinese spelling is in the 中文 typed, or whose ASCII one is in the ASCII typed: offered, never added by themselves. */
+  function suggested(e: CustomEdit): string[] {
+    const zhWords = e.zh.split(/[\s·,，、:：]+/).filter(Boolean), words = e.ascii.split(/[\s,，、]+/).map((x) => x.replace(/^:/, '')).filter(Boolean);
+    return Object.keys(app.typing).filter((g) => {
+      if (e.glyphs.includes(g)) return false;
+      const sp = T.get(app.typing, g);
+      return [sp.simplified, sp.traditional].some((c) => c && zhWords.includes(c))
+        || [sp.latin, sp.latin_alt].some((l) => l && words.includes(l));
+    }).slice(0, 6);
+  }
+  function addStands(g: string) { if (customEdit && g && !customEdit.glyphs.includes(g)) customEdit.glyphs = [...customEdit.glyphs, g]; if (customEdit) customEdit.pick = ''; }
+  $effect(() => { if (customEdit?.pick) addStands(customEdit.pick); });
+  /** Save the custom row in place: one undo step. A glyph it now stands for loses its own plain row elsewhere
+   *  (one row per glyph: this is it). */
+  function saveCustom() {
+    const e = customEdit;
+    if (!e) return;
+    if (!e.glyphs.length) { e.note = 'Choose at least one glyph it stands for.'; return; }
+    const split = (t: string) => t.split('\n').map((l) => l.trim()).filter(Boolean);
+    const word = (e.zh.split(/[\s·,，、]+/).map((x) => x.replace(/^[:：]/, '')).find(Boolean)) || e.glyphs[0];
+    const old = rowsOf(e.sid)[e.i];
+    const row: GRow = { word, glyphs: [...e.glyphs], ...(old?.meaning ? { meaning: old.meaning } : {}),
+      custom: cleanCustom({ zh: e.zh, ascii: e.ascii, pinyin: e.pinyin, input: split(e.input), output: split(e.output) }) };
+    const clash = rowsOf(e.sid).some((x, k) => k !== e.i && rowKey(x) === rowKey(row));
+    if (clash) { e.note = `${e.sid} has a row named ${word} already: change the 中文.`; return; }
+    let dropped: string[] = [];
+    edit(`Custom row ${word} in ${e.sid}`, (rows) => {
+      rows[e.sid][e.i] = row;
+      for (const sid of Object.keys(rows)) {
+        const before = rows[sid].length;
+        rows[sid] = rows[sid].filter((x, k) => (sid === e.sid && k === e.i) || isWord(x) || !row.glyphs.includes(x.glyph));
+        if (rows[sid].length < before) dropped.push(sid);
+      }
+      return rows;
+    });
+    customEdit = null;
+    onnotice?.(`${word} is a custom row: every cell as you wrote it.${dropped.length ? ` Its glyphs' own rows in ${dropped.join(', ')} went: this row stands for them.` : ''}`, true);
+  }
+  /** Back to generated rows: one plain row per glyph it stood for, in its place. */
+  function uncustom(sid: string, i: number) {
+    const r = rowsOf(sid)[i];
+    if (!r || !isCustom(r)) return;
+    edit(`${r.word}: generated again`, (rows) => { rows[sid].splice(i, 1, ...r.glyphs.map((g, k) => ({ glyph: g, ...(k === 0 && r.meaning ? { meaning: r.meaning } : {}) }))); return rows; });
+    customEdit = null;
+  }
+
   // every example in view, drawn by one request through the unsaved spellings (as Try it does)
   let drawn = $state<Record<string, WordPiece[]>>({});
   /** What each example line types (both lines, so a row whose two lines disagree says so). */
@@ -461,7 +537,7 @@
   let drawTimer: ReturnType<typeof setTimeout> | null = null;
   $effect(() => {
     const words = [...new Set(sections.filter((s) => !isFolded(s.id))
-      .flatMap((s) => rowsOf(s.id).flatMap((r) => [exampleOf(r, s), ...lines(r, s)])).filter((w) => w && !(w in typedAs)))];
+      .flatMap((s) => rowsOf(s.id).flatMap((r) => [exampleOf(r, s), ...lines(r, s), ...outTokens(r)])).filter((w) => w && !(w in typedAs)))];
     const typed = app.typedWith, design = app.design;
     const key = JSON.stringify([words, typed.rows.length, Object.keys(typed.svgs)]);
     if (!words.length || !design || key === drawKey) return;
@@ -900,11 +976,20 @@
                   <button class="sm quiet" onclick={() => { rowEdit = null; rowNote = null; }}>Cancel</button>
                   {#if rowNote?.sid === s.id && rowNote.i === i}<span class="small bad" role="status"><I.Problem size={12} /> {rowNote.text}</span>{/if}
                 </td>
+              {:else if isCustom(r)}
+              <td class="zh">{r.custom.zh ?? ''} <span class="tag custom" data-tip="Every cell written by hand. Stands for {r.glyphs.join(', ')}">custom</span></td>
+              <td class="mono">{r.custom.ascii ?? ''}</td>
+              <td class="py">{r.custom.pinyin ?? ''}</td>
               {:else}
               <td class="zh">{chinese(r, s)}{#if !isWord(r) && linkedTo[r.glyph]}<span class="tag coming" data-tip="Its 中文 matches the font page's coming {linkedTo[r.glyph].zh} ({stageLabel(linkedTo[r.glyph])}): Send Change Request links them">for coming {linkedTo[r.glyph].zh.split(' · ')[0]}</span>{/if}{#if noAreaNote(r)} <button type="button" class="noarea" data-tip={noAreaNote(r)} aria-label={noAreaNote(r)}><I.Warn size={12} /></button>{/if}</td>
               <td class="mono">{ascii(r, s)}</td>
               <td class="py">{pinyin(r)}</td>
               {/if}
+              {#if isCustom(r)}
+              <td class="use"><div class="lines">{#each r.custom.input ?? [] as l, k (k)}<span class="line cl" class:mono={!/[\u3400-\u9fff]/.test(l)}>{@html redHtml(l)}</span>{/each}</div>
+                {#if gone.length}<span class="muted small waits"><I.Draft size={12} /> waits for {gone.join(', ')}</span>{/if}</td>
+              <td class="out">{#each r.custom.output ?? [] as l, k (k)}<span class="outline">{#each outWords(l) as w (w)}{#if drawn[w]}<GlossaryExample pieces={drawn[w]} mark={[]} scale={0.04} />{:else}<span class="muted mono small">{w}</span>{/if}{/each}</span>{/each}</td>
+              {:else}
               <td class="use" class:def={shared(r, s)}>
                   <div class="lines">
                     {#each [1, 0] as k (k)}
@@ -938,6 +1023,7 @@
                     <GlossaryExample pieces={drawn[exampleOf(r, s)]} mark={marked(r, s) ? marks(r) : []} scale={0.04} /></button>
                 {/if}
               </td>
+              {/if}
               <td class="def"><textarea class="meaning" rows="1" use:grow={r.meaning ?? ''} value={r.meaning ?? ''} aria-label="Definition of {rowName(r)} in {s.id}" placeholder="its definition"
                 onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }}
                 onchange={(e) => { const t = e.target as HTMLTextAreaElement; setMeaning(s.id, i, t.value); t.value = app.glossary[s.id]?.[i]?.meaning ?? ''; }}></textarea>
@@ -947,11 +1033,17 @@
                   aria-label={isWord(r) ? `Choose a glyph of ${rowName(r)} to show in the glyph panel` : `Show ${glyphsOfRow(r)[0]} in the glyph panel`}
                   aria-haspopup={isWord(r) ? 'menu' : undefined} aria-expanded={isWord(r) ? picking?.key === key : undefined}
                   data-tip={picking?.key === key ? null : isWord(r) ? 'Show one of its glyphs in the glyph panel' : `Show ${glyphsOfRow(r)[0]} in the glyph panel`}><I.GlyphPanel size={14} /></button>
+                {#if isCustom(r)}
+                <button class="quiet ic" onclick={() => openCustom(s, i)} aria-label="Edit the custom row {rowName(r)}" data-tip="Edit its cells"><I.EditRow size={14} /></button>
+                {:else}
                 <button class="quiet ic" onclick={() => { rowNote = null; rowEdit = { sid: s.id, i, text: entryOf(r, s) }; }} disabled={!!rowEdit && rowEdit.sid === s.id && rowEdit.i === i}
                   aria-label="Edit {rowName(r)}" data-tip="Edit: type it again, as it was entered"><I.EditRow size={14} /></button>
+                <button class="quiet ic" onclick={() => openCustom(s, i)} aria-label="Make {rowName(r)} a custom row" data-tip="Make this row custom: write every cell by hand"><I.Custom size={14} /></button>
+                {/if}
                 <button class="quiet ic" onclick={() => remove(s.id, i)} aria-label="Remove {rowName(r)} from {s.id}" data-tip="Remove from this section (Undo brings it back)"><I.Close size={14} /></button>
               </td>
             </tr>
+            {#if customEdit?.sid === s.id && customEdit.i === i}{@render customEditor(customEdit, r)}{/if}
             {#each coming.filter((x) => x.at === i) as { g } (g.id)}{@render ghostRow(g)}{/each}
           {/each}
           {#each coming.filter((x) => x.at < 0 || (comingOnly && !shown.some((y) => y.i === x.at))) as { g } (g.id)}{@render ghostRow(g)}{/each}
@@ -983,6 +1075,38 @@
     </section>
     {/if}
   {/snippet}
+
+{#snippet customEditor(e: CustomEdit, r: GRow)}
+  <tr class="cedit"><td colspan="8">
+    <div class="cform">
+      <p class="small muted">{isCustom(r) ? 'A custom row: every cell is written by hand, nothing is made from the spellings.' : "Make this row custom: every cell written by hand, nothing made from the spellings. For a row like 牵 · 牽 that stands for two glyphs, or an example with a note in it. Its cells start as the row's now."}</p>
+      <div class="cgrid">
+        <label>中文 <input type="text" bind:value={e.zh} placeholder="牵 · 牽" spellcheck="false" /></label>
+        <label>ASCII <input type="text" class="mono" bind:value={e.ascii} placeholder="qian, Q" spellcheck="false" /></label>
+        <label>拼音 <input type="text" bind:value={e.pinyin} placeholder="qiān" spellcheck="false" /></label>
+      </div>
+      <div class="stands">
+        <span class="lbl">Stands for</span>
+        {#each e.glyphs as g (g)}<span class="chip">{g}<button class="quiet ic" onclick={() => (e.glyphs = e.glyphs.filter((x) => x !== g))} aria-label="Remove {g}" data-tip="Remove"><I.Close size={12} /></button></span>{/each}
+        <SearchPick id="cg-{e.sid}-{e.i}" bind:value={e.pick} choices={glyphChoices.filter((c) => !e.glyphs.includes(c.value))} label="Add a glyph it stands for" placeholder="Add a glyph…" search="Search by 中文, spelling or name" />
+        {#each suggested(e) as g (g)}<button class="sm quiet sugg" onclick={() => addStands(g)} data-tip="Its spelling is in what you typed">add {app.charOf(g) || g} · {g}?</button>{/each}
+      </div>
+      <p class="small muted">The glyphs this row is for: the glossary check counts them as having a row, and the row waits for the font until all of them are released. One row per glyph: saving takes their own rows out of the glossary.</p>
+      <div class="cgrid two">
+        <label>Input <span class="muted small">(a line each; &lt;r&gt;…&lt;/r&gt; shows red)</span>
+          <textarea rows="3" bind:value={e.input} spellcheck="false" placeholder={'<r>牵</r>中七，七｜散六\n<r>牽</r>中七，七｜散六\n<r>qian</r>d7,7|06'}></textarea></label>
+        <label>Output <span class="muted small">(a line each, drawn in the font)</span>
+          <textarea rows="3" class="mono" bind:value={e.output} spellcheck="false" placeholder={'qiand7,7|06\n牽d7,7|06'}></textarea></label>
+      </div>
+      {#if e.note}<p class="small bad" role="status"><I.Problem size={12} /> {e.note}</p>{/if}
+      <div class="row">
+        <button class="primary sm" onclick={saveCustom}>{isCustom(r) ? 'Save the row' : 'Make it custom'}</button>
+        <button class="sm" onclick={() => (customEdit = null)}>Cancel</button>
+        {#if isCustom(r)}<span class="spacer"></span><button class="sm quiet" onclick={() => uncustom(e.sid, e.i)} data-tip="One generated row per glyph it stands for, in its place">Back to generated rows</button>{/if}
+      </div>
+    </div>
+  </td></tr>
+{/snippet}
 
 {#snippet ghostRow(g: Ghost)}
   <tr class="ghost-row {g.stage}">
@@ -1219,6 +1343,20 @@
 {/if}
 
 <style>
+  tr.cedit > td { background: var(--bg-panel); padding: var(--space-3) var(--space-4); }
+  .cform { display: flex; flex-direction: column; gap: var(--space-3); max-width: 60rem; }
+  .cform p { margin: 0; }
+  .cgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+  .cgrid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cgrid label { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--t-small); }
+  .cgrid textarea { font-family: var(--font-cjk); resize: vertical; }
+  .stands { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .stands .lbl { font-size: var(--t-small); }
+  .stands .chip { display: inline-flex; align-items: center; gap: var(--space-1); font-family: var(--font-mono); }
+  .tag.custom { margin-left: var(--space-2); }
+  .line.cl { display: block; }
+  .line.cl :global(.red), td.use .line.cl :global(.red) { color: var(--accent); }
+  td.out .outline { display: flex; gap: var(--space-2); justify-content: center; align-items: center; }
   /* a row whose glyph is in no area: hover, tap or focus the warning for why */
   button.noarea { height: auto; padding: 0; border: 0; background: none; color: var(--status-draft); vertical-align: -1px; cursor: help; }
   .gloss { display: flex; flex-direction: column; gap: var(--space-5); padding-bottom: var(--space-7); }
