@@ -260,10 +260,7 @@ def latin_entries(rows: list[GlyphRow]) -> dict[str, str]:
     entries: dict[str, tuple[str, bool]] = {}  # key -> (glyph, is_char_row)
     for r in rows:
         keys = []
-        if r.latin:
-            keys.append(r.latin)
-        if r.latin_alt:
-            keys.append(r.latin_alt)
+        keys += r.spells("latin") + r.spells("latin_alt")    # each field may hold several, space-separated
         # uppercase multi-letter chord keys live in the `common` column
         if r.common and len(r.common) > 1 and r.common.isalpha():
             keys.append(r.common)
@@ -337,7 +334,7 @@ def gen_c2j_bracket_symbols(rows: list[GlyphRow]) -> list[str]:
     """【 】 typed in Chinese become [ ], ahead of the Latin lookups, so a Latin spelling with [ or ]
     answers to them too (brackets mean nothing else to the font). A bracket a Chinese spelling uses
     (typing_preview.CHINESE_RE allows them) is left alone, so it types that glyph instead."""
-    claimed = {ch for r in rows for ch in r.simplified + r.traditional}
+    claimed = {ch for r in rows for w in r.spells("simplified") + r.spells("traditional") for ch in w}
     keep = [(c, a) for ch, c, a in BRACKETS_ZH if ch not in claimed]
     if not keep:
         return []
@@ -349,10 +346,11 @@ def gen_c2j_bracket_symbols(rows: list[GlyphRow]) -> list[str]:
 def gen_c2j_char_left(rows: list[GlyphRow], c2g: dict[str, str]) -> list[str]:
     lines = ["lookup c2j_char_left { # this way, 名七五 is interpreted as s7.5"]
     for r in rows:
-        if r.in_area("area_left") and r.simplified:
-            lines.append(
-                f"  sub {c2g[r.simplified]} by {r.glyph_name}; "
-                f"# {c2g[r.simplified]}={r.simplified}")
+        if not r.in_area("area_left"):
+            continue
+        for w in r.spells("simplified"):
+            if len(w) == 1:        # a longer one is a ligature, in c2j_char_liga
+                lines.append(f"  sub {c2g[w]} by {r.glyph_name}; # {c2g[w]}={w}")
     lines.append("} c2j_char_left;")
     return lines
 
@@ -362,7 +360,7 @@ def gen_c2j_hui_before_word(rows: list[GlyphRow], c2g: dict[str, str]) -> list[s
     is 9, then 半轮 (名九，半轮六), where 徽半 would otherwise be .5. So does a point (徽 点 點 。 or a dot)
     before a number, in Chinese or in digits, that 弦 marks as a string: 名九徽七弦 and 名9徽7弦 are 9,
     string 7. Runs before every decimal lookup, the Latin-digit ones included."""
-    seconds = sorted({c2g[v[1]] for r in rows for v in (r.simplified, r.traditional)
+    seconds = sorted({c2g[v[1]] for r in rows for v in r.spells("simplified") + r.spells("traditional")
                       if len(v) >= 2 and v[0] == "半" and v[1] in c2g})
     lines = ["lookup c2j_hui_before_word {"]
     lines += [f"  sub {HUI_END}' ch_ban {g} by comma;" for g in seconds] or ["  sub ch_hui' ch_ban ch_hui by ch_hui;"]
@@ -440,12 +438,10 @@ def chinese_entries(rows: list[GlyphRow], col: str) -> dict[str, str]:
     """Chinese spelling -> glyph for the given column, non-area_char rows win."""
     entries: dict[str, tuple[str, bool]] = {}
     for r in rows:
-        key = getattr(r, col)
-        if not key:
-            continue
         is_char = r.in_area("area_char") and len(r.areas) == 1
-        if key not in entries or (entries[key][1] and not is_char):
-            entries[key] = (r.glyph_name, is_char)
+        for key in r.spells(col):
+            if key not in entries or (entries[key][1] and not is_char):
+                entries[key] = (r.glyph_name, is_char)
     return {k: g for k, (g, _) in entries.items()}
 
 
@@ -474,7 +470,7 @@ def gen_c2j_liga(rows: list[GlyphRow], c2g: dict[str, str], col: str, name: str)
 
 def gen_c2j_single(rows: list[GlyphRow], c2g: dict[str, str], col: str, name: str) -> list[str]:
     # left-hand chars (名中食大跪) are handled earlier by c2j_char_left
-    left_keys = {getattr(r, col) for r in rows if r.in_area("area_left")}
+    left_keys = {k for r in rows if r.in_area("area_left") for k in r.spells(col)}
     entries = chinese_entries(rows, col)
     lines = [f"lookup {name} {{"]
     for key, glyph in entries.items():

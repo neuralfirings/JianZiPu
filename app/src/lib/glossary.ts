@@ -237,7 +237,8 @@ export function rowExampleMarked(r: GRow, t: T.Typing, sectionUsage?: [string, s
 /** The glyph's main spelling in each language, as the page fills the example with. */
 export function mainSpellings(t: T.Typing, g: string): [string, string] {
   const s = T.get(t, g);
-  return [s.latin || s.latin_alt || s.common || T.shown(t, g, 'latin').value, s.simplified || s.traditional || T.shown(t, g, 'simplified').value];
+  // the first of a field's spellings (it may hold several, space-separated)
+  return [T.main(s.latin || s.latin_alt || s.common || T.shown(t, g, 'latin').value), T.main(s.simplified || s.traditional || T.shown(t, g, 'simplified').value)];
 }
 
 const CN = ['〇', '一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三'];
@@ -251,9 +252,9 @@ function spellingsIn(t: T.Typing, g: string, zh: boolean): string[] {
   const m = /^md_(\d+)\.(\d)$/.exec(g);
   if (m) return zh ? [`${CN[+m[1]]}点${CN[+m[2]]}`, `${CN[+m[1]]}徽${CN[+m[2]]}`] : [`${m[1]}.${m[2]}`];
   const s = T.get(t, g);
-  const own = zh ? [s.simplified, s.traditional] : [s.latin, s.latin_alt, s.common];
-  const shown = zh ? [T.shown(t, g, 'simplified').value, T.shown(t, g, 'traditional').value] : [T.shown(t, g, 'latin').value, T.shown(t, g, 'latin_alt').value];
-  return [...new Set([...own, ...shown].filter(Boolean))];
+  const own = zh ? T.allSpells(s, ['simplified', 'traditional']) : T.allSpells(s, ['latin', 'latin_alt', 'common']);
+  const shown = (zh ? ['simplified', 'traditional'] : ['latin', 'latin_alt'] as T.SpellField[]).flatMap((f) => T.spells(T.shown(t, g, f as T.SpellField).value));
+  return [...new Set([...own, ...shown])];
 }
 const punct = (text: string, zh: boolean) => [...text].map((c) => (zh && c === '：' ? ':' : PUNCT.find((p) => p[zh ? 1 : 0] === c)?.[zh ? 0 : 1] ?? c)).join('');
 

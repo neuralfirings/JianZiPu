@@ -13,7 +13,7 @@ import { marksGlyph, rowExampleMarked, rowTemplate, type GlossaryLayout, type GR
 import { verticalOnlyGlyphs } from './vertical';
 import { parseSvg } from './svg';
 import type { Item } from './merge';
-import type * as T from './typing';
+import * as T from './typing';
 
 export type Stage = 'planned' | 'draft' | 'test' | 'released';
 /** One ghost as the font page gets it (the feedback function's GET). */
@@ -65,7 +65,7 @@ const chars = (zh: string) => zh.split('·').map((x) => x.trim()).filter(Boolean
  *  spelling, else one with the same pinyin (tones, numbers and spaces aside). */
 export function suggestGhost(sp: Partial<T.Spelling> | undefined, ghosts: Pick<Ghost, 'id' | 'zh' | 'pinyin'>[]): string | null {
   if (!sp) return null;
-  const zh = [sp.simplified, sp.traditional].filter(Boolean) as string[];
+  const zh = T.allSpells(sp, ['simplified', 'traditional']);
   const byZh = ghosts.find((g) => chars(g.zh).some((c) => zh.includes(c)));
   if (byZh) return byZh.id;
   const py = plain(sp.pinyin);
@@ -88,7 +88,7 @@ export type DraftRow = {
 export function zhOf(row: GRow, typing: T.Typing): string {
   if ('word' in row) return row.word;
   const s = typing[row.glyph];
-  return s ? [...new Set([s.simplified, s.traditional].filter(Boolean))].join(' · ') : row.glyph;
+  return s ? T.allSpells(s, ['simplified', 'traditional']).join(' · ') : row.glyph;
 }
 
 /** A Change Request's new glyphs that have a row in its glossary, as drafts for the page, each with
@@ -111,7 +111,7 @@ export function draftRows(b: Bundle, tags: Record<string, string | null | undefi
     const before = found.rows[found.i - 1];
     rows.push({
       glyph, ghost: tags[glyph] || null,
-      zh: zhOf(row, b.typing), pinyin: sp?.pinyin || null, ascii: sp?.latin || null,
+      zh: zhOf(row, b.typing), pinyin: sp?.pinyin || null, ascii: T.main(sp?.latin) || null,
       meaning: row.meaning || null, section: found.section,
       after: before ? zhOf(before, b.typing).split(' · ')[0] : null,
       example: rowExampleMarked(row, b.typing, sections[found.section]?.usage, vo),

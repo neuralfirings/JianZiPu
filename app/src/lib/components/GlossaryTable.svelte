@@ -69,11 +69,11 @@
   const vertical = (s: Section) => !s.usage;
   function asciiOf(g: string): string[] {
     const sp = T.get(app.typing, g), p = T.partners(app.typing);
-    const own = [sp.latin, sp.latin_alt, sp.common].filter(Boolean);
+    const own = T.allSpells(sp, ['latin', 'latin_alt', 'common']);    // a field may hold several spellings, space-separated
     const v = sp.vert_variant ? T.get(app.typing, sp.vert_variant) : null;
-    return own.length || !p[g] ? [...own, ...(v ? [v.latin, v.latin_alt, v.common].filter(Boolean) : [])] : [T.shown(app.typing, g, 'latin').value].filter(Boolean);
+    return own.length || !p[g] ? [...own, ...T.allSpells(v, ['latin', 'latin_alt', 'common'])] : T.spells(T.shown(app.typing, g, 'latin').value);
   }
-  const zhOf = (g: string) => { const s = T.get(app.typing, g); return [...new Set([s.simplified || T.shown(app.typing, g, 'simplified').value, s.traditional].filter(Boolean))]; };
+  const zhOf = (g: string) => { const s = T.get(app.typing, g); return [...new Set([...T.spells(s.simplified || T.shown(app.typing, g, 'simplified').value), ...T.spells(s.traditional)])]; };
   const pyOf = (g: string) => T.get(app.typing, g).pinyin || T.shown(app.typing, g, 'pinyin').value;
   /** The colon a vertical word starts with, unless the font sets it vertically by itself (shang, not :shang). */
   const colonFor = (...gs: string[]) => (gs.some((g) => app.verticalOnly.has(g)) ? '' : ':');
@@ -85,8 +85,8 @@
     if (!alone(r, s)) return asciiOf(r.glyph).join(', ');
     // each spelling with its own glyph's colon: 散's 0 needs one, its vertical form's san doesn't
     const sp = T.get(app.typing, r.glyph), v = sp.vert_variant;
-    const own = [sp.latin, sp.latin_alt, sp.common].filter(Boolean);
-    const theirs = v ? [T.get(app.typing, v).latin, T.get(app.typing, v).latin_alt, T.get(app.typing, v).common].filter(Boolean) : [];
+    const own = T.allSpells(sp, ['latin', 'latin_alt', 'common']);
+    const theirs = v ? T.allSpells(T.get(app.typing, v), ['latin', 'latin_alt', 'common']) : [];
     if (!own.length && !theirs.length) return asciiOf(r.glyph).map((a) => colonFor(r.glyph) + a).join(', ');
     return [...own.map((a) => colonFor(r.glyph) + a), ...theirs.map((a) => colonFor(v) + a)].join(', ');
   }
@@ -472,7 +472,7 @@
   }
   /** Glyphs a custom row could stand for: any with a spelling, by its 中文 and name. */
   let glyphChoices = $derived(Object.keys(app.typing).sort().map((g) => {
-    const sp = T.get(app.typing, g), zh = [sp.simplified, sp.traditional].filter(Boolean).join(' · ');
+    const sp = T.get(app.typing, g), zh = T.allSpells(sp, ['simplified', 'traditional']).join(' · ');
     return { value: g, label: zh ? `${zh} · ${g}` : g, search: [sp.latin, sp.latin_alt, sp.common, sp.pinyin].filter(Boolean).join(' ') };
   }));
   /** Glyphs whose Chinese spelling is in the 中文 typed, or whose ASCII one is in the ASCII typed: offered, never added by themselves. */
@@ -481,8 +481,8 @@
     return Object.keys(app.typing).filter((g) => {
       if (e.glyphs.includes(g)) return false;
       const sp = T.get(app.typing, g);
-      return [sp.simplified, sp.traditional].some((c) => c && zhWords.includes(c))
-        || [sp.latin, sp.latin_alt].some((l) => l && words.includes(l));
+      return T.allSpells(sp, ['simplified', 'traditional']).some((c) => zhWords.includes(c))
+        || T.allSpells(sp, ['latin', 'latin_alt']).some((l) => words.includes(l));
     }).slice(0, 6);
   }
   function addStands(g: string) { if (customEdit && g && !customEdit.glyphs.includes(g)) customEdit.glyphs = [...customEdit.glyphs, g]; if (customEdit) customEdit.pick = ''; }

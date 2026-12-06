@@ -20,6 +20,12 @@ from functools import cache
 from . import config
 
 
+def words(v: str) -> list[str]:
+    """A spelling field's spellings: one, or several separated by spaces (牽 牽甲, gou ggou). A space
+    can't be part of a spelling: it ends a word."""
+    return v.split()
+
+
 @dataclass
 class GlyphRow:
     glyph_name: str
@@ -30,6 +36,10 @@ class GlyphRow:
     latin_alt: str = ""
     simplified: str = ""
     traditional: str = ""
+
+    def spells(self, f: str) -> list[str]:
+        """The spellings in field `f` (latin, latin_alt, simplified, traditional), first the main one."""
+        return words(getattr(self, f))
 
     def in_area(self, name: str) -> bool:
         """`name` is a design.json area ("left"); the legacy CSV column
@@ -97,8 +107,8 @@ def referenced_chars(rows: list[GlyphRow]) -> set[str]:
     (e.g. both 应 and 合 from md_yinghe's 应合)."""
     chars: set[str] = set()
     for r in rows:
-        chars.update(r.simplified)
-        chars.update(r.traditional)
+        for w in r.spells("simplified") + r.spells("traditional"):
+            chars.update(w)
     return chars
 
 

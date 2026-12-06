@@ -78,6 +78,7 @@ The **Tiles | List view | Glossary** switch: List view turns the screen into a t
 - Enter keeps a cell and moves down (⇧Enter moves up), Tab moves right, Esc puts the old value back.
 - Paste a range copied from a spreadsheet to fill down and across in one step.
 - **More** → **Import spellings (CSV)…** and **Export spellings (CSV)** move the whole table in and out. Before an import, the dialog counts what it would change; **Show changes** lists it, row by row: each changed field with its old value struck out and the new one after it (or *emptied*, when the file's cell is empty and you replace), the new rows, and the glyphs not in the file, which an import never removes. The list follows the option you pick (replace, or only fill empty fields), and Import does exactly that. An import only changes the screen until you Save.
+- A cell can hold several spellings, separated by spaces: `gou ggou` in Latin Entry (Alt), `牽 牽甲` in 繁體. Each one types the glyph. The first is the main one: the glyph's tile shows it, the glossary's examples start with it, and the font page's Write it in 简体 / 繁體 / ASCII buttons write it. With several, the line under the cell names the one it's about (*ggou: already used by …*).
 - Each spelling is checked as you type. Two glyphs can't share a spelling (except a glyph and its own vertical form): a **clash** holds Save until it's fixed. A spelling that types something else gets a warning, but Save still works.
 - The **Typing** filters in the sidebar (Needs attention, Clashes, No spellings yet, Vertical pairs, Unsaved) narrow the table to what needs work.
 
@@ -356,9 +357,9 @@ What the Builder's messages say, word for word, and what to do about each. Words
 
 - **“*k*” types 2 glyphs (*a, b*). A spelling can make only one glyph.**: A clash (under the cell: “already used by …”): two glyphs share a spelling, and Save waits until it's fixed. Give one of them another spelling. If one is the vertical form of the other, link them in **Vertical form** instead of repeating the spelling.
 - **“start with a letter: a leading digit is read as a string or position number”**: A Latin Entry must start with a letter; digits at the start mean strings and hui.
-- **“use only letters a–z, A–Z, digits, [ and ]”**: Latin entries take no spaces, accents or other symbols.
+- **“use only letters a–z, A–Z, digits, [ and ]”**: Latin entries take no accents or other symbols. A space separates two spellings, so it can't be inside one.
 - **“alone it marks a position; it can't type a glyph”**: 点, 點, 徽, 。 and ， on their own are kept for position numbers. In the Save is waiting list: “*x*” alone marks a position; it can't type a glyph.
-- **“Chinese characters and Chinese punctuation (【 】 《 》…) only”**: The 简体 and 繁體 columns take Chinese characters and Chinese punctuation, not Latin letters, digits or spaces.
+- **“Chinese characters and Chinese punctuation (【 】 《 》…) only”**: The 简体 and 繁體 columns take Chinese characters and Chinese punctuation, not Latin letters or digits. A space separates two spellings (`牽 牽甲`); with several, the message starts with the one that's wrong.
 - **“… is read by the font itself (a position, a comma, the vertical colon or the chord bar), so a spelling can't hold it”**: 。 ， ： ｜ already mean something when typed (。 a position like 点, ， a separator, ： the start of vertical text, ｜ a chord's divider), so a glyph can't take them as a spelling.
 - **“*name* doesn't exist” / “Vertical form *name* doesn't exist.”**: The Vertical form names a glyph with no drawing and no area. Make that glyph first, or fix the name.
 - **“… isn't a glyph's spelling: check the spellings, or give the glyph name.”**: From **+ Add** in the Glossary view: part of what you typed doesn't become a glyph. Check that each glyph has that spelling, type it another way (in Latin: `:shaoxi`), or give the glyph's name (`lg_gou`).

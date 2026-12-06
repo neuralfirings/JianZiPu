@@ -35,8 +35,8 @@ export type Undrawn = { section: string; name: string; why: string };
 /** A draft's id on the page (#coming-g-la4fu2-md) and for comments: letters, digits and hyphens. */
 export const draftId = (r: GRow) => 'g-' + (isWord(r) ? r.glyphs : [r.glyph]).join('-').toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 36).replace(/-+$/, '');
 
-const short = (r: GRow, t: T.Typing) => (isWord(r) ? r.word : t[r.glyph]?.simplified || t[r.glyph]?.traditional || '');
-const zhOf = (r: GRow, t: T.Typing) => (isWord(r) ? r.word : [...new Set([t[r.glyph]?.simplified, t[r.glyph]?.traditional].filter(Boolean))].join(' · '));
+const short = (r: GRow, t: T.Typing) => (isWord(r) ? r.word : T.main(t[r.glyph]?.simplified || t[r.glyph]?.traditional));
+const zhOf = (r: GRow, t: T.Typing) => (isWord(r) ? r.word : T.allSpells(t[r.glyph], ['simplified', 'traditional']).join(' · '));
 const plain = (s: string) => s.replace(/<\/?r>/g, '');
 
 /** Plan a draft for each waiting row: its words for the page, where it goes (after the nearest row above it
@@ -78,7 +78,7 @@ export function planDrafts(waiting: Waiting[], rows: GlossaryRows, layout: Gloss
     const sp = glyphs.map((g) => T.get(t, g));
     const base = {
       id, zh: zhOf(row, t) || w.name, pinyin: sp.map((x) => x.pinyin).filter(Boolean).join(' ') || null,
-      ascii: sp.every((x) => x.latin) ? sp.map((x) => x.latin).join('') : null, meaning: row.meaning || null,
+      ascii: sp.every((x) => x.latin) ? sp.map((x) => T.main(x.latin)).join('') : null, meaning: row.meaning || null,
       section: w.section, after: before ? short(before, t) || null : null, glyphs
     };
     if (!here && !isWord(row)) {                 // known only from a Change Request: no design for it here, so the glyph alone

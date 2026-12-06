@@ -792,3 +792,15 @@ def test_a_custom_row_shows_its_cells_as_written_and_stands_for_its_glyphs():
     assert glossary.waiting(rows("lg_gou,,,k,,勾,,gōu", "md_qian,,,qian,Q,牵,,qiān"), sec) == [{"section": "2a", "name": "牵", "glyphs": ["md_qian_t"]}]
     with pytest.raises(ValueError, match="up to 6 lines"):
         glossary.clean_row({**custom, "custom": {"input": ["x"] * 7}})
+
+
+def test_a_field_with_several_spellings_shows_them_all_and_writes_with_the_first():
+    r = rows("lg_gou,,,k,gou ggou,勾,鉤 勾甲,gōu", "md_7,,7,,,七,,qī")
+    assert glossary.spellings(r["lg_gou"]) == ["k", "gou", "ggou"]
+    assert glossary.chinese(r["lg_gou"]) == ["勾", "鉤", "勾甲"]
+    out = glossary.render(page("2a"), r, {"2a": usage("2a", g("lg_gou"), template=("{}7", "{}七"))})
+    assert '<td class="ascii"><span class="nw">k</span>, <span class="nw">gou</span>, <span class="nw">ggou</span></td>' in out
+    assert ('<span class="nw">勾</span><span class="sep"> · </span><span class="nw">鉤</span><span class="sep"> · </span>'
+            '<span class="nw">勾甲</span>') in out
+    assert "<txs><r>勾甲</r>七</txs>" in out and "<txs><r>ggou</r>7</txs>" in out      # an example for each
+    assert glossary.spelling_table(r)["lg_gou"] == ["k", "勾", "鉤"]      # the converter writes each field's first

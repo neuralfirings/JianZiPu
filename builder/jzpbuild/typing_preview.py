@@ -81,7 +81,7 @@ def rows_from(records: list[dict], design: dict) -> list[GlyphRow]:
 
 
 def _latin_keys(r: GlyphRow) -> list[tuple[str, str]]:
-    keys = [(f, getattr(r, f)) for f in ("latin", "latin_alt") if getattr(r, f)]
+    keys = [(f, w) for f in ("latin", "latin_alt") for w in r.spells(f)]
     if r.common and len(r.common) > 1 and r.common.isalpha():
         keys.append(("common", r.common))
     return keys
@@ -104,8 +104,8 @@ def issues(rows: list[GlyphRow], known: set | None = None) -> dict:
     errors = []
     namespaces = {
         "latin": lambda r: _latin_keys(r),
-        "simplified": lambda r: [("simplified", r.simplified)] if r.simplified else [],
-        "traditional": lambda r: [("traditional", r.traditional)] if r.traditional else [],
+        "simplified": lambda r: [("simplified", w) for w in r.spells("simplified")],
+        "traditional": lambda r: [("traditional", w) for w in r.spells("traditional")],
     }
     for space, keyfn in namespaces.items():
         claims: dict[str, list[tuple[str, str]]] = {}
@@ -124,19 +124,18 @@ def issues(rows: list[GlyphRow], known: set | None = None) -> dict:
                                       f"A spelling can make only one glyph."})
     names = known if known is not None else known_glyphs() | {r.glyph_name for r in rows}
     for r in rows:
-        for f in ("latin", "latin_alt"):
-            v = getattr(r, f)
-            if v and not LATIN_RE.match(v):
+        # each spelling of a field on its own (a field may hold several, space-separated)
+        for f, v in [(f, v) for f in ("latin", "latin_alt") for v in r.spells(f)]:
+            if not LATIN_RE.match(v):
                 why = ("start with a letter: a leading digit is read as a string or position number"
                        if v[0].isdigit() else "use only letters a–z, A–Z, digits, [ and ]")
                 errors.append({"kind": "invalid", "glyph": r.glyph_name, "field": f, "value": v,
                                "message": f"“{v}”: {why}."})
-        for f in ("simplified", "traditional"):
-            v = getattr(r, f)
-            if v and v in RESERVED:
+        for f, v in [(f, v) for f in ("simplified", "traditional") for v in r.spells(f)]:
+            if v in RESERVED:
                 errors.append({"kind": "invalid", "glyph": r.glyph_name, "field": f, "value": v,
                                "message": f"“{v}” alone marks a position; it can't type a glyph."})
-            elif v and (not CHINESE_RE.match(v) or NOT_SPELLABLE.intersection(v)):
+            elif not CHINESE_RE.match(v) or NOT_SPELLABLE.intersection(v):
                 bad = NOT_SPELLABLE.intersection(v)
                 why = (f"“{v}”: {'、'.join(sorted(bad))} is read by the font itself (a position, a comma, the vertical "
                        "colon or the chord bar), so a spelling can't hold it." if bad else
@@ -178,12 +177,15 @@ def _shapeable(rows: list[GlyphRow], design: dict, font_glyphs: set) -> tuple[li
     lacking: set[str] = set()
     for r in rows:
         for f in ("simplified", "traditional"):
-            v = getattr(r, f)
-            gone = {ch for ch in v if c2g.get(ch) not in font_glyphs}
-            if gone:
-                missing.setdefault(r.glyph_name, []).append(v)
-                lacking |= gone
-                setattr(r, f, "")
+            kept = []
+            for v in r.spells(f):       # a spelling whose characters the font lacks can't be typed: it's left out
+                gone = {ch for ch in v if c2g.get(ch) not in font_glyphs}
+                if gone:
+                    missing.setdefault(r.glyph_name, []).append(v)
+                    lacking |= gone
+                else:
+                    kept.append(v)
+            setattr(r, f, " ".join(kept))
     d = copy.deepcopy(design)
     for a in d.get("areas", {}).values():
         a["glyphs"] = [g for g in a.get("glyphs", []) if g in font_glyphs]
@@ -214,7 +216,7 @@ def _copy_chars(font: TTFont, rows: list[GlyphRow]) -> list[str]:
     c2g = resolve_char_to_glyph_name(rows)
     have = set(font.getGlyphOrder())
     cmap = font.getBestCmap() or {}
-    want = sorted({ch for r in rows for ch in r.simplified + r.traditional
+    want = sorted({ch for r in rows for w in r.spells("simplified") + r.spells("traditional") for ch in w
                    if c2g.get(ch) not in have and ord(ch) not in cmap})
     src = _source_font() if want else None
     if src is None:
@@ -420,14 +422,12 @@ def roundtrip(p: Preview, rows: list[GlyphRow]) -> list[dict]:
     for r in rows:
         if r.glyph_name not in p.glyphs:
             continue
-        for f in SPELLING_FIELDS:
-            v = getattr(r, f)
-            if v and v not in p.missing_chars.get(r.glyph_name, []):
-                colon = ["blank_colon"] if r.glyph_name in p.vertical_only else []
-                checks.append((r.glyph_name, f, v, colon + [r.glyph_name]))
+        mine = [(f, v) for f in SPELLING_FIELDS for v in r.spells(f) if v not in p.missing_chars.get(r.glyph_name, [])]
+        for f, v in mine:
+            colon = ["blank_colon"] if r.glyph_name in p.vertical_only else []
+            checks.append((r.glyph_name, f, v, colon + [r.glyph_name]))
         if r.vert_variant and r.vert_variant in p.glyphs:
-            first = next((getattr(r, f) for f in SPELLING_FIELDS if getattr(r, f)
-                          and getattr(r, f) not in p.missing_chars.get(r.glyph_name, [])), None)
+            first = mine[0][1] if mine else None
             if first:
                 checks.append((r.vert_variant, "vertical", ":" + first, ["blank_colon", r.vert_variant]))
     shaped = shape(p, [c[2] for c in checks])
