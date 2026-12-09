@@ -359,6 +359,16 @@
       ],
       "advance": 1000
     },
+    "grid": {
+      "label": "2 × 2 marker",
+      "size": [
+        1000,
+        1000
+      ],
+      "glyphs": [
+        "blank_grid"
+      ]
+    },
     "bar": {
       "size": [
         500,
@@ -1183,7 +1193,7 @@
           "name": "row",
           "repeat": [
             1,
-            4
+            5
           ],
           "alternatives": [
             [
@@ -1269,6 +1279,167 @@
           "row"
         ],
         "x": null
+      }
+    },
+    {
+      "name": "grid",
+      "label": "2 × 2 (after ::)",
+      "slots": [
+        {
+          "name": "colon",
+          "alternatives": [
+            [
+              "colon"
+            ]
+          ]
+        },
+        {
+          "name": "grid",
+          "alternatives": [
+            [
+              "grid"
+            ]
+          ]
+        },
+        {
+          "name": "c1",
+          "alternatives": [
+            [
+              "c1:char"
+            ]
+          ]
+        },
+        {
+          "name": "c2",
+          "alternatives": [
+            [
+              "c2:char"
+            ]
+          ],
+          "optional": true
+        },
+        {
+          "name": "c3",
+          "alternatives": [
+            [
+              "c3:char"
+            ]
+          ],
+          "optional": true,
+          "requires": [
+            "c2"
+          ]
+        },
+        {
+          "name": "c4",
+          "alternatives": [
+            [
+              "c4:char"
+            ]
+          ],
+          "optional": true,
+          "requires": [
+            "c3"
+          ]
+        }
+      ],
+      "relationships": [
+        {
+          "axis": "x",
+          "elem": "colon",
+          "base": null,
+          "gap": 0
+        },
+        {
+          "axis": "y",
+          "elem": "colon",
+          "base": null,
+          "gap": 0
+        },
+        {
+          "axis": "x",
+          "elem": "grid",
+          "base": null,
+          "gap": 0
+        },
+        {
+          "axis": "y",
+          "elem": "grid",
+          "base": null,
+          "gap": 0
+        },
+        {
+          "axis": "x",
+          "elem": "c1",
+          "base": null,
+          "gap": 325
+        },
+        {
+          "axis": "y",
+          "elem": "c1",
+          "base": null,
+          "gap": 0
+        },
+        {
+          "axis": "x",
+          "elem": "c2",
+          "base": "c1",
+          "base_edge": "left",
+          "elem_edge": "left",
+          "gap": 0
+        },
+        {
+          "axis": "y",
+          "elem": "c2",
+          "base": "c1",
+          "base_edge": "bottom",
+          "gap": -35
+        },
+        {
+          "axis": "x",
+          "elem": "c3",
+          "base": "c1",
+          "base_edge": "right",
+          "elem_edge": "left",
+          "gap": 0
+        },
+        {
+          "axis": "y",
+          "elem": "c3",
+          "base": "c1",
+          "base_edge": "top",
+          "elem_edge": "top",
+          "gap": 0
+        },
+        {
+          "axis": "x",
+          "elem": "c4",
+          "base": "c3",
+          "base_edge": "left",
+          "elem_edge": "left",
+          "gap": 0
+        },
+        {
+          "axis": "y",
+          "elem": "c4",
+          "base": "c3",
+          "base_edge": "bottom",
+          "gap": -35
+        }
+      ],
+      "center": {
+        "y": [
+          "c1",
+          "c2",
+          "c3",
+          "c4"
+        ],
+        "x": [
+          "c1",
+          "c2",
+          "c3",
+          "c4"
+        ]
       }
     },
     {
