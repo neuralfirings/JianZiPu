@@ -12,7 +12,7 @@
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
   import { api, type BaseInfo, type Build, type BuildStatus, type WordPayload } from '$lib/api';
-  import { anchorNames, wordPage } from '$lib/shape';
+  import { anchorNames, inkSpill, wordPage } from '$lib/shape';
   import WordCanvas from '$lib/components/WordCanvas.svelte';
   import WordInfo from '$lib/components/WordInfo.svelte';
   import { goto } from '$app/navigation';
@@ -56,6 +56,23 @@
   let composing = false;
   let result = $state<WordPayload | null>(null);
   let err = $state<string | null>(null);
+  /** The words view's redraw is on its way (typing waits 150 ms, then the server positions the words). */
+  let drawing = $state(false);
+  let drawSeq = 0;
+  /** The redraw is taking a moment: grey placeholders stand in for the words (a quick one shows nothing). */
+  let slow = $state(false);
+  $effect(() => { if (!drawing) { slow = false; return; } const t = setTimeout(() => (slow = true), 250); return () => clearTimeout(t); });
+  // words draw at true size, as the font does: ink past the line (a five-row vertical word) spills
+  // over it, and each line leaves room for the tallest word, the live preview and the font's alike
+  const hasInk = (g: string) => !!(app.preview[g] ?? app.svgs[g]);
+  let room = $derived.by(() => {
+    let up = 0, down = 0;
+    for (const w of result?.words ?? []) for (const p of w.pieces) {
+      const [u, dn] = inkSpill(p.elements, [-500, 1100], hasInk);
+      up = Math.max(up, u); down = Math.max(down, dn);
+    }
+    return [Math.ceil((up * size) / 1000), Math.ceil((down * size) / 1000)];
+  });
   let status = $state<BuildStatus | null>(null);
   let font = $state<LoadedFont | null>(null);         // the font both views render with
   let secondFont = $state<LoadedFont | null>(null);   // Text view: compare with a second font
@@ -74,12 +91,16 @@
     const ws = words, d = app.design, typed = app.typedWith;
     if (!d || view !== 'words') return;
     if (timer) clearTimeout(timer);
+    drawing = true;
     timer = setTimeout(async () => {
-      if (composing) return;
+      if (composing) { drawing = false; return; }
+      const n = ++drawSeq;
       try {
         const r = await api.words(d, ws, typed);
+        if (n !== drawSeq) return;
         if (r.ok) { result = r; err = null; } else err = r.error ?? 'preview failed';
-      } catch (e) { err = (e as Error).message; }
+      } catch (e) { if (n === drawSeq) err = (e as Error).message; }
+      finally { if (n === drawSeq) drawing = false; }
     }, 150);
   });
   $effect(() => { if (!font && mode !== 'live') mode = 'live'; });
@@ -280,14 +301,26 @@
   {#if view === 'words'}
     <!-- a click beside the words (not on a live word, not in the info box) lets go of the picked glyph -->
     <div class="wbody" role="presentation" onpointerdown={(e) => { if (!(e.target as Element).closest('.canvas, .info')) picked = null; }}>
-    <div class="words">
+    <div class="words" aria-busy={slow} style="--up: {room[0]}px; --down: {room[1]}px">
+      {#if slow}
+        <!-- one placeholder per typed word (live and font alike), as wide as the word was last time (else one character) -->
+        {#each words as wd, i (`${i}:${wd}`)}
+          {@const was = result?.words[i]?.word === wd ? result.words[i] : null}
+          {@const cellW = Math.round(((was ? wordPage(was)[1] : 1000) / 1000) * size)}
+          <div class="word" title="Drawing {wd}…">
+            {#if mode !== 'font'}<div class="skel" style="width: {cellW}px; height: {Math.round(size * 1.6)}px"></div>{/if}
+            {#if mode !== 'live' && font}<div class="skel" style="width: {cellW}px; height: {Math.round(size * 1.6)}px"></div>{/if}
+            <div class="keys muted">{wd}</div>
+          </div>
+        {/each}
+      {:else}
       {#each result?.words ?? [] as w, i (`${i}:${w.word}`)}
         {@const pg = wordPage(w)}
         {@const cellW = Math.round((pg[1] / 1000) * size)}
         <div class="word">
           {#if mode !== 'font'}
             <WordCanvas elements={w.pieces.flatMap((p, pi) => { const an = anchorNames(p.elements, app.design!.areas); return p.elements.map((e) => ({ ...e, name: `${pi}:${e.name}`, anchor: an.has(e.name) })); })}
-              width={cellW} height={Math.round(size * 1.6)} showBoxes={showBoxes} showPage={true} page={pg} fit={false} {cells}
+              width={cellW} height={Math.round(size * 1.6)} showBoxes={showBoxes} showPage={true} page={pg} fit={false} spill {cells}
               picked={picked?.wi === i ? picked.name : null}
               onselect={(n) => { if (n) picked = { wi: i, name: n }; else if (picked?.wi === i) picked = null; }}
               onopen={(n) => openGlyph(i, n)} />
@@ -301,6 +334,7 @@
           <div class="id">{w.glyphs.join(' ')}</div>
         </div>
       {/each}
+      {/if}
     </div>
     {#if picked && result?.words[picked.wi]}<div class="side"><WordInfo word={result.words[picked.wi]} name={picked.name} back={here()} onclose={() => (picked = null)} /></div>{/if}
     </div>
@@ -353,7 +387,13 @@
   .side { flex: none; padding: var(--space-6) var(--space-6) 0 0; }
   /* the font file's word on the same cells as the live preview: one cell per em (1000 units) */
   .font.cells { background: repeating-linear-gradient(90deg, var(--bg-sunken) 0 calc(1em - 1px), var(--border-strong) calc(1em - 1px) 1em); }
+  /* room above and below each line for ink that spills past it (--up/--down, the tallest word's) */
   .word { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .word > :global(.canvas), .word > .font { margin: var(--up) 0 var(--down); }
+  .word > .skel { margin: var(--up) 0 var(--down); }
+  /* a word being drawn: a grey cell that breathes (steady with reduced motion) */
+  .skel { background: var(--bg-sunken); border-radius: var(--radius-md); animation: skel 1.2s ease-in-out infinite alternate; }
+  @keyframes skel { from { opacity: 1; } to { opacity: 0.45; } }
   .word a { display: block; }
   .font { font-feature-settings: "kern", "liga"; line-height: 1.6; background: var(--bg-canvas); border-radius: var(--radius-md); display: flex; align-items: center; padding-left: 0; white-space: nowrap; overflow: visible; }
   .keys { font-family: var(--font-mono); }

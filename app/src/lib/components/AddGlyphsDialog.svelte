@@ -2,12 +2,17 @@
   import { searchText } from '$lib/typing';
   // Pick glyphs (not yet in `area`) to add to it. Shared by Areas and the glyph tray.
   import { app } from '$lib/state.svelte';
+  import { DIVIDERS } from '$lib/areas';
   import Glyph from './Glyph.svelte';
   let { area, onclose }: { area: string; onclose: () => void } = $props();
   let q = $state('');
   let picked = $state<string[]>([]);
   let members = $derived(app.design!.areas[area]?.glyphs ?? []);
-  let candidates = $derived(app.glyphs.filter((r) => !members.includes(r.glyph) && (!q || searchText(app.typing, r.glyph).includes(q.toLowerCase()))));
+  // the dividers (| : ::) are in no catalog row until an area holds them: offered by name and symbol
+  let rows = $derived([...app.glyphs, ...Object.keys(DIVIDERS).filter((g) => app.control.includes(g) && !app.glyphs.some((r) => r.glyph === g))
+    .map((g) => ({ glyph: g, svg: false, areas: [] as string[] }))]);
+  const matches = (g: string, q: string) => searchText(app.typing, g).includes(q) || g.includes(q) || DIVIDERS[g] === q;
+  let candidates = $derived(rows.filter((r) => !members.includes(r.glyph) && (!q || matches(r.glyph, q.toLowerCase()))));
   function add() { app.addToArea(area, picked); onclose(); }
 </script>
 
@@ -21,7 +26,7 @@
       {#each candidates as r (r.glyph)}
         <label class="pick" class:on={picked.includes(r.glyph)}>
           <input type="checkbox" checked={picked.includes(r.glyph)} onchange={() => (picked = picked.includes(r.glyph) ? picked.filter((x) => x !== r.glyph) : [...picked, r.glyph])} />
-          <Glyph name={r.glyph} size={44} />
+          {#if DIVIDERS[r.glyph]}<span class="sym">{DIVIDERS[r.glyph]}</span>{:else}<Glyph name={r.glyph} size={44} />{/if}
           <span class="id">{r.glyph}</span>
           <span class="muted" style="font-size: var(--t-caption)">{r.areas.join(', ') || 'unassigned'}</span>
         </label>
@@ -33,6 +38,7 @@
 
 <style>
   .spacer { flex: 1; }
+  .sym { width: 44px; height: 44px; display: grid; place-items: center; font-family: var(--font-mono); font-size: var(--t-title); color: var(--ink-muted); }
 
   .modal { padding: var(--space-6); width: min(900px, 92vw); max-height: 85vh; display: flex; flex-direction: column; gap: var(--space-5); }
   .pick-grid { overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, 150px); gap: 4px; }

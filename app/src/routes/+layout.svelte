@@ -216,6 +216,10 @@
               <strong>Your draft</strong>
               <p>Only you see it. Your builds use it. The font itself doesn't change.</p>
               <p class="muted">{#if app.draftBase}Compared with {app.referenceFont}{/if}{#if app.lastSaved} · last saved {hhmm(app.lastSaved)}{/if}</p>
+              {#if updates.length && pilot.updateDismissed}
+                <p><b>{app.newRelease && app.main?.version ? `JianZiPu ${app.main.version} is out` : 'The font was updated'}:</b> {updateSummary(updates)}. Your draft doesn't have {app.newRelease && app.main?.version ? 'it' : 'them'} yet.</p>
+                <button class="sm primary" onclick={() => { pill = false; pilot.dialog = 'update'; }}>{app.newRelease && app.main?.version ? `Bring ${app.main.version} into my draft…` : 'Bring the updates into my draft…'}</button>
+              {/if}
               {#if counts}<p>Your changes: {plural(counts.glyphs, 'glyph')} · {plural(counts.spellings, 'spelling')} · {plural(counts.design, 'design item')}{#if counts.glossary} · {plural(counts.glossary, 'glossary section')}{/if}</p>{/if}
               <div class="row">
                 <button class="sm" onclick={() => { pill = false; goto('/review?mine'); }}>See my changes</button>

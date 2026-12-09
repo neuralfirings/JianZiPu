@@ -1000,7 +1000,7 @@ def _typing(font, page, rows, design, sections, svg=None, gpos=False, groups=Non
             continue                                   # a character only a Build adds: wait for it
         typed = typing_preview.shape(prev, ex)
         # the same glyph, written on its own after a colon or not (外, :wai)
-        glyphs = [[horizontal.get(g, g) for g in t["glyphs"] if g != "blank_colon"] for t in typed]
+        glyphs = [[horizontal.get(g, g) for g in t["glyphs"] if g not in ("blank_colon", "blank_grid")] for t in typed]
         if any(g in skip for gs in glyphs for g in gs):
             continue
         leftover = sorted({t for s in typed for g, t in zip(s["glyphs"], s["texts"])

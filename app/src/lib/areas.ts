@@ -11,6 +11,11 @@ export function usedIn(d: Design, area: string): Layout[] {
   return d.layouts.filter((l) => layoutUsesArea(l, area));
 }
 
+/** The built-in dividers an area can hold, each typed by a symbol: the chord's |, the vertical word's
+ *  colon and the 2 × 2 word's :: marker. They have no drawing, spelling or area to be found by, so the
+ *  Add glyphs dialog offers them by name. */
+export const DIVIDERS: Record<string, string> = { blank_bar: '|', blank_colon: ':', blank_grid: '::' };
+
 export const HUI = Array.from({ length: 13 }, (_, i) => i + 1);
 export const DECIMALS = ['blank', '1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
 

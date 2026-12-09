@@ -23,7 +23,7 @@
     page = [0, 1000], pageHeight = [-500, 1100], center = null, emBox = null, selected = null, hoverable = false,
     arrows = [], hotBar = null, labels = false, fit = true, maxHeight = 0, handles = false, selectedArrow = null,
     dimmed = [], dragOnly = null, lockAxis = null, overlay = {}, baseMark = null, marked = [], ghosts = [],
-    holdToDrag = false, cells = false, picked = null, bare = false,
+    holdToDrag = false, cells = false, picked = null, bare = false, spill = false,
     onselect, ondrag, onlink, onselectarrow, onopen
   }: {
     elements: El[]; width?: number; height?: number; showBoxes?: boolean; showGlyphs?: boolean; showPage?: boolean;
@@ -45,6 +45,8 @@
     cells?: boolean;
     /** Without cells, no page outline or baseline either: the word alone, as in running text (word strips). */
     bare?: boolean;
+    /** Word strips: the page at true size, ink past the line drawn outside it (as the font does) instead of shrinking the word. */
+    spill?: boolean;
     /** The part picked in a word strip, outlined clearly. */
     picked?: string | null;
     /** A part double-clicked (word strips: open its glyph's editor). */
@@ -59,7 +61,7 @@
    *  editor's Tester shows the work in progress before Save, then the saved file. */
   const svgOf = (g: string): string | undefined => app.preview[g] ?? app.svgs[g];
   // viewBox in canvas units (y flipped: sy = -y)
-  let box = $derived(canvasBox(elements, { page, pageHeight, showPage, fit }, (g) => !!svgOf(g)));
+  let box = $derived(canvasBox(elements, { page, pageHeight, showPage, fit, spill }, (g) => !!svgOf(g)));
   let w = $derived(maxHeight > 0 ? Math.min(width, Math.round((maxHeight * box.w) / box.h)) : width);
   let h = $derived(height ?? Math.round((w * box.h) / box.w));
   const fs = $derived(Math.max(14, box.w / 30));

@@ -294,7 +294,7 @@ export function usageFrom(text: string, typed: { glyphs: string[]; texts: string
   for (const gr of groups) {
     // a space between words (s9k3 tc): the same in both languages
     if (gr.text && !gr.text.trim()) { src.push({ text: gr.text, w: false }); parts.push({ text: gr.text, shown: gr.text, num: false }); continue; }
-    const gs = gr.glyphs.filter((g) => g !== 'blank_colon' && g !== 'blank_bar');
+    const gs = gr.glyphs.filter((g) => g !== 'blank_colon' && g !== 'blank_grid' && g !== 'blank_bar');
     // the glyph's spelling the text starts with, and what's left (a comma the font swallowed: 7, → md_7)
     const spelled = gs.length === 1 ? spellingsIn(t, gs[0], zh).find((sp) => gr.text.startsWith(sp)) ?? '' : '';
     const rest = spelled ? gr.text.slice(spelled.length) : gs.length ? '' : gr.text;

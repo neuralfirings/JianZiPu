@@ -23,4 +23,10 @@ describe('verticalOnlyGlyphs', () => {
     expect(verticalOnlyGlyphs(d).has('md_quzhong')).toBe(true);
     expect(verticalOnlyGlyphs(null).size).toBe(0);
   });
+  it('the 2 × 2 marker (after the colon of ::) is never a glyph of its own', () => {
+    const d = design({ colon: ['blank_colon'], char: ['md_shang'], left: [], string: [] });
+    d.areas.grid = { size: [1000, 1000], glyphs: ['blank_grid'] };
+    d.layouts.push(layout('grid', slot('colon', ['colon']), slot('grid', ['grid']), slot('c1', ['c1:char'])));
+    expect([...verticalOnlyGlyphs(d)]).toEqual(['md_shang']);
+  });
 });

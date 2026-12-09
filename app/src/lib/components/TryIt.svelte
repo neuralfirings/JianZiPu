@@ -59,7 +59,7 @@
   /** The font adds the colon itself before a glyph only a vertical word can hold (tang types :尚). */
   const autoColon = (got: string[], want: string[]) => want[0] !== 'blank_colon' && want.some((g) => app.verticalOnly.has(g)) && same(got, ['blank_colon', ...want]);
   const ok = (got: string[], want: string[]) => same(got, want) || autoColon(got, want);
-  const glyphWords = (gs: string[]) => gs.map((g) => (g === 'blank_colon' ? 'the colon' : g === '.notdef' ? 'a character not in the font' : name(g) === g ? g : `${name(g)} (${g})`)).join(' + ');
+  const glyphWords = (gs: string[]) => gs.map((g) => (g === 'blank_colon' ? 'the colon' : g === 'blank_grid' ? 'the 2 × 2 marker' : g === '.notdef' ? 'a character not in the font' : name(g) === g ? g : `${name(g)} (${g})`)).join(' + ');
   /** The tile's tooltip: what typing it gives, and why when that isn't the glyph alone. */
   function tip(c: { label: string; want: string[] }, got: string[]): string {
     if (same(got, c.want)) return `${c.label} types ${glyphWords(got)}`;
@@ -77,6 +77,7 @@
       {#if g === '.notdef'}<span class="miss" title="Not in the font yet: it arrives with the next Build">{texts[i]}</span>
       {:else if app.svgs[g]}<Glyph name={g} size={30} />
       {:else if g === 'blank_colon'}<span class="sym">:</span>
+      {:else if g === 'blank_grid'}<span class="sym">:</span>
       {:else}<span class="stray" title="Not a notation glyph: typed letters or a character that didn't match">{texts[i] || g}</span>{/if}
     {/each}
   </span>

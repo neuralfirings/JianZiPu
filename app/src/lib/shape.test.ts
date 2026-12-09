@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { anchorNames, choiceForNames, defaultChoice, elementLabel, elementNames, shapeElements, slotIsSimple, wordPage, canvasBox, labelWidth, placeLabels, clampZoom, zoomScroll, edgeBar, barLength, barsCoincide } from './shape';
+import { anchorNames, choiceForNames, defaultChoice, elementLabel, elementNames, shapeElements, slotIsSimple, wordPage, canvasBox, inkSpill, labelWidth, placeLabels, clampZoom, zoomScroll, edgeBar, barLength, barsCoincide } from './shape';
 import type { Layout } from './api';
 
 const vert: Layout = {
@@ -81,6 +81,17 @@ describe('canvasBox', () => {
   });
   it('still frames the spacer box in the editors', () => {
     expect(canvasBox(vertical, { ...page, showPage: false, fit: true }, ink).h).toBe(1510 + 260 + 120);
+  });
+  // a five-row vertical word reaches past the line: the strips draw it at true size, spilling over
+  const tall = [...vertical, { x: 325, y: -800, size: [350, 350] as [number, number], glyph: 'md_4' }];
+  it('grows the page with ink that reaches past it, unless the word may spill', () => {
+    expect(canvasBox(tall, page, ink).h).toBe(1100 + 800);
+    expect(canvasBox(tall, { ...page, spill: true }, ink)).toEqual({ x: 0, y: -1100, w: 1000, h: 1600 });
+  });
+  it('measures how far the ink spills above and below the line', () => {
+    expect(inkSpill(standard, page.pageHeight, ink)).toEqual([0, 0]);
+    expect(inkSpill(tall, page.pageHeight, ink)).toEqual([0, 300]);
+    expect(inkSpill(vertical, page.pageHeight, () => true)).toEqual([410, 0]);
   });
 });
 

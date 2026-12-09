@@ -364,10 +364,13 @@
   .sub { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding: 0 4px 2px 26px; }
   .seg, .segs { display: inline-flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
   .seg button, .segs button { height: 22px; padding: 0 7px; border: 0; border-radius: 0; background: var(--bg-field); font-size: var(--t-caption); }
-  .seg button + button, .segs button + button, .seg .n + button { border-left: 1px solid var(--border); }
+  .seg button + button, .seg .n + button { border-left: 1px solid var(--border); }
   .seg .n { padding: 0 7px; line-height: 22px; font-family: var(--font-mono); font-size: var(--t-small); border-left: 1px solid var(--border); }
   /* option labels can be long ("String (string_top) + String (string_bottom)"): grow, don't clip */
-  .segs { max-width: 100%; }
+  /* choices wrap in a narrow panel (three strings: string_top + string_mid + string_bottom); the 1px gaps on the
+     border colour are the dividers, so a choice that wraps keeps its edge */
+  .segs { max-width: 100%; flex-wrap: wrap; gap: 1px; background: var(--border); }
+  .segs button { flex: 1 1 auto; }
   .segs button { height: auto; min-height: 22px; padding: 2px 7px; line-height: 16px; white-space: normal; text-align: left; }
   .segs button.on { background: var(--sel-bg); color: var(--ink); box-shadow: inset 0 0 0 1px var(--sel-border); }
   .card { margin: 0 0 4px 22px; border: 1px solid var(--border); border-radius: var(--radius-md); padding: 6px 8px; background: var(--bg-field); display: flex; flex-direction: column; gap: 5px; font-size: var(--t-small); }

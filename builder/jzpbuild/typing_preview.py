@@ -346,7 +346,7 @@ class PreviewFonts:
         drawn = _draw_in(font, sorted(drawings), drawings.get)
         copied = _copy_chars(font, rows)
         _name_chars(font)                 # a font from before a character was named (分 as ch_fen)
-        _add_word_mark(font)
+        _add_control_glyphs(font)
         font_glyphs = set(font.getGlyphOrder())
         srows, sdesign, not_built, missing_chars, lacking = _shapeable(rows, design, font_glyphs)
         parsed = schema.parse_design(sdesign)
@@ -380,15 +380,16 @@ class PreviewFonts:
 FONTS = PreviewFonts()
 
 
-def _add_word_mark(font: TTFont) -> None:
-    """The rules put a zero-width mark in front of a word typed in Latin letters
-    (features.gen_word_mark); a font built before that has no such glyph."""
+def _add_control_glyphs(font: TTFont) -> None:
+    """The control glyphs a font built before them lacks: the mark in front of a word typed in
+    Latin letters (features.gen_word_mark), the marker of a 2 x 2 word (features.GRID)."""
     from fontTools.ttLib.tables._g_l_y_f import Glyph
 
     from . import glyphs
-    if features.WORD_MARK not in font.getGlyphOrder():
-        code, width = config.CONTROL_GLYPHS[features.WORD_MARK]
-        glyphs.add_glyph(font, features.WORD_MARK, Glyph(), advance=width, lsb=0, codepoint=code)
+    for name in (features.WORD_MARK, features.GRID):
+        if name not in font.getGlyphOrder():
+            code, width = config.CONTROL_GLYPHS[name]
+            glyphs.add_glyph(font, name, Glyph(), advance=width, lsb=0, codepoint=code)
 
 
 # ---------------------------------------------------------------- shaping

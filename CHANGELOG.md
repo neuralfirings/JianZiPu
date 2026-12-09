@@ -11,7 +11,13 @@ same text becomes the GitHub release notes.
 ## [Unreleased]
 
 ### Added
+- A vertical word can have five rows (`:zhi4v7zhangsuo3`). Five rows are taller than a line of text: give the text more line height.
+- A right-hand stroke takes up to three strings, stacked: `U432` is 历 over strings 4, 3 and 2 (was two at most, `U43`).
+- Two colons start a 2 × 2 word: `::cong[zaizuo` puts 从 and 【 in the left column, 再 and 作 in the right, each column read top to bottom. Two or three characters work too.
 - 弦 (絃) after a number marks it as a string: `名九七弦` is 9 hui, string 7, not 9.7, and so is `名九徽七弦` (弦 wins over a point before its number), with the numbers in digits too (`名9徽7弦`). In a chord it closes the first half: `撥大九四六弦|散五` is the same as `Bv9.4,6|05`.
+
+### Fixed
+- A comma between characters of a vertical word no longer splits it into one word per character: `:cong,[,zai,zuo` is one stacked word, as `:9,9,9,9` always was.
 
 ### Changed
 - 十一, 十二 and 十三 typed in Chinese are always hui 11, 12 and 13 (they were 10.1, 10.2, 10.3): 10.2 is written `十徽二`, `十徽二分` or `十点二`. `十四` to `十九` are still 10.4 to 10.9.

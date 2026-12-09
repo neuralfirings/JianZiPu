@@ -135,6 +135,7 @@ CONTROL_GLYPHS = {                                            # base.py
     "advance": (0x58004, 1000),
     "half_advance": (0x58005, 500),
     "word_mark": (0x58006, 0),         # in front of a word typed in Latin letters (features.gen_word_mark)
+    "blank_grid": (0x58007, 0),        # after the colon of a 2 × 2 word typed :: (features.GRID)
 }
 # First codepoint for the imported component glyphs; glyphs.py assigns them
 # in sorted-filename order from here.
