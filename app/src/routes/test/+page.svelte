@@ -59,6 +59,9 @@
   /** The words view's redraw is on its way (typing waits 150 ms, then the server positions the words). */
   let drawing = $state(false);
   let drawSeq = 0;
+  /** The redraw is taking a moment: grey placeholders stand in for the words (a quick one shows nothing). */
+  let slow = $state(false);
+  $effect(() => { if (!drawing) { slow = false; return; } const t = setTimeout(() => (slow = true), 250); return () => clearTimeout(t); });
   // words draw at true size, as the font does: ink past the line (a five-row vertical word) spills
   // over it, and each line leaves room for the tallest word, the live preview and the font's alike
   const hasInk = (g: string) => !!(app.preview[g] ?? app.svgs[g]);
@@ -274,7 +277,6 @@
       </select>
       <button onclick={saveSet} title="Store the current words as a named set in the design file">+ Save as set</button>
       <label>Size <input type="range" min="24" max="300" bind:value={size} /> {size} px</label>
-      {#if view === 'words'}<span class="drawing muted" class:on={drawing} role="status">{#if drawing}<I.Working size={14} /> Drawing…{/if}</span>{/if}
     </div>
 {/snippet}
 
@@ -299,7 +301,19 @@
   {#if view === 'words'}
     <!-- a click beside the words (not on a live word, not in the info box) lets go of the picked glyph -->
     <div class="wbody" role="presentation" onpointerdown={(e) => { if (!(e.target as Element).closest('.canvas, .info')) picked = null; }}>
-    <div class="words" class:stale={drawing && !!result} style="--up: {room[0]}px; --down: {room[1]}px">
+    <div class="words" aria-busy={slow} style="--up: {room[0]}px; --down: {room[1]}px">
+      {#if slow}
+        <!-- one placeholder per typed word (live and font alike), as wide as the word was last time (else one character) -->
+        {#each words as wd, i (`${i}:${wd}`)}
+          {@const was = result?.words[i]?.word === wd ? result.words[i] : null}
+          {@const cellW = Math.round(((was ? wordPage(was)[1] : 1000) / 1000) * size)}
+          <div class="word" title="Drawing {wd}…">
+            {#if mode !== 'font'}<div class="skel" style="width: {cellW}px; height: {Math.round(size * 1.6)}px"></div>{/if}
+            {#if mode !== 'live' && font}<div class="skel" style="width: {cellW}px; height: {Math.round(size * 1.6)}px"></div>{/if}
+            <div class="keys muted">{wd}</div>
+          </div>
+        {/each}
+      {:else}
       {#each result?.words ?? [] as w, i (`${i}:${w.word}`)}
         {@const pg = wordPage(w)}
         {@const cellW = Math.round((pg[1] / 1000) * size)}
@@ -320,6 +334,7 @@
           <div class="id">{w.glyphs.join(' ')}</div>
         </div>
       {/each}
+      {/if}
     </div>
     {#if picked && result?.words[picked.wi]}<div class="side"><WordInfo word={result.words[picked.wi]} name={picked.name} back={here()} onclose={() => (picked = null)} /></div>{/if}
     </div>
@@ -375,12 +390,10 @@
   /* room above and below each line for ink that spills past it (--up/--down, the tallest word's) */
   .word { display: flex; flex-direction: column; align-items: center; gap: 2px; }
   .word > :global(.canvas), .word > .font { margin: var(--up) 0 var(--down); }
-  .drawing { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 5.5em; font-size: var(--t-small); white-space: nowrap; visibility: hidden; }
-  .drawing.on { visibility: visible; transition: visibility 0s 250ms; }
-  .drawing :global(svg) { animation: spin 1s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .words { transition: opacity 150ms; }
-  .words.stale { opacity: 0.55; transition-delay: 250ms; }
+  .word > .skel { margin: var(--up) 0 var(--down); }
+  /* a word being drawn: a grey cell that breathes (steady with reduced motion) */
+  .skel { background: var(--bg-sunken); border-radius: var(--radius-md); animation: skel 1.2s ease-in-out infinite alternate; }
+  @keyframes skel { from { opacity: 1; } to { opacity: 0.45; } }
   .word a { display: block; }
   .font { font-feature-settings: "kern", "liga"; line-height: 1.6; background: var(--bg-canvas); border-radius: var(--radius-md); display: flex; align-items: center; padding-left: 0; white-space: nowrap; overflow: visible; }
   .keys { font-family: var(--font-mono); }

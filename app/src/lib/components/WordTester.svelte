@@ -38,6 +38,9 @@
   /** A redraw is on its way (typing waits 120 ms, then the server positions the words). */
   let busy = $state(false);
   let seq = 0;
+  /** The redraw is taking a moment: grey placeholders stand in for the words (a quick one shows nothing). */
+  let slow = $state(false);
+  $effect(() => { if (!busy) { slow = false; return; } const t = setTimeout(() => (slow = true), 250); return () => clearTimeout(t); });
   let composing = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let words = $derived(text.split(/\s+/).filter(Boolean));
@@ -108,12 +111,18 @@
     <button onclick={random} title="Eight random sample words">Random</button>
     <label class="cellsopt"><input type="checkbox" bind:checked={cells} /> Show cells</label>
     <span class="sizes" title="Size">{#each SIZES as s}<button class:on={size === s} onclick={() => (size = s)}>{s}</button>{/each}</span>
-    <span class="drawing muted" class:on={busy} role="status">{#if busy}<I.Working size={14} /> Drawing…{/if}</span>
     <a href="/test?words={encodeURIComponent(text)}" title="These words on Build & test, next to the built font">Build & test <I.Opens size={12} /></a>
   </div>
   <!-- a click beside the words (not on one, not in the info box) lets go of the picked glyph -->
   <div class="body" role="presentation" onpointerdown={(e) => { if (!(e.target as Element).closest('.word, .info')) pick = null; }}>
-  <div class="words" class:stale={busy && !!result} style="padding-top: {room[0] + 1}px; padding-bottom: {room[1] + 4}px">
+  <div class="words" aria-busy={slow} style="padding-top: {room[0] + 1}px; padding-bottom: {room[1] + 4}px">
+    {#if slow}
+      <!-- one placeholder per typed word, as wide as the word was last time (else one character) -->
+      {#each words as wd, i (`${i}:${wd}`)}
+        {@const was = result?.words[i]?.word === wd ? result.words[i] : null}
+        <div class="word skel" title="Drawing {wd}…" style="width: {Math.round((size * (was ? wordPage(was)[1] : 1000)) / 1600)}px; height: {size}px"></div>
+      {/each}
+    {:else}
     {#each result?.words ?? [] as w, i (`${i}:${w.word}`)}
       {@const piece = w.pieces.find((p) => p.layout)}
       {@const pg = wordPage(w)}
@@ -126,6 +135,7 @@
           onopen={(n) => open(i, n)} />
       </div>
     {/each}
+    {/if}
   </div>
   {#if pick && result?.words[pick.wi]}
     {@const pw = result.words[pick.wi]}
@@ -147,13 +157,9 @@
   a { font-size: var(--t-small); white-space: nowrap; }
   /* the words side by side as in running text: no gaps, each character boxed in light grey */
   .words { display: flex; gap: 0; overflow-x: auto; padding: 1px 0 4px 1px; align-items: flex-end; }
-  /* shown only when a redraw takes a moment (a quick one doesn't flicker); keeps its room in the row */
-  .drawing { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 5.5em; font-size: var(--t-small); white-space: nowrap; visibility: hidden; }
-  .drawing.on { visibility: visible; transition: visibility 0s 250ms; }
-  .drawing :global(svg) { animation: spin 1s linear infinite; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .words { transition: opacity 150ms; }
-  .words.stale { opacity: 0.55; transition-delay: 250ms; }
+  /* a word being drawn: a grey cell that breathes (steady with reduced motion) */
+  .word.skel { flex: none; background: var(--bg-sunken); animation: skel 1.2s ease-in-out infinite alternate; }
+  @keyframes skel { from { opacity: 1; } to { opacity: 0.45; } }
   .word { display: flex; border: 1px solid var(--border); margin-left: -1px; background: var(--bg-canvas); }
   .word :global(.canvas) { border-radius: 0; }
   .word.on { border-color: var(--sel-border); position: relative; z-index: 1; }
