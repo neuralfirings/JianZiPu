@@ -31,6 +31,7 @@ Every box where you type words in the Builder, and the font itself, read the sam
 | `s7k5` | 名 (finger) + 七 (hui) + 勾 (right hand) + 五 (string). Typed in Chinese, `名七勾五` gives the same character. |
 | `0k3` | 散 (open string) + 勾 + string 3. |
 | `s7,5` | A comma separates hui and string when there's no right-hand technique. |
+| `U43` `U432` | Up to three strings after a right-hand stroke, stacked top to bottom: 历四三 or 历四三二 (`k432` works for 勾 too). |
 | `s7.6k5` | A dot makes a position decimal (七徽六 or 七点六). `13+` is 徽外. |
 | `s7>\k5` | Modifiers: `>` 急, `/` 绰, `\` 注. |
 | `fys9k5` | `fy` (or `fanyin`) adds 泛音. |

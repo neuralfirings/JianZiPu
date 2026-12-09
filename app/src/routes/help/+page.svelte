@@ -95,6 +95,7 @@
             <tr><td><code>s7k5</code></td><td>名 (finger) + 七 (hui) + 勾 (right hand) + 五 (string). Typed in Chinese, <code>名七勾五</code> gives the same character.</td></tr>
             <tr><td><code>0k3</code></td><td>散 (open string) + 勾 + string 3.</td></tr>
             <tr><td><code>s7,5</code></td><td>A comma separates hui and string when there's no right-hand technique.</td></tr>
+            <tr><td><code>U43</code> <code>U432</code></td><td>Up to three strings after a right-hand stroke, stacked top to bottom: 历四三 or 历四三二 (<code>k432</code> works for 勾 too).</td></tr>
             <tr><td><code>s7.6k5</code></td><td>A dot makes a position decimal (七徽六 or 七点六). <code>13+</code> is 徽外.</td></tr>
             <tr><td><code>s7&gt;\k5</code></td><td>Modifiers: <code>&gt;</code> 急, <code>/</code> 绰, <code>\</code> 注.</td></tr>
             <tr><td><code>fys9k5</code></td><td><code>fy</code> (or <code>fanyin</code>) adds 泛音.</td></tr>

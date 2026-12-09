@@ -200,7 +200,7 @@ def test_a_word_only_a_vertical_layout_places_gets_its_colon():
     assert typed("S:M3") == "blank_colon md_shang blank_colon md_ming md_3"
 
 
-# The 2 x 2 word type and the fifth row as inputs/design.json has them, for a design that hasn't yet
+# The 2 x 2 word type, the fifth row and the third string as inputs/design.json has them, for a design that hasn't yet
 # (they reach design.json with a release; the code that reads them comes first)
 GRID_AREA = {"label": "2 × 2 marker", "size": [1000, 1000], "glyphs": ["blank_grid"]}
 GRID_LAYOUT = {
@@ -227,10 +227,17 @@ def with_grid(design: dict) -> dict:
     if "grid" not in design["areas"]:
         design["areas"]["grid"] = GRID_AREA
         design["layouts"].append(GRID_LAYOUT)
+    three = ["string_top:string", "string_mid:string", "string_bottom:string"]
     for layout in design["layouts"]:
         for s in layout["slots"]:
             if layout["name"] == "vertical" and s.get("repeat"):
                 s["repeat"] = [s["repeat"][0], max(s["repeat"][1], 5)]
+            if layout["name"] == "standard" and s["name"] == "string" and three not in s["alternatives"]:
+                s["alternatives"].append(three)
+                layout["relationships"][:0] = [
+                    {"axis": "y", "elem": "string_mid", "base": "string_top", "base_edge": "bottom", "elem_edge": "top", "gap": -42},
+                    {"axis": "y", "elem": "string_bottom", "base": "string_mid", "base_edge": "bottom", "elem_edge": "top", "gap": -42},
+                    {"axis": "x", "elem": "string_mid", "base": None, "gap": 325}]
     return design
 
 
@@ -284,6 +291,16 @@ def test_a_vertical_word_has_up_to_five_rows(shipped, grid_design):
     finally:
         features._DESIGN_OVERRIDE.reset(token)
     assert len({y for _, _, y in shipped(":s3s3s3s3s3")[1:]}) == 5
+
+
+def test_a_right_hand_stroke_takes_up_to_three_strings(shipped):
+    for text, right in (("U432", "lg_li"), ("历四三二", "lg_li"), ("k432", "lg_gou")):
+        laid = shipped(text)
+        assert [g for g, _, _ in laid] == [right, "md_4", "md_3", "md_2"], text
+        strings = [(x, y) for _, x, y in laid[1:]]
+        assert len({x for x, _ in strings}) == 1 and [y for _, y in strings] == sorted({y for _, y in strings}, reverse=True), text
+    assert [g for g, _, _ in shipped("U43")] == ["lg_li", "md_4", "md_3"]
+    assert [g for g, _, _ in shipped("s7U432")] == ["md_ming", "md_7", "lg_li", "md_4", "md_3", "md_2"]
 
 
 def test_two_colons_start_a_2_by_2_word(shipped):
