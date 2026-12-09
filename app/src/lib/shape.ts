@@ -113,9 +113,12 @@ type Placed = { x: number | null; y: number | null; size: [number, number]; glyp
  *  build makes with no SVG) would otherwise stretch a vertical word's page and shrink the word. */
 export function canvasBox(
   elements: Placed[],
-  o: { page: [number, number]; pageHeight: [number, number]; showPage: boolean; fit: boolean },
+  o: { page: [number, number]; pageHeight: [number, number]; showPage: boolean; fit: boolean; spill?: boolean },
   hasInk: (glyph: string) => boolean
 ): { x: number; y: number; w: number; h: number } {
+  // spill (word strips): the page alone, at true size, as the font draws it: ink past the line
+  // draws outside the box instead of shrinking the word to fit
+  if (o.spill && o.showPage) return { x: o.page[0], y: -o.pageHeight[1], w: o.page[1] - o.page[0], h: o.pageHeight[1] - o.pageHeight[0] };
   let x0 = o.showPage ? o.page[0] : Infinity, x1 = o.showPage ? o.page[1] : -Infinity;
   let y0 = o.showPage ? o.pageHeight[0] : Infinity, y1 = o.showPage ? o.pageHeight[1] : -Infinity;
   for (const e of elements) {
@@ -127,6 +130,22 @@ export function canvasBox(
   if (!isFinite(x0)) { x0 = 0; x1 = 1000; y0 = -500; y1 = 1100; }
   const m = o.fit ? 60 : 0;
   return { x: x0 - m, y: -(y1 + m), w: x1 - x0 + 2 * m, h: y1 - y0 + 2 * m };
+}
+
+/** How far (font units) inked parts reach above and below the page's height: [above, below].
+ *  A word strip that lets words spill (canvasBox's `spill`) leaves this much room around the line. */
+export function inkSpill(
+  elements: Placed[],
+  pageHeight: [number, number],
+  hasInk: (glyph: string) => boolean
+): [number, number] {
+  let up = 0, down = 0;
+  for (const e of elements) {
+    if (e.x == null || e.y == null || (e.glyph && !hasInk(e.glyph))) continue;
+    up = Math.max(up, e.y + e.size[1] - pageHeight[1]);
+    down = Math.max(down, pageHeight[0] - e.y);
+  }
+  return [up, down];
 }
 
 /** Rough width of a canvas label in font units: CJK characters are a full em, the rest ~0.55 em. */

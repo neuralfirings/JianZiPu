@@ -6,7 +6,7 @@
   import * as I from '$lib/icons';
   import { api, type Design, type WordPayload, type WordPiece } from '$lib/api';
   import { app } from '$lib/state.svelte';
-  import { anchorNames, wordPage } from '$lib/shape';
+  import { anchorNames, inkSpill, wordPage } from '$lib/shape';
   import { SAMPLE_SETS, DEFAULT_STRIP } from '$lib/words';
   import WordCanvas from './WordCanvas.svelte';
   import WordInfo from './WordInfo.svelte';
@@ -35,6 +35,9 @@
   // svelte-ignore state_referenced_locally
   let size = $state(+(load(':size') ?? 0) || size0);
   let result = $state<WordPayload | null>(null);
+  /** A redraw is on its way (typing waits 120 ms, then the server positions the words). */
+  let busy = $state(false);
+  let seq = 0;
   let composing = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let words = $derived(text.split(/\s+/).filter(Boolean));
@@ -67,9 +70,27 @@
   });
   $effect(() => {
     const dd = d, ws = words, typed = app.typedWith;
-    if (!dd || !ws.length) { result = null; return; }
+    if (!dd || !ws.length) { result = null; busy = false; return; }
     if (timer) clearTimeout(timer);
-    timer = setTimeout(async () => { if (composing) return; const r = await api.words(dd, ws, typed); if (r.ok) result = r; }, 120);
+    busy = true;
+    timer = setTimeout(async () => {
+      if (composing) { busy = false; return; }
+      const n = ++seq;
+      try { const r = await api.words(dd, ws, typed); if (n === seq && r.ok) result = r; }
+      catch { /* the words stay as they were */ }
+      finally { if (n === seq) busy = false; }
+    }, 120);
+  });
+  // words draw at true size (as the font does): ink past the line spills over it, and the strip
+  // leaves room above and below for the tallest word
+  const hasInk = (g: string) => !!(app.preview[g] ?? app.svgs[g]);
+  let room = $derived.by(() => {
+    let up = 0, down = 0;
+    for (const w of result?.words ?? []) for (const p of w.pieces) {
+      const [u, dn] = inkSpill(p.elements, [-500, 1100], hasInk);
+      up = Math.max(up, u); down = Math.max(down, dn);
+    }
+    return [Math.ceil((up * size) / 1600), Math.ceil((down * size) / 1600)];
   });
   function random() {
     const all = Object.values(SAMPLE_SETS).flat();
@@ -87,18 +108,19 @@
     <button onclick={random} title="Eight random sample words">Random</button>
     <label class="cellsopt"><input type="checkbox" bind:checked={cells} /> Show cells</label>
     <span class="sizes" title="Size">{#each SIZES as s}<button class:on={size === s} onclick={() => (size = s)}>{s}</button>{/each}</span>
+    <span class="drawing muted" class:on={busy} role="status">{#if busy}<I.Working size={14} /> Drawing…{/if}</span>
     <a href="/test?words={encodeURIComponent(text)}" title="These words on Build & test, next to the built font">Build & test <I.Opens size={12} /></a>
   </div>
   <!-- a click beside the words (not on one, not in the info box) lets go of the picked glyph -->
   <div class="body" role="presentation" onpointerdown={(e) => { if (!(e.target as Element).closest('.word, .info')) pick = null; }}>
-  <div class="words">
+  <div class="words" class:stale={busy && !!result} style="padding-top: {room[0] + 1}px; padding-bottom: {room[1] + 4}px">
     {#each result?.words ?? [] as w, i (`${i}:${w.word}`)}
       {@const piece = w.pieces.find((p) => p.layout)}
       {@const pg = wordPage(w)}
       <div role="figure" class="word" class:on={pick?.wi === i}
         title={`${w.word}: ${!piece ? 'no word type matched' : glyph && !w.glyphs.includes(glyph) ? `${w.glyphs.join(' ')} (doesn't use ${glyph})` : w.glyphs.join(' ')}`}>
         <WordCanvas elements={w.pieces.flatMap((p, pi) => { const an = anchorNames(p.elements, app.design!.areas); return p.elements.map((e) => ({ ...e, name: `${pi}:${e.name}`, anchor: an.has(e.name) })); })}
-          width={Math.round((size * pg[1]) / 1600)} height={size} {showBoxes} showGlyphs={true} showPage={true} page={pg} fit={false} {cells} bare
+          width={Math.round((size * pg[1]) / 1600)} height={size} {showBoxes} showGlyphs={true} showPage={true} page={pg} fit={false} spill {cells} bare
           picked={pick?.wi === i ? pick.name : null}
           onselect={(n) => { if (n) pick = { wi: i, name: n }; else if (pick?.wi === i) pick = null; }}
           onopen={(n) => open(i, n)} />
@@ -125,6 +147,13 @@
   a { font-size: var(--t-small); white-space: nowrap; }
   /* the words side by side as in running text: no gaps, each character boxed in light grey */
   .words { display: flex; gap: 0; overflow-x: auto; padding: 1px 0 4px 1px; align-items: flex-end; }
+  /* shown only when a redraw takes a moment (a quick one doesn't flicker); keeps its room in the row */
+  .drawing { display: inline-flex; align-items: center; gap: var(--space-2); min-width: 5.5em; font-size: var(--t-small); white-space: nowrap; visibility: hidden; }
+  .drawing.on { visibility: visible; transition: visibility 0s 250ms; }
+  .drawing :global(svg) { animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .words { transition: opacity 150ms; }
+  .words.stale { opacity: 0.55; transition-delay: 250ms; }
   .word { display: flex; border: 1px solid var(--border); margin-left: -1px; background: var(--bg-canvas); }
   .word :global(.canvas) { border-radius: 0; }
   .word.on { border-color: var(--sel-border); position: relative; z-index: 1; }
