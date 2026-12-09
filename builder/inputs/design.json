@@ -450,6 +450,11 @@
             [
               "string_top:string",
               "string_bottom:string"
+            ],
+            [
+              "string_top:string",
+              "string_mid:string",
+              "string_bottom:string"
             ]
           ]
         }
@@ -1013,6 +1018,22 @@
           "elem_edge": "top"
         },
         {
+          "axis": "y",
+          "elem": "string_mid",
+          "base": "string_top",
+          "base_edge": "bottom",
+          "elem_edge": "top",
+          "gap": -42
+        },
+        {
+          "axis": "y",
+          "elem": "string_bottom",
+          "base": "string_mid",
+          "base_edge": "bottom",
+          "elem_edge": "top",
+          "gap": -42
+        },
+        {
           "gap": -42,
           "axis": "y",
           "base": "string_top",
@@ -1126,6 +1147,12 @@
           "axis": "x",
           "base": null,
           "elem": "string_bottom"
+        },
+        {
+          "axis": "x",
+          "elem": "string_mid",
+          "base": null,
+          "gap": 325
         },
         {
           "gap": 830,
