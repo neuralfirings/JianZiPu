@@ -1,6 +1,9 @@
 // Which glyphs the font sets vertically without the colon typed (kept free of app state, so anything can use it).
 import type { Design } from './api';
 
+/** The colon, and the marker `::` adds after it for a 2 × 2 word (features.MARKERS): parts of a vertical word, never in one by themselves. */
+export const MARKERS = ['blank_colon', 'blank_grid'];
+
 /** Glyphs only a vertical word can place: in an area a word type opening with the colon uses, and in no
  *  area any other word type uses (上, 下, 退…). The font sets a word holding one vertically without its
  *  colon. As `vertical_only_glyphs()` in builder/jzpbuild/features.py, but from the design being edited,
@@ -20,5 +23,5 @@ export function verticalOnlyGlyphs(d: Design | null): Set<string> {
       }
     }
   }
-  return new Set(vertical.filter((g) => !other.has(g) && g !== 'blank_colon'));
+  return new Set(vertical.filter((g) => !other.has(g) && !MARKERS.includes(g)));
 }

@@ -24,8 +24,8 @@
   let area = $derived(areaId ? d.areas[areaId] ?? null : null);
   let el = $derived(areaId && editor.selected ? editor.elements.find((e) => e.name === editor.selected && e.area === areaId) ?? null : null);
   let uses = $derived(areaId ? usedIn(d, areaId) : []);
-  /** Built-in divider glyphs in this area (| and :): the area's advance is their width in the font. */
-  const SYMBOL: Record<string, string> = { blank_bar: '|', blank_colon: ':' };
+  /** Built-in divider glyphs in this area (| and :, and the 2 × 2 marker ::): the area's advance is their width in the font. */
+  const SYMBOL: Record<string, string> = { blank_bar: '|', blank_colon: ':', blank_grid: '::' };
   let dividers = $derived((area?.glyphs ?? []).filter((g) => g in SYMBOL));
   let members = $derived(splitMembers(area?.glyphs ?? []));
   let manage = $state(false);

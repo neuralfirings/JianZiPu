@@ -120,7 +120,47 @@ def vertical_only_glyphs() -> list[str]:
                 vertical += [g for g in glyphs if g not in vertical]
             else:
                 other.update(glyphs)
-    return [g for g in vertical if g not in other and g != "blank_colon"]
+    return [g for g in vertical if g not in other and g not in MARKERS]
+
+
+# A 2 × 2 word is typed with two colons: `::` becomes the colon and this marker, so the word is
+# still a vertical word to every rule that looks for the colon (the automatic colon, the centred
+# forms, the width) and the marker tells the grid word type apart from a stack of rows.
+GRID = "blank_grid"
+MARKERS = ("blank_colon", GRID)
+
+
+def vertical_reach() -> int:
+    """How many glyphs the rules that look along a vertical word (the automatic colon, the centred
+    forms) may have to look past: the longest vertical word less its colon and the glyph looked
+    for, so five rows of finger + 徽 are covered. Never fewer than the 6 they always had."""
+    from .positioning.shapes import enumerate_shapes
+    design = _design()
+    colon_areas = {n for n, a in design.areas.items() if "blank_colon" in a.glyphs}
+    longest = 0
+    for layout in design.layouts:
+        first = layout.slots[0] if layout.slots else None
+        if first and not first.optional and {e.area for alt in first.alternatives for e in alt} <= colon_areas:
+            longest = max([longest] + [len(s.elements) for s in enumerate_shapes(layout)])
+    return max(6, longest - 2)
+
+
+def has_grid() -> bool:
+    """Whether a design area holds the grid marker (only then is `::` read as a grid)."""
+    return any(GRID in a.glyphs for a in _design().areas.values())
+
+
+def gen_grid_colon() -> list[str]:
+    """`::` -> blank_colon blank_grid, ahead of the single colon (`:` -> blank_colon)."""
+    if not has_grid():
+        return []
+    return ["",
+            "  # two colons start a 2 x 2 word: the colon, then the grid marker",
+            "  lookup grid_colon {",
+            "    sub colon' colon by blank_colon;",
+            f"    sub blank_colon colon' by {GRID};",
+            "  } grid_colon;",
+            ""]
 
 
 # ---------------------------------------------------------------------------
@@ -541,7 +581,7 @@ def gen_hui_and_commas(rows: list[GlyphRow]) -> list[str]:
 
 def word_start_glyphs(rows: list[GlyphRow]) -> list[str]:
     """What can start a word without a typed `:` (@area_wild minus the colon itself)."""
-    return [g for g in all_component_glyphs(rows) if g != "blank_colon"]
+    return [g for g in all_component_glyphs(rows) if g not in MARKERS]
 
 
 def gen_auto_colon_insert(rows: list[GlyphRow]) -> list[str]:
@@ -567,7 +607,7 @@ def gen_auto_colon() -> list[str]:
     lines = ["", "  # a word only a vertical layout can place gets its colon: shang34 = :shang34",
              "  lookup auto_colon {",
              f"    ignore sub @area_wild {word}';"]
-    for n in range(6, -1, -1):
+    for n in range(vertical_reach(), -1, -1):
         between = "".join(f" {word}" for _ in range(n))
         lines.append(f"    sub {word}' lookup auto_colon_insert{between} @area_vert_only;")
     lines.append("    sub @area_vert_only' lookup auto_colon_insert;")
@@ -661,6 +701,7 @@ def gen_liga_feature(digit_lookup: bool = True, bracket_lookup: bool = False) ->
         "  # a mark in front of a word typed in Latin letters (see gen_word_mark)",
         "  lookup word_mark_latin;",
         "",
+        *gen_grid_colon(),
         "  # some special symbols",
         "  sub underscore by blank;",
         "  sub bar by blank_bar;",
@@ -711,17 +752,22 @@ def gen_liga_feature(digit_lookup: bool = True, bracket_lookup: bool = False) ->
         "  lookup char_deci_liga_part2;",
         "",
     ]
+    lines += [
+        "",
+        "  # commas left over (a comma after a number was read by the number lookups) go before the",
+        "  # automatic colon, which would otherwise take a comma for the end of a word: :cong,zai is",
+        "  # one vertical word, not two",
+        "  sub comma by NULL;",
+    ]
     lines += gen_auto_colon()
     lines += [
         "",
         "  # vert mode: convert to centered variants when following colon",
     ]
-    for n in range(6, -1, -1):
+    for n in range(vertical_reach(), -1, -1):
         ctx = f" {wild_repeat(n)}" if n else ""
         lines.append(f"  sub blank_colon{ctx} @area_to_md_for_vert_from' by @area_to_md_for_vert_to;")
     lines += [
-        "",
-        "  sub comma by NULL; # removes all remaining commas",
         "} liga;",
     ]
     return lines

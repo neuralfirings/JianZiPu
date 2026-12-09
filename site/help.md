@@ -34,7 +34,9 @@ Every box where you type words in the Builder, and the font itself, read the sam
 | `s7.6k5` | A dot makes a position decimal (七徽六 or 七点六). `13+` is 徽外. |
 | `s7>\k5` | Modifiers: `>` 急, `/` 绰, `\` 注. |
 | `fys9k5` | `fy` (or `fanyin`) adds 泛音. |
-| `:fenkai` `:shang79` | A colon starts a vertical word: one to four rows, each a character or a finger + hui. A glyph's vertical form is used after the colon. New in 3.300: a word with a part only a vertical word can hold (上, 下, 分开…) gets its colon without one: `shang79` is `:shang79`. Type the colon for a word that would otherwise be read as a standard note: `:lun3`, `:v8`. |
+| `:fenkai` `:shang79` | A colon starts a vertical word: one to five rows, each a character or a finger + hui (five rows are taller than a line: give the text more line height). A glyph's vertical form is used after the colon. New in 3.300: a word with a part only a vertical word can hold (上, 下, 分开…) gets its colon without one: `shang79` is `:shang79`. Type the colon for a word that would otherwise be read as a standard note: `:lun3`, `:v8`. |
+| `::cong[zaizuo` | Two colons start a 2 × 2 word: the first two characters make the left column, top then bottom, the next two the right column. Two or three characters work too. |
+| `:cong,zai` | Between characters a comma just separates them: `:cong,zai` is the same as `:congzai`. After a number it still splits it: `:1,3` is one then three, `:13` thirteen. |
 | `C03\|s6,5` | Chords: `C` 撮 (also `DC`, `FC`), the left note, `\|`, the right note. `TT` 双弹 and `BL` 拨剌 work the same way. |
 | `#` `+` | A word typed in ASCII takes its own width. A word typed in Chinese has none: it needs a space or `+` after it, or `#` before it. `+` is an advance that is not a space, for lyrics in a music program; `#` on its own is an empty cell. |
 

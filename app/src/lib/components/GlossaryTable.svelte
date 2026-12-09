@@ -13,6 +13,7 @@
   import * as I from '$lib/icons';
   import { api, type WordPiece } from '$lib/api';
   import { app } from '$lib/state.svelte';
+  import { MARKERS } from '$lib/vertical';
   import { Hold } from '$lib/hold';
   import * as T from '$lib/typing';
   import { cleanCustom, exampleHtml, exampleText, glyphsOfRow, isCustom, isWord, leftOut, mainSpellings, markdown, markWordIn, marksGlyph, moveRow, newId, refuse, rowKey, rowName, usageFrom, usesOf, verticalTemplate,
@@ -572,7 +573,7 @@
   let drawn = $state<Record<string, WordPiece[]>>({});
   /** What each example line types (both lines, so a row whose two lines disagree says so). */
   let typedAs = $state<Record<string, string>>({});
-  const glyphsKey = (gs: string[]) => gs.filter((g) => g !== 'blank_colon').join(' ');
+  const glyphsKey = (gs: string[]) => gs.filter((g) => !MARKERS.includes(g)).join(' ');
   /** The two lines of a row's example, as typed text: [ASCII, 中文] ('' where there's none). */
   const lines = (r: GRow, s: Section): [string, string] => {
     const [a, z] = templateOf(r, s), [sa, sz] = spellsOf(r);
@@ -725,9 +726,9 @@
     const typed = r.words[0];
     // a vertical form counts as its glyph (:san types md_san2, the row is md_san's)
     const horizontal = Object.fromEntries(Object.entries(app.typing).filter(([, s]) => s.vert_variant).map(([g, s]) => [s.vert_variant, g]));
-    const gs = typed.glyphs.filter((g) => g !== 'blank_colon').map((g) => horizontal[g] ?? g);
+    const gs = typed.glyphs.filter((g) => !MARKERS.includes(g)).map((g) => horizontal[g] ?? g);
     const stray = typed.glyphs.map((g, i) => ({ g, text: typed.texts?.[i] ?? g }))
-      .filter(({ g }) => g !== 'blank_colon' && (g === '.notdef' || !app.known.has(g))).map(({ text }) => text);
+      .filter(({ g }) => !MARKERS.includes(g) && (g === '.notdef' || !app.known.has(g))).map(({ text }) => text);
     const lacking = new Set(Object.values(r.missing_chars ?? {}).flat().join(''));
     if (stray.length && stray.every((x) => [...x].every((ch) => lacking.has(ch) || /[㐀-鿿]/.test(ch))))
       return { error: `${stray.join(' ')} isn't in the font yet (Build font once, or add the base font), so it can't be typed in Chinese here: type it in Latin (:shaoxi), or give the glyph name.` };

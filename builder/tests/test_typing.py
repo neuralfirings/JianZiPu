@@ -200,6 +200,103 @@ def test_a_word_only_a_vertical_layout_places_gets_its_colon():
     assert typed("S:M3") == "blank_colon md_shang blank_colon md_ming md_3"
 
 
+# The 2 x 2 word type and the fifth row as inputs/design.json has them, for a design that hasn't yet
+# (they reach design.json with a release; the code that reads them comes first)
+GRID_AREA = {"label": "2 × 2 marker", "size": [1000, 1000], "glyphs": ["blank_grid"]}
+GRID_LAYOUT = {
+    "name": "grid", "label": "2 × 2 (after ::)",
+    "slots": [{"name": "colon", "alternatives": [["colon"]]}, {"name": "grid", "alternatives": [["grid"]]},
+              {"name": "c1", "alternatives": [["c1:char"]]},
+              {"name": "c2", "alternatives": [["c2:char"]], "optional": True},
+              {"name": "c3", "alternatives": [["c3:char"]], "optional": True, "requires": ["c2"]},
+              {"name": "c4", "alternatives": [["c4:char"]], "optional": True, "requires": ["c3"]}],
+    "relationships": [
+        *({"axis": a, "elem": e, "base": None, "gap": 0} for e in ("colon", "grid") for a in ("x", "y")),
+        {"axis": "x", "elem": "c1", "base": None, "gap": 325}, {"axis": "y", "elem": "c1", "base": None, "gap": 0},
+        {"axis": "x", "elem": "c2", "base": "c1", "base_edge": "left", "elem_edge": "left", "gap": 0},
+        {"axis": "y", "elem": "c2", "base": "c1", "base_edge": "bottom", "gap": -35},
+        {"axis": "x", "elem": "c3", "base": "c1", "base_edge": "right", "elem_edge": "left", "gap": 0},
+        {"axis": "y", "elem": "c3", "base": "c1", "base_edge": "top", "elem_edge": "top", "gap": 0},
+        {"axis": "x", "elem": "c4", "base": "c3", "base_edge": "left", "elem_edge": "left", "gap": 0},
+        {"axis": "y", "elem": "c4", "base": "c3", "base_edge": "bottom", "gap": -35}],
+    "center": {"y": ["c1", "c2", "c3", "c4"], "x": ["c1", "c2", "c3", "c4"]},
+}
+
+
+def with_grid(design: dict) -> dict:
+    if "grid" not in design["areas"]:
+        design["areas"]["grid"] = GRID_AREA
+        design["layouts"].append(GRID_LAYOUT)
+    for layout in design["layouts"]:
+        for s in layout["slots"]:
+            if layout["name"] == "vertical" and s.get("repeat"):
+                s["repeat"] = [s["repeat"][0], max(s["repeat"][1], 5)]
+    return design
+
+
+@pytest.fixture(scope="module")
+def grid_design():
+    return with_grid(json.loads(config.DESIGN_JSON.read_text(encoding="utf-8")))
+
+
+@pytest.fixture(scope="module")
+def shipped(grid_design):
+    """The released font's glyphs with the rules from the shipped spellings and the design, with its
+    2 x 2 word type and fifth row (GSUB and GPOS)."""
+    import uharfbuzz as hb
+    from jzpbuild.data import load_components
+    p = tp.FONTS.get(config.SITE_FONT, load_components(), grid_design, gpos=True)
+    font = hb.Font(hb.Face(p.font_bytes))
+
+    def laid(text):
+        """(glyph, x offset, y offset) per glyph, without the mark of a word typed in Latin."""
+        buf = hb.Buffer()
+        buf.add_str(text + " ")
+        buf.guess_segment_properties()
+        hb.shape(font, buf, {})
+        return [(font.glyph_to_string(i.codepoint), q.x_offset, q.y_offset)
+                for i, q in zip(buf.glyph_infos, buf.glyph_positions)
+                if font.glyph_to_string(i.codepoint) not in (features.WORD_MARK, "space")]
+    return laid
+
+
+def test_a_comma_between_characters_keeps_one_vertical_word(shipped):
+    names = lambda text: [g for g, _, _ in shipped(text)]
+    assert names(":cong,[,zai,zuo") == names(":cong[zaizuo") \
+        == ["blank_colon", "cong2_md", "bracket_left_md", "zai4_md", "zuo4_md"]
+    assert names(":*,*,*,*") == ["blank_colon"] + ["md_placeholder"] * 4
+    assert names(":shang,xia") == names("shang,xia") == ["blank_colon", "md_shang", "md_xia"]
+    # after a number the comma still splits it
+    assert names(":1,3") == ["blank_colon", "md_1", "md_3"] and names(":13") == ["blank_colon", "md_13"]
+    assert len({y for _, _, y in shipped(":cong,[,zai,zuo")[1:]}) == 4        # stacked, not side by side
+
+
+def test_a_vertical_word_has_up_to_five_rows(shipped, grid_design):
+    five = shipped(":zhi4v7zhangsuo3")
+    assert [g for g, _, _ in five] == ["blank_colon", "md_zhi4", "md_da", "md_7", "md_chang", "md_suo", "md_3"]
+    rows = [y for g, _, y in five if g != "md_7" and g != "blank_colon"]
+    assert rows == sorted(rows, reverse=True) and len(set(rows)) == 5
+    # five finger + hui rows: the centred forms and the automatic colon look that far
+    from jzpbuild.positioning import schema
+    token = features._DESIGN_OVERRIDE.set(schema.parse_design(grid_design))
+    try:
+        assert features.vertical_reach() >= 9
+    finally:
+        features._DESIGN_OVERRIDE.reset(token)
+    assert len({y for _, _, y in shipped(":s3s3s3s3s3")[1:]}) == 5
+
+
+def test_two_colons_start_a_2_by_2_word(shipped):
+    for text in ("::cong[zaizuo", "::cong,[,zai,zuo", "：：从【再作"):
+        laid = shipped(text)
+        assert [g for g, _, _ in laid] == ["blank_colon", "blank_grid", "cong2_md", "bracket_left_md", "zai4_md", "zuo4_md"], text
+        (_, x1, y1), (_, x2, y2), (_, x3, y3), (_, x4, y4) = laid[2:]
+        # 1 top left, 2 below it, 3 top right, 4 below 3
+        assert x1 == x2 < x3 == x4 and y1 == y3 > y2 == y4, text
+    assert [g for g, _, _ in shipped("::shang,xia")] == ["blank_colon", "blank_grid", "md_shang", "md_xia"]
+    assert [g for g, _, _ in shipped(":shang")] == ["blank_colon", "md_shang"]      # one colon is still a stack
+
+
 # ---------------------------------------------------------------- CSV write
 
 @pytest.fixture
