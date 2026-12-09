@@ -12,7 +12,7 @@
   import { editor } from '$lib/editor.svelte';
   import { panels } from '$lib/panels.svelte';
   import { defaultChoice, shapeElements } from '$lib/shape';
-  import { addArea, areaIdProblem, decimalGrid, deleteAreaProblems, splitMembers, usedIn } from '$lib/areas';
+  import { addArea, areaIdProblem, decimalGrid, deleteAreaProblems, DIVIDERS, splitMembers, usedIn } from '$lib/areas';
   import { sampleGlyph } from '$lib/shape';
   import { searchText, decimalPatterns } from '$lib/typing';
   import Glyph from './Glyph.svelte';
@@ -25,8 +25,9 @@
   let el = $derived(areaId && editor.selected ? editor.elements.find((e) => e.name === editor.selected && e.area === areaId) ?? null : null);
   let uses = $derived(areaId ? usedIn(d, areaId) : []);
   /** Built-in divider glyphs in this area (| and :, and the 2 × 2 marker ::): the area's advance is their width in the font. */
-  const SYMBOL: Record<string, string> = { blank_bar: '|', blank_colon: ':', blank_grid: '::' };
-  let dividers = $derived((area?.glyphs ?? []).filter((g) => g in SYMBOL));
+  const SYMBOL = DIVIDERS;
+  // the 2 × 2 marker (::) takes no width: the colon in front of it is the word's width
+  let dividers = $derived((area?.glyphs ?? []).filter((g) => g in SYMBOL && g !== 'blank_grid'));
   let members = $derived(splitMembers(area?.glyphs ?? []));
   let manage = $state(false);
   let q = $state('');
