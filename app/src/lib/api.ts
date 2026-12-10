@@ -78,7 +78,7 @@ export type TypingPreview = {
   drawn?: string[];
   /** Chinese characters the last build lacks, copied in from the base font; `base_font`: the server has it. */
   copied?: string[]; base_font?: boolean;
-  words?: (WordPayload['words'][number] & { texts: string[] })[];
+  words?: (WordPayload['words'][number] & { texts: string[]; clusters?: number[] })[];
   changed?: { word: string; before: string[]; after: string[]; after_texts: string[] }[];
 };
 /** Builder > More > Check the glossary. `problems`: glyphs left out, unknown sections; `typing`: examples whose
@@ -153,7 +153,7 @@ export const api = {
    *  so new spellings and glyphs show without a Build; without it, the last build's spellings. */
   words: (design: Design, words: string[], typed?: { rows: Record<string, string>[]; svgs: Record<string, string> }) =>
     call<WordPayload & { error?: string }>('POST', '/api/words', { design, words, ...typed }),
-  glyphs: () => call<{ fields: string[]; glyphs: CatalogRow[]; control: string[]; order: string[]; hash: string; glossary_sections?: { id: string; title: string; usage?: [string, string] | null; description?: string; rows?: GRow[] }[]; glossary_groups?: Group[]; glossary_hash?: string; vertical_only?: string[] }>('GET', '/api/glyphs'),
+  glyphs: () => call<{ fields: string[]; glyphs: CatalogRow[]; control: string[]; order: string[]; hash: string; glossary_sections?: { id: string; title: string; usage?: [string, string] | null; description?: string; rows?: GRow[] }[]; glossary_groups?: Group[]; glossary_footer?: string; glossary_hash?: string; vertical_only?: string[] }>('GET', '/api/glyphs'),
   /** Write the glossary's rows into site/glossary.json (local mode), hash-checked like the spellings. */
   saveGlossary: (rows: GlossaryRows, base_hash: string, layout?: GlossaryLayout) =>
     call<{ ok: boolean; hash?: string; error?: string; conflict?: boolean }>('PUT', '/api/glossary', { rows, base_hash, layout }),

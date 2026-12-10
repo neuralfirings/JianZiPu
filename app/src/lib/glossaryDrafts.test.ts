@@ -1,6 +1,6 @@
 // The published glossary's drafts: rows whose glyphs aren't in the released font, drawn for the page.
 import { describe, expect, it } from 'vitest';
-import { alreadyComing, draftId, draftRow, drawDrafts, isDraftId, planDrafts, publishedDrafts } from './glossaryDrafts';
+import { alreadyComing, draftId, draftRow, drawDrafts, drawnStyle, isDraftId, jzpWords, planDrafts, publishedDrafts, withDrawnWords } from './glossaryDrafts';
 import type { Typing } from './typing';
 import type { WordPiece } from './api';
 
@@ -82,5 +82,29 @@ describe('a custom row', () => {
     expect(r).toEqual({ word: '牵', glyphs: ['md_fu', 'md_la'], custom: { zh: '牵 · 牽', input: ['<r>牵</r>勾'], output: ['fu2'] } });
     const { plans } = planDrafts([{ section: '9', name: '牵', glyphs: ['md_fu'] }], { '9': [r] }, layout, typing, svgs, new Set());
     expect(plans[0]).toMatchObject({ zh: '牵 · 牽', example: ['<r>牵</r>勾', ''], word: 'fu2', mark: [], glyphs: ['md_fu', 'md_la'] });
+  });
+});
+
+describe('{{u}} words', () => {
+  it('lists the words a glossary writes in its definitions, descriptions and foot of the page, each once', () => {
+    const doc = { rows: { '2a': [{ glyph: 'lg_gou', meaning: 'like {{an}}, or {{k}}' }, { glyph: 'md_fu', meaning: 'not {this}' }] },
+      layout: { groups: [{ id: 'r', title: 'Right', description: 'see {{an}}', sections: ['2a'] }], sections: { '2a': { title: '2a', description: '{{s9k3}}' } }, footer: '# Thanks {{q}}' } };
+    expect(jzpWords(doc as never).sort()).toEqual(['an', 'k', 'q', 's9k3']);
+  });
+  it('sizes a drawing as the font would: its viewBox in font units, 1000 to the em, its bottom below the baseline', () => {
+    expect(drawnStyle('<svg viewBox="10 -880 600 1000">')).toBe('height:1em;width:auto;vertical-align:-0.12em');
+    expect(drawnStyle('<svg>')).toBe('');
+  });
+  it('shows a drawn word as its drawing, a draft in its tooltip, and leaves the others to the font', () => {
+    const out = withDrawnWords('A <jzp>an</jzp> and <jzp>k</jzp>', { an: '<svg viewBox="0 0 1 1"></svg>' });
+    expect(out).toContain('<jzp class="drawn"><img src="data:image/svg+xml;charset=utf-8,%3Csvg');
+    expect(out).toContain('alt="an" style="height:0.001em;width:auto;vertical-align:-0.001em" /></jzp></span> and <jzp>k </jzp>');
+    expect(out).toContain('<span class="jzp-draft" data-tip="draft"><jzp class="drawn">');
+    expect(withDrawnWords('<jzp>u+k</jzp>', {})).toBe('<jzp>u+k </jzp>');     // a space after it, as on the page: a Latin word's width
+  });
+  it('gives each word how to type it as its tooltip, a drawn one too', () => {
+    const out = withDrawnWords('<jzp>an</jzp> <jzp>u+k</jzp> <jzp>s</jzp>', { an: '<svg viewBox="0 0 1 1"></svg>' }, { an: '安 · an', 'u+k': '挑+勾 · u+k', s: 'a "b"' });
+    expect(out).toContain('<span class="jzp-draft" data-tip="draft: 安 · an"><jzp class="drawn">');
+    expect(out).toContain('<jzp data-tip="挑+勾 · u+k">u+k </jzp> <jzp data-tip="a &quot;b&quot;">s </jzp>');
   });
 });

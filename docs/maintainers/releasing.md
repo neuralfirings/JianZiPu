@@ -372,7 +372,9 @@ their spellings are the font's:
 - `cd builder && python3 -m jzpbuild.glossary` rewrites the glossary between the
   `<!-- glossary all -->` markers in `site/index.html` (every section title,
   subtitle, description and table) and the contents links between
-  `<!-- glossary nav -->`; the rest of the page stays as written. Descriptions
+  `<!-- glossary nav -->`, and the foot of the page (its thanks and footnotes,
+  `footer` in `site/glossary.json`) between `<!-- glossary footer -->` above the
+  copyright line; the rest of the page stays as written. Descriptions
   are a little Markdown (`builder/jzpbuild/glossary.py` `markdown()`, the same
   as the Builder's preview): any HTML but the page's `<u>`, `<jzp>`, `<text>`,
   `<small>` and `<br>` is escaped.

@@ -123,6 +123,16 @@
     .table td.zh .nw { white-space: nowrap; }
     .table td.zh .sep { color: var(--ink-faint); }
     .table td.zh .py { display: block; font-size: 0.85rem; color: var(--ink-muted); }
+    /* on a computer: a long 中文 (zh stack: more than 4 characters) and the ASCII spellings a line each */
+    @media (min-width: 760px) {
+      .table td.zh.stack > .nw, .table td.ascii > .nw { display: block; }
+      .table td.zh.stack > .sep, .table td.ascii > .sep { display: none; }
+    }
+    /* a cell's other spellings, when they run long (glossary.py marks them rest): folded under "N more" (the script) */
+    td.folds:not(.open) > .rest { display: none !important; }
+    .sp-more { display: block; border: 0; background: none; padding: 0; color: var(--link); font: inherit; font-size: 0.8rem; text-decoration: underline; cursor: pointer; }
+    .sp-more::after { content: attr(data-more); }
+    td.folds.open > .sp-more::after { content: "Less"; }
     /* the Example cell: a slip, what to type → the glyph, each half centred in its side, the arrow in the middle */
     .slip { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 10px; }
     .slip .ex-in, .slip .ex-out { justify-self: center; text-align: center; min-width: 0; }
@@ -139,8 +149,10 @@
     .glossary-search label { text-transform: none; }
     .glossary-search p { margin: 4px 0 0; color: var(--ink-muted); font-size: 0.875rem; min-height: 1.3em; }
     html { scroll-padding-top: 96px; }   /* a linked row or heading lands below the sticky download bar */
+    /* the notation's size: the glossary's Output column, and {{u}} in its words, the same (--jzp-size) */
+    :root { --jzp-size: 2.5rem; }
     jzp {
-      font-size: 2.5rem;
+      font-size: var(--jzp-size);
       font-family: 'JianZiPu', "CNSKai", "LXGW WenKai TC", serif;
       line-height: 1.5em;
       word-break: keep-all;   /* don't break between Han characters */
@@ -352,7 +364,9 @@
       /* two ASCII spellings ("v, da") show as v / da; the comma between them is sized away */
       .table td.ascii:has(> .nw + .nw) { font-size: 0; }
       .table td.ascii:has(> .nw + .nw)::before, .table td.ascii > .nw { font-size: 0.9rem; }
-      .table td.ascii > .nw + .nw::before { content: "/"; margin: 0 0.35em; color: var(--ink-faint); }
+      .table td.ascii > .nw + .nw::before, .table td.ascii > .sep + .nw::before { content: "/"; margin: 0 0.35em; color: var(--ink-faint); }
+      .table td.ascii > .sep { display: none; }
+      .sp-more { display: inline-flex; align-items: center; min-height: 44px; margin-left: 8px; vertical-align: middle; }
       /* the definition, right under its heading, as wide as the entry */
       .table td.meaning { order: 5; flex-basis: calc(100% + var(--gid-room, 1.75rem)); margin: 4px calc(-1 * var(--gid-room, 1.75rem)) 0 0; line-height: 1.45; }
       .table td.meaning:empty { display: none; }
@@ -360,7 +374,7 @@
       .table td.ex { order: 7; flex-basis: calc(100% + var(--gid-room, 1.75rem)); margin: 10px calc(-1 * var(--gid-room, 1.75rem)) 0 0; min-width: 0; }
       .table td.ex .slip { background: var(--bg-panel); border: 1px solid var(--hairline); border-radius: 4px; padding: 6px 10px; }
       .table td.ex txs { font-size: 0.875rem; line-height: 1.45; }   /* 双弹中七，七｜散六 fits its half at 390 px */
-      .table td.ex jzp { font-size: 2.5rem; line-height: 1.6; }
+      .table td.ex jzp { font-size: var(--jzp-size); line-height: 1.6; }
       txs { word-break: normal; overflow-wrap: anywhere; }
       /* the sticky bar: one slim row, the contents on the left and the download button on the right */
       /* pinned to the top from the first screen, so Contents and Download are always in reach */
@@ -465,6 +479,33 @@
     }
     .glossary-desc p, .glossary-subdesc p { margin-bottom: .5rem; }
     .glossary-subdesc { margin-bottom: .25rem; }
+    /* footnotes: [^1] in the glossary's text links down to its note at the foot of the page (glossary.py footer_html) */
+    sup.fnref { line-height: 0; }
+    sup.fnref a { padding: 0 1px; text-decoration: none; }
+    /* {{u}} in a description, definition or footnote: a glyph in the line, its em its own (a word has no advance) */
+    /* a draft {{u}}: its drawing in a jzp of its own, sized in font units like the font's (the script); its tooltip says it's a draft */
+    .jzp-draft { white-space: nowrap; }
+    td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp { display: inline-block; min-width: 1em; white-space: pre; font-size: var(--jzp-size); line-height: 1; vertical-align: -0.2em; text-align: center; }
+    /* notation in running text on a faint wash with a hairline edge (as inline code on GitHub), so it reads as notation, each in the same box: its em, grown to its ink where
+       that goes past it (fitJzp, in the script); a draft's drawing (not yet in the font) on the draft colour.
+       Hovering or focusing it shows how to type it (.jzp-tip) */
+    :is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp { background: var(--well); border: 1px solid var(--hairline); border-radius: 8px; cursor: help; }
+    :is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp.drawn { background: var(--gh-draft-bg); border-color: rgba(138, 90, 18, 0.25); }
+    .jzp-draft { cursor: help; }
+    .jzp-tip { position: fixed; z-index: 1090; max-width: 20rem; padding: 2px 8px; border-radius: 4px; background: var(--bg-bar); color: var(--on-bar);
+      font-size: 0.85rem; line-height: 1.5; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
+    /* a definition taller than 3 lines: 3, then More (the script before the download one) */
+    td.meaning > .def { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+    td.meaning.open > .def { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
+    .def-more { display: inline-block; border: 0; background: none; padding: 0; color: var(--link); font: inherit; font-size: 0.875rem; text-decoration: underline; cursor: pointer; }
+    .def-more::after { content: "More"; }
+    td.meaning.open > .def-more::after { content: "Less"; }
+    @media (max-width: 759.98px) { .def-more { min-height: 44px; } }
+    .glossary-notes p, .glossary-notes ol { font-size: 0.9rem; }   /* its headings stay the page's size: # like How to type, ## like 1. Left Hand */
+    .glossary-notes p { margin-bottom: .5rem; }
+    .glossary-notes ol { padding-left: 1.5rem; margin-bottom: 1rem; }
+    .glossary-notes li { margin-bottom: .25rem; }
+    .glossary-notes li:target { background: var(--bg-hover); }
 
     /* Feedback: a button at the end of each glossary row, Feedback in the sticky bar, "Tell me" when a
        search finds nothing and "Send feedback" at the foot of the page open one short form (message,
@@ -925,7 +966,7 @@
           <tr id="4" data-g="md_da">
             <td class="gid"><a href="#4">4</a></td>
             <td class="zh">大<span class="py">dà</span></td>
-            <td class="ascii"><span class="nw">v</span>, <span class="nw">da</span></td>
+            <td class="ascii"><span class="nw">v</span><span class="sep">, </span><span class="nw">da</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -1033,7 +1074,7 @@
           <tr id="9" data-g="mod_fanyin">
             <td class="gid"><a href="#9">9</a></td>
             <td class="zh">泛音<span class="py">fànyīn</span></td>
-            <td class="ascii"><span class="nw">fanyin</span>, <span class="nw">fy</span></td>
+            <td class="ascii"><span class="nw">fanyin</span><span class="sep">, </span><span class="nw">fy</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -1145,7 +1186,7 @@
           <tr id="16" data-g="tui1chu1_md">
             <td class="gid"><a href="#16">16</a></td>
             <td class="zh">推出<span class="py">tuīchū</span></td>
-            <td class="ascii"><span class="nw">tc</span>, <span class="nw">tuichu</span></td>
+            <td class="ascii"><span class="nw">tc</span><span class="sep">, </span><span class="nw">tuichu</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -1828,7 +1869,7 @@
           <tr id="56" data-g="lg_banlun">
             <td class="gid"><a href="#56">56</a></td>
             <td class="zh"><span class="nw">半轮</span><span class="sep"> · </span><span class="nw">半輪</span><span class="py">bàn lún</span></td>
-            <td class="ascii"><span class="nw">banlun</span>, <span class="nw">bl</span></td>
+            <td class="ascii"><span class="nw">banlun</span><span class="sep">, </span><span class="nw">bl</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -1940,7 +1981,7 @@
           <tr id="63" data-g="md_diejuan">
             <td class="gid"><a href="#63">63</a></td>
             <td class="zh"><span class="nw">叠蠲</span><span class="sep"> · </span><span class="nw">疊蠲</span><span class="py">dié juān</span></td>
-            <td class="ascii"><span class="nw">diejuan</span>, <span class="nw">dj</span></td>
+            <td class="ascii"><span class="nw">diejuan</span><span class="sep">, </span><span class="nw">dj</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -1958,7 +1999,7 @@
           <tr id="64" data-g="md_yuanlou">
             <td class="gid"><a href="#64">64</a></td>
             <td class="zh"><span class="nw">圆搂</span><span class="sep"> · </span><span class="nw">圓摟</span><span class="py">yuán lǒu</span></td>
-            <td class="ascii"><span class="nw">yanlou</span>, <span class="nw">yl</span></td>
+            <td class="ascii"><span class="nw">yanlou</span><span class="sep">, </span><span class="nw">yl</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -1976,7 +2017,7 @@
           <tr id="65" data-g="md_banfu">
             <td class="gid"><a href="#65">65</a></td>
             <td class="zh">半扶<span class="py">bàn fú</span></td>
-            <td class="ascii"><span class="nw">banfu</span>, <span class="nw">bf</span></td>
+            <td class="ascii"><span class="nw">banfu</span><span class="sep">, </span><span class="nw">bf</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -1993,7 +2034,7 @@
           <tr id="66" data-g="md_quanfu">
             <td class="gid"><a href="#66">66</a></td>
             <td class="zh">全扶<span class="py">quán fú</span></td>
-            <td class="ascii"><span class="nw">quanfu</span>, <span class="nw">qf</span></td>
+            <td class="ascii"><span class="nw">quanfu</span><span class="sep">, </span><span class="nw">qf</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -2266,7 +2307,7 @@
           <tr id="83" data-g="md_wai">
             <td class="gid"><a href="#83">83</a></td>
             <td class="zh">外<span class="py">wài</span></td>
-            <td class="ascii"><span class="nw">wai</span>, <span class="nw">13+</span></td>
+            <td class="ascii"><span class="nw">wai</span><span class="sep">, </span><span class="nw">13+</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -2469,6 +2510,7 @@
         <hr />
         <p class="fb-on" hidden>Found a mistake, or something missing? <button type="button" class="fb-link" data-fb-site>Send feedback</button>, with a photo or a drawing if it helps.</p>
         <p><a href="/contact" data-fb-contact>Contact me</a> if you want more characters or glyphs added to the font, have questions, feedback, or if you want to collaborate.</p>
+        <!-- glossary footer: the glossary's footnotes, generated like the glossary --><!-- /glossary footer -->
         <p><small class="text-muted">JianZiPu font &copy; 2021–2026 Nancy Yi Liang, Nellodee LLC &middot; <a href="https://github.com/neuralfirings/JianZiPu/blob/main/OFL.txt">SIL Open Font License 1.1</a> (<a href="https://openfontlicense.org">about the OFL</a>) &middot; derived in part from <a href="https://www.cns11643.gov.tw">TW-Kai (CNS11643)</a>, &copy; 2023 Ministry of Digital Affairs, Taiwan &middot; <a href="https://github.com/neuralfirings/JianZiPu">source on GitHub</a></small></p>
       </div>
     </div>
@@ -2568,7 +2610,7 @@
         if (!f || !f.html || !f.rc) {
           note.append(el('strong', null, 'No release candidate ' + g.rc + ' here.'), ' This is the released glossary. ');
         } else {
-          put('all', f.html); put('nav', f.nav);
+          put('all', f.html); put('nav', f.nav); put('footer', f.footer);
           if (f.ttf) {                // the candidate's font, in place of the released one
             var css = el('style');
             css.textContent = "@font-face { font-family: 'JianZiPu'; src: url('" + g.files + f.ttf + "?v=" + encodeURIComponent(f.published_at || '') + "'); font-weight: 400; font-style: normal; font-display: swap; font-feature-settings: 'kern', 'liga'; }";
@@ -2599,7 +2641,7 @@
         if (g.rc) return candidate(g);
         var f = g.file;
         // only a glossary written for the font this page serves (a release changes spellings and what the font can type)
-        if (f && f.html && g.font && f.font === g.font) { put('all', f.html); put('nav', f.nav); }
+        if (f && f.html && g.font && f.font === g.font) { put('all', f.html); put('nav', f.nav); put('footer', f.footer); }
       }
       function runLate() {
         // the scripts were written to run while the page loads: hand them the events that have already passed
@@ -3087,7 +3129,7 @@
         slip.appendChild(el('div', 'ex-out')).appendChild(ghostPicture(g));
         var m = tr.appendChild(el('td', 'meaning'));
         m.appendChild(el('span', 'gh-badge ' + g.stage, STAGE[g.stage](g)));
-        if (g.meaning) m.appendChild(el('span', 'gh-def', g.meaning));
+        if (g.meaning) m.appendChild(withNotes(el('span', 'gh-def'), g.meaning));
         if (g.note) m.appendChild(el('span', 'gh-note', g.note));
         if (g.stage === 'test' && g.testFont) {
           var dl = m.appendChild(el('span', 'gh-acts')).appendChild(el('a', 'gh-dl', 'Download the test font')); dl.href = g.testFont;
@@ -3098,6 +3140,21 @@
         b.setAttribute('aria-label', 'Comment on the coming character ' + g.zh);
         b.addEventListener('click', function () { comment(g, tr); });
         return tr;
+      }
+      // a draft's definition as text, its [^1] a link to that footnote at the foot of the page (as glossary.py
+      // writes the published rows'); one the page has no footnote for stays as typed
+      // a definition's footnotes ([^1]: a link to the foot of the page, numbered as there) and {{u}} (drawn in the font)
+      function withNotes(span, text) {
+        text.split(/(\[\^[A-Za-z0-9_-]{1,32}\](?!:)|\{\{[^{}\n]+\}\})/).forEach(function (part) {
+          var j = /^\{\{([^{}\n]+)\}\}$/.exec(part);
+          if (j) { span.appendChild(el('jzp', '', j[1])); return; }
+          var m = /^\[\^(.+)\]$/.exec(part), li = m && document.getElementById('fn-' + m[1]);
+          if (!li || li.tagName !== 'LI') { if (part) span.appendChild(document.createTextNode(part)); return; }
+          var n = (parseInt(li.parentNode.getAttribute('start'), 10) || 1) + Array.prototype.indexOf.call(li.parentNode.children, li);
+          var a = span.appendChild(el('sup', 'fnref')).appendChild(el('a', '', String(n)));
+          a.href = '#fn-' + m[1];
+        });
+        return span;
       }
       function comment(g, tr) { open(null, '', 'comment', g); tr.classList.add('fb-picked'); }
       function placeGhosts(list) {
@@ -3169,9 +3226,30 @@
       // once, with the glossary's words and drawing (the glossary is where they're edited; the coming
       // character's are a copy from when its draft was published) under the coming character's id, so its
       // comments and links stay with it.
+      // {{u}} words in the definitions, descriptions and foot of the page with a glyph the font hasn't got yet:
+      // drawn by the Builder at Publish (drafts.json's words: word → SVG), shown as that drawing on the draft tint, its tooltip saying it's a draft
+      var draftWords = null, draftHints = null;
+      function drawWords() {
+        if (!draftWords) return;
+        document.querySelectorAll('td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp').forEach(function (j) {
+          var w = j.textContent.trim(), svg = Object.prototype.hasOwnProperty.call(draftWords, w) && draftWords[w];   // the page gives each word a space after it
+          if (typeof svg !== 'string' || !svg) return;
+          // in a jzp of its own, sized as the font would draw it: its viewBox is in font units, 1000 to the em
+          var s = el('span', 'jzp-draft'), box = s.appendChild(el('jzp', 'drawn')), img = box.appendChild(el('img'));
+          img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); img.alt = w;
+          var vb = (/viewBox="([^"]+)"/.exec(svg) || [])[1], n = vb ? vb.split(/[\s,]+/).map(Number) : [];
+          if (n.length === 4 && n.every(isFinite)) { img.style.height = Math.round(n[3]) / 1000 + 'em'; img.style.width = 'auto'; img.style.verticalAlign = Math.round(-(n[1] + n[3])) / 1000 + 'em'; }
+          // its tooltip: a draft, and how to type it, from the Builder that drew it (the font can't tell: it hasn't got it)
+          var hint = draftHints && Object.prototype.hasOwnProperty.call(draftHints, w) && draftHints[w];
+          s.dataset.hint = typeof hint === 'string' && hint ? 'draft: ' + hint : 'draft'; s.tabIndex = 0;
+          j.replaceWith(s);
+        });
+      }
       var ownDrafts = (window.JZP_GLOSSARY || Promise.resolve(null)).then(function (g) {
         if (!g || g.rc || !g.files) return [];
         return fetch(g.files + 'drafts.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+          if (j && j.hints && typeof j.hints === 'object') draftHints = j.hints;
+          if (j && j.words && typeof j.words === 'object') { draftWords = j.words; drawWords(); }
           return (j && Array.isArray(j.drafts) ? j.drafts : []).map(function (d) {
             // its drawing travels in the file: an image of its own
             d.drawing = d.svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg) : null;
@@ -3200,6 +3278,7 @@
           return { id: g.id, note: g.note, stage: g.stage === 'test' ? 'test' : 'draft', release: g.release, testFont: g.testFont,
             zh: d.zh, pinyin: d.pinyin, ascii: d.ascii, meaning: d.meaning, section: d.section, after: d.after, glyphs: d.glyphs, example: d.example, drawing: d.drawing };
         }).concat(rest));
+        drawWords();       // the draft rows' definitions too
       });
 
       form.addEventListener('submit', function (e) { e.preventDefault(); submit(true); });
@@ -3459,6 +3538,9 @@
         toc.style.setProperty('--toc-top', top + 'px');
         let cur = 0;
         targets.forEach((t, i) => { if (t && t.offsetParent !== null && t.getBoundingClientRect().top < Math.max(top + 24, 104)) cur = i; });   // a heading scrolled to sits 96px down (scroll-padding-top)
+        // at the end of the page the last headings can't scroll up that far: mark the last one in view
+        if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2)
+          targets.forEach((t, i) => { if (t && t.offsetParent !== null && t.getBoundingClientRect().top < innerHeight - 40) cur = i; });
         if (shown === cur) return;
         shown = cur;
         links.forEach((a, i) => (i === cur ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
@@ -3473,6 +3555,68 @@
       addEventListener('load', place);
       if (document.fonts) document.fonts.ready.then(place);
       place();
+    })();
+  </script>
+  <script type="text/plain" data-late>
+    // A definition taller than 3 lines: folded to 3, with More to show the rest and Less to fold it again.
+    // Its words go in a div.def (the fold); the button's words are CSS, so the search and the feedback form
+    // read only the definition. Measured again when the width or the fonts change.
+    (function () {
+      function fold(td) {
+        var d = td.querySelector(':scope > .def');
+        if (!d) {
+          if (!td.firstChild || !td.textContent.trim()) return;
+          d = document.createElement('div'); d.className = 'def';
+          while (td.firstChild) d.appendChild(td.firstChild);
+          td.appendChild(d);
+          var b = td.appendChild(document.createElement('button'));
+          b.type = 'button'; b.className = 'def-more'; b.hidden = true;
+          b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', 'More of the definition');
+        }
+        if (td.classList.contains('open')) return;
+        // its height unclamped against its 3 lines (not scrollHeight: a big {{u}} glyph's ink pokes past its line)
+        var clamped = d.offsetHeight;
+        d.style.display = 'block'; var full = d.offsetHeight; d.style.display = '';
+        td.querySelector(':scope > .def-more').hidden = full <= clamped + 1;
+      }
+      // a cell's other spellings (glossary.py marks them rest): folded under "N more", its words CSS too
+      function spellings(td) {
+        // a glossary published before the separators had spans: its ", " between ASCII spellings into one
+        Array.prototype.slice.call(td.childNodes).forEach(function (n) {
+          if (n.nodeType === 3 && n.textContent.trim() === ',') { var sp = document.createElement('span'); sp.className = 'sep'; sp.textContent = n.textContent; td.replaceChild(sp, n); }
+        });
+        var rest = td.querySelectorAll(':scope > .nw.rest');
+        if (!rest.length || td.querySelector(':scope > .sp-more')) return;
+        td.classList.add('folds');
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'sp-more';
+        b.setAttribute('aria-expanded', 'false'); b.setAttribute('data-more', rest.length + ' more');
+        b.setAttribute('aria-label', rest.length + ' more spellings');
+        td.insertBefore(b, td.querySelector(':scope > .py'));
+      }
+      function all() {
+        document.querySelectorAll('tr:not(.ghost) > td.meaning').forEach(fold);
+        document.querySelectorAll('tr:not(.ghost) > td.zh, tr:not(.ghost) > td.ascii').forEach(spellings);
+      }
+      document.addEventListener('click', function (e) {
+        var m = e.target.closest && e.target.closest('.sp-more');
+        if (m) {
+          var on = m.parentNode.classList.toggle('open');
+          m.setAttribute('aria-expanded', String(on));
+          m.setAttribute('aria-label', on ? 'Fewer spellings' : m.getAttribute('data-more') + ' spellings');
+          return;
+        }
+        var b = e.target.closest && e.target.closest('.def-more');
+        if (!b) return;
+        var open = b.parentNode.classList.toggle('open');
+        b.setAttribute('aria-expanded', String(open));
+        b.setAttribute('aria-label', open ? 'Less of the definition' : 'More of the definition');
+      });
+      all();
+      addEventListener('resize', all);
+      addEventListener('load', all);
+      document.addEventListener('load', function (e) { if (e.target && e.target.tagName === 'IMG') all(); }, true);   // a draft {{u}}'s drawing
+      if (document.fonts) document.fonts.ready.then(all);
     })();
   </script>
   <script type="module">
@@ -3576,6 +3720,68 @@
         });
         return out;
       }).join('\n');
+    }
+    // How to type the notation in the glossary's text ({{u}} in a definition, a description, the foot of the page):
+    // hovering or focusing it shows its main 简体 spelling, then its main ASCII one ("打圆 · dayuan"), from the font as
+    // the buttons above write it; a draft's (drawn, so the font can't tell) comes with its drawing (data-hint).
+    {
+      const INLINE = ':is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp:not(.drawn)';
+      const hints = new Map();
+      let tip = null, on = null;
+      const hintOf = async (j) => {
+        if (j.dataset.hint) return j.dataset.hint;
+        const text = j.textContent.trim();          // the page gives each word a space after it
+        if (!hints.has(text)) hints.set(text, load().then((f) => {
+          const zh = rewrite(f, text, 1), ascii = rewrite(f, text, 0);
+          return zh === ascii ? (zh === text ? '' : zh) : zh + ' · ' + ascii;
+        }).catch(() => ''));
+        return hints.get(text);
+      };
+      const hide = () => { on = null; if (tip) tip.hidden = true; };
+      const show = async (j) => {
+        on = j;
+        const hint = await hintOf(j);
+        if (on !== j || !hint) return;
+        if (!tip) { tip = document.createElement('div'); tip.className = 'jzp-tip'; tip.setAttribute('role', 'tooltip'); tip.id = 'jzp-tip'; document.body.append(tip); }
+        tip.textContent = hint; tip.hidden = false;
+        j.setAttribute('aria-describedby', 'jzp-tip');
+        const r = j.getBoundingClientRect(), t = tip.getBoundingClientRect();
+        let x = r.left + (r.width - t.width) / 2, y = r.bottom + 6;
+        if (y + t.height > innerHeight - 4) y = r.top - 6 - t.height;
+        tip.style.left = Math.round(Math.max(4, Math.min(x, innerWidth - t.width - 4))) + 'px';
+        tip.style.top = Math.round(y) + 'px';
+      };
+      const target = (e) => e.target instanceof Element ? e.target.closest(INLINE + ', .jzp-draft') : null;
+      document.addEventListener('mouseover', (e) => { const j = target(e); if (j && j !== on) show(j); else if (!j && on) hide(); });
+      document.addEventListener('focusin', (e) => { const j = target(e); if (j) show(j); });
+      document.addEventListener('focusout', hide);
+      addEventListener('scroll', hide, { passive: true });
+      // Each one's box: its em (1000 × 1000 font units: at line-height 1, 0.8em above its baseline and 0.2em below, the
+      // font's ascent and descent being 1100 and 500), grown to its ink where that goes past it (a chord like C3|4),
+      // the ink measured on a canvas, which shapes as the page does (app/src/lib/jzpBox.ts is the Builder's). And the
+      // keyboard reaches each one, the draft rows' too.
+      const inks = new Map();
+      let ctx = null, queued = false;
+      const fit = async () => {
+        ctx ??= document.createElement('canvas').getContext('2d');
+        for (const j of document.querySelectorAll(INLINE)) {
+          if (j.tabIndex < 0) j.tabIndex = 0;
+          const text = j.textContent, font = '1000px ' + getComputedStyle(j).fontFamily, key = font + '\n' + text;
+          if (!text.trim() || !ctx) continue;
+          if (!inks.has(key)) {
+            await document.fonts.load(font, text).catch(() => null);
+            ctx.font = font;
+            inks.set(key, ctx.measureText(text));
+          }
+          const m = inks.get(key), em = (n) => (n > 0 ? Math.round(n) / 1000 + 'em' : '0');
+          const pad = [em(m.actualBoundingBoxAscent - 800), em(m.actualBoundingBoxRight - m.width), em(m.actualBoundingBoxDescent - 200), em(m.actualBoundingBoxLeft)].join(' ');
+          if (j.style.padding !== pad) j.style.padding = pad;
+        }
+      };
+      const queue = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; fit(); }); } };
+      new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
+      document.fonts.ready.then(queue);
+      queue();
     }
     document.querySelectorAll('.jzp-example-container').forEach((box) => {
       const conv = box.querySelector('.jzp-convert'), input = box.querySelector('.text-entry');

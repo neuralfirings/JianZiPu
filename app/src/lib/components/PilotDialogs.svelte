@@ -50,7 +50,7 @@
   }
   // "the 21 Oct font your draft started from"
   const started = $derived(`the ${app.draftBase?.version.date ? `${day(app.draftBase.version.date)} ` : ''}font your draft started from`);
-  const what = (i: Item) => (i.kind === 'design' ? i.label : i.kind === 'spelling' ? `${i.key} spellings` : i.kind === 'glossary' || i.kind === 'glossary-row' ? `the glossary's ${glossaryWhat(i)}` : i.kind === 'glossary-titles' ? "the glossary's section titles" : `glyph ${i.key}`);
+  const what = (i: Item) => (i.kind === 'design' ? i.label : i.kind === 'spelling' ? `${i.key} spellings` : i.kind === 'glossary' || i.kind === 'glossary-row' ? `the glossary's ${glossaryWhat(i)}` : i.kind === 'glossary-titles' ? "the glossary's section titles" : i.kind === 'glossary-footer' ? "the glossary's footnotes" : `glyph ${i.key}`);
 </script>
 
 {#if pilot.dialog}
@@ -120,6 +120,8 @@
                   <GlossaryRowsDiff typing={app.typing} columns={[{ title: 'yours', rows: it.current }, { title: "the font's", rows: it.theirs }]} />
                 {:else if it.kind === 'glossary-titles'}
                   <p class="muted small">{titlesSummary(it.base, it.theirs).join(' · ')}</p>
+                {:else if it.kind === 'glossary-footer'}
+                  <p class="muted small">The glossary's footnotes: yours and the font's differ.</p>
                 {:else}
                   <p class="muted small">{it.summary.join(' · ')}</p>
                   {#if it.unit.type === 'layout'}<p class="muted small">A word type is one item: you keep one side whole. Export first if you want both and redo one by hand.</p>{/if}

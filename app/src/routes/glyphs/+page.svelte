@@ -268,8 +268,10 @@
     <div class="banner err"><span class="ic"><I.Problem /></span> {app.typingErrors.length} spelling problem{app.typingErrors.length === 1 ? '' : 's'}: {app.typingErrors[0].message}{app.typingErrors.length > 1 ? ' …' : ''} Save waits until {app.typingErrors.length === 1 ? 'it is' : 'they are'} fixed.
       <button onclick={() => { view = 'typing'; filter = 'attention'; group = 'all'; }}>Show</button></div>
   {:else if typingCheck.roundtrip.length}
-    <div class="banner warn"><span class="ic"><I.Warn /></span> {typingCheck.roundtrip.length} spelling{typingCheck.roundtrip.length === 1 ? '' : 's'} type something else ({typingCheck.roundtrip.slice(0, 3).map((r) => r.value).join(', ')}). Save still works.
-      <button onclick={() => { filter = 'attention'; group = 'all'; }}>Show</button></div>
+    <div class="banner warn"><span class="ic"><I.Warn /></span>
+      {#if typingCheck.roundtrip.length === 1}{typingCheck.roundtrip[0].message}{:else}{typingCheck.roundtrip.length} spellings type something else ({typingCheck.roundtrip.slice(0, 3).map((r) => r.value).join(', ')}).{/if}
+      Save still works.
+      <button onclick={() => { if (view === 'glossary') view = 'typing'; filter = 'attention'; group = 'all'; }}>Show</button></div>
   {/if}
   {#if typingCheck.error}<div class="banner warn"><span class="ic"><I.Warn /></span> Spelling check: {typingCheck.error}</div>{/if}
 

@@ -141,3 +141,44 @@ export function draftRow(id: string, rows: GlossaryRows): { section: string; row
   }
   return null;
 }
+
+/** {{u}}: a spelling in a description, definition or the foot of the page, drawn in the font (glossary.ts inline). */
+export const JZP_WORD = /\{\{([^{}\n]+)\}\}/g;
+/** The {{u}} words a glossary writes, each once: in its definitions, its descriptions and its foot of the page. */
+export function jzpWords(doc: { rows: GlossaryRows; layout: GlossaryLayout }): string[] {
+  const texts = [
+    ...Object.values(doc.rows).flatMap((l) => l.map((r) => r.meaning ?? '')),
+    ...Object.values(doc.layout.sections ?? {}).map((s) => s.description ?? ''),
+    ...(doc.layout.groups ?? []).map((g) => g.description ?? ''),
+    doc.layout.footer ?? ''
+  ];
+  return [...new Set(texts.flatMap((t) => [...t.matchAll(JZP_WORD)].map((m) => m[1])))];
+}
+/** How a drawn word sits in its <jzp> as the font would set it: its viewBox is in font units (1000 to the em,
+ *  y down), so its height and how far its bottom is below the baseline, in the jzp's em. */
+export function drawnStyle(svg: string): string {
+  const vb = /viewBox="([^"]+)"/.exec(svg)?.[1].split(/[\s,]+/).map(Number);
+  if (!vb || vb.length !== 4 || vb.some((n) => !Number.isFinite(n))) return '';
+  const em = (n: number) => `${Math.round(n) / 1000}em`;
+  return `height:${em(vb[3])};width:auto;vertical-align:${em(-(vb[1] + vb[3]))}`;
+}
+/** A {{u}} word as the page writes it (<jzp>u</jzp>, its text escaped) with the ones drawn here (`drawn`: word →
+ *  SVG, the words the page's font can't write) as their drawing, in a <jzp> of its own so it's the size the font
+ *  would draw it, its tooltip saying it's a draft, as the page shows them; and each with how to type it (`hints`: word → "打圆 ·
+ *  dayuan") as its tooltip (hover: the text around it is what focus and a click edit), and a space after each
+ *  word's text, as the page gives it. */
+export function withDrawnWords(html: string, drawn: Record<string, string>, hints: Record<string, string> = {}): string {
+  const unesc = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  const attr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  return html.replace(/<jzp>([^<]*)<\/jzp>/g, (m, w: string) => {
+    const word = unesc(w).trim(), svg = drawn[word], hint = hints[word];
+    const tip = hint ? ` data-tip="${attr(hint)}"` : '';
+    // a draft says so in its tooltip, on its tan box: "draft: 掐起 · c"
+    if (svg) return `<span class="jzp-draft" data-tip="${attr(hint ? `draft: ${hint}` : 'draft')}"><jzp class="drawn"><img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}" alt="${w}" style="${drawnStyle(svg)}" /></jzp></span>`;
+    // a space after it, as the page gives each: a word typed in Latin takes its width from the space after it
+    return `<jzp${tip}>${w.trimEnd()} </jzp>`;
+  });
+}
+/** The glyphs a laid-out word draws (its pieces' parts), control glyphs left out. */
+export const piecesGlyphs = (pieces: WordPiece[], control: string[] = []) =>
+  pieces.flatMap((p) => p.elements).map((e) => e.glyph).filter((g) => g && !control.includes(g));

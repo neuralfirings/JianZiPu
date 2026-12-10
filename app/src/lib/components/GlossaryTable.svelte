@@ -10,19 +10,22 @@
   // section to add it there. The font page's coming characters (lib/upcoming.ts) show as faded rows in their
   // sections; Use for my glyph… starts a row from one (its place, definition, and the 中文 and pinyin into
   // empty spellings, which is what Send Change Request matches it by). Only coming characters filters to them.
+  import { fitJzp } from '$lib/jzpBox';
   import * as I from '$lib/icons';
   import { api, type WordPiece } from '$lib/api';
   import { app } from '$lib/state.svelte';
   import { MARKERS } from '$lib/vertical';
   import { Hold } from '$lib/hold';
   import * as T from '$lib/typing';
-  import { cleanCustom, exampleHtml, exampleText, glyphsOfRow, isCustom, isWord, leftOut, mainSpellings, markdown, markWordIn, marksGlyph, moveRow, newId, refuse, rowKey, rowName, usageFrom, usesOf, verticalTemplate,
+  import { cleanCustom, exampleHtml, exampleText, footerHtml, glyphsOfRow, isCustom, isWord, leftOut, mainSpellings, markdown, markWordIn, meaningHtml, missingNotes, notesOf, marksGlyph, moveRow, newId, refuse, rowKey, rowName, usageFrom, usesOf, verticalTemplate,
     type GRow, type Section } from '$lib/glossary';
   import GlossaryExample from './GlossaryExample.svelte';
   import SearchPick from './SearchPick.svelte';
   import { hosted } from '$lib/hosted.svelte';
   import { publicGhosts, stageLabel, suggestGhost, type Ghost } from '$lib/upcoming';
   import Glyph from './Glyph.svelte';
+  import { pageFont } from '$lib/pageFont';
+  import { JZP_WORD, jzpWords, withDrawnWords } from '$lib/glossaryDrafts';
 
   let { q = '', focus = null, onnotice, onopen }: {
     q?: string;
@@ -96,6 +99,32 @@
     const pre = alone(r, s) ? colonFor(r.glyph) : '';
     return zhOf(r.glyph).map((z) => pre + z).join(' · ');  // as the font page writes it: 轮 · 輪
   }
+  /** A cell's spellings stacked a line each: `main` always shown, `rest` folded under "N more" when the cell is long. */
+  type Stack = { main: string[]; rest: string[] };
+  /** 中文: its first simplified and first traditional spelling, then the others. */
+  function zhStack(r: GRow, s: Section): Stack {
+    const all = (isCustom(r) ? r.custom.zh ?? '' : chinese(r, s)).split(' · ').map((x) => x.trim()).filter(Boolean);
+    if (isCustom(r) || isWord(r)) return { main: all.slice(0, 1), rest: all.slice(1) };
+    const sp = T.get(app.typing, r.glyph), pre = alone(r, s) ? colonFor(r.glyph) : '';
+    const firsts = [T.spells(sp.simplified || T.shown(app.typing, r.glyph, 'simplified').value)[0], T.spells(sp.traditional)[0]];
+    const main = [...new Set(firsts.filter(Boolean).map((z) => pre + z))].filter((z) => all.includes(z));
+    if (!main.length) main.push(...all.slice(0, 1));
+    return { main, rest: all.filter((z) => !main.includes(z)) };
+  }
+  /** ASCII: its Latin spelling (the first), then the others. */
+  function asciiStack(r: GRow, s: Section): Stack {
+    const all = (isCustom(r) ? r.custom.ascii ?? '' : ascii(r, s)).split(',').map((x) => x.trim()).filter(Boolean);
+    return { main: all.slice(0, 1), rest: all.slice(1) };
+  }
+  /** A cell folds its other spellings when they all run longer than this many characters (中文 is twice as wide). */
+  const ZH_FOLD = 8, ASCII_FOLD = 16;
+  /** The Output column's size, px per font unit: {{u}} in a definition, description or the foot of the page is
+   *  drawn at the same size (--jzp-size, its em), as on the page. */
+  const OUT_SCALE = 0.04;
+  /** 中文 stacks a line each only when its spellings run longer than this (分开 · 分開 stays on one line), as on the page. */
+  const ZH_STACK = 4;
+  /** Spellings folded: by cell (row key + zh/ascii), those opened. */
+  let openSp = $state<Record<string, boolean>>({});
   const pinyin = (r: GRow) => glyphsOfRow(r).map(pyOf).filter(Boolean).join(' ');
   /** Why a row's glyph can't be drawn yet: it's in no area (a new glyph not added to one in Layouts). Its
    *  example then also keeps the colon, since only an area the font sets vertically drops it. */
@@ -262,6 +291,40 @@
     if (from.sid !== to.sid) onnotice?.(`Moved ${rowName(r)} to ${sec(to.sid).title || 'under its section title'}.`, true);
   }
   /** A definition box as tall as its text, wrapping in its column (`use:grow={value}`: refits when the value changes). */
+  /** A definition taller than 3 lines is folded to 3, as on the page: those with more (by row key), and those opened. */
+  let overDefs = $state<Record<string, boolean>>({});
+  let openDefs = $state<Record<string, boolean>>({});
+  /** Tells `set` whether the folded definition has more than it shows, as it's drawn and when its width changes. */
+  /** Each {{u}} word's box grown to its ink (lib/jzpBox.ts), measured again when the words change. */
+  function fitBoxes(node: HTMLElement) {
+    let queued = false;
+    const run = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; void fitJzp(node); }); };
+    const mo = new MutationObserver(run);
+    mo.observe(node, { childList: true, subtree: true, characterData: true });
+    void document.fonts?.ready.then(run);
+    run();
+    return { destroy: () => mo.disconnect() };
+  }
+  function overflows(node: HTMLElement, set: (over: boolean) => void) {
+    let tell = set;
+    // its height unclamped against its 3 lines (not scrollHeight: a big {{u}} glyph's ink pokes past its line, which isn't more text)
+    const check = () => {
+      if (node.classList.contains('open')) return;
+      const clamped = node.offsetHeight;
+      node.style.display = 'block';
+      const full = node.offsetHeight;
+      node.style.display = '';
+      tell(full > clamped + 2);
+    };
+    // measured again when its width, its words, a drawing in it ({{u}}, a draft's) or the fonts change
+    const ro = new ResizeObserver(check), mo = new MutationObserver(check);
+    ro.observe(node);
+    mo.observe(node, { childList: true, subtree: true, characterData: true });
+    node.addEventListener('load', check, true);
+    void document.fonts?.ready.then(check);
+    check();
+    return { update(s: (over: boolean) => void) { tell = s; check(); }, destroy() { ro.disconnect(); mo.disconnect(); node.removeEventListener('load', check, true); } };
+  }
   function grow(el: HTMLTextAreaElement, _value?: string) {
     const fit = () => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; };
     const ro = new ResizeObserver(fit);
@@ -295,6 +358,31 @@
   // ---------------------------------------------------------------- section titles and subtitles
 
   let layout = $derived(app.glossaryLayout);
+  /** The foot of the page being edited (null: not). */
+  let footEdit = $state<string | null>(null);
+  /** The footnotes ([^1]: … at the foot of the page) that the descriptions and definitions point to, numbered:
+   *  the ones being typed, while the box is open. */
+  let notes = $derived(notesOf(footEdit ?? layout.footer));
+  /** [^label] written somewhere the footnotes don't have: [label, where]. */
+  let noNote = $derived(missingNotes(layout, app.glossary));
+  // {{u}} in a description, a definition or the foot of the page is drawn in the font page's font, as there
+  $effect(() => pageFont());
+  /** The definition being typed in (`<subtitle>:<row>`); the others show as the page does. */
+  let defEdit = $state<string | null>(null);
+  /** Leaving an editor's box for somewhere outside it keeps what's typed, as Done does (its own buttons don't). */
+  function keepOnLeave(save: () => void) {
+    return (e: FocusEvent) => {
+      const box = e.currentTarget as HTMLElement, to = e.relatedTarget as Node | null;
+      if (!to || !box.contains(to)) save();
+    };
+  }
+  function saveFoot() {
+    if (footEdit === null) return;
+    const v = footEdit.trim();
+    footEdit = null;
+    if (v === (layout.footer ?? '')) return;
+    editLayout(v ? 'Foot of the page' : 'Empty the foot of the page', (l) => { if (v) l.footer = v; else delete l.footer; });
+  }
   /** Subtitles no section title holds: not on the page until they're put under one. */
   let loose = $derived(sections.filter((x) => !x.hidden && !layout.groups.some((g) => g.sections.includes(x.id))));
   /** Switch a section title or a subtitle on or off the page: one undo step. */
@@ -307,6 +395,19 @@
   }
   let titleEdit = $state<{ key: string; value: string; nav?: string } | null>(null);
   let descEdit = $state<{ key: string; value: string } | null>(null);
+  /** {{u}} words with a glyph the font page's font hasn't got: drawn by the design here (word → SVG), shown tagged
+   *  as drafts (their tooltip says so), as Publish stores them for the page. Those being typed in a box count too. */
+  let drawnWords = $state<Record<string, string>>({});
+  let wordsKey = $derived([...new Set([...jzpWords({ rows: app.glossary, layout }),
+    ...[descEdit?.value ?? '', footEdit ?? ''].flatMap((t) => [...t.matchAll(JZP_WORD)].map((m) => m[1]))])].join('\n'));
+  $effect(() => {
+    const words = wordsKey ? wordsKey.split('\n') : [];
+    void app.drawnWords(words).then((d) => (drawnWords = d)).catch(() => {});
+    void app.wordHints(words).then((h) => (wordHints = h)).catch(() => {});
+  });
+  /** How to type each {{u}} word ("打圆 · dayuan"): its tooltip. */
+  let wordHints = $state<Record<string, string>>({});
+  const dw = (html: string) => withDrawnWords(html, drawnWords, wordHints);
   let newSub = $state<Record<string, { title: string }>>({});
   let newGroup = $state('');
   /** The one add box showing: `row:<subtitle>`, `sub:<section title>` or `group`; the rest are a + button. */
@@ -1050,18 +1151,18 @@
                   <div class="advlink"><button class="linkish small" onclick={() => setAdvanced(s, i, true)} data-tip="Write every cell by hand: a custom row">Advanced</button></div>
                 </td>
               {:else if isCustom(r)}
-              <td class="zh"><span class="tag custom above" data-tip="Every cell written by hand. Stands for {r.glyphs.join(', ')}">custom</span>{@render zhCell(r.custom.zh ?? '')}</td>
-              <td class="mono">{r.custom.ascii ?? ''}</td>
+              <td class="zh"><span class="tag custom above" data-tip="Every cell written by hand. Stands for {r.glyphs.join(', ')}">custom</span>{@render stack(zhStack(r, s), `${key}:zh`, ZH_FOLD, ZH_STACK)}</td>
+              <td class="mono">{@render stack(asciiStack(r, s), `${key}:ascii`, ASCII_FOLD)}</td>
               <td class="py">{r.custom.pinyin ?? ''}</td>
               {:else}
-              <td class="zh">{#if !isWord(r) && linkedTo[r.glyph]}<span class="tag coming above" data-tip="Its 中文 matches the font page's coming {linkedTo[r.glyph].zh} ({stageLabel(linkedTo[r.glyph])}): Send Change Request links them">for coming {linkedTo[r.glyph].zh.split(' · ')[0]}</span>{/if}{@render zhCell(chinese(r, s))}{#if noAreaNote(r)} <button type="button" class="noarea" data-tip={noAreaNote(r)} aria-label={noAreaNote(r)}><I.Warn size={12} /></button>{/if}</td>
-              <td class="mono">{ascii(r, s)}</td>
+              <td class="zh">{#if !isWord(r) && linkedTo[r.glyph]}<span class="tag coming above" data-tip="Its 中文 matches the font page's coming {linkedTo[r.glyph].zh} ({stageLabel(linkedTo[r.glyph])}): Send Change Request links them">for coming {linkedTo[r.glyph].zh.split(' · ')[0]}</span>{/if}{@render stack(zhStack(r, s), `${key}:zh`, ZH_FOLD, ZH_STACK)}{#if noAreaNote(r)} <button type="button" class="noarea" data-tip={noAreaNote(r)} aria-label={noAreaNote(r)}><I.Warn size={12} /></button>{/if}</td>
+              <td class="mono">{@render stack(asciiStack(r, s), `${key}:ascii`, ASCII_FOLD)}</td>
               <td class="py">{pinyin(r)}</td>
               {/if}
               {#if isCustom(r)}
               <td class="use"><div class="lines">{#each r.custom.input ?? [] as l, k (k)}<span class="line cl" class:mono={!/[\u3400-\u9fff]/.test(l)}>{@html redHtml(l)}</span>{/each}</div>
                 {#if gone.length}<span class="muted small waits"><I.Draft size={12} /> waits for {gone.join(', ')}</span>{/if}</td>
-              <td class="out">{#each r.custom.output ?? [] as l, k (k)}<span class="outline">{#each outParts(l) as p, j (j)}{#if drawn[p.word]}<GlossaryExample pieces={drawn[p.word]} mark={outMarks(p)} scale={0.04} />{:else}<span class="muted mono small">{p.word}</span>{/if}{/each}</span>{/each}</td>
+              <td class="out">{#each r.custom.output ?? [] as l, k (k)}<span class="outline">{#each outParts(l) as p, j (j)}{#if drawn[p.word]}<GlossaryExample pieces={drawn[p.word]} mark={outMarks(p)} scale={OUT_SCALE} />{:else}<span class="muted mono small">{p.word}</span>{/if}{/each}</span>{/each}</td>
               {:else}
               <td class="use" class:def={shared(r, s)}>
                   <div class="lines">
@@ -1093,14 +1194,27 @@
                   <button class="ga vert" data-picks onclick={(e) => openGlyph(r, `${key}:out`, e)} aria-label={isWord(r) ? `Choose a glyph of ${rowName(r)} to show` : `Show ${glyphsOfRow(r)[0]}`}
                     aria-haspopup={isWord(r) ? 'menu' : undefined} aria-expanded={isWord(r) ? picking?.key === `${key}:out` : undefined}
                     data-tip={picking?.key === `${key}:out` ? null : `${exampleOf(r, s)} as the font sets it · click: ${isWord(r) ? 'choose a glyph to show' : glyphsOfRow(r)[0]} in the glyph panel`}>
-                    <GlossaryExample pieces={drawn[exampleOf(r, s)]} mark={marked(r, s) ? marks(r) : []} scale={0.04} /></button>
+                    <GlossaryExample pieces={drawn[exampleOf(r, s)]} mark={marked(r, s) ? marks(r) : []} scale={OUT_SCALE} /></button>
                 {/if}
               </td>
               {/if}
-              <td class="def"><textarea class="meaning" rows="1" use:grow={r.meaning ?? ''} value={r.meaning ?? ''} aria-label="Definition of {rowName(r)} in {s.id}" placeholder="its definition"
-                onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }}
-                onchange={(e) => { const t = e.target as HTMLTextAreaElement; setMeaning(s.id, i, t.value); t.value = app.glossary[s.id]?.[i]?.meaning ?? ''; }}></textarea>
-                {#if (r.meaning ?? '').length > 300}<span class="bad small toolong"><I.Problem size={12} /> {(r.meaning ?? '').length} characters: the most is 300, so the glossary can't be published until this is shorter</span>{/if}</td>
+              <td class="def">{#if r.meaning && defEdit !== `${s.id}:${i}`}
+                <!-- as the page shows it (footnotes, links, bold…); focus or a click gives the text to edit -->
+                <div class="meaning shown" class:open={openDefs[key]} use:overflows={(o) => (overDefs[key] = o)} role="button" tabindex="0"
+                  aria-label="Definition of {rowName(r)} in {s.id}: {r.meaning}. Edit it" data-tip="Click to edit the definition"
+                  onfocus={() => (defEdit = `${s.id}:${i}`)}>{@html dw(meaningHtml(r.meaning, notes))}</div>
+                {#if overDefs[key] || openDefs[key]}
+                  <!-- taller than 3 lines: folded, as the page folds it -->
+                  <button class="quiet sm defmore" aria-expanded={!!openDefs[key]} onclick={() => (openDefs[key] = !openDefs[key])}>{openDefs[key] ? 'Less' : 'More'}</button>
+                {/if}
+              {:else}
+                <!-- svelte-ignore a11y_autofocus -->
+                <textarea class="meaning" rows="1" use:grow={r.meaning ?? ''} value={r.meaning ?? ''} aria-label="Definition of {rowName(r)} in {s.id}" placeholder="its definition"
+                  autofocus={defEdit === `${s.id}:${i}`} onblur={() => { if (defEdit === `${s.id}:${i}`) defEdit = null; }}
+                  onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }}
+                  onchange={(e) => { const t = e.target as HTMLTextAreaElement; setMeaning(s.id, i, t.value); t.value = app.glossary[s.id]?.[i]?.meaning ?? ''; }}></textarea>
+              {/if}
+                {#if (r.meaning ?? '').length > 2000}<span class="bad small toolong"><I.Problem size={12} /> {(r.meaning ?? '').length} characters: the most is 2000, so the glossary can't be published until this is shorter</span>{/if}</td>
               <td class="act">
                 {#if glyphsOfRow(r).length}
                 <button class="quiet ic" data-picks onclick={(e) => openGlyph(r, key, e)}
@@ -1148,7 +1262,15 @@
     {/if}
   {/snippet}
 
-{#snippet zhCell(t: string)}{#each t.split(' · ') as z, k (k)}{#if k}<span class="sep"> · </span>{/if}{z}{/each}{/snippet}
+{#snippet stack(st: Stack, id: string, limit: number, stackOver = 0)}
+  <!-- folded when the spellings run longer than `limit` characters in all: the main ones, then "N more";
+       stacked a line each, or (`stackOver`: 中文 no longer than that) on one line with a faint dot between -->
+  {@const fold = st.rest.length > 0 && [...st.main, ...st.rest].join('').length > limit}
+  {@const inline = stackOver > 0 && [...st.main, ...st.rest].join('').replace(/:/g, '').length <= stackOver}
+  {#each fold && !openSp[id] ? st.main : [...st.main, ...st.rest] as z, k (k)}{#if inline}{#if k}<span class="sep">{' · '}</span>{/if}<span class="nw">{z}</span>{:else}<span class="spl">{z}</span>{/if}{/each}
+  {#if fold}<button class="quiet sm spmore" aria-expanded={!!openSp[id]} onclick={(e) => { e.stopPropagation(); openSp[id] = !openSp[id]; }}
+    data-tip={openSp[id] ? 'Fold the other spellings' : st.rest.join(', ')}>{openSp[id] ? 'Less' : `${st.rest.length} more`}</button>{/if}
+{/snippet}
 
 {#snippet customEditor(e: CustomEdit, r: GRow | null)}
   <tr class="cedit"><td colspan="8">
@@ -1200,7 +1322,7 @@
     <td>{g.pinyin ?? ''}</td>
     <td class="use">{#if g.example}<div class="lines"><span class="zh">{plainLine(g.example[0])}</span><span class="mono">{plainLine(g.example[1])}</span></div>{/if}</td>
     <td class="out">{#if ghostPics[g.id]}<img class="gdraw" src={ghostPics[g.id]} alt="Draft drawing of {g.zh}" width={ghostSizes[g.id]?.w} height={ghostSizes[g.id]?.h} />{:else}<span class="notdrawn">not drawn yet</span>{/if}</td>
-    <td class="def"><span class="pill sm {g.stage === 'planned' ? '' : g.stage === 'draft' ? 'draft' : 'info'}">{stageLabel(g)}</span>{#if g.meaning}<span class="gmean">{g.meaning}</span>{/if}</td>
+    <td class="def"><span class="pill sm {g.stage === 'planned' ? '' : g.stage === 'draft' ? 'draft' : 'info'}">{stageLabel(g)}</span>{#if g.meaning}<span class="gmean">{@html dw(meaningHtml(g.meaning, notes))}</span>{/if}</td>
     <td class="act">
       {#if g.stage === 'planned'}
         <button class="sm" data-use onclick={(e) => openUse(g, e)} aria-haspopup="menu" aria-expanded={using?.g.id === g.id}>Use for my glyph…</button>
@@ -1226,21 +1348,21 @@
     </div>
   {/if}
   {#if descEdit?.key === key}
-    <div class="dedit">
+    <div class="dedit" onfocusout={keepOnLeave(saveDesc)}>
       <!-- svelte-ignore a11y_autofocus -->
       <textarea bind:value={descEdit.value} rows="4" autofocus aria-label="Description"
         onkeydown={(e) => { if (e.key === 'Escape') descEdit = null; else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveDesc(); } }}></textarea>
-      <div class="dprev {cls}">{@html markdown(descEdit.value)}</div>
-      <p class="muted small">Markdown: a blank line starts a paragraph; **bold**, *italic*, `s9k3` for a typed example, [a link](https://…), “- ” for a list, and the page's &lt;u&gt;, &lt;jzp&gt; and &lt;small&gt;. Ctrl+Enter keeps it.</p>
+      <div class="dprev {cls}">{@html dw(markdown(descEdit.value, notes))}</div>
+      <p class="muted small">Markdown: a blank line starts a paragraph; **bold**, *italic*, `s9k3` for a typed example, [a link](https://…), “- ” for a list, [^1] for a footnote (written in Footnotes, at the end), {'{{u}}'} drawn in the font, and the page's &lt;u&gt;, &lt;jzp&gt; and &lt;small&gt;. Leaving the box, Done or Ctrl+Enter keeps it.</p>
       <div><button class="sm" onclick={saveDesc}>Done</button> <button class="sm quiet" onclick={() => (descEdit = null)}>Cancel</button></div>
     </div>
   {:else if desc && !folded}
-    <button class="desc {cls}" onclick={() => (descEdit = { key, value: desc })} data-tip="Click to edit the description">{@html markdown(desc)}</button>
+    <button class="desc {cls}" onclick={() => (descEdit = { key, value: desc })} data-tip="Click to edit the description">{@html dw(markdown(desc, notes))}</button>
   {/if}
   {#if layoutNote?.key === key}<p class="small bad" role="status"><I.Problem size={12} /> {layoutNote.text}</p>{/if}
 {/snippet}
 
-<div class="gloss" bind:this={root} class:dragging={!!drag || !!headDrag}>
+<div class="gloss" bind:this={root} use:fitBoxes class:dragging={!!drag || !!headDrag} style="--jzp-size: {OUT_SCALE * 1000}px">
   <p class="muted small intro">
     The font page's glossary, a section at a time, in page order. A row is one glyph, or a word written together (:少息);
     its 中文, ASCII and 拼音 come from the spellings. Drag a row by its grip to move it, within a section or to another.
@@ -1391,6 +1513,30 @@
       {/if}
     </div>
   {/if}
+  {#if sections.length && !q.trim() && !comingOnly}
+    <section class="grp foot" aria-labelledby="g-foot">
+      <h2 id="g-foot"><span class="gt">Foot of the page</span>
+        {#if notes && Object.keys(notes).length}<span class="count">({Object.keys(notes).length} {Object.keys(notes).length === 1 ? 'footnote' : 'footnotes'})</span>{/if}</h2>
+      <p class="muted small">Shown at the foot of the font page, above the copyright line, as written here: Markdown, as in the descriptions, with headings, listed in the page's contents (<code># Thank you</code> like How to type, <code>## Footnotes</code> like 1. Left Hand). A line <code>[^1]: Its source</code> is a footnote, numbered in the order written here, and footnotes together make a numbered list where they stand; <code>[^1]</code> in a description or a definition links to it.</p>
+      {#if footEdit !== null}
+        <div class="dedit" onfocusout={keepOnLeave(saveFoot)}>
+          <!-- svelte-ignore a11y_autofocus -->
+          <textarea bind:value={footEdit} rows="8" autofocus aria-label="Foot of the page" placeholder={'# Thank you\n\nTo … for their definitions.\n\n## Footnotes\n\n[^1]: Author, *Title* (year), page. [Where to find it](https://…)\n[^2]: …'}
+            onkeydown={(e) => { if (e.key === 'Escape') footEdit = null; else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveFoot(); } }}></textarea>
+          {#if footEdit.trim()}<div class="dprev notes">{@html dw(footerHtml(footEdit))}</div>{/if}
+          <p class="muted small"><code>#</code> starts a heading (<code>##</code> the size of the page's section headings). Each footnote on a line starting <code>[^1]:</code> (a letter or a word works too: <code>[^smith]</code>); a line after it without a blank line between goes on it. Leaving the box, Done or Ctrl+Enter keeps it.</p>
+          <div><button class="sm" onclick={saveFoot}>Done</button> <button class="sm quiet" onclick={() => (footEdit = null)}>Cancel</button></div>
+        </div>
+      {:else if layout.footer}
+        <button class="desc notes" onclick={() => (footEdit = layout.footer ?? '')} data-tip="Click to edit the foot of the page">{@html dw(footerHtml(layout.footer))}</button>
+      {:else}
+        <button class="quiet" onclick={() => (footEdit = '')}><I.Plus size={14} /> Add text and footnotes</button>
+      {/if}
+      {#each noNote as [label, where] (label + where)}
+        <p class="small bad" role="status"><I.Problem size={12} /> {where} points to [^{label}], which isn't a footnote here: the page shows it as typed. Add a line [^{label}]: … to the foot of the page.</p>
+      {/each}
+    </section>
+  {/if}
   {#if q.trim() && !sections.some((s) => rowsOf(s.id).some((r) => matches(r, s)))}<p class="muted small">No row matches.</p>{/if}
 </div>
 
@@ -1440,7 +1586,10 @@
   .stands .lbl { font-size: var(--t-small); }
   .stands .chip { display: inline-flex; align-items: center; gap: var(--space-1); font-family: var(--font-mono); }
   /* a row's badge (custom, for coming 掐撮二声) on its own line above its 中文 */
+  .spl { display: block; line-height: 1.35; }
+  .nw { white-space: nowrap; }
   td.zh .sep { color: var(--ink-faint); }
+  .spmore { margin-top: 2px; padding: 0 var(--space-1); color: var(--link); font-family: var(--font-serif); font-size: var(--t-small); }
   /* the row's pencil while its editor is open: pressing it again closes it */
   td.act button[aria-pressed='true'] { background: var(--sel-bg); border-color: var(--sel-border); }
   td.zh .tag.above { display: block; width: fit-content; margin: 0 0 var(--space-1); }
@@ -1513,6 +1662,10 @@
   td.mono { font-size: var(--t-body); }
   td.py { font-size: var(--t-body); color: var(--ink-muted); }
   .meaning { width: 100%; height: 26px; border-color: transparent; background: transparent; }
+  div.meaning.shown { display: block; height: auto; min-height: 26px; padding: 3px var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); line-height: 1.4; cursor: text; }
+  div.meaning.shown :global(a) { pointer-events: none; }
+  div.meaning.shown:not(.open) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  .defmore { margin: 0 0 0 var(--space-1); padding: 0 var(--space-1); color: var(--link); }
   textarea.meaning { display: block; min-height: 26px; resize: none; overflow: hidden; padding: 3px var(--space-2); font: inherit; line-height: 1.4; white-space: pre-wrap; }
   td.def { padding-top: var(--space-1); padding-bottom: var(--space-1); }
   .meaning:hover { border-color: var(--border); }
@@ -1601,6 +1754,23 @@
   .dedit { display: flex; flex-direction: column; gap: var(--space-2); max-width: 760px; }
   .dedit textarea { width: 100%; font-family: var(--font-mono); font-size: var(--t-small); }
   .dprev { border-left: 2px solid var(--border); padding-left: var(--space-3); font-size: var(--t-small); }
+  .notes :global(ol) { margin: 0 0 var(--space-2); padding-left: var(--space-7); }
+  .notes :global(h2), .notes :global(h3), .notes :global(h4), .notes :global(h5), .notes :global(h6) { font-family: var(--font-display); margin: var(--space-3) 0 var(--space-1); font-size: var(--t-body); line-height: 1.3; }
+  .notes :global(h3) { font-size: var(--t-heading); }
+  .notes :global(h4) { font-size: var(--t-panel); }
+  .notes :global(li) { margin-bottom: var(--space-1); }
+  .gloss :global(sup.fnref) { line-height: 0; }
+  /* {{u}}: a word in the font page's font, its em given it (a word has no advance of its own) */
+  /* a draft {{u}}: its drawing in a jzp of its own, sized in font units like the font's (withDrawnWords); its tooltip says it's a draft */
+  /* notation in running text (a definition, a description, the foot of the page) on a faint wash with a hairline edge,
+     as Markdown's inline code is on GitHub, so it reads as notation,
+     each in the same box: its em, grown to its ink where that goes past it (fitBoxes); a draft's drawing on the draft
+     colour. Hovering shows how to type it (data-tip). */
+  .gloss :global(jzp) { background: color-mix(in srgb, var(--ink) 5%, transparent); border: 1px solid var(--hairline); border-radius: var(--radius-lg); text-align: center; }
+  .gloss :global(jzp.drawn) { background: var(--status-draft-bg); border-color: color-mix(in srgb, var(--status-draft) 25%, transparent); }
+  .gloss :global(.jzp-draft) { white-space: nowrap; }
+  .gloss :global([data-tip]:is(jzp, .jzp-draft)) { cursor: help; }
+  .gloss :global(jzp) { display: inline-block; min-width: 1em; white-space: pre; font-family: 'JianZiPu page', var(--font-cjk); font-size: var(--jzp-size, 40px); line-height: 1; vertical-align: -0.2em; }
   .addsub input, .addgrp input { width: 300px; height: 26px; }
   .addgrp { padding-top: var(--space-4); border-top: 1px solid var(--border); }
   @media (max-width: 759.98px) {

@@ -33,7 +33,8 @@ API (all JSON):
                                    compiled into the last build (GSUB only): typed words, round trip,
                                    clashes, characters the font doesn't carry yet, words that change
  POST /api/glossary/render        {glossary, layout} -> the glossary as the font page shows it with this server's
-                                   font files: html, nav, the rows waiting for a glyph, the font version (Publish glossary)
+                                   font files: html, nav, footer (its footnotes), the rows waiting for a glyph,
+                                   the font version (Publish glossary)
   POST /api/glossary/check         {design?, rows, glossary?} -> the font page's glossary with these spellings (hosted: the
                                    tester's draft): problems, examples that type another glyph (in the last
                                    build), its tables, and `font_url`, the font they were typed with
@@ -571,7 +572,7 @@ def glyphs_payload() -> dict:
                         **{k: (r.get(k) or "").strip() for k in CSV_FIELDS if k != "glyph_name"}})
     return {"fields": CSV_FIELDS, "glyphs": catalog, "control": sorted(config.CONTROL_GLYPHS),
             "order": [r["glyph_name"].strip() for r in rows], "hash": _hash(text),
-            "glossary_sections": glossary_sections(), "glossary_groups": glossary_groups(),
+            "glossary_sections": glossary_sections(), "glossary_groups": glossary_groups(), "glossary_footer": glossary_footer(),
             # glyphs the font sets vertically without their colon (shang = :shang): the Glossary view drops it
             "vertical_only": sorted(glossary.vertical_only_for()),
             "glossary_hash": _hash(_read_glossary_text())}
@@ -583,6 +584,14 @@ def glossary_groups() -> list[dict]:
         return glossary.load_groups()
     except (OSError, ValueError, KeyError):
         return []
+
+
+def glossary_footer() -> str:
+    """The glossary's footnotes and other text at the foot of the page (Glyphs > Glossary)."""
+    try:
+        return glossary.load_footer()
+    except (OSError, ValueError, KeyError):
+        return ""
 
 
 def glossary_sections() -> list[dict]:
@@ -636,6 +645,11 @@ def write_glossary(rows: dict, base_hash: str | None = None, layout: dict | None
     doc = json.loads(current)
     if layout is not None:
         doc["sections"], doc["groups"] = glossary.with_layout(doc["sections"], layout, rows)
+        if isinstance(layout, dict) and "footer" in layout:
+            footer = glossary.clean_footer(layout["footer"])
+            doc = {k: v for k, v in doc.items() if k != "footer"}
+            if footer:   # before the sections, which dumps() writes last
+                doc = {**{k: v for k, v in doc.items() if k != "sections"}, "footer": footer, "sections": doc["sections"]}
     else:
         doc["sections"] = glossary.with_rows(doc["sections"], rows)
     text = glossary.dumps(doc)
@@ -757,10 +771,12 @@ def glossary_payload(body: dict, owner: str = "local") -> dict:
     text = rows_to_csv([r for r in clean if r["glyph_name"]], _read_csv_text())
     rows = glossary.records(list(csv.DictReader(io.StringIO(text))))
     # the glossary's rows: the Builder's (unsaved too), else site/glossary.json's
-    sections, groups = glossary.load_sections(), glossary.load_groups()
+    sections, groups, footer = glossary.load_sections(), glossary.load_groups(), glossary.load_footer()
     if body.get("layout") is not None:
         try:
             sections, groups = glossary.with_layout(sections, body["layout"], body.get("glossary") or {})
+            if isinstance(body["layout"], dict) and "footer" in body["layout"]:
+                footer = glossary.clean_footer(body["layout"]["footer"])
         except ValueError as e:
             return {"ok": False, "error": str(e)}
     elif body.get("glossary") is not None:
@@ -771,7 +787,7 @@ def glossary_payload(body: dict, owner: str = "local") -> dict:
             sections = glossary.with_rows(sections, g)
         except ValueError as e:
             return {"ok": False, "error": str(e)}
-    out = glossary.check(rows, design, font, svg_source(body), sections, groups)
+    out = glossary.check(rows, design, font, svg_source(body), sections, groups, footer)
     key = out.pop("font_key", None)
     url = (f"/api/preview-fonts/{key}.ttf" if key else BUILD.public(build)["url"] if build else "/api/glossary/font")
     return {**out, "font": "released" if font == config.SITE_FONT else "build", "font_url": url}
@@ -791,12 +807,14 @@ def glossary_render(body: dict) -> dict:
     released = None
     try:
         sections, groups = glossary.with_layout({}, layout, g)
+        footer = glossary.clean_footer(layout.get("footer"))
         # for the live page: the released font's spellings, whatever branch this Builder is on (on a release
         # branch the files here are the next font's); `for: candidate` asks for these files
         released = None if body.get("for") == "candidate" else _released_files()
         rows = released[0] if released else glossary.load_rows()
-        out = glossary.fragment(rows, sections, groups, glossary.site_vertical_only(released[2], rows) if released else None)
-        problems = glossary.missing(rows, glossary.effective(sections, groups)) + glossary.missing_layout(sections, groups)
+        out = glossary.fragment(rows, sections, groups, glossary.site_vertical_only(released[2], rows) if released else None, footer)
+        problems = (glossary.missing(rows, glossary.effective(sections, groups)) + glossary.missing_layout(sections, groups)
+                    + glossary.missing_notes(sections, groups, footer))
     except (ValueError, glossary.GlossaryError) as e:
         return {"ok": False, "error": str(e)}
     finally:

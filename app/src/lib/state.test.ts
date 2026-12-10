@@ -14,7 +14,8 @@ const disk = { md_ming: SVG('M0 0h10v10z'), md_7: SVG('M1 1h10v10z') };
 const api = vi.hoisted(() => ({
   design: vi.fn(), glyphs: vi.fn(), svgs: vi.fn(), base: vi.fn(), check: vi.fn(async () => ({ ok: true, warnings: [] })),
   saveSvg: vi.fn(async () => ({ ok: true })), deleteSvg: vi.fn(async () => ({ ok: true })),
-  saveDesign: vi.fn(async () => ({ ok: true, hash: 'd1' })), saveGlyphs: vi.fn(async () => ({ ok: true, hash: 'c1' }))
+  saveDesign: vi.fn(async () => ({ ok: true, hash: 'd1' })), saveGlyphs: vi.fn(async () => ({ ok: true, hash: 'c1' })),
+  words: vi.fn()
 }));
 vi.mock('./api', () => ({ api }));
 const store = vi.hoisted(() => ({ draft: null as null | { text: string; stamp: string }, n: 0 }));
@@ -574,5 +575,34 @@ describe('the glossary kept online', () => {
     app.editGlossary('meaning', (rows) => ({ ...rows, '1a': [rows['1a'][0], { glyph: 'md_7', meaning: 'short' }] }));
     expect(app.glossary['1a'][1].meaning).toBe('short');
     app.requests = [];
+  });
+});
+
+describe('{{u}} words drawn for the glossary', () => {
+  const piece = (glyph: string) => ({ glyphs: [glyph], layout: 'standard', pen: 0, elements: [{ name: 'left', area: 'left', glyph, x: 0, y: 0, size: [350, 350] as [number, number] }] });
+  it('draws a word with a glyph the server hasn\'t got (a draft\'s new one), and leaves the font\'s own words to the font', async () => {
+    await app.load();
+    app.svgs = { ...app.svgs, md_an: SVG('M5 5h10v10z') };           // drawn here: a draft's, not the server's
+    api.words.mockImplementation(async (_d: unknown, words: string[]) => ({ ok: true, words: words.map((w) => ({ word: w, glyphs: [], advance: 0, pieces: [piece(w === 'an' ? 'md_an' : 'md_ming')] })) }));
+    const drawn = await app.drawnWords(['an', 'ming', 'an']);
+    expect(Object.keys(drawn)).toEqual(['an']);
+    expect(drawn.an).toContain('<svg');
+    await app.drawnWords(['an', 'ming']);
+    expect(api.words).toHaveBeenCalledTimes(2);                       // kept until the spellings or drawings change (here and as the font types)
+    app.svgs = { ...app.svgs, md_an: SVG('M6 6h12v12z') };
+    await app.drawnWords(['an']);
+    expect(api.words).toHaveBeenCalledTimes(4);
+  });
+  it("draws a word whose spelling the font hasn't got (a new alternative spelling of one of its glyphs)", async () => {
+    await app.load();
+    api.words.mockReset();
+    // the draft types 罨 as md_ming; the font's own spellings leave it as the character
+    api.words.mockImplementation(async (_d: unknown, words: string[], typed: { rows: Record<string, string>[] }) => {
+      const mine = typed.rows.some((r) => r.simplified?.includes('罨'));
+      return { ok: true, words: words.map((w) => ({ word: w, glyphs: w === '罨' && !mine ? ['ch_yan'] : ['md_ming'], advance: 0, pieces: [piece('md_ming')] })) };
+    });
+    app.typing = { ...app.typing, md_ming: { ...app.typing.md_ming, simplified: [app.typing.md_ming?.simplified ?? '名', '罨'].join(' ') } };
+    const drawn = await app.drawnWords(['罨', 'ming']);
+    expect(Object.keys(drawn)).toEqual(['罨']);
   });
 });

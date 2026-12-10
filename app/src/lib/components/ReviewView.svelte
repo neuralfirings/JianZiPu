@@ -22,7 +22,7 @@
   import * as T from '$lib/typing';
   import SendRequestDialog from './SendRequestDialog.svelte';
   import GlossaryRowsDiff from './GlossaryRowsDiff.svelte';
-  import { markdown, metaSummary, sectionSummary, titlesSummary } from '$lib/glossary';
+  import { footerHtml, markdown, metaSummary, sectionSummary, titlesSummary } from '$lib/glossary';
   import SvgText from './SvgText.svelte';
   import WordTester from './WordTester.svelte';
 
@@ -94,7 +94,7 @@
     { title: 'Glyphs', items: shown.filter((i) => i.kind === 'glyph') },
     { title: 'Spellings', items: shown.filter((i) => i.kind === 'spelling') },
     { title: 'Design', items: shown.filter((i) => i.kind === 'design') },
-    { title: 'Glossary', items: shown.filter((i) => i.kind === 'glossary' || i.kind === 'glossary-row' || i.kind === 'glossary-titles') }
+    { title: 'Glossary', items: shown.filter((i) => i.kind === 'glossary' || i.kind === 'glossary-row' || i.kind === 'glossary-titles' || i.kind === 'glossary-footer') }
   ]);
 
   function setAll(v: boolean) { picks = Object.fromEntries(items.map((i) => [i.id, v])); }
@@ -109,7 +109,7 @@
     const g = applied.filter((i) => i.kind === 'glyph').map((i) => i.key);
     const sp = applied.filter((i) => i.kind === 'spelling').length;
     const d = applied.filter((i) => i.kind === 'design').map((i) => (i.kind === 'design' ? i.label.replace(/^Area · |^Word type · /, '') : ''));
-    const gl = applied.filter((i) => i.kind === 'glossary' || i.kind === 'glossary-row' || i.kind === 'glossary-titles').length;
+    const gl = applied.filter((i) => i.kind === 'glossary' || i.kind === 'glossary-row' || i.kind === 'glossary-titles' || i.kind === 'glossary-footer').length;
     const parts = [
       ...(g.length > 3 ? [`${g.length} glyphs`] : g),
       ...(sp ? [`${sp} spelling${sp === 1 ? '' : 's'}`] : []),
@@ -160,7 +160,7 @@
   let sendable = $derived(mode === 'mine' ? items.filter((i) => !app.lockOf(i.id) && !inFont.has(i.id)) : []);
   let sending = $state(false);
   $effect(() => { if (send && mode === 'mine') sending = true; });
-  const nameOf = (it: Item) => (it.kind === 'design' ? it.label : it.kind === 'glossary' || it.kind === 'glossary-row' ? glossaryWhat(it) : it.key);
+  const nameOf = (it: Item) => (it.kind === 'design' ? it.label : it.kind === 'glossary' || it.kind === 'glossary-row' ? glossaryWhat(it) : it.kind === 'glossary-footer' ? 'Footnotes' : it.key);
   /** A new glyph that spellings or areas still use: its id while "undo all of it?" is showing. */
   let asking = $state<string | null>(null);
   function usesText(g: string) {
@@ -320,6 +320,12 @@
             {/if}
             <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base }, { title: readOnly ? 'yours' : mode === 'decide' ? 'request' : 'draft', rows: v.theirs },
               ...(v.conflict && !readOnly ? [{ title: 'your Builder now', rows: v.current }] : [])]} />
+          {:else if v.kind === 'glossary-footer'}
+            <p class="muted small">The footnotes at the foot of the page, one item, kept whole.</p>
+            <div class="footdiff">
+              <div><span class="muted small">before</span>{#if v.base}<div class="desc">{@html footerHtml(v.base)}</div>{:else}<p class="muted small">none</p>{/if}</div>
+              <div><span class="muted small">{readOnly ? 'yours' : mode === 'decide' ? 'request' : 'draft'}</span>{#if v.theirs}<div class="desc">{@html footerHtml(v.theirs)}</div>{:else}<p class="muted small">none</p>{/if}</div>
+            </div>
           {:else if v.kind === 'glossary-titles'}
             <p class="muted small">{titlesSummary(v.base, v.theirs).join(' · ')}. The section titles are one item, kept whole.</p>
             <ul class="small">{#each v.theirs as g (g.id)}<li><b>{g.title}</b>{#if g.sections.length} · {g.sections.join(', ')}{/if}{#if g.description}<div class="desc">{@html markdown(g.description)}</div>{/if}</li>{/each}</ul>
@@ -478,5 +484,7 @@
   .donelist li { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--hairline); }
   .donelist li:last-child { border-bottom: 0; }
   .desc { font-size: var(--t-small); color: var(--ink-muted); border-left: 2px solid var(--border); padding-left: var(--space-3); margin: var(--space-2) 0; }
+  .footdiff { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+  .desc :global(ol) { padding-left: var(--space-6); margin: 0; }
   .desc :global(text) { font-family: var(--font-mono); background: var(--bg-sunken); padding: 0 3px; border-radius: 3px; }
 </style>

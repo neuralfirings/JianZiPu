@@ -111,7 +111,7 @@ def test_rows_show_every_spelling_and_an_id():
     r = rows("mod_fanyin,,,fanyin,fy,泛音,泛音,fànyīn", "mod_chuo,,/,,,绰,綽,chuò", "lg_banlun,,,banlun,bl,半轮,半輪,bàn lún")
     sec = {"1c": usage("1c", g("mod_fanyin"), g("mod_chuo"), template=("{}s9u6", "{}名九挑六")), "2c": vertical("2c", g("lg_banlun"))}
     out = glossary.render(page("1c", "2c"), r, sec)
-    assert '<td class="ascii"><span class="nw">fanyin</span>, <span class="nw">fy</span></td>' in out and '<td class="zh">泛音<' in out          # the same traditional isn't repeated
+    assert '<td class="ascii"><span class="nw">fanyin</span><span class="sep">, </span><span class="nw">fy</span></td>' in out and '<td class="zh">泛音<' in out          # the same traditional isn't repeated
     assert "<txs><r>fanyin</r>s9u6</txs>" in out and "<txs><r>fy</r>s9u6</txs>" in out
     assert '<td class="zh"><span class="nw">绰</span><span class="sep"> · </span><span class="nw">綽</span>' in out and "<txs><r>綽</r>名九挑六</txs>" in out
     assert "<span class=\"nw\">:bl</span>" in out and "<span class=\"nw\">:半輪</span>" in out
@@ -133,7 +133,7 @@ def test_vertical_rows_words_partners_and_numbers_in_the_files_order():
     sec = {"3c": vertical("3c", g("md_1"), g("md_2"), g("md_san"), w("带起", "md_dai", "md_qi"), g("md_qi"))}
     out = glossary.render(page("3c"), r, sec)
     assert '<td class="ascii">:1..:2</td>' in out and '<td class="zh">:一..:二<' in out
-    assert '<td class="ascii"><span class="nw">:0</span>, <span class="nw">:san</span></td>' in out and '<td class="zh">:散<' in out and '<span class="py">sàn</span>' in out
+    assert '<td class="ascii"><span class="nw">:0</span><span class="sep">, </span><span class="nw">:san</span></td>' in out and '<td class="zh">:散<' in out and '<span class="py">sàn</span>' in out
     assert '<td class="ascii">:daiqi</td>' in out and "<jzp>:带起</jzp>" in out and '<span class="py">dài qǐ</span>' in out
     assert out.index(":1..:2") < out.index(":san") < out.index(":daiqi") < out.index('<td class="ascii">:qi</td>')   # as listed
     assert glossary.missing(r, sec) == []                        # md_san2 by its partner, md_dai in a word
@@ -605,7 +605,7 @@ def test_a_glyph_the_font_sets_vertically_by_itself_needs_no_colon():
     assert '<td class="ascii">:shang</td>' in off and '<td class="ascii">:daiqi</td>' in off                    # an older font: every colon kept
     on = glossary.render(page("3c"), r, sec, vertical_only=frozenset({"md_shang", "md_san2", "md_qi"}))
     assert '<td class="ascii">shang</td>' in on and '<td class="zh">上<' in on and "<jzp>上</jzp>" in on
-    assert '<span class="nw">:0</span>, <span class="nw">san</span>' in on            # 0 still needs its colon; san doesn't
+    assert '<span class="nw">:0</span><span class="sep">, </span><span class="nw">san</span>' in on            # 0 still needs its colon; san doesn't
     assert '<td class="ascii">daiqi</td>' in on                                                   # a word holding one: no colon either
 
 
@@ -702,11 +702,11 @@ def test_a_row_that_cant_be_kept_is_named_with_its_subtitle():
     rows_by, layout = _app_shape()
     sid = next(iter(rows_by))
     title = layout["sections"][sid]["title"]
-    bad = {**rows_by, sid: [rows_by[sid][0], {**rows_by[sid][1], "meaning": "x" * 320}]}
+    bad = {**rows_by, sid: [rows_by[sid][0], {**rows_by[sid][1], "meaning": "x" * 2100}]}
     res = webserver.glossary_render({"glossary": bad, "layout": layout})
     name = rows_by[sid][1].get("word") or rows_by[sid][1]["glyph"]
     assert res["ok"] is False
-    assert res["error"] == (f"In {title} ({sid}), row 2, {name}: its definition is 320 characters, and the most is 300: "
+    assert res["error"] == (f"In {title} ({sid}), row 2, {name}: its definition is 2100 characters, and the most is 2000: "
                             "shorten it. Fix it in Glyphs > Glossary.")
 
 
@@ -779,7 +779,7 @@ def test_a_custom_row_shows_its_cells_as_written_and_stands_for_its_glyphs():
     out = glossary.render(page("2a"), r, sec)
     # its 中文's · drawn as a generated row's: the faint dot, each side kept on one line
     assert ('<td class="zh"><span class="nw">牵</span><span class="sep"> · </span><span class="nw">牽</span><span class="py">qiān</span></td>' in out
-            and '<td class="ascii">qian, Q</td>' in out)
+            and '<td class="ascii"><span class="nw">qian</span><span class="sep">, </span><span class="nw">Q</span></td>' in out)
     assert "<txs><r>qian</r>k (both)</txs>" in out                       # its Input as written, red kept
     assert "<jzp>qiank</jzp><br><jzp>牽勾</jzp>" in out                     # its Output, independent of the Input
     assert 'data-g="md_qian md_qian_t"' in out
@@ -799,7 +799,7 @@ def test_a_field_with_several_spellings_shows_them_all_and_writes_with_the_first
     assert glossary.spellings(r["lg_gou"]) == ["k", "gou", "ggou"]
     assert glossary.chinese(r["lg_gou"]) == ["勾", "鉤", "勾甲"]
     out = glossary.render(page("2a"), r, {"2a": usage("2a", g("lg_gou"), template=("{}7", "{}七"))})
-    assert '<td class="ascii"><span class="nw">k</span>, <span class="nw">gou</span>, <span class="nw">ggou</span></td>' in out
+    assert '<td class="ascii"><span class="nw">k</span><span class="sep">, </span><span class="nw">gou</span><span class="sep">, </span><span class="nw">ggou</span></td>' in out
     assert ('<span class="nw">勾</span><span class="sep"> · </span><span class="nw">鉤</span><span class="sep"> · </span>'
             '<span class="nw">勾甲</span>') in out
     assert "<txs><r>勾甲</r>七</txs>" in out and "<txs><r>ggou</r>7</txs>" in out      # an example for each
@@ -826,3 +826,116 @@ def test_a_custom_rows_output_keeps_its_red_marks():
     out = glossary.render(page("2a"), r, {"2a": vertical("2a", row)})
     assert "<jzp>s9<r>k</r>7</jzp>" in out                      # drawn red on the page, as an example's glyph is
     assert ["s9k7"] in [x for _, x in glossary.examples("", r, {"2a": vertical("2a", row)})]   # the check types it plain
+
+
+# ---------------------------------------------------------------- footnotes: [^1] in the text, [^1]: … at the foot of the page
+
+FOOT = ("Sources, used with permission.\n\n[^1]: Smith, *Guqin Notation* (2001), p. 12. [The book](https://example.com/b)\n"
+        "[^lee]: Lee, a second\n  line of it.\n[^1]: the same label again")
+
+
+def test_the_footer_holds_numbered_footnotes_and_other_text():
+    rest, notes = glossary.footnotes(FOOT)
+    assert notes == [("1", "Smith, *Guqin Notation* (2001), p. 12. [The book](https://example.com/b)"), ("lee", "Lee, a second line of it.")]
+    assert "Sources, used with permission." in rest and "[^1]: the same label again" in rest   # a label twice shows as typed
+    assert glossary.notes_of(FOOT) == {"1": 1, "lee": 2}
+    html = glossary.footer_html(FOOT)
+    assert '<li id="fn-1">Smith, <em>Guqin Notation</em> (2001), p. 12. <a href="https://example.com/b">The book</a></li>' in html
+    assert '<li id="fn-lee">Lee, a second line of it.</li>' in html and "<p>Sources, used with permission.</p>" in html
+    assert glossary.footer_html("") == "" and glossary.footer_html("  \n ") == ""
+    assert "<h3" not in html                                    # no heading of its own
+
+
+def test_the_foot_of_the_page_is_written_as_given_headings_and_all():
+    f = ("# Thank you\n\nTo Smith and Lee, for their *definitions*.\n\n## Footnotes\n\n[^1]: Smith, p. 12\n\n"
+         "[^lee]: Lee, a\n  second line\n\nMore text.\n[^3]: three")
+    html = glossary.footer_html(f)
+    order = ['<h3 id="foot-thank-you">Thank you</h3>', "<p>To Smith and Lee, for their <em>definitions</em>.</p>", '<h4 id="foot-footnotes">Footnotes</h4>',
+             '<ol class="footnotes">', '<li id="fn-1">Smith, p. 12</li>', '<li id="fn-lee">Lee, a second line</li>',
+             "<p>More text.</p>", '<ol class="footnotes" start="3">', '<li id="fn-3">three</li>']
+    assert [html.index(x) for x in order] == sorted(html.index(x) for x in order)
+    assert glossary.notes_of(f) == {"1": 1, "lee": 2, "3": 3}
+    assert glossary.markdown("# Big\ntext\n### Small ###") == "<h3>Big</h3>\n<p>text</p>\n<h5>Small</h5>"
+
+
+def test_the_foot_of_the_pages_headings_are_in_the_contents():
+    f = "# Thank you *all* [^1]\n\nText.\n\n## Footnotes\n\n[^1]: Smith\n\n## Footnotes\n### Not in the contents"
+    assert glossary.footer_headings(f) == [(1, "foot-thank-you-all", "Thank you all"), (2, "foot-footnotes", "Footnotes"),
+                                           (2, "foot-footnotes-2", "Footnotes"), (3, "foot-not-in-the-contents", "Not in the contents")]
+    groups = [{"id": "right", "title": "2: Right", "nav": "Right hand", "sections": ["2a"]}]
+    sec = {"2a": usage("2a", g("lg_gou", ""), template=("0{}5", "散{}五"))}
+    nav = glossary.nav_html(sec, groups, f).split("\n")
+    assert [l.strip() for l in nav] == ['<a class="sub" href="#glossary-right">Right hand</a>', '<a href="#foot-thank-you-all">Thank you all</a>',
+                                        '<a class="sub" href="#foot-footnotes">Footnotes</a>', '<a class="sub" href="#foot-footnotes-2">Footnotes</a>']
+    html = glossary.footer_html(f)
+    assert '<h4 id="foot-footnotes-2">Footnotes</h4>' in html and '<h5 id="foot-not-in-the-contents">' in html
+    out = glossary.fragment(rows("lg_gou,,,k,,勾,,gōu"), sec, groups, footer=f)
+    assert '<a href="#foot-thank-you-all">' in out["nav"] and 'id="foot-thank-you-all"' in out["footer"]
+
+
+def test_text_points_to_a_footnote_and_one_that_isnt_there_stays_as_typed():
+    r = rows("lg_gou,,,k,,勾,,gōu")
+    sec = {"2a": {**usage("2a", g("lg_gou", "Pull inwards[^1], *gently* [^9]"), template=("0{}5", "散{}五")), "description": "After Lee[^lee]."}}
+    groups = [{"id": "right", "title": "2: Right", "description": "See [^1].", "sections": ["2a"]}]
+    page_ = "<!-- glossary all -->\n<!-- /glossary all -->\n<p>x</p>\n<!-- glossary footer --><!-- /glossary footer -->"
+    out = glossary.render(page_, r, sec, groups, footer=FOOT)
+    assert 'Pull inwards<sup class="fnref"><a href="#fn-1">1</a></sup>, <em>gently</em> [^9]' in out   # a definition is Markdown too
+    assert 'After Lee<sup class="fnref"><a href="#fn-lee">2</a></sup>.' in out and 'See <sup class="fnref"><a href="#fn-1">1</a></sup>' in out
+    assert out.index("<p>x</p>") < out.index('<section class="glossary-notes" id="footnotes"') < out.index("<!-- /glossary footer -->")
+    assert glossary.missing_notes(sec, groups, FOOT) == [
+        "2a: 2A, lg_gou points to the footnote [^9], which the glossary's footnotes don't have: add a line [^9]: … to the foot of the page in Glyphs > Glossary."]
+    # no footer: the markers stay empty, every [^1] as typed
+    bare = glossary.render(page_, r, sec, groups)
+    assert "<!-- glossary footer --><!-- /glossary footer -->" in bare and "fnref" not in bare and "Pull inwards[^1]" in bare
+    assert glossary.strip_generated(out) == glossary.strip_generated(bare)
+
+
+def test_the_footer_is_published_saved_and_pulled_with_the_glossary(tmp_path, monkeypatch):
+    from jzpbuild import webserver
+    rows_by, layout = _app_shape()
+    res = webserver.glossary_render({"glossary": rows_by, "layout": {**layout, "footer": "[^1]: A source"}})
+    assert res["ok"] and '<li id="fn-1">A source</li>' in res["footer"] and res["problems"] == []
+    assert webserver.glossary_render({"glossary": rows_by, "layout": layout})["footer"] == ""
+    sid = next(iter(rows_by))
+    bad = {**rows_by, sid: [{**rows_by[sid][0], "meaning": "x[^2]"}, *rows_by[sid][1:]]}
+    assert any("[^2]" in p for p in webserver.glossary_render({"glossary": bad, "layout": layout})["problems"])
+    # pull: the published footer goes into the repository's copy, and one taken away goes from it
+    f = tmp_path / "glossary.json"
+    f.write_text(config.GLOSSARY_SECTIONS.read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(glossary, "fetch_published", lambda url=None: {"id": 9, "rows": rows_by, "layout": {**layout, "footer": "[^1]: A source"}})
+    assert glossary.pull(f) is True and glossary.load_footer(f) == "[^1]: A source"
+    monkeypatch.setattr(glossary, "fetch_published", lambda url=None: {"id": 10, "rows": rows_by, "layout": layout})
+    assert glossary.pull(f) is True and glossary.load_footer(f) == ""
+    # the local Builder's Save writes it into site/glossary.json
+    monkeypatch.setattr(config, "GLOSSARY_SECTIONS", f)
+    assert webserver.write_glossary(rows_by, None, {**layout, "footer": "[^a]: Saved"})["ok"]
+    assert glossary.load_footer(f) == "[^a]: Saved" and webserver.glossary_footer() == "[^a]: Saved"
+    assert list(json.loads(f.read_text(encoding="utf-8")))[-1] == "sections"
+    webserver.write_glossary(rows_by, None, {**layout, "footer": ""})
+    assert "footer" not in json.loads(f.read_text(encoding="utf-8"))
+
+
+def test_double_braces_draw_a_spelling_in_the_font_and_single_ones_stay():
+    assert glossary.meaning_html("A {{u}} movement, {x}") == "A <jzp>u</jzp> movement, {x}"
+    assert glossary.markdown("Type {{s9k3}}, not `{{s9k3}}`") == "<p>Type <jzp>s9k3</jzp>, not <text>{{s9k3}}</text></p>"
+    assert glossary.markdown("{{}} and {{a\nb}}") == "<p>{{}} and {{a<br />b}}</p>"
+
+
+def test_a_definition_can_be_long_the_page_folds_it():
+    assert glossary.clean_row({"glyph": "lg_gou", "meaning": "word " * 300})["meaning"] == ("word " * 300).strip()
+    assert "def-" not in glossary.meaning_html("word " * 300)      # the page's script folds it, not the HTML
+
+
+def test_a_cells_long_spellings_lead_with_the_first_ones_and_fold_the_rest():
+    r = rows("lg_gou,,,qiabolasansheng,qbl3s qpl3s,掐拨剌三声 掐泼剌三声,掐撥剌三聲 掐潑剌三聲,qiā")
+    out = glossary.render("<!-- glossary 2a -->\n<!-- /glossary 2a -->", r, {"2a": usage("2a", g("lg_gou"), template=("0{}5", "散{}五"))})
+    zh = re.search(r'<td class="zh stack">(.*?)</td>', out).group(1)          # long: stacked a line each
+    assert zh.startswith('<span class="nw">掐拨剌三声</span><span class="sep"> · </span><span class="nw">掐撥剌三聲</span>'
+                         '<span class="sep rest"> · </span><span class="nw rest">掐泼剌三声</span>')       # simplified, traditional, then the rest
+    asc = re.search(r'<td class="ascii">(.*?)</td>', out).group(1)
+    assert asc == ('<span class="nw">qiabolasansheng</span><span class="sep rest">, </span><span class="nw rest">qbl3s</span>'
+                   '<span class="sep rest">, </span><span class="nw rest">qpl3s</span>')
+    short = glossary.render("<!-- glossary 2a -->\n<!-- /glossary 2a -->", rows("lg_gou,,,k,gou ggou,勾 勾甲,鉤,gōu"),
+                            {"2a": usage("2a", g("lg_gou"), template=("0{}5", "散{}五"))})
+    assert "rest" not in short                                        # short enough: all shown
+    assert '<td class="zh"><span class="nw">勾</span>' in short      # 勾 · 鉤 · 勾甲: 4 characters, on one line

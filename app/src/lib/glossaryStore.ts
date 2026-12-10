@@ -21,10 +21,12 @@ export type StoredGlossary = GlossaryVersion & GlossaryDoc;
 export type Waiting = { section: string; name: string; glyphs: string[] };
 /** What the server makes of a glossary with its font files (POST /api/glossary/render). `font`: the font
  *  version those files make; `fresh` (a release branch): the glyphs it has that main's font doesn't. */
-export type Rendered = { ok: boolean; error?: string; html: string; nav: string; rows: number; waiting: Waiting[]; problems: string[]; font: string; new?: string[] };
+export type Rendered = { ok: boolean; error?: string; html: string; nav: string; footer?: string; rows: number; waiting: Waiting[]; problems: string[]; font: string; new?: string[] };
 /** What the font page loads (published.json, or rc/<version>.json for a release candidate). */
 export type PublishedFile = GlossaryDoc & {
   id: number | null; published_at: string; font: string; html: string; nav: string; count: number;
+  /** The footnotes at the foot of the page (between its `glossary footer` markers); absent in an older file. */
+  footer?: string;
   /** A candidate's file: its font (a file beside it) and the glyphs new in it. */
   rc?: string; ttf?: string; fresh?: string[];
 };
@@ -98,7 +100,7 @@ export async function publishedVersion(c: SupabaseClient): Promise<GlossaryVersi
 
 /** The file the page loads, from a glossary and what the server rendered of it. */
 export function publishedFile(doc: GlossaryDoc, r: Rendered, id: number | null, now = new Date(), rc?: { version: string; ttf: string }): PublishedFile {
-  return { id, published_at: now.toISOString(), font: rc ? rc.version : r.font, html: r.html, nav: r.nav, count: r.rows, rows: doc.rows, layout: doc.layout,
+  return { id, published_at: now.toISOString(), font: rc ? rc.version : r.font, html: r.html, nav: r.nav, footer: r.footer ?? '', count: r.rows, rows: doc.rows, layout: doc.layout,
     ...(rc ? { rc: rc.version, ttf: rc.ttf, fresh: r.new ?? [] } : {}) };
 }
 
@@ -108,11 +110,14 @@ async function put(c: SupabaseClient, path: string, body: Blob, type: string) {
   if (error) throw new Error(/bucket/i.test(error.message) ? new NoGlossaryTable().message : `The glossary couldn't be stored for the page: ${error.message}`);
 }
 
-/** Publish: store the file the page loads and the drafts of its waiting rows, then mark the version published. */
-export async function publish(c: SupabaseClient, uid: string | null, doc: GlossaryDoc, r: Rendered, id: number, drafts: import('./glossaryDrafts').PageDraft[] = []): Promise<string> {
+/** Publish: store the file the page loads and the drafts of its waiting rows (and of its draft {{u}} words), then mark the version published. */
+export async function publish(c: SupabaseClient, uid: string | null, doc: GlossaryDoc, r: Rendered, id: number, drafts: import('./glossaryDrafts').PageDraft[] = [],
+    words: Record<string, string> = {}, hints: Record<string, string> = {}): Promise<string> {
   const file = publishedFile(doc, r, id);
-  // the drafts first: the page reads them after the glossary, so it never shows a waiting row's gap without its draft
-  await put(c, DRAFTS_FILE, new Blob([JSON.stringify({ id, published_at: file.published_at, drafts })], { type: 'application/json' }), 'application/json');
+  // the drafts first: the page reads them after the glossary, so it never shows a waiting row's gap without its draft;
+  // `words`: the {{u}} words with a glyph or spelling the font hasn't got, drawn (word → SVG), shown on the draft tint;
+  // `hints`: how to type each of them (word → "打圆 · dayuan"), for its tooltip
+  await put(c, DRAFTS_FILE, new Blob([JSON.stringify({ id, published_at: file.published_at, drafts, words, hints })], { type: 'application/json' }), 'application/json');
   await put(c, PUBLISHED_FILE, new Blob([JSON.stringify(file)], { type: 'application/json' }), 'application/json');
   const { error } = await c.from(TABLE).update({ published_at: file.published_at, published_by: uid }).eq('id', id);
   if (error) throw new Error(error.message);
