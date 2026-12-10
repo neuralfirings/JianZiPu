@@ -52,7 +52,8 @@
   function tableOf(d: Document, section: string): HTMLTableElement | null {
     const label = d.getElementById(`glossary-${section}`);
     for (let e = label?.nextElementSibling; e; e = e.nextElementSibling) {
-      if (e.tagName === 'TABLE') return e.querySelector('td.gid') ? (e as HTMLTableElement) : null;
+      // a glossary table has an ID column: rows (td.gid), or only its header while every row is a draft
+      if (e.tagName === 'TABLE') return e.querySelector('td.gid, th.gid') ? (e as HTMLTableElement) : null;
       if (e.tagName === 'LABEL' || e.tagName === 'H4') return null;
     }
     return null;

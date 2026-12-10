@@ -3027,7 +3027,8 @@
       function tableOf(section) {
         var label = document.getElementById('glossary-' + section);
         for (var e = label && label.nextElementSibling; e; e = e.nextElementSibling) {
-          if (e.tagName === 'TABLE') return e.querySelector('td.gid') ? e : null;
+          // a glossary table has an ID column: rows (td.gid), or only its header while every row is a draft
+          if (e.tagName === 'TABLE') return e.querySelector('td.gid, th.gid') ? e : null;
           if (e.tagName === 'LABEL' || e.tagName === 'H4') return null;
         }
         return null;
@@ -3106,7 +3107,13 @@
           if (!STAGE[g.stage] || !g.zh || arrived(g, realRows)) return;
           var table = tableOf(g.section);
           if (!table) return;
-          var body = table.tBodies[0] || table, tr = ghostRow(g);
+          var body = table.tBodies[0] || table.appendChild(document.createElement('tbody')), tr = ghostRow(g);
+          // a section with no definitions yet has no Definition column: give it one for the draft's badge and words
+          var head = table.tHead && table.tHead.rows[0];
+          if (head && head.cells.length < 5) {
+            head.appendChild(el('th', '', 'Definition'));
+            Array.prototype.forEach.call(body.rows, function (r) { if (!r.classList.contains('ghost') && r.querySelector('td.meaning') == null && r.cells.length) r.insertBefore(el('td', 'meaning'), r.querySelector('td.fb-cell')); });
+          }
           // after the row it names, and after any ghosts already following it; else at the section's end
           var at = g.after && Array.prototype.find.call(body.rows, function (r) { return !r.classList.contains('ghost') && (shortOf(r) === g.after || zhOf(r) === g.after); });
           if (at) { while (at.nextElementSibling && at.nextElementSibling.classList.contains('ghost')) at = at.nextElementSibling; at.after(tr); }
