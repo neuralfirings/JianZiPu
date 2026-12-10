@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { alreadyComing, draftId, draftRow, drawDrafts, drawnStyle, isDraftId, jzpWords, planDrafts, publishedDrafts, withDrawnWords } from './glossaryDrafts';
 import type { Typing } from './typing';
+import * as T from './typing';
 import type { WordPiece } from './api';
 
 const SVG = (d: string) => `<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`;
@@ -82,6 +83,13 @@ describe('a custom row', () => {
     expect(r).toEqual({ word: '牵', glyphs: ['md_fu', 'md_la'], custom: { zh: '牵 · 牽', input: ['<r>牵</r>勾'], output: ['fu2'] } });
     const { plans } = planDrafts([{ section: '9', name: '牵', glyphs: ['md_fu'] }], { '9': [r] }, layout, typing, svgs, new Set());
     expect(plans[0]).toMatchObject({ zh: '牵 · 牽', example: ['<r>牵</r>勾', ''], word: 'fu2', mark: [], glyphs: ['md_fu', 'md_la'] });
+  });
+  it('is drawn when it stands for a vertical form, which has no spellings of its own (bo1la4_md)', () => {
+    const t = { ...typing, xl_bola: { ...T.empty(), latin: 'BL', simplified: '拨剌', vert_variant: 'bo1la4_md' } } as Typing;
+    const r = { word: '拨剌', glyphs: ['bo1la4_md'], custom: { zh: '拨剌', input: ['掐<r>拨剌</r>三声'], output: ['掐<r>拨剌</r>三声'] } };
+    const { plans, undrawn } = planDrafts([{ section: '1', name: '拨剌', glyphs: ['bo1la4_md'] }], { '1': [r] }, layout, t, { ...svgs, bo1la4_md: SVG('M4 4h9v9z') }, new Set());
+    expect(undrawn).toEqual([]);
+    expect(plans[0]).toMatchObject({ word: '掐拨剌三声', glyphs: ['bo1la4_md'] });
   });
 });
 
