@@ -205,6 +205,13 @@ describe('a row\'s own example, for Review', () => {
   });
 });
 
+describe('{{spellings}}', () => {
+  it('double braces draw a spelling in the font, as the page does (builder _inline); single ones stay', () => {
+    expect(meaningHtml('A {{u}} movement, {x}', {})).toBe('A <jzp>u</jzp> movement, {x}');
+    expect(markdown('Type {{s9k3}}, not `{{s9k3}}`', {})).toBe('<p>Type <jzp>s9k3</jzp>, not <text>{{s9k3}}</text></p>');
+  });
+});
+
 describe('footnotes', () => {
   const foot = 'Sources, used with permission.\n\n[^1]: Smith, *Guqin Notation*, p. 12. [The book](https://example.com/b)\n[^lee]: Lee, a second\n  line of it.\n[^1]: again';
   it('the footer holds numbered footnotes and other text, as the page writes them (builder footer_html)', () => {

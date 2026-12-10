@@ -16,11 +16,6 @@
     });
     return d;
   }
-  let font: Promise<unknown> | null = null;
-  function pageFont() {
-    if (typeof FontFace === 'undefined') return;
-    font ??= new FontFace('JianZiPu page', 'url(/site/JianZiPu.ttf)').load().then((f) => document.fonts.add(f)).catch(() => null);
-  }
 </script>
 
 <script lang="ts">
@@ -29,6 +24,7 @@
   // the same way: after the row named in `after`, else at the section's end). Built from what's typed,
   // so an edit shows before it's saved.
   import type { Stage } from '$lib/upcoming';
+  import { pageFont } from '$lib/pageFont';
 
   type Ghost = { zh: string; pinyin: string | null; ascii: string | null; meaning: string | null; section: string | null; after: string | null;
     stage: Stage; note: string | null; version: string | null; example?: string[] | null };

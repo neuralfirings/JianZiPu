@@ -898,3 +898,9 @@ def test_the_footer_is_published_saved_and_pulled_with_the_glossary(tmp_path, mo
     assert list(json.loads(f.read_text(encoding="utf-8")))[-1] == "sections"
     webserver.write_glossary(rows_by, None, {**layout, "footer": ""})
     assert "footer" not in json.loads(f.read_text(encoding="utf-8"))
+
+
+def test_double_braces_draw_a_spelling_in_the_font_and_single_ones_stay():
+    assert glossary.meaning_html("A {{u}} movement, {x}") == "A <jzp>u</jzp> movement, {x}"
+    assert glossary.markdown("Type {{s9k3}}, not `{{s9k3}}`") == "<p>Type <jzp>s9k3</jzp>, not <text>{{s9k3}}</text></p>"
+    assert glossary.markdown("{{}} and {{a\nb}}") == "<p>{{}} and {{a<br />b}}</p>"

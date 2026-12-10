@@ -297,6 +297,7 @@ def _inline(s: str) -> str:
         return f"\0{len(codes) - 1}\0"
     s = re.sub(r"`([^`]+)`", keep, s)                      # `s9k3`: a typed example, the page's grey pill
     s = _TAGS.sub(lambda m: "<" + m.group(1) + m.group(2) + ">", s)
+    s = re.sub(r"\{\{([^{}\n]+)\}\}", r"<jzp>\1</jzp>", s)   # {{u}}: drawn in the font, as the page's <jzp>
     s = _NOTE_REF.sub(_note_ref, s)                        # [^1]: a footnote, before [links](…) read it as one
     s = _LINK.sub(lambda m: f'<a href="{m.group(2)}">{m.group(1)}</a>', s)
     s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
@@ -307,7 +308,7 @@ def _inline(s: str) -> str:
 def markdown(text: str) -> str:
     """A description's HTML: paragraphs (a blank line between), a line break within one, lists of
     "- " lines, # headings (## is the page's h3), **bold**, *italic*, `typed examples`, [links](https://…),
-    footnotes ([^1], defined in the footer: footer_html), and the page's <u>, <jzp>,
+    footnotes ([^1], defined in the footer: footer_html), {{u}} drawn in the font, and the page's <u>, <jzp>,
     <text>, <small> and <br>. Any other HTML is escaped (app/src/lib/glossary.ts has the same)."""
     out = []
 

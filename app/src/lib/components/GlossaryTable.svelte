@@ -23,6 +23,7 @@
   import { hosted } from '$lib/hosted.svelte';
   import { publicGhosts, stageLabel, suggestGhost, type Ghost } from '$lib/upcoming';
   import Glyph from './Glyph.svelte';
+  import { pageFont } from '$lib/pageFont';
 
   let { q = '', focus = null, onnotice, onopen }: {
     q?: string;
@@ -295,14 +296,24 @@
   // ---------------------------------------------------------------- section titles and subtitles
 
   let layout = $derived(app.glossaryLayout);
-  /** The footnotes ([^1]: … at the foot of the page) that the descriptions and definitions point to, numbered. */
-  let notes = $derived(notesOf(layout.footer));
+  /** The foot of the page being edited (null: not). */
+  let footEdit = $state<string | null>(null);
+  /** The footnotes ([^1]: … at the foot of the page) that the descriptions and definitions point to, numbered:
+   *  the ones being typed, while the box is open. */
+  let notes = $derived(notesOf(footEdit ?? layout.footer));
   /** [^label] written somewhere the footnotes don't have: [label, where]. */
   let noNote = $derived(missingNotes(layout, app.glossary));
+  // {{u}} in a description, a definition or the foot of the page is drawn in the font page's font, as there
+  $effect(() => pageFont());
   /** The definition being typed in (`<subtitle>:<row>`); the others show as the page does. */
   let defEdit = $state<string | null>(null);
-  /** The footnotes being edited (null: not). */
-  let footEdit = $state<string | null>(null);
+  /** Leaving an editor's box for somewhere outside it keeps what's typed, as Done does (its own buttons don't). */
+  function keepOnLeave(save: () => void) {
+    return (e: FocusEvent) => {
+      const box = e.currentTarget as HTMLElement, to = e.relatedTarget as Node | null;
+      if (!to || !box.contains(to)) save();
+    };
+  }
   function saveFoot() {
     if (footEdit === null) return;
     const v = footEdit.trim();
@@ -1249,12 +1260,12 @@
     </div>
   {/if}
   {#if descEdit?.key === key}
-    <div class="dedit">
+    <div class="dedit" onfocusout={keepOnLeave(saveDesc)}>
       <!-- svelte-ignore a11y_autofocus -->
       <textarea bind:value={descEdit.value} rows="4" autofocus aria-label="Description"
         onkeydown={(e) => { if (e.key === 'Escape') descEdit = null; else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveDesc(); } }}></textarea>
       <div class="dprev {cls}">{@html markdown(descEdit.value, notes)}</div>
-      <p class="muted small">Markdown: a blank line starts a paragraph; **bold**, *italic*, `s9k3` for a typed example, [a link](https://…), “- ” for a list, [^1] for a footnote (written in Footnotes, at the end), and the page's &lt;u&gt;, &lt;jzp&gt; and &lt;small&gt;. Ctrl+Enter keeps it.</p>
+      <p class="muted small">Markdown: a blank line starts a paragraph; **bold**, *italic*, `s9k3` for a typed example, [a link](https://…), “- ” for a list, [^1] for a footnote (written in Footnotes, at the end), {'{{u}}'} drawn in the font, and the page's &lt;u&gt;, &lt;jzp&gt; and &lt;small&gt;. Leaving the box, Done or Ctrl+Enter keeps it.</p>
       <div><button class="sm" onclick={saveDesc}>Done</button> <button class="sm quiet" onclick={() => (descEdit = null)}>Cancel</button></div>
     </div>
   {:else if desc && !folded}
@@ -1420,12 +1431,12 @@
         {#if notes && Object.keys(notes).length}<span class="count">({Object.keys(notes).length} {Object.keys(notes).length === 1 ? 'footnote' : 'footnotes'})</span>{/if}</h2>
       <p class="muted small">Shown at the foot of the font page, above the copyright line, as written here: Markdown, as in the descriptions, with headings (<code>## Thank you</code>, <code>## Footnotes</code>). A line <code>[^1]: Its source</code> is a footnote, numbered in the order written here, and footnotes together make a numbered list where they stand; <code>[^1]</code> in a description or a definition links to it.</p>
       {#if footEdit !== null}
-        <div class="dedit">
+        <div class="dedit" onfocusout={keepOnLeave(saveFoot)}>
           <!-- svelte-ignore a11y_autofocus -->
           <textarea bind:value={footEdit} rows="8" autofocus aria-label="Foot of the page" placeholder={'## Thank you\n\nTo … for their definitions.\n\n## Footnotes\n\n[^1]: Author, *Title* (year), page. [Where to find it](https://…)\n[^2]: …'}
             onkeydown={(e) => { if (e.key === 'Escape') footEdit = null; else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveFoot(); } }}></textarea>
           {#if footEdit.trim()}<div class="dprev notes">{@html footerHtml(footEdit)}</div>{/if}
-          <p class="muted small"><code>#</code> starts a heading (<code>##</code> the size of the page's section headings). Each footnote on a line starting <code>[^1]:</code> (a letter or a word works too: <code>[^smith]</code>); a line after it without a blank line between goes on it. Ctrl+Enter keeps it.</p>
+          <p class="muted small"><code>#</code> starts a heading (<code>##</code> the size of the page's section headings). Each footnote on a line starting <code>[^1]:</code> (a letter or a word works too: <code>[^smith]</code>); a line after it without a blank line between goes on it. Leaving the box, Done or Ctrl+Enter keeps it.</p>
           <div><button class="sm" onclick={saveFoot}>Done</button> <button class="sm quiet" onclick={() => (footEdit = null)}>Cancel</button></div>
         </div>
       {:else if layout.footer}
@@ -1655,6 +1666,8 @@
   .notes :global(h2), .notes :global(h3) { font-size: var(--t-panel); }
   .notes :global(li) { margin-bottom: var(--space-1); }
   .gloss :global(sup.fnref) { line-height: 0; }
+  /* {{u}}: a word in the font page's font, its em given it (a word has no advance of its own) */
+  .gloss :global(jzp) { display: inline-block; min-width: 1em; white-space: pre; font-family: 'JianZiPu page', var(--font-cjk); font-size: 1.6em; line-height: 1; vertical-align: middle; }
   .addsub input, .addgrp input { width: 300px; height: 26px; }
   .addgrp { padding-top: var(--space-4); border-top: 1px solid var(--border); }
   @media (max-width: 759.98px) {

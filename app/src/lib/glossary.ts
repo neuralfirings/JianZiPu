@@ -390,6 +390,8 @@ const TAGS = /&lt;(\/?)(u|jzp|text|small|br ?\/?)&gt;/g;
 const LINK = /\[([^\]]+)\]\(((?:https?:\/\/|\/|#)[^\s()<>"]*)\)/g;
 /** [^1]: a footnote reference; a line starting `[^1]:` in the footer is the footnote itself. */
 const NOTE_REF = /\[\^([A-Za-z0-9_-]{1,32})\](?!:)/g;
+/** {{u}}: text the font draws (the page's <jzp>); single braces stay as typed. */
+const JZP = /\{\{([^{}\n]+)\}\}/g;
 const HEADING = /^(#{1,5})\s+(.+?)\s*#*$/;
 const NOTE_DEF = /^\[\^([A-Za-z0-9_-]{1,32})\]:\s*(.*)$/;
 /** The footnotes by label, each with its number on the page (1, 2… in the footer's order). */
@@ -398,6 +400,7 @@ function inline(s: string, notes: Notes = {}): string {
   const codes: string[] = [];
   s = s.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
   s = s.replace(TAGS, (_, slash, tag) => `<${slash}${tag}>`);
+  s = s.replace(JZP, '<jzp>$1</jzp>');      // {{u}}: drawn in the font, as the page's <jzp>
   // [^1] before [links](…) read it as one; a footnote the footer hasn't got stays as typed
   s = s.replace(NOTE_REF, (m, label) => (notes[label] ? `<sup class="fnref"><a href="#fn-${label}">${notes[label]}</a></sup>` : m));
   s = s.replace(LINK, (_, t, href) => `<a href="${href}">${t}</a>`);
@@ -405,7 +408,7 @@ function inline(s: string, notes: Notes = {}): string {
   s = s.replace(/(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])/g, '<em>$1</em>');
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<text>${codes[+i]}</text>`);
 }
-/** A description's HTML: paragraphs, line breaks, "- " lists, # headings (## is the page's h3), **bold**, *italic*, `typed examples`, [links](…),
+/** A description's HTML: paragraphs, line breaks, "- " lists, # headings (## is the page's h3), **bold**, *italic*, `typed examples`, {{u}} drawn in the font, [links](…),
  *  and footnotes ([^1], numbered by `notes`: notesOf the footer). */
 export function markdown(text: string, notes: Notes = {}): string {
   const out: string[] = [];
