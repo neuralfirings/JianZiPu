@@ -164,7 +164,7 @@ export function drawnStyle(svg: string): string {
 }
 /** A {{u}} word as the page writes it (<jzp>u</jzp>, its text escaped) with the ones drawn here (`drawn`: word →
  *  SVG, the words the page's font can't write) as their drawing, in a <jzp> of its own so it's the size the font
- *  would draw it, tagged (draft), as the page shows them; and each with how to type it (`hints`: word → "打圆 ·
+ *  would draw it, its tooltip saying it's a draft, as the page shows them; and each with how to type it (`hints`: word → "打圆 ·
  *  dayuan") as its tooltip (hover: the text around it is what focus and a click edit), and a space after each
  *  word's text, as the page gives it. */
 export function withDrawnWords(html: string, drawn: Record<string, string>, hints: Record<string, string> = {}): string {
@@ -173,7 +173,8 @@ export function withDrawnWords(html: string, drawn: Record<string, string>, hint
   return html.replace(/<jzp>([^<]*)<\/jzp>/g, (m, w: string) => {
     const word = unesc(w).trim(), svg = drawn[word], hint = hints[word];
     const tip = hint ? ` data-tip="${attr(hint)}"` : '';
-    if (svg) return `<span class="jzp-draft"${tip}><jzp class="drawn"><img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}" alt="${w}" style="${drawnStyle(svg)}" /></jzp><span class="dtag">(draft)</span></span>`;
+    // a draft says so in its tooltip, on its tan box: "draft: 掐起 · c"
+    if (svg) return `<span class="jzp-draft" data-tip="${attr(hint ? `draft: ${hint}` : 'draft')}"><jzp class="drawn"><img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}" alt="${w}" style="${drawnStyle(svg)}" /></jzp></span>`;
     // a space after it, as the page gives each: a word typed in Latin takes its width from the space after it
     return `<jzp${tip}>${w.trimEnd()} </jzp>`;
   });

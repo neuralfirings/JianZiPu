@@ -396,7 +396,7 @@
   let titleEdit = $state<{ key: string; value: string; nav?: string } | null>(null);
   let descEdit = $state<{ key: string; value: string } | null>(null);
   /** {{u}} words with a glyph the font page's font hasn't got: drawn by the design here (word → SVG), shown tagged
-   *  (draft), as Publish stores them for the page. Those being typed in a box count too. */
+   *  as drafts (their tooltip says so), as Publish stores them for the page. Those being typed in a box count too. */
   let drawnWords = $state<Record<string, string>>({});
   let wordsKey = $derived([...new Set([...jzpWords({ rows: app.glossary, layout }),
     ...[descEdit?.value ?? '', footEdit ?? ''].flatMap((t) => [...t.matchAll(JZP_WORD)].map((m) => m[1]))])].join('\n'));
@@ -1761,7 +1761,7 @@
   .notes :global(li) { margin-bottom: var(--space-1); }
   .gloss :global(sup.fnref) { line-height: 0; }
   /* {{u}}: a word in the font page's font, its em given it (a word has no advance of its own) */
-  /* a draft {{u}}: its drawing in a jzp of its own, sized in font units like the font's (withDrawnWords), then (draft) */
+  /* a draft {{u}}: its drawing in a jzp of its own, sized in font units like the font's (withDrawnWords); its tooltip says it's a draft */
   /* notation in running text (a definition, a description, the foot of the page) on a tint, so it reads as notation,
      each in the same box: its em, grown to its ink where that goes past it (fitBoxes); a draft's drawing on the draft
      colour. Hovering shows how to type it (data-tip). */
@@ -1769,7 +1769,6 @@
   .gloss :global(jzp.drawn) { background: var(--status-draft-bg); }
   .gloss :global(.jzp-draft) { white-space: nowrap; }
   .gloss :global([data-tip]:is(jzp, .jzp-draft)) { cursor: help; }
-  .gloss :global(.jzp-draft .dtag) { margin-left: 2px; font-size: var(--t-small); color: var(--ink-muted); }
   .gloss :global(jzp) { display: inline-block; min-width: 1em; white-space: pre; font-family: 'JianZiPu page', var(--font-cjk); font-size: var(--jzp-size, 40px); line-height: 1; vertical-align: -0.2em; }
   .addsub input, .addgrp input { width: 300px; height: 26px; }
   .addgrp { padding-top: var(--space-4); border-top: 1px solid var(--border); }

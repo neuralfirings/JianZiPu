@@ -95,15 +95,16 @@ describe('{{u}} words', () => {
     expect(drawnStyle('<svg viewBox="10 -880 600 1000">')).toBe('height:1em;width:auto;vertical-align:-0.12em');
     expect(drawnStyle('<svg>')).toBe('');
   });
-  it('shows a drawn word as its drawing, tagged (draft), and leaves the others to the font', () => {
+  it('shows a drawn word as its drawing, a draft in its tooltip, and leaves the others to the font', () => {
     const out = withDrawnWords('A <jzp>an</jzp> and <jzp>k</jzp>', { an: '<svg viewBox="0 0 1 1"></svg>' });
-    expect(out).toContain('<span class="jzp-draft"><jzp class="drawn"><img src="data:image/svg+xml;charset=utf-8,%3Csvg');
-    expect(out).toContain('alt="an" style="height:0.001em;width:auto;vertical-align:-0.001em" /></jzp><span class="dtag">(draft)</span></span> and <jzp>k </jzp>');
+    expect(out).toContain('<jzp class="drawn"><img src="data:image/svg+xml;charset=utf-8,%3Csvg');
+    expect(out).toContain('alt="an" style="height:0.001em;width:auto;vertical-align:-0.001em" /></jzp></span> and <jzp>k </jzp>');
+    expect(out).toContain('<span class="jzp-draft" data-tip="draft"><jzp class="drawn">');
     expect(withDrawnWords('<jzp>u+k</jzp>', {})).toBe('<jzp>u+k </jzp>');     // a space after it, as on the page: a Latin word's width
   });
   it('gives each word how to type it as its tooltip, a drawn one too', () => {
     const out = withDrawnWords('<jzp>an</jzp> <jzp>u+k</jzp> <jzp>s</jzp>', { an: '<svg viewBox="0 0 1 1"></svg>' }, { an: '安 · an', 'u+k': '挑+勾 · u+k', s: 'a "b"' });
-    expect(out).toContain('<span class="jzp-draft" data-tip="安 · an"><jzp class="drawn">');
+    expect(out).toContain('<span class="jzp-draft" data-tip="draft: 安 · an"><jzp class="drawn">');
     expect(out).toContain('<jzp data-tip="挑+勾 · u+k">u+k </jzp> <jzp data-tip="a &quot;b&quot;">s </jzp>');
   });
 });

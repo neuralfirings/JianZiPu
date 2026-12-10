@@ -115,7 +115,7 @@ export async function publish(c: SupabaseClient, uid: string | null, doc: Glossa
     words: Record<string, string> = {}, hints: Record<string, string> = {}): Promise<string> {
   const file = publishedFile(doc, r, id);
   // the drafts first: the page reads them after the glossary, so it never shows a waiting row's gap without its draft;
-  // `words`: the {{u}} words with a glyph or spelling the font hasn't got, drawn (word → SVG), shown tagged (draft);
+  // `words`: the {{u}} words with a glyph or spelling the font hasn't got, drawn (word → SVG), shown on the draft tint;
   // `hints`: how to type each of them (word → "打圆 · dayuan"), for its tooltip
   await put(c, DRAFTS_FILE, new Blob([JSON.stringify({ id, published_at: file.published_at, drafts, words, hints })], { type: 'application/json' }), 'application/json');
   await put(c, PUBLISHED_FILE, new Blob([JSON.stringify(file)], { type: 'application/json' }), 'application/json');

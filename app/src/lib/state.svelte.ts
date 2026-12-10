@@ -555,7 +555,7 @@ class DesignState {
     const c = hosted.client, v = this.glossaryVersion;
     if (!c || !v) throw new Error('Save the glossary first.');
     const doc = { rows: this.glossary, layout: this.glossaryLayout };
-    // {{u}} words with a glyph the font hasn't got: drawn, for the page to show tagged (draft)
+    // {{u}} words with a glyph or spelling the font hasn't got: drawn, for the page to show as drafts
     const words = await this.drawnWords(jzpWords(doc)).catch(() => ({} as Record<string, string>));
     // and how to type them, for their tooltip (the page works out its own words' from its font)
     const hints = await this.wordHints(Object.keys(words)).catch(() => ({}));

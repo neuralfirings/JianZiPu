@@ -434,9 +434,8 @@
     sup.fnref { line-height: 0; }
     sup.fnref a { padding: 0 1px; text-decoration: none; }
     /* {{u}} in a description, definition or footnote: a glyph in the line, its em its own (a word has no advance) */
-    /* a draft {{u}}: its drawing in a jzp of its own, sized in font units like the font's (the script), then (draft) */
+    /* a draft {{u}}: its drawing in a jzp of its own, sized in font units like the font's (the script); its tooltip says it's a draft */
     .jzp-draft { white-space: nowrap; }
-    .jzp-draft .dtag { margin-left: 2px; font-size: 0.75em; color: var(--ink-muted); }
     td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp { display: inline-block; min-width: 1em; white-space: pre; font-size: var(--jzp-size); line-height: 1; vertical-align: -0.2em; text-align: center; }
     /* notation in running text on a tint, so it reads as notation, each in the same box: its em, grown to its ink where
        that goes past it (fitJzp, in the script); a draft's drawing (not yet in the font) on the draft colour.
@@ -3075,7 +3074,7 @@
       // character's are a copy from when its draft was published) under the coming character's id, so its
       // comments and links stay with it.
       // {{u}} words in the definitions, descriptions and foot of the page with a glyph the font hasn't got yet:
-      // drawn by the Builder at Publish (drafts.json's words: word → SVG), shown as that drawing, tagged (draft)
+      // drawn by the Builder at Publish (drafts.json's words: word → SVG), shown as that drawing on the draft tint, its tooltip saying it's a draft
       var draftWords = null, draftHints = null;
       function drawWords() {
         if (!draftWords) return;
@@ -3087,10 +3086,9 @@
           img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); img.alt = w;
           var vb = (/viewBox="([^"]+)"/.exec(svg) || [])[1], n = vb ? vb.split(/[\s,]+/).map(Number) : [];
           if (n.length === 4 && n.every(isFinite)) { img.style.height = Math.round(n[3]) / 1000 + 'em'; img.style.width = 'auto'; img.style.verticalAlign = Math.round(-(n[1] + n[3])) / 1000 + 'em'; }
-          s.appendChild(el('span', 'dtag', '(draft)'));
-          // how to type it, from the Builder that drew it (the font can't tell: it hasn't got it)
+          // its tooltip: a draft, and how to type it, from the Builder that drew it (the font can't tell: it hasn't got it)
           var hint = draftHints && Object.prototype.hasOwnProperty.call(draftHints, w) && draftHints[w];
-          if (typeof hint === 'string' && hint) { s.dataset.hint = hint; s.tabIndex = 0; }
+          s.dataset.hint = typeof hint === 'string' && hint ? 'draft: ' + hint : 'draft'; s.tabIndex = 0;
           j.replaceWith(s);
         });
       }
