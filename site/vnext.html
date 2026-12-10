@@ -3058,7 +3058,7 @@
         if (g.pinyin) zh.appendChild(el('span', 'py', g.pinyin));
         tr.appendChild(zh);
         var ascii = tr.appendChild(el('td', 'ascii'));
-        if (g.ascii) ascii.textContent = g.ascii; else ascii.appendChild(el('span', 'gh-tbd', 'to come'));
+        if (g.ascii) ascii.textContent = g.ascii; else ascii.appendChild(el('span', 'gh-tbd', '—'));
         var slip = tr.appendChild(el('td', 'ex')).appendChild(el('div', 'slip'));
         var inn = slip.appendChild(el('div', 'ex-in'));
         // its example, typed as the page's other rows show it (中文 then ASCII, its own spelling in red);

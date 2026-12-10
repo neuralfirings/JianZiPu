@@ -82,7 +82,7 @@
     });
     if (g.pinyin) zh.appendChild(el('span', 'py', g.pinyin));
     const ascii = tr.appendChild(el('td', 'ascii'));
-    if (g.ascii) ascii.textContent = g.ascii; else ascii.appendChild(el('span', 'gh-tbd', 'to come'));
+    if (g.ascii) ascii.textContent = g.ascii; else ascii.appendChild(el('span', 'gh-tbd', '—'));
     const slip = tr.appendChild(el('td', 'ex')).appendChild(el('div', 'slip'));
     const inn = slip.appendChild(el('div', 'ex-in'));
     if (g.example?.length) { if (g.example[0]) inn.appendChild(marked(g.example[0])); if (g.example[1]) inn.appendChild(marked(g.example[1])); }
