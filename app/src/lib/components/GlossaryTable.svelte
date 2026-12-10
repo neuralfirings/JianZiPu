@@ -1196,7 +1196,7 @@
   <tr class="ghost-row {g.stage}">
     <td class="grip"></td>
     <td class="zh">{g.zh}</td>
-    <td class="mono">{#if g.ascii}{g.ascii}{:else}<span class="tbd">to come</span>{/if}</td>
+    <td class="mono">{#if g.ascii}{g.ascii}{:else}<span class="tbd">—</span>{/if}</td>
     <td>{g.pinyin ?? ''}</td>
     <td class="use">{#if g.example}<div class="lines"><span class="zh">{plainLine(g.example[0])}</span><span class="mono">{plainLine(g.example[1])}</span></div>{/if}</td>
     <td class="out">{#if ghostPics[g.id]}<img class="gdraw" src={ghostPics[g.id]} alt="Draft drawing of {g.zh}" width={ghostSizes[g.id]?.w} height={ghostSizes[g.id]?.h} />{:else}<span class="notdrawn">not drawn yet</span>{/if}</td>
