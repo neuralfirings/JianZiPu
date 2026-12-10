@@ -3612,6 +3612,9 @@
         ctx ??= document.createElement('canvas').getContext('2d');
         for (const j of document.querySelectorAll(INLINE)) {
           if (j.tabIndex < 0) j.tabIndex = 0;
+          // a space after its text, as the page gives every jzp when it loads: one made later (a draft row's) hasn't got
+          // it, and without it a word is 0 wide (its width is the space after it), so its box would centre nothing
+          if (j.textContent.trim() && !/ $/.test(j.textContent)) j.append(' ');
           const text = j.textContent, font = '1000px ' + getComputedStyle(j).fontFamily, key = font + '\n' + text;
           if (!text.trim() || !ctx) continue;
           if (!inks.has(key)) {
