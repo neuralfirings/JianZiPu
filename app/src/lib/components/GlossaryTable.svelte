@@ -596,10 +596,16 @@
     }
   }
   /** Glyphs a custom row could stand for: any with a spelling, by its 中文 and name. */
-  let glyphChoices = $derived(Object.keys(app.typing).sort().map((g) => {
-    const sp = T.get(app.typing, g), zh = T.allSpells(sp, ['simplified', 'traditional']).join(' · ');
-    return { value: g, label: zh ? `${zh} · ${g}` : g, search: [sp.latin, sp.latin_alt, sp.common, sp.pinyin].filter(Boolean).join(' ') };
-  }));
+  // every glyph, those with no spellings of their own too: a vertical form (bo1la4_md) by its partner's, after a colon
+  let glyphChoices = $derived.by(() => {
+    const partner = T.partners(app.typing);
+    return [...new Set([...Object.keys(app.typing), ...Object.keys(app.svgs)])].sort().map((g) => {
+      const own = T.get(app.typing, g), p = partner[g] ? T.get(app.typing, partner[g]) : null;
+      const sp = T.allSpells(own, ['simplified', 'traditional', 'latin', 'latin_alt']).length || !p ? own : p, colon = sp === own ? '' : ':';
+      const zh = T.allSpells(sp, ['simplified', 'traditional']).map((z) => colon + z).join(' · ');
+      return { value: g, label: zh ? `${zh} · ${g}` : g, search: [sp.latin, sp.latin_alt, sp.common, sp.pinyin].filter(Boolean).map((v) => colon + v).join(' ') };
+    });
+  });
   /** Glyphs whose Chinese spelling is in the 中文 typed, or whose ASCII one is in the ASCII typed: offered, never added by themselves. */
   function suggested(e: CustomEdit): string[] {
     const zhWords = e.zh.split(/[\s·,，、:：]+/).filter(Boolean), words = e.ascii.split(/[\s,，、]+/).map((x) => x.replace(/^:/, '')).filter(Boolean);

@@ -52,9 +52,11 @@ export function planDrafts(waiting: Waiting[], rows: GlossaryRows, layout: Gloss
     const row = list[i];
     if (!row) continue;
     const glyphs = glyphsOfRow(row);
-    const here = glyphs.every((g) => typing[g] && svgs[g]);
+    // a glyph is known by its spellings, or, a vertical form (bo1la4_md), by its partner's: it has none of its own
+    const spelled = (tt: T.Typing, g: string) => !!tt[g] || g in T.partners(tt);
+    const here = glyphs.every((g) => spelled(typing, g) && svgs[g]);
     const t = here ? typing : { ...extra.typing, ...typing }, s = here ? svgs : { ...extra.svgs, ...svgs };
-    const lacks = glyphs.filter((g) => !t[g] || !s[g]);
+    const lacks = glyphs.filter((g) => !spelled(t, g) || !s[g]);
     if (lacks.length) {
       undrawn.push({ section: w.section, name: w.name, why: `this Builder has no ${lacks.some((g) => !s[g]) ? 'drawing' : 'spelling'} for ${lacks.join(', ')}` });
       continue;
@@ -85,7 +87,7 @@ export function planDrafts(waiting: Waiting[], rows: GlossaryRows, layout: Gloss
       plans.push({ ...base, example: null, word: '', mark: [], alone: glyphs[0] });
       continue;
     }
-    if (!here) { undrawn.push({ section: w.section, name: w.name, why: `${glyphs.filter((g) => !typing[g] || !svgs[g]).join(', ')} is only in a Change Request, so the word can't be laid out here` }); continue; }
+    if (!here) { undrawn.push({ section: w.section, name: w.name, why: `${glyphs.filter((g) => !spelled(typing, g) || !svgs[g]).join(', ')} is only in a Change Request, so the word can't be laid out here` }); continue; }
     const word = example ? plain(example[1] || example[0]) : '';
     if (!word) { undrawn.push({ section: w.section, name: w.name, why: 'it has no spelling to type its example with' }); continue; }
     const marked = marksGlyph(rowTemplate(row, t, usage, verticalOnly));
@@ -144,7 +146,12 @@ export function draftRow(id: string, rows: GlossaryRows): { section: string; row
 
 /** {{u}}: a spelling in a description, definition or the foot of the page, drawn in the font (glossary.ts inline). */
 export const JZP_WORD = /\{\{([^{}\n]+)\}\}/g;
-/** The {{u}} words a glossary writes, each once: in its definitions, its descriptions and its foot of the page. */
+/** A custom row's Output lines as the font is given them: their text, the red marks (<r>…</r>) left out. */
+export const customOutputs = (rows: GlossaryRows): string[] =>
+  Object.values(rows).flatMap((l) => l.flatMap((r) => ('custom' in r && r.custom?.output) || []))
+    .map((o) => o.replace(/<\/?r>/g, '').trim()).filter(Boolean);
+/** The words a glossary writes that the font draws, each once: the {{u}} in its definitions, its descriptions and its
+ *  foot of the page, and its custom rows' Output lines (written by hand, so they may use spellings the font hasn't got). */
 export function jzpWords(doc: { rows: GlossaryRows; layout: GlossaryLayout }): string[] {
   const texts = [
     ...Object.values(doc.rows).flatMap((l) => l.map((r) => r.meaning ?? '')),
@@ -152,7 +159,7 @@ export function jzpWords(doc: { rows: GlossaryRows; layout: GlossaryLayout }): s
     ...(doc.layout.groups ?? []).map((g) => g.description ?? ''),
     doc.layout.footer ?? ''
   ];
-  return [...new Set(texts.flatMap((t) => [...t.matchAll(JZP_WORD)].map((m) => m[1])))];
+  return [...new Set([...texts.flatMap((t) => [...t.matchAll(JZP_WORD)].map((m) => m[1])), ...customOutputs(doc.rows)])];
 }
 /** How a drawn word sits in its <jzp> as the font would set it: its viewBox is in font units (1000 to the em,
  *  y down), so its height and how far its bottom is below the baseline, in the jzp's em. */

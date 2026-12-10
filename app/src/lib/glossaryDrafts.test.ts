@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { alreadyComing, draftId, draftRow, drawDrafts, drawnStyle, isDraftId, jzpWords, planDrafts, publishedDrafts, withDrawnWords } from './glossaryDrafts';
 import type { Typing } from './typing';
+import * as T from './typing';
 import type { WordPiece } from './api';
 
 const SVG = (d: string) => `<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`;
@@ -83,6 +84,13 @@ describe('a custom row', () => {
     const { plans } = planDrafts([{ section: '9', name: '牵', glyphs: ['md_fu'] }], { '9': [r] }, layout, typing, svgs, new Set());
     expect(plans[0]).toMatchObject({ zh: '牵 · 牽', example: ['<r>牵</r>勾', ''], word: 'fu2', mark: [], glyphs: ['md_fu', 'md_la'] });
   });
+  it('is drawn when it stands for a vertical form, which has no spellings of its own (bo1la4_md)', () => {
+    const t = { ...typing, xl_bola: { ...T.empty(), latin: 'BL', simplified: '拨剌', vert_variant: 'bo1la4_md' } } as Typing;
+    const r = { word: '拨剌', glyphs: ['bo1la4_md'], custom: { zh: '拨剌', input: ['掐<r>拨剌</r>三声'], output: ['掐<r>拨剌</r>三声'] } };
+    const { plans, undrawn } = planDrafts([{ section: '1', name: '拨剌', glyphs: ['bo1la4_md'] }], { '1': [r] }, layout, t, { ...svgs, bo1la4_md: SVG('M4 4h9v9z') }, new Set());
+    expect(undrawn).toEqual([]);
+    expect(plans[0]).toMatchObject({ word: '掐拨剌三声', glyphs: ['bo1la4_md'] });
+  });
 });
 
 describe('{{u}} words', () => {
@@ -90,6 +98,10 @@ describe('{{u}} words', () => {
     const doc = { rows: { '2a': [{ glyph: 'lg_gou', meaning: 'like {{an}}, or {{k}}' }, { glyph: 'md_fu', meaning: 'not {this}' }] },
       layout: { groups: [{ id: 'r', title: 'Right', description: 'see {{an}}', sections: ['2a'] }], sections: { '2a': { title: '2a', description: '{{s9k3}}' } }, footer: '# Thanks {{q}}' } };
     expect(jzpWords(doc as never).sort()).toEqual(['an', 'k', 'q', 's9k3']);
+  });
+  it("lists a custom row's Output lines too, their red marks left out (the font may not write them yet)", () => {
+    const doc = { rows: { '2b': [{ word: 'bola', glyphs: ['xl_bola'], custom: { output: ['掐<r>拨剌</r>三声', ' k '] } }] }, layout: { sections: {} } };
+    expect(jzpWords(doc as never)).toEqual(['掐拨剌三声', 'k']);
   });
   it('sizes a drawing as the font would: its viewBox in font units, 1000 to the em, its bottom below the baseline', () => {
     expect(drawnStyle('<svg viewBox="10 -880 600 1000">')).toBe('height:1em;width:auto;vertical-align:-0.12em');

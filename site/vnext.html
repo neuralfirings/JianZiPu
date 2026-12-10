@@ -3231,7 +3231,8 @@
       var draftWords = null, draftHints = null;
       function drawWords() {
         if (!draftWords) return;
-        document.querySelectorAll('td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp').forEach(function (j) {
+        // and the Output of a custom row, written by hand, when the font can't write it yet (drawn without its red)
+        document.querySelectorAll('td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp, .ex-out jzp').forEach(function (j) {
           var w = j.textContent.trim(), svg = Object.prototype.hasOwnProperty.call(draftWords, w) && draftWords[w];   // the page gives each word a space after it
           if (typeof svg !== 'string' || !svg) return;
           // in a jzp of its own, sized as the font would draw it: its viewBox is in font units, 1000 to the em
