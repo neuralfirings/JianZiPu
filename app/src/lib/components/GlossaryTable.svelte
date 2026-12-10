@@ -97,6 +97,27 @@
     const pre = alone(r, s) ? colonFor(r.glyph) : '';
     return zhOf(r.glyph).map((z) => pre + z).join(' · ');  // as the font page writes it: 轮 · 輪
   }
+  /** A cell's spellings stacked a line each: `main` always shown, `rest` folded under "N more" when the cell is long. */
+  type Stack = { main: string[]; rest: string[] };
+  /** 中文: its first simplified and first traditional spelling, then the others. */
+  function zhStack(r: GRow, s: Section): Stack {
+    const all = (isCustom(r) ? r.custom.zh ?? '' : chinese(r, s)).split(' · ').map((x) => x.trim()).filter(Boolean);
+    if (isCustom(r) || isWord(r)) return { main: all.slice(0, 1), rest: all.slice(1) };
+    const sp = T.get(app.typing, r.glyph), pre = alone(r, s) ? colonFor(r.glyph) : '';
+    const firsts = [T.spells(sp.simplified || T.shown(app.typing, r.glyph, 'simplified').value)[0], T.spells(sp.traditional)[0]];
+    const main = [...new Set(firsts.filter(Boolean).map((z) => pre + z))].filter((z) => all.includes(z));
+    if (!main.length) main.push(...all.slice(0, 1));
+    return { main, rest: all.filter((z) => !main.includes(z)) };
+  }
+  /** ASCII: its Latin spelling (the first), then the others. */
+  function asciiStack(r: GRow, s: Section): Stack {
+    const all = (isCustom(r) ? r.custom.ascii ?? '' : ascii(r, s)).split(',').map((x) => x.trim()).filter(Boolean);
+    return { main: all.slice(0, 1), rest: all.slice(1) };
+  }
+  /** A cell folds its other spellings when they all run longer than this many characters (中文 is twice as wide). */
+  const ZH_FOLD = 8, ASCII_FOLD = 16;
+  /** Spellings folded: by cell (row key + zh/ascii), those opened. */
+  let openSp = $state<Record<string, boolean>>({});
   const pinyin = (r: GRow) => glyphsOfRow(r).map(pyOf).filter(Boolean).join(' ');
   /** Why a row's glyph can't be drawn yet: it's in no area (a new glyph not added to one in Layouts). Its
    *  example then also keeps the colon, since only an area the font sets vertically drops it. */
@@ -1088,12 +1109,12 @@
                   <div class="advlink"><button class="linkish small" onclick={() => setAdvanced(s, i, true)} data-tip="Write every cell by hand: a custom row">Advanced</button></div>
                 </td>
               {:else if isCustom(r)}
-              <td class="zh"><span class="tag custom above" data-tip="Every cell written by hand. Stands for {r.glyphs.join(', ')}">custom</span>{@render zhCell(r.custom.zh ?? '')}</td>
-              <td class="mono">{r.custom.ascii ?? ''}</td>
+              <td class="zh"><span class="tag custom above" data-tip="Every cell written by hand. Stands for {r.glyphs.join(', ')}">custom</span>{@render stack(zhStack(r, s), `${key}:zh`, ZH_FOLD)}</td>
+              <td class="mono">{@render stack(asciiStack(r, s), `${key}:ascii`, ASCII_FOLD)}</td>
               <td class="py">{r.custom.pinyin ?? ''}</td>
               {:else}
-              <td class="zh">{#if !isWord(r) && linkedTo[r.glyph]}<span class="tag coming above" data-tip="Its 中文 matches the font page's coming {linkedTo[r.glyph].zh} ({stageLabel(linkedTo[r.glyph])}): Send Change Request links them">for coming {linkedTo[r.glyph].zh.split(' · ')[0]}</span>{/if}{@render zhCell(chinese(r, s))}{#if noAreaNote(r)} <button type="button" class="noarea" data-tip={noAreaNote(r)} aria-label={noAreaNote(r)}><I.Warn size={12} /></button>{/if}</td>
-              <td class="mono">{ascii(r, s)}</td>
+              <td class="zh">{#if !isWord(r) && linkedTo[r.glyph]}<span class="tag coming above" data-tip="Its 中文 matches the font page's coming {linkedTo[r.glyph].zh} ({stageLabel(linkedTo[r.glyph])}): Send Change Request links them">for coming {linkedTo[r.glyph].zh.split(' · ')[0]}</span>{/if}{@render stack(zhStack(r, s), `${key}:zh`, ZH_FOLD)}{#if noAreaNote(r)} <button type="button" class="noarea" data-tip={noAreaNote(r)} aria-label={noAreaNote(r)}><I.Warn size={12} /></button>{/if}</td>
+              <td class="mono">{@render stack(asciiStack(r, s), `${key}:ascii`, ASCII_FOLD)}</td>
               <td class="py">{pinyin(r)}</td>
               {/if}
               {#if isCustom(r)}
@@ -1199,7 +1220,13 @@
     {/if}
   {/snippet}
 
-{#snippet zhCell(t: string)}{#each t.split(' · ') as z, k (k)}{#if k}<span class="sep"> · </span>{/if}{z}{/each}{/snippet}
+{#snippet stack(st: Stack, id: string, limit: number)}
+  <!-- folded when the spellings run longer than `limit` characters in all: the main ones, then "N more" -->
+  {@const fold = st.rest.length > 0 && [...st.main, ...st.rest].join('').length > limit}
+  {#each fold && !openSp[id] ? st.main : [...st.main, ...st.rest] as z, k (k)}<span class="spl">{z}</span>{/each}
+  {#if fold}<button class="quiet sm spmore" aria-expanded={!!openSp[id]} onclick={(e) => { e.stopPropagation(); openSp[id] = !openSp[id]; }}
+    data-tip={openSp[id] ? 'Fold the other spellings' : st.rest.join(', ')}>{openSp[id] ? 'Less' : `${st.rest.length} more`}</button>{/if}
+{/snippet}
 
 {#snippet customEditor(e: CustomEdit, r: GRow | null)}
   <tr class="cedit"><td colspan="8">
@@ -1515,7 +1542,8 @@
   .stands .lbl { font-size: var(--t-small); }
   .stands .chip { display: inline-flex; align-items: center; gap: var(--space-1); font-family: var(--font-mono); }
   /* a row's badge (custom, for coming 掐撮二声) on its own line above its 中文 */
-  td.zh .sep { color: var(--ink-faint); }
+  .spl { display: block; line-height: 1.35; }
+  .spmore { margin-top: 2px; padding: 0 var(--space-1); color: var(--link); font-family: var(--font-serif); font-size: var(--t-small); }
   /* the row's pencil while its editor is open: pressing it again closes it */
   td.act button[aria-pressed='true'] { background: var(--sel-bg); border-color: var(--sel-border); }
   td.zh .tag.above { display: block; width: fit-content; margin: 0 0 var(--space-1); }
