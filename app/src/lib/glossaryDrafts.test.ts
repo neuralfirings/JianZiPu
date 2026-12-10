@@ -91,6 +91,10 @@ describe('{{u}} words', () => {
       layout: { groups: [{ id: 'r', title: 'Right', description: 'see {{an}}', sections: ['2a'] }], sections: { '2a': { title: '2a', description: '{{s9k3}}' } }, footer: '# Thanks {{q}}' } };
     expect(jzpWords(doc as never).sort()).toEqual(['an', 'k', 'q', 's9k3']);
   });
+  it("lists a custom row's Output lines too, their red marks left out (the font may not write them yet)", () => {
+    const doc = { rows: { '2b': [{ word: 'bola', glyphs: ['xl_bola'], custom: { output: ['掐<r>拨剌</r>三声', ' k '] } }] }, layout: { sections: {} } };
+    expect(jzpWords(doc as never)).toEqual(['掐拨剌三声', 'k']);
+  });
   it('sizes a drawing as the font would: its viewBox in font units, 1000 to the em, its bottom below the baseline', () => {
     expect(drawnStyle('<svg viewBox="10 -880 600 1000">')).toBe('height:1em;width:auto;vertical-align:-0.12em');
     expect(drawnStyle('<svg>')).toBe('');
