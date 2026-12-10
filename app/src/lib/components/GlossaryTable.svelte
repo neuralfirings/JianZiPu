@@ -1762,11 +1762,12 @@
   .gloss :global(sup.fnref) { line-height: 0; }
   /* {{u}}: a word in the font page's font, its em given it (a word has no advance of its own) */
   /* a draft {{u}}: its drawing in a jzp of its own, sized in font units like the font's (withDrawnWords); its tooltip says it's a draft */
-  /* notation in running text (a definition, a description, the foot of the page) on a tint, so it reads as notation,
+  /* notation in running text (a definition, a description, the foot of the page) on a faint wash with a hairline edge,
+     as Markdown's inline code is on GitHub, so it reads as notation,
      each in the same box: its em, grown to its ink where that goes past it (fitBoxes); a draft's drawing on the draft
      colour. Hovering shows how to type it (data-tip). */
-  .gloss :global(jzp) { background: var(--bg-sunken); border-radius: var(--radius-sm); text-align: center; }
-  .gloss :global(jzp.drawn) { background: var(--status-draft-bg); }
+  .gloss :global(jzp) { background: color-mix(in srgb, var(--ink) 5%, transparent); border: 1px solid var(--hairline); border-radius: var(--radius-lg); text-align: center; }
+  .gloss :global(jzp.drawn) { background: var(--status-draft-bg); border-color: color-mix(in srgb, var(--status-draft) 25%, transparent); }
   .gloss :global(.jzp-draft) { white-space: nowrap; }
   .gloss :global([data-tip]:is(jzp, .jzp-draft)) { cursor: help; }
   .gloss :global(jzp) { display: inline-block; min-width: 1em; white-space: pre; font-family: 'JianZiPu page', var(--font-cjk); font-size: var(--jzp-size, 40px); line-height: 1; vertical-align: -0.2em; }

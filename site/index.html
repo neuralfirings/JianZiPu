@@ -437,11 +437,11 @@
     /* a draft {{u}}: its drawing in a jzp of its own, sized in font units like the font's (the script); its tooltip says it's a draft */
     .jzp-draft { white-space: nowrap; }
     td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp { display: inline-block; min-width: 1em; white-space: pre; font-size: var(--jzp-size); line-height: 1; vertical-align: -0.2em; text-align: center; }
-    /* notation in running text on a tint, so it reads as notation, each in the same box: its em, grown to its ink where
+    /* notation in running text on a faint wash with a hairline edge (as inline code on GitHub), so it reads as notation, each in the same box: its em, grown to its ink where
        that goes past it (fitJzp, in the script); a draft's drawing (not yet in the font) on the draft colour.
        Hovering or focusing it shows how to type it (.jzp-tip) */
-    :is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp { background: var(--bg-sunken); border-radius: 2px; cursor: help; }
-    :is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp.drawn { background: var(--gh-draft-bg); }
+    :is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp { background: var(--well); border: 1px solid var(--hairline); border-radius: 8px; cursor: help; }
+    :is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp.drawn { background: var(--gh-draft-bg); border-color: rgba(138, 90, 18, 0.25); }
     .jzp-draft { cursor: help; }
     .jzp-tip { position: fixed; z-index: 1090; max-width: 20rem; padding: 2px 8px; border-radius: 4px; background: var(--bg-bar); color: var(--on-bar);
       font-size: 0.85rem; line-height: 1.5; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
