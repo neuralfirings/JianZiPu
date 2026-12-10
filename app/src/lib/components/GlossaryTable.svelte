@@ -16,7 +16,7 @@
   import { MARKERS } from '$lib/vertical';
   import { Hold } from '$lib/hold';
   import * as T from '$lib/typing';
-  import { cleanCustom, exampleHtml, exampleText, footerHtml, glyphsOfRow, isCustom, isWord, leftOut, mainSpellings, markdown, markWordIn, missingNotes, notesOf, marksGlyph, moveRow, newId, refuse, rowKey, rowName, usageFrom, usesOf, verticalTemplate,
+  import { cleanCustom, exampleHtml, exampleText, footerHtml, glyphsOfRow, isCustom, isWord, leftOut, mainSpellings, markdown, markWordIn, meaningHtml, missingNotes, notesOf, marksGlyph, moveRow, newId, refuse, rowKey, rowName, usageFrom, usesOf, verticalTemplate,
     type GRow, type Section } from '$lib/glossary';
   import GlossaryExample from './GlossaryExample.svelte';
   import SearchPick from './SearchPick.svelte';
@@ -299,6 +299,8 @@
   let notes = $derived(notesOf(layout.footer));
   /** [^label] written somewhere the footnotes don't have: [label, where]. */
   let noNote = $derived(missingNotes(layout, app.glossary));
+  /** The definition being typed in (`<subtitle>:<row>`); the others show as the page does. */
+  let defEdit = $state<string | null>(null);
   /** The footnotes being edited (null: not). */
   let footEdit = $state<string | null>(null);
   function saveFoot() {
@@ -1110,9 +1112,17 @@
                 {/if}
               </td>
               {/if}
-              <td class="def"><textarea class="meaning" rows="1" use:grow={r.meaning ?? ''} value={r.meaning ?? ''} aria-label="Definition of {rowName(r)} in {s.id}" placeholder="its definition"
-                onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }}
-                onchange={(e) => { const t = e.target as HTMLTextAreaElement; setMeaning(s.id, i, t.value); t.value = app.glossary[s.id]?.[i]?.meaning ?? ''; }}></textarea>
+              <td class="def">{#if r.meaning && defEdit !== `${s.id}:${i}`}
+                <!-- as the page shows it (footnotes, links, bold…); focus or a click gives the text to edit -->
+                <div class="meaning shown" role="button" tabindex="0" aria-label="Definition of {rowName(r)} in {s.id}: {r.meaning}. Edit it" data-tip="Click to edit the definition"
+                  onfocus={() => (defEdit = `${s.id}:${i}`)}>{@html meaningHtml(r.meaning, notes)}</div>
+              {:else}
+                <!-- svelte-ignore a11y_autofocus -->
+                <textarea class="meaning" rows="1" use:grow={r.meaning ?? ''} value={r.meaning ?? ''} aria-label="Definition of {rowName(r)} in {s.id}" placeholder="its definition"
+                  autofocus={defEdit === `${s.id}:${i}`} onblur={() => { if (defEdit === `${s.id}:${i}`) defEdit = null; }}
+                  onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }}
+                  onchange={(e) => { const t = e.target as HTMLTextAreaElement; setMeaning(s.id, i, t.value); t.value = app.glossary[s.id]?.[i]?.meaning ?? ''; }}></textarea>
+              {/if}
                 {#if (r.meaning ?? '').length > 300}<span class="bad small toolong"><I.Problem size={12} /> {(r.meaning ?? '').length} characters: the most is 300, so the glossary can't be published until this is shorter</span>{/if}</td>
               <td class="act">
                 {#if glyphsOfRow(r).length}
@@ -1213,7 +1223,7 @@
     <td>{g.pinyin ?? ''}</td>
     <td class="use">{#if g.example}<div class="lines"><span class="zh">{plainLine(g.example[0])}</span><span class="mono">{plainLine(g.example[1])}</span></div>{/if}</td>
     <td class="out">{#if ghostPics[g.id]}<img class="gdraw" src={ghostPics[g.id]} alt="Draft drawing of {g.zh}" width={ghostSizes[g.id]?.w} height={ghostSizes[g.id]?.h} />{:else}<span class="notdrawn">not drawn yet</span>{/if}</td>
-    <td class="def"><span class="pill sm {g.stage === 'planned' ? '' : g.stage === 'draft' ? 'draft' : 'info'}">{stageLabel(g)}</span>{#if g.meaning}<span class="gmean">{g.meaning}</span>{/if}</td>
+    <td class="def"><span class="pill sm {g.stage === 'planned' ? '' : g.stage === 'draft' ? 'draft' : 'info'}">{stageLabel(g)}</span>{#if g.meaning}<span class="gmean">{@html meaningHtml(g.meaning, notes)}</span>{/if}</td>
     <td class="act">
       {#if g.stage === 'planned'}
         <button class="sm" data-use onclick={(e) => openUse(g, e)} aria-haspopup="menu" aria-expanded={using?.g.id === g.id}>Use for my glyph…</button>
@@ -1550,6 +1560,8 @@
   td.mono { font-size: var(--t-body); }
   td.py { font-size: var(--t-body); color: var(--ink-muted); }
   .meaning { width: 100%; height: 26px; border-color: transparent; background: transparent; }
+  div.meaning.shown { display: block; height: auto; min-height: 26px; padding: 3px var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); line-height: 1.4; cursor: text; }
+  div.meaning.shown :global(a) { pointer-events: none; }
   textarea.meaning { display: block; min-height: 26px; resize: none; overflow: hidden; padding: 3px var(--space-2); font: inherit; line-height: 1.4; white-space: pre-wrap; }
   td.def { padding-top: var(--space-1); padding-bottom: var(--space-1); }
   .meaning:hover { border-color: var(--border); }
