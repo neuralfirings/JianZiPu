@@ -702,11 +702,11 @@ def test_a_row_that_cant_be_kept_is_named_with_its_subtitle():
     rows_by, layout = _app_shape()
     sid = next(iter(rows_by))
     title = layout["sections"][sid]["title"]
-    bad = {**rows_by, sid: [rows_by[sid][0], {**rows_by[sid][1], "meaning": "x" * 320}]}
+    bad = {**rows_by, sid: [rows_by[sid][0], {**rows_by[sid][1], "meaning": "x" * 2100}]}
     res = webserver.glossary_render({"glossary": bad, "layout": layout})
     name = rows_by[sid][1].get("word") or rows_by[sid][1]["glyph"]
     assert res["ok"] is False
-    assert res["error"] == (f"In {title} ({sid}), row 2, {name}: its definition is 320 characters, and the most is 300: "
+    assert res["error"] == (f"In {title} ({sid}), row 2, {name}: its definition is 2100 characters, and the most is 2000: "
                             "shorten it. Fix it in Glyphs > Glossary.")
 
 
@@ -919,3 +919,8 @@ def test_double_braces_draw_a_spelling_in_the_font_and_single_ones_stay():
     assert glossary.meaning_html("A {{u}} movement, {x}") == "A <jzp>u</jzp> movement, {x}"
     assert glossary.markdown("Type {{s9k3}}, not `{{s9k3}}`") == "<p>Type <jzp>s9k3</jzp>, not <text>{{s9k3}}</text></p>"
     assert glossary.markdown("{{}} and {{a\nb}}") == "<p>{{}} and {{a<br />b}}</p>"
+
+
+def test_a_definition_can_be_long_the_page_folds_it():
+    assert glossary.clean_row({"glyph": "lg_gou", "meaning": "word " * 300})["meaning"] == ("word " * 300).strip()
+    assert "def-" not in glossary.meaning_html("word " * 300)      # the page's script folds it, not the HTML

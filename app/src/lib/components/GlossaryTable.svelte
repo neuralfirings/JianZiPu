@@ -263,6 +263,18 @@
     if (from.sid !== to.sid) onnotice?.(`Moved ${rowName(r)} to ${sec(to.sid).title || 'under its section title'}.`, true);
   }
   /** A definition box as tall as its text, wrapping in its column (`use:grow={value}`: refits when the value changes). */
+  /** A definition taller than 3 lines is folded to 3, as on the page: those with more (by row key), and those opened. */
+  let overDefs = $state<Record<string, boolean>>({});
+  let openDefs = $state<Record<string, boolean>>({});
+  /** Tells `set` whether the folded definition has more than it shows, as it's drawn and when its width changes. */
+  function overflows(node: HTMLElement, set: (over: boolean) => void) {
+    let tell = set;
+    const check = () => { if (!node.classList.contains('open')) tell(node.scrollHeight > node.clientHeight + 1); };
+    const ro = new ResizeObserver(check);
+    ro.observe(node);
+    check();
+    return { update(s: (over: boolean) => void) { tell = s; check(); }, destroy() { ro.disconnect(); } };
+  }
   function grow(el: HTMLTextAreaElement, _value?: string) {
     const fit = () => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; };
     const ro = new ResizeObserver(fit);
@@ -1125,8 +1137,13 @@
               {/if}
               <td class="def">{#if r.meaning && defEdit !== `${s.id}:${i}`}
                 <!-- as the page shows it (footnotes, links, bold…); focus or a click gives the text to edit -->
-                <div class="meaning shown" role="button" tabindex="0" aria-label="Definition of {rowName(r)} in {s.id}: {r.meaning}. Edit it" data-tip="Click to edit the definition"
+                <div class="meaning shown" class:open={openDefs[key]} use:overflows={(o) => (overDefs[key] = o)} role="button" tabindex="0"
+                  aria-label="Definition of {rowName(r)} in {s.id}: {r.meaning}. Edit it" data-tip="Click to edit the definition"
                   onfocus={() => (defEdit = `${s.id}:${i}`)}>{@html meaningHtml(r.meaning, notes)}</div>
+                {#if overDefs[key] || openDefs[key]}
+                  <!-- taller than 3 lines: folded, as the page folds it -->
+                  <button class="quiet sm defmore" aria-expanded={!!openDefs[key]} onclick={() => (openDefs[key] = !openDefs[key])}>{openDefs[key] ? 'Less' : 'More'}</button>
+                {/if}
               {:else}
                 <!-- svelte-ignore a11y_autofocus -->
                 <textarea class="meaning" rows="1" use:grow={r.meaning ?? ''} value={r.meaning ?? ''} aria-label="Definition of {rowName(r)} in {s.id}" placeholder="its definition"
@@ -1134,7 +1151,7 @@
                   onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLTextAreaElement).blur(); } }}
                   onchange={(e) => { const t = e.target as HTMLTextAreaElement; setMeaning(s.id, i, t.value); t.value = app.glossary[s.id]?.[i]?.meaning ?? ''; }}></textarea>
               {/if}
-                {#if (r.meaning ?? '').length > 300}<span class="bad small toolong"><I.Problem size={12} /> {(r.meaning ?? '').length} characters: the most is 300, so the glossary can't be published until this is shorter</span>{/if}</td>
+                {#if (r.meaning ?? '').length > 2000}<span class="bad small toolong"><I.Problem size={12} /> {(r.meaning ?? '').length} characters: the most is 2000, so the glossary can't be published until this is shorter</span>{/if}</td>
               <td class="act">
                 {#if glyphsOfRow(r).length}
                 <button class="quiet ic" data-picks onclick={(e) => openGlyph(r, key, e)}
@@ -1573,6 +1590,8 @@
   .meaning { width: 100%; height: 26px; border-color: transparent; background: transparent; }
   div.meaning.shown { display: block; height: auto; min-height: 26px; padding: 3px var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm); line-height: 1.4; cursor: text; }
   div.meaning.shown :global(a) { pointer-events: none; }
+  div.meaning.shown:not(.open) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+  .defmore { margin: 0 0 0 var(--space-1); padding: 0 var(--space-1); color: var(--link); }
   textarea.meaning { display: block; min-height: 26px; resize: none; overflow: hidden; padding: 3px var(--space-2); font: inherit; line-height: 1.4; white-space: pre-wrap; }
   td.def { padding-top: var(--space-1); padding-bottom: var(--space-1); }
   .meaning:hover { border-color: var(--border); }

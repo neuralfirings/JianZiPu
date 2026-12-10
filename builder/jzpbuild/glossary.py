@@ -68,7 +68,7 @@ def effective(sections: dict[str, dict], groups: list[dict]) -> dict[str, dict]:
 
 BLOCK_RE = re.compile(r"(<!-- glossary (\S+)[^>]*-->)(.*?)(<!-- /glossary \2 -->)", re.S)
 INDENT = " " * 8
-MAX_MEANING = 300
+MAX_MEANING = 2000      # the page shows 3 lines of a definition, then More (its script)
 MAX_USAGE = 200
 MAX_WORD_GLYPHS = 12
 MAX_TITLE = 120
@@ -302,7 +302,8 @@ def footer_html(footer: str) -> str:
 
 
 def meaning_html(text: str) -> str:
-    """A row's definition on the page: one paragraph of the descriptions' Markdown (**bold**, links, [^1]…)."""
+    """A row's definition on the page: one paragraph of the descriptions' Markdown (**bold**, links, [^1]…).
+    The page's script folds one longer than 3 lines, with More to show the rest."""
     return "<br />".join(_inline(l.strip()) for l in _esc(text.strip()).split("\n") if l.strip())
 
 

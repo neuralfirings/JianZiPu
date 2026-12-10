@@ -470,6 +470,13 @@
     sup.fnref a { padding: 0 1px; text-decoration: none; }
     /* {{u}} in a description, definition or footnote: a glyph in the line, its em its own (a word has no advance) */
     td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp { display: inline-block; min-width: 1em; white-space: pre; font-size: 1.6em; line-height: 1; vertical-align: middle; }
+    /* a definition taller than 3 lines: 3, then More (the script before the download one) */
+    td.meaning > .def { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+    td.meaning.open > .def { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
+    .def-more { display: inline-block; border: 0; background: none; padding: 0; color: var(--link); font: inherit; font-size: 0.875rem; text-decoration: underline; cursor: pointer; }
+    .def-more::after { content: "More"; }
+    td.meaning.open > .def-more::after { content: "Less"; }
+    @media (max-width: 759.98px) { .def-more { min-height: 44px; } }
     .glossary-notes p, .glossary-notes ol { font-size: 0.9rem; }   /* its headings stay the page's size: # like How to type, ## like 1. Left Hand */
     .glossary-notes p { margin-bottom: .5rem; }
     .glossary-notes ol { padding-left: 1.5rem; margin-bottom: 1rem; }
@@ -3502,6 +3509,38 @@
       addEventListener('load', place);
       if (document.fonts) document.fonts.ready.then(place);
       place();
+    })();
+  </script>
+  <script type="text/plain" data-late>
+    // A definition taller than 3 lines: folded to 3, with More to show the rest and Less to fold it again.
+    // Its words go in a div.def (the fold); the button's words are CSS, so the search and the feedback form
+    // read only the definition. Measured again when the width or the fonts change.
+    (function () {
+      function fold(td) {
+        var d = td.querySelector(':scope > .def');
+        if (!d) {
+          if (!td.firstChild || !td.textContent.trim()) return;
+          d = document.createElement('div'); d.className = 'def';
+          while (td.firstChild) d.appendChild(td.firstChild);
+          td.appendChild(d);
+          var b = td.appendChild(document.createElement('button'));
+          b.type = 'button'; b.className = 'def-more'; b.hidden = true;
+          b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', 'More of the definition');
+        }
+        if (!td.classList.contains('open')) td.querySelector(':scope > .def-more').hidden = d.scrollHeight <= d.clientHeight + 1;
+      }
+      function all() { document.querySelectorAll('tr:not(.ghost) > td.meaning').forEach(fold); }
+      document.addEventListener('click', function (e) {
+        var b = e.target.closest && e.target.closest('.def-more');
+        if (!b) return;
+        var open = b.parentNode.classList.toggle('open');
+        b.setAttribute('aria-expanded', String(open));
+        b.setAttribute('aria-label', open ? 'Less of the definition' : 'More of the definition');
+      });
+      all();
+      addEventListener('resize', all);
+      addEventListener('load', all);
+      if (document.fonts) document.fonts.ready.then(all);
     })();
   </script>
   <script type="module">
