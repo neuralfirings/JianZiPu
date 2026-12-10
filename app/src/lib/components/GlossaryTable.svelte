@@ -116,6 +116,8 @@
   }
   /** A cell folds its other spellings when they all run longer than this many characters (中文 is twice as wide). */
   const ZH_FOLD = 8, ASCII_FOLD = 16;
+  /** 中文 stacks a line each only when its spellings run longer than this (分开 · 分開 stays on one line), as on the page. */
+  const ZH_STACK = 4;
   /** Spellings folded: by cell (row key + zh/ascii), those opened. */
   let openSp = $state<Record<string, boolean>>({});
   const pinyin = (r: GRow) => glyphsOfRow(r).map(pyOf).filter(Boolean).join(' ');
@@ -1109,11 +1111,11 @@
                   <div class="advlink"><button class="linkish small" onclick={() => setAdvanced(s, i, true)} data-tip="Write every cell by hand: a custom row">Advanced</button></div>
                 </td>
               {:else if isCustom(r)}
-              <td class="zh"><span class="tag custom above" data-tip="Every cell written by hand. Stands for {r.glyphs.join(', ')}">custom</span>{@render stack(zhStack(r, s), `${key}:zh`, ZH_FOLD)}</td>
+              <td class="zh"><span class="tag custom above" data-tip="Every cell written by hand. Stands for {r.glyphs.join(', ')}">custom</span>{@render stack(zhStack(r, s), `${key}:zh`, ZH_FOLD, ZH_STACK)}</td>
               <td class="mono">{@render stack(asciiStack(r, s), `${key}:ascii`, ASCII_FOLD)}</td>
               <td class="py">{r.custom.pinyin ?? ''}</td>
               {:else}
-              <td class="zh">{#if !isWord(r) && linkedTo[r.glyph]}<span class="tag coming above" data-tip="Its 中文 matches the font page's coming {linkedTo[r.glyph].zh} ({stageLabel(linkedTo[r.glyph])}): Send Change Request links them">for coming {linkedTo[r.glyph].zh.split(' · ')[0]}</span>{/if}{@render stack(zhStack(r, s), `${key}:zh`, ZH_FOLD)}{#if noAreaNote(r)} <button type="button" class="noarea" data-tip={noAreaNote(r)} aria-label={noAreaNote(r)}><I.Warn size={12} /></button>{/if}</td>
+              <td class="zh">{#if !isWord(r) && linkedTo[r.glyph]}<span class="tag coming above" data-tip="Its 中文 matches the font page's coming {linkedTo[r.glyph].zh} ({stageLabel(linkedTo[r.glyph])}): Send Change Request links them">for coming {linkedTo[r.glyph].zh.split(' · ')[0]}</span>{/if}{@render stack(zhStack(r, s), `${key}:zh`, ZH_FOLD, ZH_STACK)}{#if noAreaNote(r)} <button type="button" class="noarea" data-tip={noAreaNote(r)} aria-label={noAreaNote(r)}><I.Warn size={12} /></button>{/if}</td>
               <td class="mono">{@render stack(asciiStack(r, s), `${key}:ascii`, ASCII_FOLD)}</td>
               <td class="py">{pinyin(r)}</td>
               {/if}
@@ -1220,10 +1222,12 @@
     {/if}
   {/snippet}
 
-{#snippet stack(st: Stack, id: string, limit: number)}
-  <!-- folded when the spellings run longer than `limit` characters in all: the main ones, then "N more" -->
+{#snippet stack(st: Stack, id: string, limit: number, stackOver = 0)}
+  <!-- folded when the spellings run longer than `limit` characters in all: the main ones, then "N more";
+       stacked a line each, or (`stackOver`: 中文 no longer than that) on one line with a faint dot between -->
   {@const fold = st.rest.length > 0 && [...st.main, ...st.rest].join('').length > limit}
-  {#each fold && !openSp[id] ? st.main : [...st.main, ...st.rest] as z, k (k)}<span class="spl">{z}</span>{/each}
+  {@const inline = stackOver > 0 && [...st.main, ...st.rest].join('').replace(/:/g, '').length <= stackOver}
+  {#each fold && !openSp[id] ? st.main : [...st.main, ...st.rest] as z, k (k)}{#if inline}{#if k}<span class="sep">{' · '}</span>{/if}<span class="nw">{z}</span>{:else}<span class="spl">{z}</span>{/if}{/each}
   {#if fold}<button class="quiet sm spmore" aria-expanded={!!openSp[id]} onclick={(e) => { e.stopPropagation(); openSp[id] = !openSp[id]; }}
     data-tip={openSp[id] ? 'Fold the other spellings' : st.rest.join(', ')}>{openSp[id] ? 'Less' : `${st.rest.length} more`}</button>{/if}
 {/snippet}
@@ -1543,6 +1547,8 @@
   .stands .chip { display: inline-flex; align-items: center; gap: var(--space-1); font-family: var(--font-mono); }
   /* a row's badge (custom, for coming 掐撮二声) on its own line above its 中文 */
   .spl { display: block; line-height: 1.35; }
+  .nw { white-space: nowrap; }
+  td.zh .sep { color: var(--ink-faint); }
   .spmore { margin-top: 2px; padding: 0 var(--space-1); color: var(--link); font-family: var(--font-serif); font-size: var(--t-small); }
   /* the row's pencil while its editor is open: pressing it again closes it */
   td.act button[aria-pressed='true'] { background: var(--sel-bg); border-color: var(--sel-border); }

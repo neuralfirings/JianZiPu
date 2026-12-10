@@ -111,7 +111,7 @@ def test_rows_show_every_spelling_and_an_id():
     r = rows("mod_fanyin,,,fanyin,fy,泛音,泛音,fànyīn", "mod_chuo,,/,,,绰,綽,chuò", "lg_banlun,,,banlun,bl,半轮,半輪,bàn lún")
     sec = {"1c": usage("1c", g("mod_fanyin"), g("mod_chuo"), template=("{}s9u6", "{}名九挑六")), "2c": vertical("2c", g("lg_banlun"))}
     out = glossary.render(page("1c", "2c"), r, sec)
-    assert '<td class="ascii"><span class="nw">fanyin</span>, <span class="nw">fy</span></td>' in out and '<td class="zh">泛音<' in out          # the same traditional isn't repeated
+    assert '<td class="ascii"><span class="nw">fanyin</span><span class="sep">, </span><span class="nw">fy</span></td>' in out and '<td class="zh">泛音<' in out          # the same traditional isn't repeated
     assert "<txs><r>fanyin</r>s9u6</txs>" in out and "<txs><r>fy</r>s9u6</txs>" in out
     assert '<td class="zh"><span class="nw">绰</span><span class="sep"> · </span><span class="nw">綽</span>' in out and "<txs><r>綽</r>名九挑六</txs>" in out
     assert "<span class=\"nw\">:bl</span>" in out and "<span class=\"nw\">:半輪</span>" in out
@@ -133,7 +133,7 @@ def test_vertical_rows_words_partners_and_numbers_in_the_files_order():
     sec = {"3c": vertical("3c", g("md_1"), g("md_2"), g("md_san"), w("带起", "md_dai", "md_qi"), g("md_qi"))}
     out = glossary.render(page("3c"), r, sec)
     assert '<td class="ascii">:1..:2</td>' in out and '<td class="zh">:一..:二<' in out
-    assert '<td class="ascii"><span class="nw">:0</span>, <span class="nw">:san</span></td>' in out and '<td class="zh">:散<' in out and '<span class="py">sàn</span>' in out
+    assert '<td class="ascii"><span class="nw">:0</span><span class="sep">, </span><span class="nw">:san</span></td>' in out and '<td class="zh">:散<' in out and '<span class="py">sàn</span>' in out
     assert '<td class="ascii">:daiqi</td>' in out and "<jzp>:带起</jzp>" in out and '<span class="py">dài qǐ</span>' in out
     assert out.index(":1..:2") < out.index(":san") < out.index(":daiqi") < out.index('<td class="ascii">:qi</td>')   # as listed
     assert glossary.missing(r, sec) == []                        # md_san2 by its partner, md_dai in a word
@@ -605,7 +605,7 @@ def test_a_glyph_the_font_sets_vertically_by_itself_needs_no_colon():
     assert '<td class="ascii">:shang</td>' in off and '<td class="ascii">:daiqi</td>' in off                    # an older font: every colon kept
     on = glossary.render(page("3c"), r, sec, vertical_only=frozenset({"md_shang", "md_san2", "md_qi"}))
     assert '<td class="ascii">shang</td>' in on and '<td class="zh">上<' in on and "<jzp>上</jzp>" in on
-    assert '<span class="nw">:0</span>, <span class="nw">san</span>' in on            # 0 still needs its colon; san doesn't
+    assert '<span class="nw">:0</span><span class="sep">, </span><span class="nw">san</span>' in on            # 0 still needs its colon; san doesn't
     assert '<td class="ascii">daiqi</td>' in on                                                   # a word holding one: no colon either
 
 
@@ -779,7 +779,7 @@ def test_a_custom_row_shows_its_cells_as_written_and_stands_for_its_glyphs():
     out = glossary.render(page("2a"), r, sec)
     # its 中文's · drawn as a generated row's: the faint dot, each side kept on one line
     assert ('<td class="zh"><span class="nw">牵</span><span class="sep"> · </span><span class="nw">牽</span><span class="py">qiān</span></td>' in out
-            and '<td class="ascii">qian, Q</td>' in out)
+            and '<td class="ascii"><span class="nw">qian</span><span class="sep">, </span><span class="nw">Q</span></td>' in out)
     assert "<txs><r>qian</r>k (both)</txs>" in out                       # its Input as written, red kept
     assert "<jzp>qiank</jzp><br><jzp>牽勾</jzp>" in out                     # its Output, independent of the Input
     assert 'data-g="md_qian md_qian_t"' in out
@@ -799,7 +799,7 @@ def test_a_field_with_several_spellings_shows_them_all_and_writes_with_the_first
     assert glossary.spellings(r["lg_gou"]) == ["k", "gou", "ggou"]
     assert glossary.chinese(r["lg_gou"]) == ["勾", "鉤", "勾甲"]
     out = glossary.render(page("2a"), r, {"2a": usage("2a", g("lg_gou"), template=("{}7", "{}七"))})
-    assert '<td class="ascii"><span class="nw">k</span>, <span class="nw">gou</span>, <span class="nw">ggou</span></td>' in out
+    assert '<td class="ascii"><span class="nw">k</span><span class="sep">, </span><span class="nw">gou</span><span class="sep">, </span><span class="nw">ggou</span></td>' in out
     assert ('<span class="nw">勾</span><span class="sep"> · </span><span class="nw">鉤</span><span class="sep"> · </span>'
             '<span class="nw">勾甲</span>') in out
     assert "<txs><r>勾甲</r>七</txs>" in out and "<txs><r>ggou</r>7</txs>" in out      # an example for each
@@ -924,3 +924,18 @@ def test_double_braces_draw_a_spelling_in_the_font_and_single_ones_stay():
 def test_a_definition_can_be_long_the_page_folds_it():
     assert glossary.clean_row({"glyph": "lg_gou", "meaning": "word " * 300})["meaning"] == ("word " * 300).strip()
     assert "def-" not in glossary.meaning_html("word " * 300)      # the page's script folds it, not the HTML
+
+
+def test_a_cells_long_spellings_lead_with_the_first_ones_and_fold_the_rest():
+    r = rows("lg_gou,,,qiabolasansheng,qbl3s qpl3s,掐拨剌三声 掐泼剌三声,掐撥剌三聲 掐潑剌三聲,qiā")
+    out = glossary.render("<!-- glossary 2a -->\n<!-- /glossary 2a -->", r, {"2a": usage("2a", g("lg_gou"), template=("0{}5", "散{}五"))})
+    zh = re.search(r'<td class="zh stack">(.*?)</td>', out).group(1)          # long: stacked a line each
+    assert zh.startswith('<span class="nw">掐拨剌三声</span><span class="sep"> · </span><span class="nw">掐撥剌三聲</span>'
+                         '<span class="sep rest"> · </span><span class="nw rest">掐泼剌三声</span>')       # simplified, traditional, then the rest
+    asc = re.search(r'<td class="ascii">(.*?)</td>', out).group(1)
+    assert asc == ('<span class="nw">qiabolasansheng</span><span class="sep rest">, </span><span class="nw rest">qbl3s</span>'
+                   '<span class="sep rest">, </span><span class="nw rest">qpl3s</span>')
+    short = glossary.render("<!-- glossary 2a -->\n<!-- /glossary 2a -->", rows("lg_gou,,,k,gou ggou,勾 勾甲,鉤,gōu"),
+                            {"2a": usage("2a", g("lg_gou"), template=("0{}5", "散{}五"))})
+    assert "rest" not in short                                        # short enough: all shown
+    assert '<td class="zh"><span class="nw">勾</span>' in short      # 勾 · 鉤 · 勾甲: 4 characters, on one line

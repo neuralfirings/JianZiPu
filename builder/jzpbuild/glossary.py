@@ -564,10 +564,24 @@ def _esc(s: str) -> str:
     return html.escape(s, quote=False)
 
 
-def _list(items: list[str]) -> str:
-    """Spellings for one cell, escaped; two or more each kept on one line (a phone breaks at the comma)."""
-    items = [_esc(i) for i in items]
-    return items[0] if len(items) == 1 else ", ".join(f'<span class="nw">{i}</span>' for i in items)
+ZH_FOLD, ASCII_FOLD = 8, 16   # a cell's spellings longer than this in all: the page folds the others (as the Builder)
+
+
+def _list(items: list[str], lead: tuple[str, ...] = (), limit: int = 0) -> str:
+    """Spellings for one cell, escaped; two or more each in a span of its own (kept on one line), a separator between
+    (a phone breaks at it; a computer stacks them a line each). `lead` (else the first) go first; the others are
+    marked `rest` when all of them run longer than `limit` characters, and the page folds those under "N more"."""
+    items = list(dict.fromkeys(i for i in items if i))
+    if len(items) <= 1:
+        return _esc(items[0]) if items else ""
+    firsts = [i for i in dict.fromkeys(lead) if i in items] or items[:1]
+    order = firsts + [i for i in items if i not in firsts]
+    fold = bool(limit) and len("".join(order)) > limit
+    out = []
+    for k, i in enumerate(order):
+        rest = " rest" if fold and k >= len(firsts) else ""
+        out.append((f'<span class="sep{rest}">, </span>' if k else "") + f'<span class="nw{rest}">{_esc(i)}</span>')
+    return "".join(out)
 
 
 def _plain(s: str) -> str:
@@ -614,7 +628,8 @@ def _usage_row(default: tuple[str, str], g: str, rec: dict, meaning: str = "", o
     zs = list(dict.fromkeys(fill(tz, c) for c in zh)) if tz else []
     as_ = list(dict.fromkeys(fill(ta, s) for s in sp)) if ta else []
     a = (as_ or zs)[0]
-    return Row(_list(sp), _list(zh), _esc(rec["pinyin"]), f"<jzp>{a}</jzp>",
+    return Row(_list(sp, limit=ASCII_FOLD), _list(zh, (first(rec, "simplified"), first(rec, "traditional")), ZH_FOLD),
+               _esc(rec["pinyin"]), f"<jzp>{a}</jzp>",
                [[_plain(x) for x in zs + as_]], meaning_html(meaning), (g,), zs + as_)
 
 
@@ -688,6 +703,8 @@ def _vertical_row(rows: dict[str, dict], e: Entry) -> Row:
         other = None
     sp = [col(g) + s for s in spellings(rec)] + ([col(v) + s for s in spellings(other)] if other else [])
     zhs = [col(g) + c for c in chinese(rec)] or ([col(v) + c for c in chinese(other)] if other else [])
+    by, of = (rec, g) if chinese(rec) else (other or rec, v)       # whose Chinese it shows: its first ones lead
+    lead = tuple(col(of) + first(by, f) for f in ("simplified", "traditional") if first(by, f))
     zh = zhs[0] if zhs else ""
     py = rec["pinyin"] or (other or {}).get("pinyin", "")
     examples = [[s] + zhs for s in sp] or ([zhs] if zhs else [])
@@ -696,7 +713,7 @@ def _vertical_row(rows: dict[str, dict], e: Entry) -> Row:
     if e.usage:
         out, typed, own = _own_example(e, sp[0].lstrip(":") if sp else "", zh.lstrip(":"))
         examples.append(own)
-    return Row(_list(sp) if sp else "", _list(zhs) if zhs else "", _esc(py),
+    return Row(_list(sp, limit=ASCII_FOLD), _list(zhs, lead, ZH_FOLD), _esc(py),
                out, examples, meaning_html(e.meaning), (g,), typed)
 
 
@@ -713,7 +730,9 @@ def _custom_row(e: Entry) -> Row:
     out = "".join(f"<jzp>{_marked(o)}</jzp>" + ("<br>" if i < len(outs) - 1 else "") for i, o in enumerate(outs))
     # 中文 written 牵 · 牽 reads as a generated row's two spellings: the page's faint dot between them
     zh = [x.strip() for x in c.get("zh", "").split("·")]
-    return Row(_esc(c.get("ascii", "")), _list([x for x in zh if x]) if len(zh) > 1 else _esc(c.get("zh", "")), _esc(c.get("pinyin", "")), out,
+    asc = [x.strip() for x in c.get("ascii", "").split(",")]
+    return Row(_list([x for x in asc if x], limit=ASCII_FOLD) if len(asc) > 1 else _esc(c.get("ascii", "")),
+               _list([x for x in zh if x], limit=ZH_FOLD) if len(zh) > 1 else _esc(c.get("zh", "")), _esc(c.get("pinyin", "")), out,
                [[_plain(o)] for o in outs], meaning_html(e.meaning), e.glyphs, [_marked(x) for x in c.get("input", [])])
 
 
@@ -775,16 +794,24 @@ def table_html(sid: str, sec: dict, rows: dict[str, dict], start: int = 1) -> st
         rid = str(n)                  # by position: a row added above renumbers the ones below it
         # data-g: the row's glyphs, so a release candidate's page can mark the rows whose glyphs are new in it
         lines += [f'  <tr id="{rid}" data-g="{_esc(" ".join(r.glyphs))}">', f'    <td class="gid"><a href="#{rid}">{rid}</a></td>',
-                  f'    <td class="zh">{_zh_cell(r)}</td>', f'    <td class="ascii">{r.ascii}</td>',
+                  f'    <td class="{_zh_class(r)}">{_zh_cell(r)}</td>', f'    <td class="ascii">{r.ascii}</td>',
                   f'    <td class="ex">{_example_cell(r)}</td>',
                   *([f'    <td class="meaning">{r.meaning}</td>'] if meaning else []), "  </tr>"]
     lines.append("</table>")
     return "\n".join(INDENT + l if l else l for l in lines)
 
 
+ZH_STACK = 4   # a 中文 cell whose spellings run longer than this in all stacks them a line each (分开 · 分開 doesn't)
+
+
+def _zh_class(r: Row) -> str:
+    spelled = "".join(_plain(x) for x in re.findall(r'<span class="nw[^"]*">(.*?)</span>', r.chinese)).replace(":", "")
+    return "zh stack" if len(spelled) > ZH_STACK else "zh"
+
+
 def _zh_cell(r: Row) -> str:
-    """The 中文 cell: simplified · traditional (each kept on one line), then the pinyin, smaller."""
-    zh = r.chinese.replace('</span>, <span class="nw">', '</span><span class="sep"> · </span><span class="nw">')
+    """The 中文 cell: simplified · traditional (each kept on one line; a computer stacks them), then the pinyin, smaller."""
+    zh = re.sub(r'(<span class="sep[^"]*">), </span>', r"\1 · </span>", r.chinese)
     return zh + (f'<span class="py">{r.pinyin}</span>' if r.pinyin else "")
 
 

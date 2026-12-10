@@ -122,6 +122,16 @@
     .table td.zh .nw { white-space: nowrap; }
     .table td.zh .sep { color: var(--ink-faint); }
     .table td.zh .py { display: block; font-size: 0.85rem; color: var(--ink-muted); }
+    /* on a computer: a long 中文 (zh stack: more than 4 characters) and the ASCII spellings a line each */
+    @media (min-width: 760px) {
+      .table td.zh.stack > .nw, .table td.ascii > .nw { display: block; }
+      .table td.zh.stack > .sep, .table td.ascii > .sep { display: none; }
+    }
+    /* a cell's other spellings, when they run long (glossary.py marks them rest): folded under "N more" (the script) */
+    td.folds:not(.open) > .rest { display: none !important; }
+    .sp-more { display: block; border: 0; background: none; padding: 0; color: var(--link); font: inherit; font-size: 0.8rem; text-decoration: underline; cursor: pointer; }
+    .sp-more::after { content: attr(data-more); }
+    td.folds.open > .sp-more::after { content: "Less"; }
     /* the Example cell: a slip, what to type → the glyph, each half centred in its side, the arrow in the middle */
     .slip { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 10px; }
     .slip .ex-in, .slip .ex-out { justify-self: center; text-align: center; min-width: 0; }
@@ -351,7 +361,9 @@
       /* two ASCII spellings ("v, da") show as v / da; the comma between them is sized away */
       .table td.ascii:has(> .nw + .nw) { font-size: 0; }
       .table td.ascii:has(> .nw + .nw)::before, .table td.ascii > .nw { font-size: 0.9rem; }
-      .table td.ascii > .nw + .nw::before { content: "/"; margin: 0 0.35em; color: var(--ink-faint); }
+      .table td.ascii > .nw + .nw::before, .table td.ascii > .sep + .nw::before { content: "/"; margin: 0 0.35em; color: var(--ink-faint); }
+      .table td.ascii > .sep { display: none; }
+      .sp-more { display: inline-flex; align-items: center; min-height: 44px; margin-left: 8px; vertical-align: middle; }
       /* the definition, right under its heading, as wide as the entry */
       .table td.meaning { order: 5; flex-basis: calc(100% + var(--gid-room, 1.75rem)); margin: 4px calc(-1 * var(--gid-room, 1.75rem)) 0 0; line-height: 1.45; }
       .table td.meaning:empty { display: none; }
@@ -789,7 +801,7 @@
           <tr id="4" data-g="md_da">
             <td class="gid"><a href="#4">4</a></td>
             <td class="zh">大<span class="py">dà</span></td>
-            <td class="ascii"><span class="nw">v</span>, <span class="nw">da</span></td>
+            <td class="ascii"><span class="nw">v</span><span class="sep">, </span><span class="nw">da</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -897,7 +909,7 @@
           <tr id="9" data-g="mod_fanyin">
             <td class="gid"><a href="#9">9</a></td>
             <td class="zh">泛音<span class="py">fànyīn</span></td>
-            <td class="ascii"><span class="nw">fanyin</span>, <span class="nw">fy</span></td>
+            <td class="ascii"><span class="nw">fanyin</span><span class="sep">, </span><span class="nw">fy</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -1009,7 +1021,7 @@
           <tr id="16" data-g="tui1chu1_md">
             <td class="gid"><a href="#16">16</a></td>
             <td class="zh">推出<span class="py">tuīchū</span></td>
-            <td class="ascii"><span class="nw">tc</span>, <span class="nw">tuichu</span></td>
+            <td class="ascii"><span class="nw">tc</span><span class="sep">, </span><span class="nw">tuichu</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -1692,7 +1704,7 @@
           <tr id="56" data-g="lg_banlun">
             <td class="gid"><a href="#56">56</a></td>
             <td class="zh"><span class="nw">半轮</span><span class="sep"> · </span><span class="nw">半輪</span><span class="py">bàn lún</span></td>
-            <td class="ascii"><span class="nw">banlun</span>, <span class="nw">bl</span></td>
+            <td class="ascii"><span class="nw">banlun</span><span class="sep">, </span><span class="nw">bl</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -1804,7 +1816,7 @@
           <tr id="63" data-g="md_diejuan">
             <td class="gid"><a href="#63">63</a></td>
             <td class="zh"><span class="nw">叠蠲</span><span class="sep"> · </span><span class="nw">疊蠲</span><span class="py">dié juān</span></td>
-            <td class="ascii"><span class="nw">diejuan</span>, <span class="nw">dj</span></td>
+            <td class="ascii"><span class="nw">diejuan</span><span class="sep">, </span><span class="nw">dj</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -1822,7 +1834,7 @@
           <tr id="64" data-g="md_yuanlou">
             <td class="gid"><a href="#64">64</a></td>
             <td class="zh"><span class="nw">圆搂</span><span class="sep"> · </span><span class="nw">圓摟</span><span class="py">yuán lǒu</span></td>
-            <td class="ascii"><span class="nw">yanlou</span>, <span class="nw">yl</span></td>
+            <td class="ascii"><span class="nw">yanlou</span><span class="sep">, </span><span class="nw">yl</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -1840,7 +1852,7 @@
           <tr id="65" data-g="md_banfu">
             <td class="gid"><a href="#65">65</a></td>
             <td class="zh">半扶<span class="py">bàn fú</span></td>
-            <td class="ascii"><span class="nw">banfu</span>, <span class="nw">bf</span></td>
+            <td class="ascii"><span class="nw">banfu</span><span class="sep">, </span><span class="nw">bf</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -1857,7 +1869,7 @@
           <tr id="66" data-g="md_quanfu">
             <td class="gid"><a href="#66">66</a></td>
             <td class="zh">全扶<span class="py">quán fú</span></td>
-            <td class="ascii"><span class="nw">quanfu</span>, <span class="nw">qf</span></td>
+            <td class="ascii"><span class="nw">quanfu</span><span class="sep">, </span><span class="nw">qf</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -2130,7 +2142,7 @@
           <tr id="83" data-g="md_wai">
             <td class="gid"><a href="#83">83</a></td>
             <td class="zh">外<span class="py">wài</span></td>
-            <td class="ascii"><span class="nw">wai</span>, <span class="nw">13+</span></td>
+            <td class="ascii"><span class="nw">wai</span><span class="sep">, </span><span class="nw">13+</span></td>
             <td class="ex">
               <div class="slip">
               <div class="ex-in">
@@ -3374,8 +3386,33 @@
         }
         if (!td.classList.contains('open')) td.querySelector(':scope > .def-more').hidden = d.scrollHeight <= d.clientHeight + 1;
       }
-      function all() { document.querySelectorAll('tr:not(.ghost) > td.meaning').forEach(fold); }
+      // a cell's other spellings (glossary.py marks them rest): folded under "N more", its words CSS too
+      function spellings(td) {
+        // a glossary published before the separators had spans: its ", " between ASCII spellings into one
+        Array.prototype.slice.call(td.childNodes).forEach(function (n) {
+          if (n.nodeType === 3 && n.textContent.trim() === ',') { var sp = document.createElement('span'); sp.className = 'sep'; sp.textContent = n.textContent; td.replaceChild(sp, n); }
+        });
+        var rest = td.querySelectorAll(':scope > .nw.rest');
+        if (!rest.length || td.querySelector(':scope > .sp-more')) return;
+        td.classList.add('folds');
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'sp-more';
+        b.setAttribute('aria-expanded', 'false'); b.setAttribute('data-more', rest.length + ' more');
+        b.setAttribute('aria-label', rest.length + ' more spellings');
+        td.insertBefore(b, td.querySelector(':scope > .py'));
+      }
+      function all() {
+        document.querySelectorAll('tr:not(.ghost) > td.meaning').forEach(fold);
+        document.querySelectorAll('tr:not(.ghost) > td.zh, tr:not(.ghost) > td.ascii').forEach(spellings);
+      }
       document.addEventListener('click', function (e) {
+        var m = e.target.closest && e.target.closest('.sp-more');
+        if (m) {
+          var on = m.parentNode.classList.toggle('open');
+          m.setAttribute('aria-expanded', String(on));
+          m.setAttribute('aria-label', on ? 'Fewer spellings' : m.getAttribute('data-more') + ' spellings');
+          return;
+        }
         var b = e.target.closest && e.target.closest('.def-more');
         if (!b) return;
         var open = b.parentNode.classList.toggle('open');
