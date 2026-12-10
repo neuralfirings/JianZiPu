@@ -432,6 +432,9 @@
     sup.fnref { line-height: 0; }
     sup.fnref a { padding: 0 1px; text-decoration: none; }
     /* {{u}} in a description, definition or footnote: a glyph in the line, its em its own (a word has no advance) */
+    .jzp-draft { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
+    .jzp-draft img { height: 1.6em; width: auto; }
+    .jzp-draft .dtag { font-size: 0.75em; color: var(--ink-muted); }
     td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp { display: inline-block; min-width: 1em; white-space: pre; font-size: 1.6em; line-height: 1; vertical-align: middle; }
     /* a definition taller than 3 lines: 3, then More (the script before the download one) */
     td.meaning > .def { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
@@ -3061,9 +3064,24 @@
       // once, with the glossary's words and drawing (the glossary is where they're edited; the coming
       // character's are a copy from when its draft was published) under the coming character's id, so its
       // comments and links stay with it.
+      // {{u}} words in the definitions, descriptions and foot of the page with a glyph the font hasn't got yet:
+      // drawn by the Builder at Publish (drafts.json's words: word → SVG), shown as that drawing, tagged (draft)
+      var draftWords = null;
+      function drawWords() {
+        if (!draftWords) return;
+        document.querySelectorAll('td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp').forEach(function (j) {
+          var w = j.textContent.trim(), svg = Object.prototype.hasOwnProperty.call(draftWords, w) && draftWords[w];   // the page gives each word a space after it
+          if (typeof svg !== 'string' || !svg) return;
+          var s = el('span', 'jzp-draft'), img = s.appendChild(el('img'));
+          img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); img.alt = w;
+          s.appendChild(el('span', 'dtag', '(draft)'));
+          j.replaceWith(s);
+        });
+      }
       var ownDrafts = (window.JZP_GLOSSARY || Promise.resolve(null)).then(function (g) {
         if (!g || g.rc || !g.files) return [];
         return fetch(g.files + 'drafts.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+          if (j && j.words && typeof j.words === 'object') { draftWords = j.words; drawWords(); }
           return (j && Array.isArray(j.drafts) ? j.drafts : []).map(function (d) {
             // its drawing travels in the file: an image of its own
             d.drawing = d.svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg) : null;
@@ -3092,6 +3110,7 @@
           return { id: g.id, note: g.note, stage: g.stage === 'test' ? 'test' : 'draft', release: g.release, testFont: g.testFont,
             zh: d.zh, pinyin: d.pinyin, ascii: d.ascii, meaning: d.meaning, section: d.section, after: d.after, glyphs: d.glyphs, example: d.example, drawing: d.drawing };
         }).concat(rest));
+        drawWords();       // the draft rows' definitions too
       });
 
       form.addEventListener('submit', function (e) { e.preventDefault(); submit(true); });
@@ -3422,6 +3441,7 @@
       all();
       addEventListener('resize', all);
       addEventListener('load', all);
+      document.addEventListener('load', function (e) { if (e.target && e.target.tagName === 'IMG') all(); }, true);   // a draft {{u}}'s drawing
       if (document.fonts) document.fonts.ready.then(all);
     })();
   </script>

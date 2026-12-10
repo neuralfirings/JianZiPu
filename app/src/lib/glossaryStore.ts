@@ -110,11 +110,13 @@ async function put(c: SupabaseClient, path: string, body: Blob, type: string) {
   if (error) throw new Error(/bucket/i.test(error.message) ? new NoGlossaryTable().message : `The glossary couldn't be stored for the page: ${error.message}`);
 }
 
-/** Publish: store the file the page loads and the drafts of its waiting rows, then mark the version published. */
-export async function publish(c: SupabaseClient, uid: string | null, doc: GlossaryDoc, r: Rendered, id: number, drafts: import('./glossaryDrafts').PageDraft[] = []): Promise<string> {
+/** Publish: store the file the page loads and the drafts of its waiting rows (and of its draft {{u}} words), then mark the version published. */
+export async function publish(c: SupabaseClient, uid: string | null, doc: GlossaryDoc, r: Rendered, id: number, drafts: import('./glossaryDrafts').PageDraft[] = [],
+    words: Record<string, string> = {}): Promise<string> {
   const file = publishedFile(doc, r, id);
-  // the drafts first: the page reads them after the glossary, so it never shows a waiting row's gap without its draft
-  await put(c, DRAFTS_FILE, new Blob([JSON.stringify({ id, published_at: file.published_at, drafts })], { type: 'application/json' }), 'application/json');
+  // the drafts first: the page reads them after the glossary, so it never shows a waiting row's gap without its draft;
+  // `words`: the {{u}} words with a glyph the font hasn't got, drawn (word → SVG), shown tagged (draft)
+  await put(c, DRAFTS_FILE, new Blob([JSON.stringify({ id, published_at: file.published_at, drafts, words })], { type: 'application/json' }), 'application/json');
   await put(c, PUBLISHED_FILE, new Blob([JSON.stringify(file)], { type: 'application/json' }), 'application/json');
   const { error } = await c.from(TABLE).update({ published_at: file.published_at, published_by: uid }).eq('id', id);
   if (error) throw new Error(error.message);

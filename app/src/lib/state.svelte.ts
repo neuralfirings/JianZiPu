@@ -14,8 +14,8 @@ import { day, fontOf, pilot } from './pilot.svelte';
 import { allRequests, keptGlossary, lockedItems, myRequests, type ChangeRequest, type Lock, type RequestDraft } from './requests';
 import { isNetworkError } from './net';
 import { renameIn, renameProblem, type RenameImpact } from './rename';
-import { drawDrafts, planDrafts, type PageDraft, type Undrawn } from './glossaryDrafts';
-import { fitToInk } from './upcoming';
+import { drawDrafts, jzpWords, piecesGlyphs, planDrafts, type PageDraft, type Undrawn } from './glossaryDrafts';
+import { exampleSvg, fitToInk } from './upcoming';
 import { changeNote, GlossaryConflict, loadGlossary, loadVersion, publish as publishGlossaryFile, publishedVersion, saveGlossary, type GlossaryDoc, type GlossaryVersion, type Rendered, type Waiting } from './glossaryStore';
 import { changedLayout, changedSections, cleanLayout, cleanRows, emptyLayout, renameInRows, rowKey, sectionList, type GlossaryLayout, type GlossaryRows, type GRow, type Section } from './glossary';
 import * as T from './typing';
@@ -487,6 +487,30 @@ class DesignState {
     const drawn = drawDrafts(plans, laid, this.svgs, extra.svgs, this.control, fitToInk);
     return { drafts: drawn.drafts, undrawn: [...undrawn, ...drawn.undrawn] };
   }
+  /** {{u}} words that use a glyph the font page's font hasn't got (one drawn here but not in the server's files: a
+   *  draft's or a kept Change Request's new glyph), each drawn as the design here lays it out: word → SVG. A word the page's font types is left out.
+   *  Kept until the spellings or drawings change. */
+  async drawnWords(words: string[]): Promise<Record<string, string>> {
+    if (!this.design || !words.length) return {};
+    const stamp = JSON.stringify(this.typing);
+    if (stamp !== this.wordStamp) { this.wordCache.clear(); this.wordStamp = stamp; }
+    // a word drawn before stands while each drawing it used is the same
+    const kept = (w: string) => { const c = this.wordCache.get(w); return !!c && Object.entries(c.drew).every(([g, v]) => this.svgs[g] === v); };
+    const want = [...new Set(words)].filter((w) => !kept(w));
+    if (want.length) {
+      const res = await api.words(this.design, want, this.typedWith);      // the spellings here, and the drawings the server hasn't got
+      if (res.ok === false) throw new Error("the glossary's words couldn't be laid out");
+      want.forEach((w, i) => {
+        const pieces = res.words[i]?.pieces ?? [], used = piecesGlyphs(pieces, this.control).filter((g) => g in this.svgs);
+        const draft = used.some((g) => !(g in this.mainSvgs));          // drawn here, not on the server
+        const svg = draft ? exampleSvg(pieces, this.svgs, [], this.control) : null;
+        this.wordCache.set(w, { svg: svg ? fitToInk(svg) : null, drew: Object.fromEntries(used.map((g) => [g, this.svgs[g]])) });
+      });
+    }
+    return Object.fromEntries(words.flatMap((w) => { const svg = this.wordCache.get(w)?.svg; return svg ? [[w, svg]] : []; }));
+  }
+  private wordCache = new Map<string, { svg: string | null; drew: Record<string, string> }>();
+  private wordStamp = '';
   /** Spellings and drawings of glyphs this Builder hasn't got, from the Change Requests with kept changes (admins). */
   private async keptGlyphs(names: string[]): Promise<{ typing: T.Typing; svgs: SvgMap }> {
     const out = { typing: {} as T.Typing, svgs: {} as SvgMap }, c = hosted.client;
@@ -507,7 +531,10 @@ class DesignState {
   async publishGlossary(r: Rendered, drafts: PageDraft[] = []): Promise<string> {
     const c = hosted.client, v = this.glossaryVersion;
     if (!c || !v) throw new Error('Save the glossary first.');
-    const at = await publishGlossaryFile(c, hosted.user?.id ?? null, { rows: this.glossary, layout: this.glossaryLayout }, r, v.id, drafts);
+    const doc = { rows: this.glossary, layout: this.glossaryLayout };
+    // {{u}} words with a glyph the font hasn't got: drawn, for the page to show tagged (draft)
+    const words = await this.drawnWords(jzpWords(doc)).catch(() => ({}));
+    const at = await publishGlossaryFile(c, hosted.user?.id ?? null, doc, r, v.id, drafts, words);
     this.glossaryVersion = { ...v, published_at: at };
     this.glossaryPublished = this.glossaryVersion;
     return at;
@@ -522,7 +549,8 @@ class DesignState {
     if (!r.ok) throw new Error(r.error ?? "the glossary couldn't be written for the page");
     // the rows that still wait keep their drafts (the ones this release brought are typed now)
     const { drafts } = await this.glossaryDrafts(doc, r.waiting).catch(() => ({ drafts: [] as PageDraft[] }));
-    const at = await publishGlossaryFile(c, hosted.user?.id ?? null, doc, r, v.id, drafts);
+    const words = await this.drawnWords(jzpWords(doc)).catch(() => ({}));
+    const at = await publishGlossaryFile(c, hosted.user?.id ?? null, doc, r, v.id, drafts, words);
     this.glossaryPublished = { ...v, published_at: at };
     if (this.glossaryVersion?.id === v.id) this.glossaryVersion = { ...this.glossaryVersion, published_at: at };
     return true;

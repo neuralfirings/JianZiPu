@@ -141,3 +141,29 @@ export function draftRow(id: string, rows: GlossaryRows): { section: string; row
   }
   return null;
 }
+
+/** {{u}}: a spelling in a description, definition or the foot of the page, drawn in the font (glossary.ts inline). */
+export const JZP_WORD = /\{\{([^{}\n]+)\}\}/g;
+/** The {{u}} words a glossary writes, each once: in its definitions, its descriptions and its foot of the page. */
+export function jzpWords(doc: { rows: GlossaryRows; layout: GlossaryLayout }): string[] {
+  const texts = [
+    ...Object.values(doc.rows).flatMap((l) => l.map((r) => r.meaning ?? '')),
+    ...Object.values(doc.layout.sections ?? {}).map((s) => s.description ?? ''),
+    ...(doc.layout.groups ?? []).map((g) => g.description ?? ''),
+    doc.layout.footer ?? ''
+  ];
+  return [...new Set(texts.flatMap((t) => [...t.matchAll(JZP_WORD)].map((m) => m[1])))];
+}
+/** A {{u}} word as the page writes it (<jzp>u</jzp>, its text escaped) with the ones drawn here (`drawn`: word →
+ *  SVG, the words with a glyph the page's font hasn't got) as their drawing, tagged (draft), as the page shows them. */
+export function withDrawnWords(html: string, drawn: Record<string, string>): string {
+  if (!Object.keys(drawn).length) return html;
+  const unesc = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  return html.replace(/<jzp>([^<]*)<\/jzp>/g, (m, w: string) => {
+    const svg = drawn[unesc(w)];
+    return svg ? `<span class="jzp-draft"><img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}" alt="${w}" /><span class="dtag">(draft)</span></span>` : m;
+  });
+}
+/** The glyphs a laid-out word draws (its pieces' parts), control glyphs left out. */
+export const piecesGlyphs = (pieces: WordPiece[], control: string[] = []) =>
+  pieces.flatMap((p) => p.elements).map((e) => e.glyph).filter((g) => g && !control.includes(g));

@@ -1,6 +1,6 @@
 // The published glossary's drafts: rows whose glyphs aren't in the released font, drawn for the page.
 import { describe, expect, it } from 'vitest';
-import { alreadyComing, draftId, draftRow, drawDrafts, isDraftId, planDrafts, publishedDrafts } from './glossaryDrafts';
+import { alreadyComing, draftId, draftRow, drawDrafts, isDraftId, jzpWords, planDrafts, publishedDrafts, withDrawnWords } from './glossaryDrafts';
 import type { Typing } from './typing';
 import type { WordPiece } from './api';
 
@@ -82,5 +82,19 @@ describe('a custom row', () => {
     expect(r).toEqual({ word: '牵', glyphs: ['md_fu', 'md_la'], custom: { zh: '牵 · 牽', input: ['<r>牵</r>勾'], output: ['fu2'] } });
     const { plans } = planDrafts([{ section: '9', name: '牵', glyphs: ['md_fu'] }], { '9': [r] }, layout, typing, svgs, new Set());
     expect(plans[0]).toMatchObject({ zh: '牵 · 牽', example: ['<r>牵</r>勾', ''], word: 'fu2', mark: [], glyphs: ['md_fu', 'md_la'] });
+  });
+});
+
+describe('{{u}} words', () => {
+  it('lists the words a glossary writes in its definitions, descriptions and foot of the page, each once', () => {
+    const doc = { rows: { '2a': [{ glyph: 'lg_gou', meaning: 'like {{an}}, or {{k}}' }, { glyph: 'md_fu', meaning: 'not {this}' }] },
+      layout: { groups: [{ id: 'r', title: 'Right', description: 'see {{an}}', sections: ['2a'] }], sections: { '2a': { title: '2a', description: '{{s9k3}}' } }, footer: '# Thanks {{q}}' } };
+    expect(jzpWords(doc as never).sort()).toEqual(['an', 'k', 'q', 's9k3']);
+  });
+  it('shows a drawn word as its drawing, tagged (draft), and leaves the others to the font', () => {
+    const out = withDrawnWords('A <jzp>an</jzp> and <jzp>k</jzp>', { an: '<svg viewBox="0 0 1 1"></svg>' });
+    expect(out).toContain('<span class="jzp-draft"><img src="data:image/svg+xml;charset=utf-8,%3Csvg');
+    expect(out).toContain('alt="an" /><span class="dtag">(draft)</span></span> and <jzp>k</jzp>');
+    expect(withDrawnWords('<jzp>k</jzp>', {})).toBe('<jzp>k</jzp>');
   });
 });

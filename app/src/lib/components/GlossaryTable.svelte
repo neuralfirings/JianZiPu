@@ -24,6 +24,7 @@
   import { publicGhosts, stageLabel, suggestGhost, type Ghost } from '$lib/upcoming';
   import Glyph from './Glyph.svelte';
   import { pageFont } from '$lib/pageFont';
+  import { JZP_WORD, jzpWords, withDrawnWords } from '$lib/glossaryDrafts';
 
   let { q = '', focus = null, onnotice, onopen }: {
     q?: string;
@@ -292,11 +293,15 @@
   /** Tells `set` whether the folded definition has more than it shows, as it's drawn and when its width changes. */
   function overflows(node: HTMLElement, set: (over: boolean) => void) {
     let tell = set;
-    const check = () => { if (!node.classList.contains('open')) tell(node.scrollHeight > node.clientHeight + 1); };
-    const ro = new ResizeObserver(check);
+    const check = () => { if (!node.classList.contains('open')) tell(node.scrollHeight > node.clientHeight + 2); };
+    // measured again when its width, its words, a drawing in it ({{u}}, a draft's) or the fonts change
+    const ro = new ResizeObserver(check), mo = new MutationObserver(check);
     ro.observe(node);
+    mo.observe(node, { childList: true, subtree: true, characterData: true });
+    node.addEventListener('load', check, true);
+    void document.fonts?.ready.then(check);
     check();
-    return { update(s: (over: boolean) => void) { tell = s; check(); }, destroy() { ro.disconnect(); } };
+    return { update(s: (over: boolean) => void) { tell = s; check(); }, destroy() { ro.disconnect(); mo.disconnect(); node.removeEventListener('load', check, true); } };
   }
   function grow(el: HTMLTextAreaElement, _value?: string) {
     const fit = () => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; };
@@ -368,6 +373,16 @@
   }
   let titleEdit = $state<{ key: string; value: string; nav?: string } | null>(null);
   let descEdit = $state<{ key: string; value: string } | null>(null);
+  /** {{u}} words with a glyph the font page's font hasn't got: drawn by the design here (word → SVG), shown tagged
+   *  (draft), as Publish stores them for the page. Those being typed in a box count too. */
+  let drawnWords = $state<Record<string, string>>({});
+  let wordsKey = $derived([...new Set([...jzpWords({ rows: app.glossary, layout }),
+    ...[descEdit?.value ?? '', footEdit ?? ''].flatMap((t) => [...t.matchAll(JZP_WORD)].map((m) => m[1]))])].join('\n'));
+  $effect(() => {
+    const words = wordsKey ? wordsKey.split('\n') : [];
+    void app.drawnWords(words).then((d) => (drawnWords = d)).catch(() => {});
+  });
+  const dw = (html: string) => withDrawnWords(html, drawnWords);
   let newSub = $state<Record<string, { title: string }>>({});
   let newGroup = $state('');
   /** The one add box showing: `row:<subtitle>`, `sub:<section title>` or `group`; the rest are a + button. */
@@ -1162,7 +1177,7 @@
                 <!-- as the page shows it (footnotes, links, bold…); focus or a click gives the text to edit -->
                 <div class="meaning shown" class:open={openDefs[key]} use:overflows={(o) => (overDefs[key] = o)} role="button" tabindex="0"
                   aria-label="Definition of {rowName(r)} in {s.id}: {r.meaning}. Edit it" data-tip="Click to edit the definition"
-                  onfocus={() => (defEdit = `${s.id}:${i}`)}>{@html meaningHtml(r.meaning, notes)}</div>
+                  onfocus={() => (defEdit = `${s.id}:${i}`)}>{@html dw(meaningHtml(r.meaning, notes))}</div>
                 {#if overDefs[key] || openDefs[key]}
                   <!-- taller than 3 lines: folded, as the page folds it -->
                   <button class="quiet sm defmore" aria-expanded={!!openDefs[key]} onclick={() => (openDefs[key] = !openDefs[key])}>{openDefs[key] ? 'Less' : 'More'}</button>
@@ -1282,7 +1297,7 @@
     <td>{g.pinyin ?? ''}</td>
     <td class="use">{#if g.example}<div class="lines"><span class="zh">{plainLine(g.example[0])}</span><span class="mono">{plainLine(g.example[1])}</span></div>{/if}</td>
     <td class="out">{#if ghostPics[g.id]}<img class="gdraw" src={ghostPics[g.id]} alt="Draft drawing of {g.zh}" width={ghostSizes[g.id]?.w} height={ghostSizes[g.id]?.h} />{:else}<span class="notdrawn">not drawn yet</span>{/if}</td>
-    <td class="def"><span class="pill sm {g.stage === 'planned' ? '' : g.stage === 'draft' ? 'draft' : 'info'}">{stageLabel(g)}</span>{#if g.meaning}<span class="gmean">{@html meaningHtml(g.meaning, notes)}</span>{/if}</td>
+    <td class="def"><span class="pill sm {g.stage === 'planned' ? '' : g.stage === 'draft' ? 'draft' : 'info'}">{stageLabel(g)}</span>{#if g.meaning}<span class="gmean">{@html dw(meaningHtml(g.meaning, notes))}</span>{/if}</td>
     <td class="act">
       {#if g.stage === 'planned'}
         <button class="sm" data-use onclick={(e) => openUse(g, e)} aria-haspopup="menu" aria-expanded={using?.g.id === g.id}>Use for my glyph…</button>
@@ -1312,12 +1327,12 @@
       <!-- svelte-ignore a11y_autofocus -->
       <textarea bind:value={descEdit.value} rows="4" autofocus aria-label="Description"
         onkeydown={(e) => { if (e.key === 'Escape') descEdit = null; else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveDesc(); } }}></textarea>
-      <div class="dprev {cls}">{@html markdown(descEdit.value, notes)}</div>
+      <div class="dprev {cls}">{@html dw(markdown(descEdit.value, notes))}</div>
       <p class="muted small">Markdown: a blank line starts a paragraph; **bold**, *italic*, `s9k3` for a typed example, [a link](https://…), “- ” for a list, [^1] for a footnote (written in Footnotes, at the end), {'{{u}}'} drawn in the font, and the page's &lt;u&gt;, &lt;jzp&gt; and &lt;small&gt;. Leaving the box, Done or Ctrl+Enter keeps it.</p>
       <div><button class="sm" onclick={saveDesc}>Done</button> <button class="sm quiet" onclick={() => (descEdit = null)}>Cancel</button></div>
     </div>
   {:else if desc && !folded}
-    <button class="desc {cls}" onclick={() => (descEdit = { key, value: desc })} data-tip="Click to edit the description">{@html markdown(desc, notes)}</button>
+    <button class="desc {cls}" onclick={() => (descEdit = { key, value: desc })} data-tip="Click to edit the description">{@html dw(markdown(desc, notes))}</button>
   {/if}
   {#if layoutNote?.key === key}<p class="small bad" role="status"><I.Problem size={12} /> {layoutNote.text}</p>{/if}
 {/snippet}
@@ -1483,12 +1498,12 @@
           <!-- svelte-ignore a11y_autofocus -->
           <textarea bind:value={footEdit} rows="8" autofocus aria-label="Foot of the page" placeholder={'# Thank you\n\nTo … for their definitions.\n\n## Footnotes\n\n[^1]: Author, *Title* (year), page. [Where to find it](https://…)\n[^2]: …'}
             onkeydown={(e) => { if (e.key === 'Escape') footEdit = null; else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveFoot(); } }}></textarea>
-          {#if footEdit.trim()}<div class="dprev notes">{@html footerHtml(footEdit)}</div>{/if}
+          {#if footEdit.trim()}<div class="dprev notes">{@html dw(footerHtml(footEdit))}</div>{/if}
           <p class="muted small"><code>#</code> starts a heading (<code>##</code> the size of the page's section headings). Each footnote on a line starting <code>[^1]:</code> (a letter or a word works too: <code>[^smith]</code>); a line after it without a blank line between goes on it. Leaving the box, Done or Ctrl+Enter keeps it.</p>
           <div><button class="sm" onclick={saveFoot}>Done</button> <button class="sm quiet" onclick={() => (footEdit = null)}>Cancel</button></div>
         </div>
       {:else if layout.footer}
-        <button class="desc notes" onclick={() => (footEdit = layout.footer ?? '')} data-tip="Click to edit the foot of the page">{@html footerHtml(layout.footer)}</button>
+        <button class="desc notes" onclick={() => (footEdit = layout.footer ?? '')} data-tip="Click to edit the foot of the page">{@html dw(footerHtml(layout.footer))}</button>
       {:else}
         <button class="quiet" onclick={() => (footEdit = '')}><I.Plus size={14} /> Add text and footnotes</button>
       {/if}
@@ -1721,6 +1736,9 @@
   .notes :global(li) { margin-bottom: var(--space-1); }
   .gloss :global(sup.fnref) { line-height: 0; }
   /* {{u}}: a word in the font page's font, its em given it (a word has no advance of its own) */
+  .gloss :global(.jzp-draft) { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
+  .gloss :global(.jzp-draft img) { height: 1.6em; width: auto; }
+  .gloss :global(.jzp-draft .dtag) { font-size: var(--t-small); color: var(--ink-muted); }
   .gloss :global(jzp) { display: inline-block; min-width: 1em; white-space: pre; font-family: 'JianZiPu page', var(--font-cjk); font-size: 1.6em; line-height: 1; vertical-align: middle; }
   .addsub input, .addgrp input { width: 300px; height: 26px; }
   .addgrp { padding-top: var(--space-4); border-top: 1px solid var(--border); }
