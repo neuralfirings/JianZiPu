@@ -37,7 +37,9 @@ export type GlossaryRowItem = Base & { kind: 'glossary-row'; key: string; sectio
   base?: GRow; theirs?: GRow; current?: GRow; baseOrder: string[]; theirsOrder: string[] };
 /** The glossary's section titles: their names, short names, descriptions and which subtitles each holds, whole. */
 export type GlossaryTitlesItem = Base & { kind: 'glossary-titles'; key: 'titles'; base: Group[]; theirs: Group[]; current: Group[] };
-export type Item = GlyphItem | SpellingItem | DesignItem | GlossaryItem | GlossaryRowItem | GlossaryTitlesItem;
+/** The glossary's footnotes (the text at the foot of the page), whole. */
+export type GlossaryFooterItem = Base & { kind: 'glossary-footer'; key: 'footer'; base: string; theirs: string; current: string };
+export type Item = GlyphItem | SpellingItem | DesignItem | GlossaryItem | GlossaryRowItem | GlossaryTitlesItem | GlossaryFooterItem;
 export type Current = { design: Design; typing: T.Typing; svgs: SvgMap; glossary?: GlossaryRows; glossaryLayout?: GlossaryLayout };
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -61,7 +63,7 @@ export const glossarySection = (it: GlossaryItem | GlossaryRowItem) => {
 /** An item's name in a list of changes: Glyph · lg_gou, Spellings · lg_gou, Glossary · ji2_md… */
 export function itemName(i: Item): string {
   return i.kind === 'design' ? i.label : i.kind === 'spelling' ? `Spellings · ${i.key}` : i.kind === 'glossary' || i.kind === 'glossary-row' ? `Glossary · ${glossaryWhat(i)}`
-    : i.kind === 'glossary-titles' ? 'Glossary · section titles' : `Glyph · ${i.key}`;
+    : i.kind === 'glossary-titles' ? 'Glossary · section titles' : i.kind === 'glossary-footer' ? 'Glossary · footnotes' : `Glyph · ${i.key}`;
 }
 const svgSame = (a?: string, b?: string) => (a == null || b == null ? a === b : a.replace(/\s+$/, '') === b.replace(/\s+$/, ''));
 const status = (base: unknown, theirs: unknown): Status => (base === undefined ? 'added' : theirs === undefined ? 'deleted' : 'changed');
@@ -126,6 +128,11 @@ export function glossaryItems(bundle: Bundle, cur: Pick<Current, 'glossary' | 'g
   if (lay && differ(baseLay!.groups, lay.groups) && differ(lay.groups, curLay?.groups)) {
     out.push({ id: 'glossary-titles', kind: 'glossary-titles', key: 'titles', status: 'changed',
       base: baseLay!.groups, theirs: lay.groups, current: curLay?.groups ?? [], conflict: !!curLay && differ(curLay.groups, baseLay!.groups) });
+  }
+  const foot = (l?: GlossaryLayout) => l?.footer ?? '';
+  if (lay && foot(baseLay) !== foot(lay) && foot(lay) !== foot(curLay)) {
+    out.push({ id: 'glossary-footer', kind: 'glossary-footer', key: 'footer', status: 'changed',
+      base: foot(baseLay), theirs: foot(lay), current: foot(curLay), conflict: !!curLay && foot(curLay) !== foot(baseLay) });
   }
   return out;
 }
@@ -337,7 +344,7 @@ export function updateSummary(items: Item[]): string {
   const design = new Map<string, number>(), areas = new Set<string>();
   for (const it of items) {
     if (it.kind === 'glyph') drawings++;
-    else if (it.kind === 'glossary' || it.kind === 'glossary-row' || it.kind === 'glossary-titles') sections++;
+    else if (it.kind === 'glossary' || it.kind === 'glossary-row' || it.kind === 'glossary-titles' || it.kind === 'glossary-footer') sections++;
     else if (it.kind === 'spelling') {
       for (const f of it.fields) {
         const noun = SPELLING_NOUN[f.field];
@@ -396,6 +403,7 @@ export function applyMerge(items: Item[], keep: Record<string, boolean>, cur: Cu
       else if (at >= 0) sec[at] = copy(it.theirs);
       else placeRow(sec, copy(it.theirs), it.theirsOrder);
     } else if (it.kind === 'glossary-titles') layout.groups = copy(it.theirs);
+    else if (it.kind === 'glossary-footer') { if (it.theirs) layout.footer = it.theirs; else delete layout.footer; }
     else if (it.kind === 'glyph') {
       if (it.theirs == null) svgDeletes.push(it.key);
       else svgWrites[it.key] = it.theirs;

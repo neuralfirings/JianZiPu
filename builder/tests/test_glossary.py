@@ -826,3 +826,75 @@ def test_a_custom_rows_output_keeps_its_red_marks():
     out = glossary.render(page("2a"), r, {"2a": vertical("2a", row)})
     assert "<jzp>s9<r>k</r>7</jzp>" in out                      # drawn red on the page, as an example's glyph is
     assert ["s9k7"] in [x for _, x in glossary.examples("", r, {"2a": vertical("2a", row)})]   # the check types it plain
+
+
+# ---------------------------------------------------------------- footnotes: [^1] in the text, [^1]: … at the foot of the page
+
+FOOT = ("Sources, used with permission.\n\n[^1]: Smith, *Guqin Notation* (2001), p. 12. [The book](https://example.com/b)\n"
+        "[^lee]: Lee, a second\n  line of it.\n[^1]: the same label again")
+
+
+def test_the_footer_holds_numbered_footnotes_and_other_text():
+    rest, notes = glossary.footnotes(FOOT)
+    assert notes == [("1", "Smith, *Guqin Notation* (2001), p. 12. [The book](https://example.com/b)"), ("lee", "Lee, a second line of it.")]
+    assert "Sources, used with permission." in rest and "[^1]: the same label again" in rest   # a label twice shows as typed
+    assert glossary.notes_of(FOOT) == {"1": 1, "lee": 2}
+    html = glossary.footer_html(FOOT)
+    assert '<li id="fn-1">Smith, <em>Guqin Notation</em> (2001), p. 12. <a href="https://example.com/b">The book</a></li>' in html
+    assert '<li id="fn-lee">Lee, a second line of it.</li>' in html and "<p>Sources, used with permission.</p>" in html
+    assert glossary.footer_html("") == "" and glossary.footer_html("  \n ") == ""
+    assert "<h3" not in html                                    # no heading of its own
+
+
+def test_the_foot_of_the_page_is_written_as_given_headings_and_all():
+    f = ("## Thank you\n\nTo Smith and Lee, for their *definitions*.\n\n## Footnotes\n\n[^1]: Smith, p. 12\n\n"
+         "[^lee]: Lee, a\n  second line\n\nMore text.\n[^3]: three")
+    html = glossary.footer_html(f)
+    order = ["<h3>Thank you</h3>", "<p>To Smith and Lee, for their <em>definitions</em>.</p>", "<h3>Footnotes</h3>",
+             '<ol class="footnotes">', '<li id="fn-1">Smith, p. 12</li>', '<li id="fn-lee">Lee, a second line</li>',
+             "<p>More text.</p>", '<ol class="footnotes" start="3">', '<li id="fn-3">three</li>']
+    assert [html.index(x) for x in order] == sorted(html.index(x) for x in order)
+    assert glossary.notes_of(f) == {"1": 1, "lee": 2, "3": 3}
+    assert glossary.markdown("# Big\ntext\n### Small ###") == "<h2>Big</h2>\n<p>text</p>\n<h4>Small</h4>"
+
+
+def test_text_points_to_a_footnote_and_one_that_isnt_there_stays_as_typed():
+    r = rows("lg_gou,,,k,,勾,,gōu")
+    sec = {"2a": {**usage("2a", g("lg_gou", "Pull inwards[^1], *gently* [^9]"), template=("0{}5", "散{}五")), "description": "After Lee[^lee]."}}
+    groups = [{"id": "right", "title": "2: Right", "description": "See [^1].", "sections": ["2a"]}]
+    page_ = "<!-- glossary all -->\n<!-- /glossary all -->\n<p>x</p>\n<!-- glossary footer --><!-- /glossary footer -->"
+    out = glossary.render(page_, r, sec, groups, footer=FOOT)
+    assert 'Pull inwards<sup class="fnref"><a href="#fn-1">1</a></sup>, <em>gently</em> [^9]' in out   # a definition is Markdown too
+    assert 'After Lee<sup class="fnref"><a href="#fn-lee">2</a></sup>.' in out and 'See <sup class="fnref"><a href="#fn-1">1</a></sup>' in out
+    assert out.index("<p>x</p>") < out.index('<section class="glossary-notes" id="footnotes"') < out.index("<!-- /glossary footer -->")
+    assert glossary.missing_notes(sec, groups, FOOT) == [
+        "2a: 2A, lg_gou points to the footnote [^9], which the glossary's footnotes don't have: add a line [^9]: … to the foot of the page in Glyphs > Glossary."]
+    # no footer: the markers stay empty, every [^1] as typed
+    bare = glossary.render(page_, r, sec, groups)
+    assert "<!-- glossary footer --><!-- /glossary footer -->" in bare and "fnref" not in bare and "Pull inwards[^1]" in bare
+    assert glossary.strip_generated(out) == glossary.strip_generated(bare)
+
+
+def test_the_footer_is_published_saved_and_pulled_with_the_glossary(tmp_path, monkeypatch):
+    from jzpbuild import webserver
+    rows_by, layout = _app_shape()
+    res = webserver.glossary_render({"glossary": rows_by, "layout": {**layout, "footer": "[^1]: A source"}})
+    assert res["ok"] and '<li id="fn-1">A source</li>' in res["footer"] and res["problems"] == []
+    assert webserver.glossary_render({"glossary": rows_by, "layout": layout})["footer"] == ""
+    sid = next(iter(rows_by))
+    bad = {**rows_by, sid: [{**rows_by[sid][0], "meaning": "x[^2]"}, *rows_by[sid][1:]]}
+    assert any("[^2]" in p for p in webserver.glossary_render({"glossary": bad, "layout": layout})["problems"])
+    # pull: the published footer goes into the repository's copy, and one taken away goes from it
+    f = tmp_path / "glossary.json"
+    f.write_text(config.GLOSSARY_SECTIONS.read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(glossary, "fetch_published", lambda url=None: {"id": 9, "rows": rows_by, "layout": {**layout, "footer": "[^1]: A source"}})
+    assert glossary.pull(f) is True and glossary.load_footer(f) == "[^1]: A source"
+    monkeypatch.setattr(glossary, "fetch_published", lambda url=None: {"id": 10, "rows": rows_by, "layout": layout})
+    assert glossary.pull(f) is True and glossary.load_footer(f) == ""
+    # the local Builder's Save writes it into site/glossary.json
+    monkeypatch.setattr(config, "GLOSSARY_SECTIONS", f)
+    assert webserver.write_glossary(rows_by, None, {**layout, "footer": "[^a]: Saved"})["ok"]
+    assert glossary.load_footer(f) == "[^a]: Saved" and webserver.glossary_footer() == "[^a]: Saved"
+    assert list(json.loads(f.read_text(encoding="utf-8")))[-1] == "sections"
+    webserver.write_glossary(rows_by, None, {**layout, "footer": ""})
+    assert "footer" not in json.loads(f.read_text(encoding="utf-8"))

@@ -465,6 +465,14 @@
     }
     .glossary-desc p, .glossary-subdesc p { margin-bottom: .5rem; }
     .glossary-subdesc { margin-bottom: .25rem; }
+    /* footnotes: [^1] in the glossary's text links down to its note at the foot of the page (glossary.py footer_html) */
+    sup.fnref { line-height: 0; }
+    sup.fnref a { padding: 0 1px; text-decoration: none; }
+    .glossary-notes { font-size: 0.9rem; }
+    .glossary-notes p { margin-bottom: .5rem; }
+    .glossary-notes ol { padding-left: 1.5rem; margin-bottom: 1rem; }
+    .glossary-notes li { margin-bottom: .25rem; }
+    .glossary-notes li:target { background: var(--bg-hover); }
 
     /* Feedback: a button at the end of each glossary row, Feedback in the sticky bar, "Tell me" when a
        search finds nothing and "Send feedback" at the foot of the page open one short form (message,
@@ -2469,6 +2477,7 @@
         <hr />
         <p class="fb-on" hidden>Found a mistake, or something missing? <button type="button" class="fb-link" data-fb-site>Send feedback</button>, with a photo or a drawing if it helps.</p>
         <p><a href="/contact" data-fb-contact>Contact me</a> if you want more characters or glyphs added to the font, have questions, feedback, or if you want to collaborate.</p>
+        <!-- glossary footer: the glossary's footnotes, generated like the glossary --><!-- /glossary footer -->
         <p><small class="text-muted">JianZiPu font &copy; 2021–2026 Nancy Yi Liang, Nellodee LLC &middot; <a href="https://github.com/neuralfirings/JianZiPu/blob/main/OFL.txt">SIL Open Font License 1.1</a> (<a href="https://openfontlicense.org">about the OFL</a>) &middot; derived in part from <a href="https://www.cns11643.gov.tw">TW-Kai (CNS11643)</a>, &copy; 2023 Ministry of Digital Affairs, Taiwan &middot; <a href="https://github.com/neuralfirings/JianZiPu">source on GitHub</a></small></p>
       </div>
     </div>
@@ -2568,7 +2577,7 @@
         if (!f || !f.html || !f.rc) {
           note.append(el('strong', null, 'No release candidate ' + g.rc + ' here.'), ' This is the released glossary. ');
         } else {
-          put('all', f.html); put('nav', f.nav);
+          put('all', f.html); put('nav', f.nav); put('footer', f.footer);
           if (f.ttf) {                // the candidate's font, in place of the released one
             var css = el('style');
             css.textContent = "@font-face { font-family: 'JianZiPu'; src: url('" + g.files + f.ttf + "?v=" + encodeURIComponent(f.published_at || '') + "'); font-weight: 400; font-style: normal; font-display: swap; font-feature-settings: 'kern', 'liga'; }";
@@ -2599,7 +2608,7 @@
         if (g.rc) return candidate(g);
         var f = g.file;
         // only a glossary written for the font this page serves (a release changes spellings and what the font can type)
-        if (f && f.html && g.font && f.font === g.font) { put('all', f.html); put('nav', f.nav); }
+        if (f && f.html && g.font && f.font === g.font) { put('all', f.html); put('nav', f.nav); put('footer', f.footer); }
       }
       function runLate() {
         // the scripts were written to run while the page loads: hand them the events that have already passed
@@ -3087,7 +3096,7 @@
         slip.appendChild(el('div', 'ex-out')).appendChild(ghostPicture(g));
         var m = tr.appendChild(el('td', 'meaning'));
         m.appendChild(el('span', 'gh-badge ' + g.stage, STAGE[g.stage](g)));
-        if (g.meaning) m.appendChild(el('span', 'gh-def', g.meaning));
+        if (g.meaning) m.appendChild(withNotes(el('span', 'gh-def'), g.meaning));
         if (g.note) m.appendChild(el('span', 'gh-note', g.note));
         if (g.stage === 'test' && g.testFont) {
           var dl = m.appendChild(el('span', 'gh-acts')).appendChild(el('a', 'gh-dl', 'Download the test font')); dl.href = g.testFont;
@@ -3098,6 +3107,17 @@
         b.setAttribute('aria-label', 'Comment on the coming character ' + g.zh);
         b.addEventListener('click', function () { comment(g, tr); });
         return tr;
+      }
+      // a draft's definition as text, its [^1] a link to that footnote at the foot of the page (as glossary.py
+      // writes the published rows'); one the page has no footnote for stays as typed
+      function withNotes(span, text) {
+        text.split(/(\[\^[A-Za-z0-9_-]{1,32}\](?!:))/).forEach(function (part) {
+          var m = /^\[\^(.+)\]$/.exec(part), li = m && document.getElementById('fn-' + m[1]);
+          if (!li || li.tagName !== 'LI') { if (part) span.appendChild(document.createTextNode(part)); return; }
+          var a = span.appendChild(el('sup', 'fnref')).appendChild(el('a', '', String(Array.prototype.indexOf.call(li.parentNode.children, li) + 1)));
+          a.href = '#fn-' + m[1];
+        });
+        return span;
       }
       function comment(g, tr) { open(null, '', 'comment', g); tr.classList.add('fb-picked'); }
       function placeGhosts(list) {

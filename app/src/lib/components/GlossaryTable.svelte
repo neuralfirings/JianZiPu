@@ -16,7 +16,7 @@
   import { MARKERS } from '$lib/vertical';
   import { Hold } from '$lib/hold';
   import * as T from '$lib/typing';
-  import { cleanCustom, exampleHtml, exampleText, glyphsOfRow, isCustom, isWord, leftOut, mainSpellings, markdown, markWordIn, marksGlyph, moveRow, newId, refuse, rowKey, rowName, usageFrom, usesOf, verticalTemplate,
+  import { cleanCustom, exampleHtml, exampleText, footerHtml, glyphsOfRow, isCustom, isWord, leftOut, mainSpellings, markdown, markWordIn, missingNotes, notesOf, marksGlyph, moveRow, newId, refuse, rowKey, rowName, usageFrom, usesOf, verticalTemplate,
     type GRow, type Section } from '$lib/glossary';
   import GlossaryExample from './GlossaryExample.svelte';
   import SearchPick from './SearchPick.svelte';
@@ -295,6 +295,19 @@
   // ---------------------------------------------------------------- section titles and subtitles
 
   let layout = $derived(app.glossaryLayout);
+  /** The footnotes ([^1]: … at the foot of the page) that the descriptions and definitions point to, numbered. */
+  let notes = $derived(notesOf(layout.footer));
+  /** [^label] written somewhere the footnotes don't have: [label, where]. */
+  let noNote = $derived(missingNotes(layout, app.glossary));
+  /** The footnotes being edited (null: not). */
+  let footEdit = $state<string | null>(null);
+  function saveFoot() {
+    if (footEdit === null) return;
+    const v = footEdit.trim();
+    footEdit = null;
+    if (v === (layout.footer ?? '')) return;
+    editLayout(v ? 'Foot of the page' : 'Empty the foot of the page', (l) => { if (v) l.footer = v; else delete l.footer; });
+  }
   /** Subtitles no section title holds: not on the page until they're put under one. */
   let loose = $derived(sections.filter((x) => !x.hidden && !layout.groups.some((g) => g.sections.includes(x.id))));
   /** Switch a section title or a subtitle on or off the page: one undo step. */
@@ -1230,12 +1243,12 @@
       <!-- svelte-ignore a11y_autofocus -->
       <textarea bind:value={descEdit.value} rows="4" autofocus aria-label="Description"
         onkeydown={(e) => { if (e.key === 'Escape') descEdit = null; else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveDesc(); } }}></textarea>
-      <div class="dprev {cls}">{@html markdown(descEdit.value)}</div>
-      <p class="muted small">Markdown: a blank line starts a paragraph; **bold**, *italic*, `s9k3` for a typed example, [a link](https://…), “- ” for a list, and the page's &lt;u&gt;, &lt;jzp&gt; and &lt;small&gt;. Ctrl+Enter keeps it.</p>
+      <div class="dprev {cls}">{@html markdown(descEdit.value, notes)}</div>
+      <p class="muted small">Markdown: a blank line starts a paragraph; **bold**, *italic*, `s9k3` for a typed example, [a link](https://…), “- ” for a list, [^1] for a footnote (written in Footnotes, at the end), and the page's &lt;u&gt;, &lt;jzp&gt; and &lt;small&gt;. Ctrl+Enter keeps it.</p>
       <div><button class="sm" onclick={saveDesc}>Done</button> <button class="sm quiet" onclick={() => (descEdit = null)}>Cancel</button></div>
     </div>
   {:else if desc && !folded}
-    <button class="desc {cls}" onclick={() => (descEdit = { key, value: desc })} data-tip="Click to edit the description">{@html markdown(desc)}</button>
+    <button class="desc {cls}" onclick={() => (descEdit = { key, value: desc })} data-tip="Click to edit the description">{@html markdown(desc, notes)}</button>
   {/if}
   {#if layoutNote?.key === key}<p class="small bad" role="status"><I.Problem size={12} /> {layoutNote.text}</p>{/if}
 {/snippet}
@@ -1390,6 +1403,30 @@
         <button class="quiet" onclick={() => open('group')}><I.Plus size={14} /> Add section title</button>
       {/if}
     </div>
+  {/if}
+  {#if sections.length && !q.trim() && !comingOnly}
+    <section class="grp foot" aria-labelledby="g-foot">
+      <h2 id="g-foot"><span class="gt">Foot of the page</span>
+        {#if notes && Object.keys(notes).length}<span class="count">({Object.keys(notes).length} {Object.keys(notes).length === 1 ? 'footnote' : 'footnotes'})</span>{/if}</h2>
+      <p class="muted small">Shown at the foot of the font page, above the copyright line, as written here: Markdown, as in the descriptions, with headings (<code>## Thank you</code>, <code>## Footnotes</code>). A line <code>[^1]: Its source</code> is a footnote, numbered in the order written here, and footnotes together make a numbered list where they stand; <code>[^1]</code> in a description or a definition links to it.</p>
+      {#if footEdit !== null}
+        <div class="dedit">
+          <!-- svelte-ignore a11y_autofocus -->
+          <textarea bind:value={footEdit} rows="8" autofocus aria-label="Foot of the page" placeholder={'## Thank you\n\nTo … for their definitions.\n\n## Footnotes\n\n[^1]: Author, *Title* (year), page. [Where to find it](https://…)\n[^2]: …'}
+            onkeydown={(e) => { if (e.key === 'Escape') footEdit = null; else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveFoot(); } }}></textarea>
+          {#if footEdit.trim()}<div class="dprev notes">{@html footerHtml(footEdit)}</div>{/if}
+          <p class="muted small"><code>#</code> starts a heading (<code>##</code> the size of the page's section headings). Each footnote on a line starting <code>[^1]:</code> (a letter or a word works too: <code>[^smith]</code>); a line after it without a blank line between goes on it. Ctrl+Enter keeps it.</p>
+          <div><button class="sm" onclick={saveFoot}>Done</button> <button class="sm quiet" onclick={() => (footEdit = null)}>Cancel</button></div>
+        </div>
+      {:else if layout.footer}
+        <button class="desc notes" onclick={() => (footEdit = layout.footer ?? '')} data-tip="Click to edit the foot of the page">{@html footerHtml(layout.footer)}</button>
+      {:else}
+        <button class="quiet" onclick={() => (footEdit = '')}><I.Plus size={14} /> Add text and footnotes</button>
+      {/if}
+      {#each noNote as [label, where] (label + where)}
+        <p class="small bad" role="status"><I.Problem size={12} /> {where} points to [^{label}], which isn't a footnote here: the page shows it as typed. Add a line [^{label}]: … to the foot of the page.</p>
+      {/each}
+    </section>
   {/if}
   {#if q.trim() && !sections.some((s) => rowsOf(s.id).some((r) => matches(r, s)))}<p class="muted small">No row matches.</p>{/if}
 </div>
@@ -1601,6 +1638,11 @@
   .dedit { display: flex; flex-direction: column; gap: var(--space-2); max-width: 760px; }
   .dedit textarea { width: 100%; font-family: var(--font-mono); font-size: var(--t-small); }
   .dprev { border-left: 2px solid var(--border); padding-left: var(--space-3); font-size: var(--t-small); }
+  .notes :global(ol) { margin: 0 0 var(--space-2); padding-left: var(--space-7); }
+  .notes :global(h2), .notes :global(h3), .notes :global(h4), .notes :global(h5), .notes :global(h6) { font-family: var(--font-display); margin: var(--space-3) 0 var(--space-1); font-size: var(--t-body); line-height: 1.3; }
+  .notes :global(h2), .notes :global(h3) { font-size: var(--t-panel); }
+  .notes :global(li) { margin-bottom: var(--space-1); }
+  .gloss :global(sup.fnref) { line-height: 0; }
   .addsub input, .addgrp input { width: 300px; height: 26px; }
   .addgrp { padding-top: var(--space-4); border-top: 1px solid var(--border); }
   @media (max-width: 759.98px) {

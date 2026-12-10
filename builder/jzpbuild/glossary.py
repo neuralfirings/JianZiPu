@@ -73,9 +73,12 @@ MAX_USAGE = 200
 MAX_WORD_GLYPHS = 12
 MAX_TITLE = 120
 MAX_DESCRIPTION = 4000
+MAX_FOOTER = 20000
 ID_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{0,31}")
-ALL, NAV = "all", "nav"
+ALL, NAV, FOOTER = "all", "nav", "footer"   # FOOTER: the footnotes at the foot of the page (footer_html)
 SPELLINGS = "spellings"     # the font page's converter (中文 / ASCII buttons in its preview): spelling_table() as JSON
+# the footnotes the glossary's text may point to ([^1]): label -> its number, from the footer (notes_of)
+_NOTES: contextvars.ContextVar = contextvars.ContextVar("glossary_notes", default={})
 # glyphs the page's font sets vertically by themselves, so their spellings need no colon (render, check)
 _VO: contextvars.ContextVar = contextvars.ContextVar("glossary_vertical_only", default=frozenset())
 
@@ -133,7 +136,7 @@ class Row:
     pinyin: str
     usage: str                  # the Output cell's HTML: the example drawn in the font
     examples: list[list[str]]   # each example's spellings as plain text, to type in check_typing()
-    meaning: str = ""           # the row's definition, escaped; a section with any gets a Definition column
+    meaning: str = ""           # the row's definition as HTML (meaning_html); a section with any gets a Definition column
     glyphs: tuple[str, ...] = ()  # the glyph(s) the row is for
     typed: list[str] = field(default_factory=list)  # the Input cell: what to type for the Output, one HTML line each
 
@@ -177,6 +180,11 @@ def load_groups(path: Path | None = None) -> list[dict]:
     return load_file(path).get("groups", [])
 
 
+def load_footer(path: Path | None = None) -> str:
+    """The text at the foot of the glossary: its footnotes ([^1]: …) and anything else (footer_html)."""
+    return str(load_file(path).get("footer") or "")
+
+
 def one_group(sections: dict[str, dict]) -> list[dict]:
     """Every section under one untitled section title (a page or a test without groups)."""
     return [{"id": "glossary", "title": "", "sections": list(sections)}]
@@ -195,6 +203,93 @@ _TAGS = re.compile(r"&lt;(/?)(u|jzp|text|small|br ?/?)&gt;")
 _LINK = re.compile(r"\[([^\]]+)\]\(((?:https?://|/|#)[^\s()<>\"]*)\)")
 
 
+_NOTE_REF = re.compile(r"\[\^([A-Za-z0-9_-]{1,32})\](?!:)")
+_HEADING = re.compile(r"^(#{1,5})\s+(.+?)\s*#*$")
+_NOTE_DEF = re.compile(r"^\[\^([A-Za-z0-9_-]{1,32})\]:\s*(.*)$")
+
+
+def _note_ref(m: re.Match) -> str:
+    """[^1] as a superscript number linking to its footnote; one the footer doesn't define stays as typed."""
+    n = _NOTES.get().get(m.group(1))
+    return f'<sup class="fnref"><a href="#fn-{m.group(1)}">{n}</a></sup>' if n else m.group(0)
+
+
+def _footer_parts(text: str) -> list[list]:
+    """The footer in order: runs of other text ["text", [line…]] and of footnotes ["notes", [[label, text]…]].
+    A line `[^1]: Its reference` starts a footnote, and the lines after it, up to a blank line or the next
+    one, go on it; footnotes with only blank lines between them are one list. A label used twice: the
+    second line shows as typed."""
+    parts: list[list] = []
+    seen: set[str] = set()
+    cont = False
+    for line in (text or "").split("\n"):
+        m = _NOTE_DEF.match(line.strip())
+        if m and m.group(1) not in seen:
+            seen.add(m.group(1))
+            if not parts or parts[-1][0] != "notes":
+                parts.append(["notes", []])
+            parts[-1][1].append([m.group(1), m.group(2).strip()])
+            cont = True
+        elif cont and not m and line.strip():
+            n = parts[-1][1][-1]
+            n[1] = f"{n[1]} {line.strip()}".strip()
+        else:
+            cont = False
+            if not line.strip() and parts and parts[-1][0] == "notes":
+                continue
+            if not parts or parts[-1][0] != "text":
+                parts.append(["text", []])
+            parts[-1][1].append(line)
+    return parts
+
+
+def footnotes(text: str) -> tuple[str, list[tuple[str, str]]]:
+    """The footer's other text, and its footnotes in order as (label, text) (_footer_parts)."""
+    parts = _footer_parts(text)
+    rest = "\n\n".join("\n".join(p[1]) for p in parts if p[0] == "text")
+    return rest, [(label, t) for p in parts if p[0] == "notes" for label, t in p[1]]
+
+
+def notes_of(footer: str) -> dict[str, int]:
+    """The footer's footnotes by label, each with its number on the page (1, 2… in the footer's order)."""
+    return {label: i for i, (label, _) in enumerate(footnotes(footer)[1], 1)}
+
+
+def footer_html(footer: str) -> str:
+    """The text at the foot of the page, above the copyright line: the footer as written, a little Markdown
+    (as a description, headings included: ## Thank you), each run of footnotes a numbered list where it
+    stands, each footnote's id fn-<label> for [^label] to link to. Empty when the footer is."""
+    parts = _footer_parts(footer)
+    if not any(p[0] == "notes" or "\n".join(p[1]).strip() for p in parts):
+        return ""
+    token = _NOTES.set(notes_of(footer))
+    try:
+        lines = ['<section class="glossary-notes" id="footnotes">']
+        n = 1
+        for kind, body in parts:
+            if kind == "text":
+                lines += ["  " + l for l in markdown("\n".join(body)).split("\n") if l]
+                continue
+            lines.append('  <ol class="footnotes"' + (f' start="{n}"' if n > 1 else "") + ">")
+            lines += [f'    <li id="fn-{label}">{_inline(_esc(t))}</li>' for label, t in body]
+            lines.append("  </ol>")
+            n += len(body)
+        lines.append("</section>")
+        return "\n".join(INDENT + l for l in lines)
+    finally:
+        _NOTES.reset(token)
+
+
+def meaning_html(text: str) -> str:
+    """A row's definition on the page: one paragraph of the descriptions' Markdown (**bold**, links, [^1]…)."""
+    return "<br />".join(_inline(l.strip()) for l in _esc(text.strip()).split("\n") if l.strip())
+
+
+def clean_footer(x) -> str:
+    """The footer as the glossary keeps it (text, the footnotes and anything else), or ValueError."""
+    return _text(x, "the footnotes", MAX_FOOTER)
+
+
 def _inline(s: str) -> str:
     codes: list[str] = []
     def keep(m: re.Match) -> str:
@@ -202,6 +297,7 @@ def _inline(s: str) -> str:
         return f"\0{len(codes) - 1}\0"
     s = re.sub(r"`([^`]+)`", keep, s)                      # `s9k3`: a typed example, the page's grey pill
     s = _TAGS.sub(lambda m: "<" + m.group(1) + m.group(2) + ">", s)
+    s = _NOTE_REF.sub(_note_ref, s)                        # [^1]: a footnote, before [links](…) read it as one
     s = _LINK.sub(lambda m: f'<a href="{m.group(2)}">{m.group(1)}</a>', s)
     s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
     s = re.sub(r"(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])", r"<em>\1</em>", s)
@@ -210,17 +306,32 @@ def _inline(s: str) -> str:
 
 def markdown(text: str) -> str:
     """A description's HTML: paragraphs (a blank line between), a line break within one, lists of
-    "- " lines, **bold**, *italic*, `typed examples`, [links](https://…), and the page's <u>, <jzp>,
+    "- " lines, # headings (## is the page's h3), **bold**, *italic*, `typed examples`, [links](https://…),
+    footnotes ([^1], defined in the footer: footer_html), and the page's <u>, <jzp>,
     <text>, <small> and <br>. Any other HTML is escaped (app/src/lib/glossary.ts has the same)."""
     out = []
-    for block in re.split(r"\n\s*\n", html.escape(text.strip(), quote=False)):
-        lines = [l.strip() for l in block.strip().split("\n") if l.strip()]
+
+    def run(lines: list[str]) -> None:
         if not lines:
-            continue
+            return
         if all(l.startswith("- ") for l in lines):
             out.append("<ul>" + "".join(f"<li>{_inline(l[2:])}</li>" for l in lines) + "</ul>")
         else:
             out.append("<p>" + "<br />".join(_inline(l) for l in lines) + "</p>")
+
+    for block in re.split(r"\n\s*\n", html.escape(text.strip(), quote=False)):
+        lines: list[str] = []
+        for l in (l.strip() for l in block.strip().split("\n")):
+            if not l:
+                continue
+            if m := _HEADING.match(l):          # ## Thank you: a heading a level under the page's own (## is an h3)
+                run(lines)
+                lines = []
+                h = min(len(m.group(1)) + 1, 6)
+                out.append(f"<h{h}>{_inline(m.group(2))}</h{h}>")
+            else:
+                lines.append(l)
+        run(lines)
     return "\n".join(out)
 
 
@@ -480,7 +591,7 @@ def _usage_row(default: tuple[str, str], g: str, rec: dict, meaning: str = "", o
     as_ = list(dict.fromkeys(fill(ta, s) for s in sp)) if ta else []
     a = (as_ or zs)[0]
     return Row(_list(sp), _list(zh), _esc(rec["pinyin"]), f"<jzp>{a}</jzp>",
-               [[_plain(x) for x in zs + as_]], _esc(meaning), (g,), zs + as_)
+               [[_plain(x) for x in zs + as_]], meaning_html(meaning), (g,), zs + as_)
 
 
 def marks_glyph(usage) -> bool:
@@ -544,7 +655,7 @@ def _vertical_row(rows: dict[str, dict], e: Entry) -> Row:
             out, typed, own = _own_example(e, "", "", mark_word_in(e.usage, recs))
             examples.append(own)
         return Row(_esc(a), _esc(z), _esc(" ".join(r["pinyin"] for r in recs if r["pinyin"])),
-                   out, examples, _esc(e.meaning), e.glyphs, typed)
+                   out, examples, meaning_html(e.meaning), e.glyphs, typed)
     g = e.glyph
     rec, other = rows[g], _partner(rows, g)
     v = rec["vert_variant"]
@@ -562,7 +673,7 @@ def _vertical_row(rows: dict[str, dict], e: Entry) -> Row:
         out, typed, own = _own_example(e, sp[0].lstrip(":") if sp else "", zh.lstrip(":"))
         examples.append(own)
     return Row(_list(sp) if sp else "", _list(zhs) if zhs else "", _esc(py),
-               out, examples, _esc(e.meaning), (g,), typed)
+               out, examples, meaning_html(e.meaning), (g,), typed)
 
 
 def _marked(s: str) -> str:
@@ -579,7 +690,7 @@ def _custom_row(e: Entry) -> Row:
     # 中文 written 牵 · 牽 reads as a generated row's two spellings: the page's faint dot between them
     zh = [x.strip() for x in c.get("zh", "").split("·")]
     return Row(_esc(c.get("ascii", "")), _list([x for x in zh if x]) if len(zh) > 1 else _esc(c.get("zh", "")), _esc(c.get("pinyin", "")), out,
-               [[_plain(o)] for o in outs], _esc(e.meaning), e.glyphs, [_marked(x) for x in c.get("input", [])])
+               [[_plain(o)] for o in outs], meaning_html(e.meaning), e.glyphs, [_marked(x) for x in c.get("input", [])])
 
 
 def _number_row(recs: list[dict]) -> Row:
@@ -722,6 +833,22 @@ def missing_layout(sections: dict[str, dict], groups: list[dict]) -> list[str]:
     return problems
 
 
+def missing_notes(sections: dict[str, dict], groups: list[dict], footer: str) -> list[str]:
+    """A footnote the glossary's text points to ([^2]) that its footer doesn't define."""
+    notes = notes_of(footer)
+    texts = [(g.get("title") or g.get("id", ""), g.get("description", "")) for g in groups]
+    texts += [(sec.get("title") or sid, sec.get("description", "")) for sid, sec in sections.items()]
+    texts += [(f"{sec.get('title') or sid}, {r.get('word') or r.get('glyph')}", r.get("meaning", ""))
+              for sid, sec in sections.items() for r in sec.get("rows", []) if isinstance(r, dict)]
+    out = []
+    for where, t in texts:
+        for label in dict.fromkeys(m.group(1) for m in _NOTE_REF.finditer(t or "")):
+            if label not in notes:
+                out.append(f"{where} points to the footnote [^{label}], which the glossary's footnotes don't have: "
+                           f"add a line [^{label}]: … to the foot of the page in Glyphs > Glossary.")
+    return out
+
+
 def _desc(text: str, cls: str) -> list[str]:
     return [f'<div class="{cls}">', *("  " + l for l in markdown(text).split("\n")), "</div>"] if text.strip() else []
 
@@ -761,26 +888,29 @@ def nav_html(sections: dict[str, dict], groups: list[dict]) -> str:
 
 
 def render(page: str, rows: dict[str, dict] | None = None, sections: dict[str, dict] | None = None,
-           groups: list[dict] | None = None, vertical_only: frozenset | None = None) -> str:
-    """`page` with the glossary regenerated: the whole of it between `<!-- glossary all -->` markers and
-    its contents links between `<!-- glossary nav -->`, or (an older page, the tests) a table per
-    section's own marker."""
+           groups: list[dict] | None = None, vertical_only: frozenset | None = None, footer: str | None = None) -> str:
+    """`page` with the glossary regenerated: the whole of it between `<!-- glossary all -->` markers,
+    its contents links between `<!-- glossary nav -->` and its footnotes between `<!-- glossary footer -->`,
+    or (an older page, the tests) a table per section's own marker."""
     rows = load_rows() if rows is None else rows
     if sections is None:
         sections = load_sections()
         groups = load_groups() if groups is None else groups
+        footer = load_footer() if footer is None else footer
         vertical_only = site_vertical_only(rows=rows) if vertical_only is None else vertical_only
     groups = one_group(sections) if groups is None else groups
     sections = effective(sections, groups)
     token = _VO.set(frozenset(vertical_only)) if vertical_only is not None else None
+    notes = _NOTES.set(notes_of(footer or ""))
     try:
-        return _render(page, rows, sections, groups)
+        return _render(page, rows, sections, groups, footer or "")
     finally:
+        _NOTES.reset(notes)
         if token is not None:
             _VO.reset(token)
 
 
-def _render(page: str, rows: dict[str, dict], sections: dict[str, dict], groups: list[dict]) -> str:
+def _render(page: str, rows: dict[str, dict], sections: dict[str, dict], groups: list[dict], footer: str = "") -> str:
     seen = set()
     count = 0                         # rows numbered so far, in page order
 
@@ -796,6 +926,9 @@ def _render(page: str, rows: dict[str, dict], sections: dict[str, dict], groups:
             return f"{m.group(1)}\n{nav_html(sections, groups)}\n{INDENT}{m.group(4)}"
         if sid == SPELLINGS:
             return f"{m.group(1)}\n{spellings_html(rows)}\n{INDENT}{m.group(4)}"
+        if sid == FOOTER:
+            body = footer_html(footer)
+            return f"{m.group(1)}\n{body}\n{INDENT}{m.group(4)}" if body else f"{m.group(1)}{m.group(4)}"
         if sid not in sections:
             raise GlossaryError(f"site/index.html has a glossary marker for {sid}, which site/glossary.json doesn't define.")
         seen.add(sid)
@@ -810,17 +943,21 @@ def _render(page: str, rows: dict[str, dict], sections: dict[str, dict], groups:
 
 
 def fragment(rows: dict[str, dict], sections: dict[str, dict], groups: list[dict],
-             vertical_only: frozenset | None = None) -> dict:
+             vertical_only: frozenset | None = None, footer: str = "") -> dict:
     """The glossary as the page shows it, for Publish glossary (the Builder) to store where the page
     loads it from: {html: everything between the `glossary all` markers, nav: the contents links,
-    rows: how many it numbered, waiting: the rows left out until their glyphs are in the font}.
+    footer: the footnotes at the foot of the page (between the `glossary footer` markers), rows: how many
+    it numbered, waiting: the rows left out until their glyphs are in the font}.
     `vertical_only`: the glyphs the font sets vertically without their colon (default the released font's)."""
     sections = effective(sections, groups)
     token = _VO.set(frozenset(site_vertical_only(rows=rows) if vertical_only is None else vertical_only))
+    notes = _NOTES.set(notes_of(footer))
     try:
         body, n = page_html(sections, groups, rows)
-        return {"html": body, "nav": nav_html(sections, groups), "rows": n, "waiting": waiting(rows, sections)}
+        return {"html": body, "nav": nav_html(sections, groups), "footer": footer_html(footer), "rows": n,
+                "waiting": waiting(rows, sections)}
     finally:
+        _NOTES.reset(notes)
         _VO.reset(token)
 
 
@@ -863,12 +1000,14 @@ def fetch_published(url: str | None = None, timeout: float = 15) -> dict | None:
 
 
 def with_published(doc: dict, published: dict) -> dict:
-    """site/glossary.json's contents with the published glossary's titles and rows (its `about` stays)."""
+    """site/glossary.json's contents with the published glossary's titles, rows and footnotes (its `about` stays)."""
     try:
         sections, groups = with_layout({}, published["layout"], published["rows"])
+        footer = clean_footer(published["layout"].get("footer"))
     except ValueError as e:
         raise GlossaryError(f"the published glossary can't be used: {e}") from e
-    return {**doc, "groups": groups, "sections": sections}
+    out = {k: v for k, v in doc.items() if k != "footer"}
+    return {**out, **({"footer": footer} if footer else {}), "groups": groups, "sections": sections}
 
 
 def pull(path: Path | None = None, url: str | None = None) -> bool | None:
@@ -1027,7 +1166,7 @@ def in_glossary(sections: dict[str, dict]) -> set[str]:
 
 
 def check(rows: dict[str, dict], design: dict | None = None, font: Path | None = None, svg=None,
-          sections: dict[str, dict] | None = None, groups: list[dict] | None = None) -> dict:
+          sections: dict[str, dict] | None = None, groups: list[dict] | None = None, footer: str | None = None) -> dict:
     """The Builder's "Check the glossary": with these spellings, what the font page's glossary
     would leave out or get wrong, and its tables as they would be written (each section's HTML,
     numbered down the page). `font`: the build to type the examples with (default the released one);
@@ -1035,26 +1174,29 @@ def check(rows: dict[str, dict], design: dict | None = None, font: Path | None =
     plus those glyphs, these spellings and the design's positioning, which `font_key` names
     (typing_preview.FONTS.by_key) so the Builder can draw the tables in it; `drawn` lists the glyphs
     drawn in from their files. `sections`, `groups`: the glossary with the Builder's unsaved rows and
-    titles (with_rows, with_layout)."""
+    titles (with_rows, with_layout); `footer`: its footnotes, which the tables' [^1] link to."""
     sections = load_sections() if sections is None else sections
     groups = load_groups() if groups is None else groups
+    footer = load_footer() if footer is None else footer
     # the next release's font sets these vertically without their colon (it's built from this design)
     token = _VO.set(vertical_only_for(design))
+    notes = _NOTES.set(notes_of(footer))
     try:
-        return _check(rows, design, font, svg, sections, groups)
+        return _check(rows, design, font, svg, sections, groups, footer)
     finally:
+        _NOTES.reset(notes)
         _VO.reset(token)
 
 
-def _check(rows, design, font, svg, sections, groups) -> dict:
+def _check(rows, design, font, svg, sections, groups, footer="") -> dict:
     page = config.SITE_INDEX.read_text(encoding="utf-8")
     out: dict = {"ok": True, "problems": [], "typing": [], "tables": []}
     sections = effective(sections, groups)
     order = [sid for sid in section_order(sections, groups) if not is_hidden(sections[sid])]
     try:
-        out["problems"] = missing(rows, sections) + missing_layout(sections, groups)
+        out["problems"] = missing(rows, sections) + missing_layout(sections, groups) + missing_notes(sections, groups, footer)
         out["waiting"] = waiting(rows, sections)
-        render(page, rows, sections, groups)          # the same errors a release would stop on
+        render(page, rows, sections, groups, footer=footer)   # the same errors a release would stop on
         count = 0
         for sid in order:
             sec = sections[sid]
@@ -1114,7 +1256,7 @@ def write(path: Path | None = None, csv_path: Path | None = None, sections_path:
     rows = load_rows(csv_path)
     # the colon the page's font (beside it) adds by itself isn't written: as render(page) with nothing else does
     new = render(old, rows, load_sections(sections_path), load_groups(sections_path),
-                 vertical_only=site_vertical_only(path.with_name(config.SITE_FONT.name), rows))
+                 vertical_only=site_vertical_only(path.with_name(config.SITE_FONT.name), rows), footer=load_footer(sections_path))
     if new != old:
         path.write_text(new, encoding="utf-8")
     return new != old
@@ -1137,10 +1279,10 @@ def main(argv=None) -> int:
     # site/index.html, and site/vnext.html (the next release's page) while there is one
     pages = [p for p in (config.SITE_INDEX, config.SITE_VNEXT) if p.exists()]
     try:
-        rows, sections, groups = load_rows(), load_sections(), load_groups()
-        problems = missing(rows, sections) + missing_layout(sections, groups)
+        rows, sections, groups, footer = load_rows(), load_sections(), load_groups(), load_footer()
+        problems = missing(rows, sections) + missing_layout(sections, groups) + missing_notes(sections, groups, footer)
         texts = {p: p.read_text(encoding="utf-8") for p in pages}
-        news = {p: render(t, rows, sections, groups, vertical_only=site_vertical_only(rows=rows)) for p, t in texts.items()}
+        news = {p: render(t, rows, sections, groups, vertical_only=site_vertical_only(rows=rows), footer=footer) for p, t in texts.items()}
     except GlossaryError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

@@ -338,8 +338,9 @@ export function usageFrom(text: string, typed: { glyphs: string[]; texts: string
 export type Group = { id: string; title: string; nav?: string; description?: string; hidden?: boolean; sections: string[] };
 /** A subtitle's own settings (its rows are in GlossaryRows); `hidden`: switched off, not on the page. */
 export type SectionMeta = { title: string; usage?: [string, string] | null; description?: string; hidden?: boolean };
-/** The glossary's titles and descriptions: site/glossary.json without the rows. */
-export type GlossaryLayout = { groups: Group[]; sections: Record<string, SectionMeta> };
+/** The glossary's titles and descriptions: site/glossary.json without the rows. `footer`: the text at the foot
+ *  of the page, its footnotes ([^1]: …) that the descriptions and definitions point to ([^1]). */
+export type GlossaryLayout = { groups: Group[]; sections: Record<string, SectionMeta>; footer?: string };
 export const emptyLayout = (): GlossaryLayout => ({ groups: [], sections: {} });
 
 /** The subtitles in page order (by their section titles, then any no title holds), as Section. */
@@ -368,7 +369,7 @@ export function cleanLayout(x: unknown): GlossaryLayout | undefined {
     ...(g.hidden ? { hidden: true } : {}),
     sections: Array.isArray(g.sections) ? (g.sections as unknown[]).map(String).filter((s) => s in sections) : []
   }));
-  return { groups, sections };
+  return { groups, sections, ...(str(o.footer) ? { footer: str(o.footer) } : {}) };
 }
 
 /** An id for a new section title or subtitle: what its title starts with ("3f: Ornaments" -> 3f) when
@@ -387,33 +388,121 @@ export function newId(title: string, taken: Iterable<string>): string {
 // <small> and <br>; any other HTML shows as text
 const TAGS = /&lt;(\/?)(u|jzp|text|small|br ?\/?)&gt;/g;
 const LINK = /\[([^\]]+)\]\(((?:https?:\/\/|\/|#)[^\s()<>"]*)\)/g;
-function inline(s: string): string {
+/** [^1]: a footnote reference; a line starting `[^1]:` in the footer is the footnote itself. */
+const NOTE_REF = /\[\^([A-Za-z0-9_-]{1,32})\](?!:)/g;
+const HEADING = /^(#{1,5})\s+(.+?)\s*#*$/;
+const NOTE_DEF = /^\[\^([A-Za-z0-9_-]{1,32})\]:\s*(.*)$/;
+/** The footnotes by label, each with its number on the page (1, 2… in the footer's order). */
+export type Notes = Record<string, number>;
+function inline(s: string, notes: Notes = {}): string {
   const codes: string[] = [];
   s = s.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
   s = s.replace(TAGS, (_, slash, tag) => `<${slash}${tag}>`);
+  // [^1] before [links](…) read it as one; a footnote the footer hasn't got stays as typed
+  s = s.replace(NOTE_REF, (m, label) => (notes[label] ? `<sup class="fnref"><a href="#fn-${label}">${notes[label]}</a></sup>` : m));
   s = s.replace(LINK, (_, t, href) => `<a href="${href}">${t}</a>`);
   s = s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   s = s.replace(/(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])/g, '<em>$1</em>');
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<text>${codes[+i]}</text>`);
 }
-/** A description's HTML: paragraphs, line breaks, "- " lists, **bold**, *italic*, `typed examples`, [links](…). */
-export function markdown(text: string): string {
+/** A description's HTML: paragraphs, line breaks, "- " lists, # headings (## is the page's h3), **bold**, *italic*, `typed examples`, [links](…),
+ *  and footnotes ([^1], numbered by `notes`: notesOf the footer). */
+export function markdown(text: string, notes: Notes = {}): string {
   const out: string[] = [];
+  const run = (lines: string[]) => {
+    if (!lines.length) return;
+    if (lines.every((l) => l.startsWith('- '))) out.push('<ul>' + lines.map((l) => `<li>${inline(l.slice(2), notes)}</li>`).join('') + '</ul>');
+    else out.push('<p>' + lines.map((l) => inline(l, notes)).join('<br />') + '</p>');
+  };
   for (const block of esc(text.trim()).split(/\n\s*\n/)) {
-    const lines = block.trim().split('\n').map((l) => l.trim()).filter(Boolean);
-    if (!lines.length) continue;
-    if (lines.every((l) => l.startsWith('- '))) out.push('<ul>' + lines.map((l) => `<li>${inline(l.slice(2))}</li>`).join('') + '</ul>');
-    else out.push('<p>' + lines.map(inline).join('<br />') + '</p>');
+    let lines: string[] = [];
+    for (const l of block.trim().split('\n').map((x) => x.trim()).filter(Boolean)) {
+      const m = HEADING.exec(l);
+      if (!m) { lines.push(l); continue; }
+      // ## Thank you: a heading a level under the page's own (## is an h3)
+      run(lines); lines = [];
+      const h = Math.min(m[1].length + 1, 6);
+      out.push(`<h${h}>${inline(m[2], notes)}</h${h}>`);
+    }
+    run(lines);
   }
   return out.join('\n');
 }
 
+/** A row's definition as the page shows it: the descriptions' Markdown on one paragraph (builder meaning_html). */
+export function meaningHtml(text: string, notes: Notes = {}): string {
+  return esc(text.trim()).split('\n').map((l) => l.trim()).filter(Boolean).map((l) => inline(l, notes)).join('<br />');
+}
+
+type FooterPart = { kind: 'text'; lines: string[] } | { kind: 'notes'; notes: { label: string; text: string }[] };
+/** The footer in order: runs of other text and of footnotes (builder _footer_parts). A line `[^1]: Its reference`
+ *  starts a footnote, and the lines after it, up to a blank line or the next one, go on it; footnotes with only
+ *  blank lines between them are one list. A label used twice: the second line shows as typed. */
+function footerParts(text: string): FooterPart[] {
+  const parts: FooterPart[] = [], seen = new Set<string>();
+  let cont = false;
+  for (const line of (text ?? '').split('\n')) {
+    const m = NOTE_DEF.exec(line.trim()), last = parts[parts.length - 1];
+    if (m && !seen.has(m[1])) {
+      seen.add(m[1]);
+      if (last?.kind === 'notes') last.notes.push({ label: m[1], text: m[2].trim() });
+      else parts.push({ kind: 'notes', notes: [{ label: m[1], text: m[2].trim() }] });
+      cont = true;
+    } else if (cont && !m && line.trim() && last?.kind === 'notes') {
+      const n = last.notes[last.notes.length - 1];
+      n.text = `${n.text} ${line.trim()}`.trim();
+    } else {
+      cont = false;
+      if (!line.trim() && last?.kind === 'notes') continue;
+      if (last?.kind === 'text') last.lines.push(line);
+      else parts.push({ kind: 'text', lines: [line] });
+    }
+  }
+  return parts;
+}
+/** The footer's other text, and its footnotes in order. */
+export function footnotes(text: string): { rest: string; notes: { label: string; text: string }[] } {
+  const parts = footerParts(text);
+  return { rest: parts.flatMap((p) => (p.kind === 'text' ? [p.lines.join('\n')] : [])).join('\n\n'),
+    notes: parts.flatMap((p) => (p.kind === 'notes' ? p.notes : [])) };
+}
+export function notesOf(footer: string | undefined): Notes {
+  return Object.fromEntries(footnotes(footer ?? '').notes.map((n, i) => [n.label, i + 1]));
+}
+/** The text at the foot of the page as the page shows it (builder footer_html): the footer as written, a little
+ *  Markdown (headings included), each run of footnotes a numbered list where it stands. Empty when the footer is. */
+export function footerHtml(footer: string | undefined): string {
+  const parts = footerParts(footer ?? '');
+  if (!parts.some((p) => p.kind === 'notes' || p.lines.join('\n').trim())) return '';
+  const n = notesOf(footer);
+  let at = 1;
+  return parts.map((p) => {
+    if (p.kind === 'text') return markdown(p.lines.join('\n'), n);
+    const html = `<ol class="footnotes"${at > 1 ? ` start="${at}"` : ''}>${p.notes.map((x) => `<li id="fn-${x.label}">${inline(esc(x.text), n)}</li>`).join('')}</ol>`;
+    at += p.notes.length;
+    return html;
+  }).filter(Boolean).join('\n');
+}
+/** The footnotes the glossary's text points to that the footer doesn't have: [label, where] (builder missing_notes). */
+export function missingNotes(layout: GlossaryLayout, rows: GlossaryRows): [string, string][] {
+  const notes = notesOf(layout.footer), out: [string, string][] = [];
+  const texts: [string, string | undefined][] = [
+    ...layout.groups.map((g): [string, string | undefined] => [g.title || g.id, g.description]),
+    ...Object.entries(layout.sections).map(([id, s]): [string, string | undefined] => [s.title || id, s.description]),
+    ...Object.entries(rows).flatMap(([id, rs]) => rs.map((r): [string, string | undefined] => [`${layout.sections[id]?.title || id}, ${rowName(r)}`, r.meaning]))
+  ];
+  for (const [where, t] of texts) for (const label of new Set([...(t ?? '').matchAll(NOTE_REF)].map((m) => m[1]))) if (!notes[label]) out.push([label, where]);
+  return out;
+}
+
 /** What differs between two layouts: the subtitles whose title, default example or description changed
- *  (or that came or went), and 'titles' when the section titles changed (names, descriptions, order). */
+ *  (or that came or went), 'titles' when the section titles changed (names, descriptions, order), and
+ *  'footer' when the footnotes did. */
 export function changedLayout(a: GlossaryLayout, b: GlossaryLayout): string[] {
   const ids = [...new Set([...Object.keys(a.sections), ...Object.keys(b.sections)])]
     .filter((id) => JSON.stringify(a.sections[id] ?? null) !== JSON.stringify(b.sections[id] ?? null));
-  return [...ids.sort(byId), ...(JSON.stringify(a.groups) !== JSON.stringify(b.groups) ? ['titles'] : [])];
+  return [...ids.sort(byId), ...(JSON.stringify(a.groups) !== JSON.stringify(b.groups) ? ['titles'] : []),
+    ...((a.footer ?? '') !== (b.footer ?? '') ? ['footer'] : [])];
 }
 
 /** What changed in a subtitle's settings, in words: "title: 1a: Fingers", "description", "example". */

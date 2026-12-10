@@ -21,10 +21,12 @@ export type StoredGlossary = GlossaryVersion & GlossaryDoc;
 export type Waiting = { section: string; name: string; glyphs: string[] };
 /** What the server makes of a glossary with its font files (POST /api/glossary/render). `font`: the font
  *  version those files make; `fresh` (a release branch): the glyphs it has that main's font doesn't. */
-export type Rendered = { ok: boolean; error?: string; html: string; nav: string; rows: number; waiting: Waiting[]; problems: string[]; font: string; new?: string[] };
+export type Rendered = { ok: boolean; error?: string; html: string; nav: string; footer?: string; rows: number; waiting: Waiting[]; problems: string[]; font: string; new?: string[] };
 /** What the font page loads (published.json, or rc/<version>.json for a release candidate). */
 export type PublishedFile = GlossaryDoc & {
   id: number | null; published_at: string; font: string; html: string; nav: string; count: number;
+  /** The footnotes at the foot of the page (between its `glossary footer` markers); absent in an older file. */
+  footer?: string;
   /** A candidate's file: its font (a file beside it) and the glyphs new in it. */
   rc?: string; ttf?: string; fresh?: string[];
 };
@@ -98,7 +100,7 @@ export async function publishedVersion(c: SupabaseClient): Promise<GlossaryVersi
 
 /** The file the page loads, from a glossary and what the server rendered of it. */
 export function publishedFile(doc: GlossaryDoc, r: Rendered, id: number | null, now = new Date(), rc?: { version: string; ttf: string }): PublishedFile {
-  return { id, published_at: now.toISOString(), font: rc ? rc.version : r.font, html: r.html, nav: r.nav, count: r.rows, rows: doc.rows, layout: doc.layout,
+  return { id, published_at: now.toISOString(), font: rc ? rc.version : r.font, html: r.html, nav: r.nav, footer: r.footer ?? '', count: r.rows, rows: doc.rows, layout: doc.layout,
     ...(rc ? { rc: rc.version, ttf: rc.ttf, fresh: r.new ?? [] } : {}) };
 }
 

@@ -1,6 +1,6 @@
 import * as T from './typing';
 import { describe, expect, it } from 'vitest';
-import { rowExample, rowExampleMarked, byId, changedLayout, cleanLayout, glossarySearchText, leftOut, marksGlyph, markWordIn, markdown, newId, sectionList, titlesSummary, exampleHtml, exampleText, usageFrom, verticalTemplate, changedSections, cleanRows, describeUses, moveRow, refuse, renameInRows, sectionSummary, usesOf, type Section } from './glossary';
+import { footerHtml, footnotes, meaningHtml, missingNotes, notesOf, rowExample, rowExampleMarked, byId, changedLayout, cleanLayout, glossarySearchText, leftOut, marksGlyph, markWordIn, markdown, newId, sectionList, titlesSummary, exampleHtml, exampleText, usageFrom, verticalTemplate, changedSections, cleanRows, describeUses, moveRow, refuse, renameInRows, sectionSummary, usesOf, type Section } from './glossary';
 
 import type { Typing } from './typing';
 import { empty } from './typing';
@@ -202,5 +202,33 @@ describe('a row\'s own example, for Review', () => {
     expect(rowExampleMarked({ glyph: 'yin3_md', usage: ['<r>{}</r>shang9', '<r>{}</r>上九'] }, t)).toEqual(['<r>引</r>上九', '<r>yin3</r>shang9']);
     expect(rowExampleMarked({ glyph: 'yin3_md', usage: ['{}d7,7<r>|</r>06', '{}中七，七<r>｜</r>散六'] }, t)).toEqual(['<r>引</r>中七，七<r>｜</r>散六', '<r>yin3</r>d7,7<r>|</r>06']);
     expect(rowExampleMarked({ glyph: 'yin3_md', usage: ['{}', '{}'] }, t)).toEqual(['引', 'yin3']);            // the row on its own: black
+  });
+});
+
+describe('footnotes', () => {
+  const foot = 'Sources, used with permission.\n\n[^1]: Smith, *Guqin Notation*, p. 12. [The book](https://example.com/b)\n[^lee]: Lee, a second\n  line of it.\n[^1]: again';
+  it('the footer holds numbered footnotes and other text, as the page writes them (builder footer_html)', () => {
+    const { rest, notes } = footnotes(foot);
+    expect(notes).toEqual([{ label: '1', text: 'Smith, *Guqin Notation*, p. 12. [The book](https://example.com/b)' }, { label: 'lee', text: 'Lee, a second line of it.' }]);
+    expect(rest).toContain('[^1]: again');
+    expect(notesOf(foot)).toEqual({ '1': 1, lee: 2 });
+    expect(footerHtml(foot)).toContain('<li id="fn-1">Smith, <em>Guqin Notation</em>, p. 12. <a href="https://example.com/b">The book</a></li><li id="fn-lee">Lee, a second line of it.</li>');
+    expect(footerHtml('')).toBe('');
+    expect(footerHtml(foot)).not.toContain('<h');
+  });
+  it('the foot of the page is written as given, headings and all, each run of footnotes a list where it stands', () => {
+    const f = '## Thank you\n\nTo Smith and Lee.\n\n## Footnotes\n\n[^1]: Smith, p. 12\n\n[^lee]: Lee\n\nMore text.\n[^3]: three';
+    expect(footerHtml(f)).toBe('<h3>Thank you</h3>\n<p>To Smith and Lee.</p>\n<h3>Footnotes</h3>\n<ol class="footnotes"><li id="fn-1">Smith, p. 12</li><li id="fn-lee">Lee</li></ol>\n<p>More text.</p>\n<ol class="footnotes" start="3"><li id="fn-3">three</li></ol>');
+    expect(markdown('# Big\ntext\n### Small ###')).toBe('<h2>Big</h2>\n<p>text</p>\n<h4>Small</h4>');
+  });
+  it('[^1] in a description or a definition links to its footnote; one that isn\'t there stays as typed and is reported', () => {
+    const n = notesOf(foot);
+    expect(markdown('See [^lee] and [^9].', n)).toBe('<p>See <sup class="fnref"><a href="#fn-lee">2</a></sup> and [^9].</p>');
+    expect(markdown('See [^1].')).toBe('<p>See [^1].</p>');
+    expect(meaningHtml('A *slide*[^1] <b>', n)).toBe('A <em>slide</em><sup class="fnref"><a href="#fn-1">1</a></sup> &lt;b&gt;');
+    const layout = cleanLayout({ groups: [{ id: 'g', title: 'G', description: '[^1]', sections: ['2a'] }], sections: { '2a': { title: 'Strokes' } }, footer: foot })!;
+    expect(layout.footer).toBe(foot);
+    expect(missingNotes(layout, { '2a': [{ glyph: 'lg_gou', meaning: 'x[^2] [^lee]' }] })).toEqual([['2', 'Strokes, lg_gou']]);
+    expect(changedLayout(layout, { ...layout, footer: '' })).toEqual(['footer']);
   });
 });

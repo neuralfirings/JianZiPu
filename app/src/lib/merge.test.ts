@@ -99,3 +99,17 @@ describe('the glossary, one row at a time', () => {
     expect([...inTheFont(items, bundle, released)]).toEqual(['glossary-row:2b:g:qia1']);
   });
 });
+
+describe("the glossary's footnotes", () => {
+  it('are one item, kept whole, undone whole, and leave a font that changed them too in conflict', () => {
+    const base = lay({ '2b': 'Chords' }), mine = { ...base, footer: '[^1]: Smith, p. 12' };
+    const items = glossaryItems(draft(start, start, base, mine), font(start));
+    expect(items.map((i) => [i.id, itemName(i)])).toEqual([['glossary-footer', 'Glossary · footnotes']]);
+    expect(applyMerge(items, keepAll(items), font(start)).glossaryLayout!.footer).toBe('[^1]: Smith, p. 12');
+    expect(revertItems(items, font(start, mine)).glossaryLayout!.footer).toBeUndefined();
+    // the font has them already: nothing to keep; the font changed them since: a conflict
+    expect(glossaryItems(draft(start, start, base, mine), font(start, mine))).toEqual([]);
+    const other = glossaryItems(draft(start, start, base, mine), font(start, { ...base, footer: '[^1]: Lee' }));
+    expect(other[0].conflict).toBe(true);
+  });
+});

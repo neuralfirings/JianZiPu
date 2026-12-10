@@ -212,7 +212,7 @@ export async function withdraw(c: SupabaseClient, id: string): Promise<boolean> 
 }
 
 /** A glossary change (a row, a subtitle, the section titles): it goes into the glossary, kept online, not into a release. */
-export const isGlossaryId = (id: string) => id === 'glossary-titles' || id.startsWith('glossary:') || id.startsWith('glossary-row:');
+export const isGlossaryId = (id: string) => id === 'glossary-titles' || id === 'glossary-footer' || id.startsWith('glossary:') || id.startsWith('glossary-row:');
 
 /** A request's kept glossary changes on top of a glossary (`cur`): the glossary with them, and how many it
  *  brought. Null when the request keeps none, or `cur` has them all already. */

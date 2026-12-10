@@ -147,6 +147,8 @@ class DesignState {
     if (kind === 'glyph') return `The glyph ${rest.join(':')}`;
     if (kind === 'spelling') return `The spellings of ${rest.join(':')}`;
     if (kind === 'glossary') return `The glossary section ${this.glossarySections.find((s) => s.id === rest.join(':'))?.title ?? rest.join(':')}`;
+    if (kind === 'glossary-titles') return "The glossary's section titles";
+    if (kind === 'glossary-footer') return "The glossary's footnotes";
     if (kind === 'glossary-row') return `The glossary row ${rest.slice(2).join(':')} in ${this.glossarySections.find((s) => s.id === rest[0])?.title ?? rest[0]}`;
     if (rest[0] === 'area') return `The area ${this.areaLabel(name)}`;
     if (rest[0] === 'member') return `${rest.slice(2).join(':')} in the area ${this.areaLabel(rest[1])}`;
@@ -186,6 +188,7 @@ class DesignState {
         if (!same(find(this.glossary[sec]), find(next.glossary[sec]))) return id;
       }
       if (kind === 'glossary-titles' && next.glossaryLayout && !same(this.glossaryLayout.groups, next.glossaryLayout.groups)) return id;
+      if (kind === 'glossary-footer' && next.glossaryLayout && (this.glossaryLayout.footer ?? '') !== (next.glossaryLayout.footer ?? '')) return id;
       if (kind === 'glyph' && ((next.svgWrites && key in next.svgWrites && next.svgWrites[key] !== this.svgs[key]) || next.svgDeletes?.includes(key))) return id;
     }
     return null;
@@ -329,7 +332,7 @@ class DesignState {
       this.mainGlossary = cleanRows(Object.fromEntries((g.glossary_sections ?? []).map((s) => [s.id, s.rows ?? []]))) ?? {};
       // a server from before section titles: every subtitle under one untitled one
       this.mainLayout = cleanLayout({ groups: g.glossary_groups ?? [{ id: 'glossary', title: '', sections: (g.glossary_sections ?? []).map((s) => s.id) }],
-        sections: Object.fromEntries((g.glossary_sections ?? []).map((s) => [s.id, s])) }) ?? emptyLayout();
+        sections: Object.fromEntries((g.glossary_sections ?? []).map((s) => [s.id, s])), footer: g.glossary_footer }) ?? emptyLayout();
       this.glossaryHash = g.glossary_hash ?? '';
       await this.loadOnlineGlossary();
       this.savedElsewhere = null;
