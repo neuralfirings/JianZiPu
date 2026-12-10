@@ -10,6 +10,7 @@
   // section to add it there. The font page's coming characters (lib/upcoming.ts) show as faded rows in their
   // sections; Use for my glyph… starts a row from one (its place, definition, and the 中文 and pinyin into
   // empty spellings, which is what Send Change Request matches it by). Only coming characters filters to them.
+  import { fitJzp } from '$lib/jzpBox';
   import * as I from '$lib/icons';
   import { api, type WordPiece } from '$lib/api';
   import { app } from '$lib/state.svelte';
@@ -294,6 +295,16 @@
   let overDefs = $state<Record<string, boolean>>({});
   let openDefs = $state<Record<string, boolean>>({});
   /** Tells `set` whether the folded definition has more than it shows, as it's drawn and when its width changes. */
+  /** Each {{u}} word's box grown to its ink (lib/jzpBox.ts), measured again when the words change. */
+  function fitBoxes(node: HTMLElement) {
+    let queued = false;
+    const run = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; void fitJzp(node); }); };
+    const mo = new MutationObserver(run);
+    mo.observe(node, { childList: true, subtree: true, characterData: true });
+    void document.fonts?.ready.then(run);
+    run();
+    return { destroy: () => mo.disconnect() };
+  }
   function overflows(node: HTMLElement, set: (over: boolean) => void) {
     let tell = set;
     // its height unclamped against its 3 lines (not scrollHeight: a big {{u}} glyph's ink pokes past its line, which isn't more text)
@@ -1351,7 +1362,7 @@
   {#if layoutNote?.key === key}<p class="small bad" role="status"><I.Problem size={12} /> {layoutNote.text}</p>{/if}
 {/snippet}
 
-<div class="gloss" bind:this={root} class:dragging={!!drag || !!headDrag} style="--jzp-size: {OUT_SCALE * 1000}px">
+<div class="gloss" bind:this={root} use:fitBoxes class:dragging={!!drag || !!headDrag} style="--jzp-size: {OUT_SCALE * 1000}px">
   <p class="muted small intro">
     The font page's glossary, a section at a time, in page order. A row is one glyph, or a word written together (:少息);
     its 中文, ASCII and 拼音 come from the spellings. Drag a row by its grip to move it, within a section or to another.
@@ -1751,14 +1762,15 @@
   .gloss :global(sup.fnref) { line-height: 0; }
   /* {{u}}: a word in the font page's font, its em given it (a word has no advance of its own) */
   /* a draft {{u}}: its drawing in a jzp of its own, sized in font units like the font's (withDrawnWords), then (draft) */
-  /* notation in running text (a definition, a description, the foot of the page) on a tint, so it reads as notation;
-     a draft's tint is the draft colour. Hovering shows how to type it (data-tip). */
-  .gloss :global(jzp:not(.drawn)), .gloss :global(.jzp-draft) { background: var(--bg-sunken); border-radius: var(--radius-sm); padding: 0 2px; }
-  .gloss :global(.jzp-draft) { background: var(--status-draft-bg); white-space: nowrap; }
+  /* notation in running text (a definition, a description, the foot of the page) on a tint, so it reads as notation,
+     each in the same box: its em, grown to its ink where that goes past it (fitBoxes); a draft's drawing on the draft
+     colour. Hovering shows how to type it (data-tip). */
+  .gloss :global(jzp) { background: var(--bg-sunken); border-radius: var(--radius-sm); text-align: center; }
+  .gloss :global(jzp.drawn) { background: var(--status-draft-bg); }
+  .gloss :global(.jzp-draft) { white-space: nowrap; }
   .gloss :global([data-tip]:is(jzp, .jzp-draft)) { cursor: help; }
-  .gloss :global(jzp.drawn) { min-width: 0; }
   .gloss :global(.jzp-draft .dtag) { margin-left: 2px; font-size: var(--t-small); color: var(--ink-muted); }
-  .gloss :global(jzp) { display: inline-block; min-width: 1em; white-space: pre; font-family: 'JianZiPu page', var(--font-cjk); font-size: var(--jzp-size, 40px); line-height: 1; vertical-align: middle; }
+  .gloss :global(jzp) { display: inline-block; min-width: 1em; white-space: pre; font-family: 'JianZiPu page', var(--font-cjk); font-size: var(--jzp-size, 40px); line-height: 1; vertical-align: -0.2em; }
   .addsub input, .addgrp input { width: 300px; height: 26px; }
   .addgrp { padding-top: var(--space-4); border-top: 1px solid var(--border); }
   @media (max-width: 759.98px) {

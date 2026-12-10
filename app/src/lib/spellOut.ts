@@ -53,8 +53,26 @@ export function spellOut(text: string, typed: { glyphs: string[]; clusters?: num
   return out;
 }
 
-/** The tooltip of a {{u}} word: how to type it in 简体, then in ASCII (each once). */
-export function typeHint(text: string, typed: { glyphs: string[]; clusters?: number[] }, table: Record<string, string[]>): string {
-  const zh = spellOut(text, typed, table, 1), ascii = spellOut(text, typed, table, 0);
-  return zh === ascii ? zh : `${zh} · ${ascii}`;
+/** Every spelling of every glyph (each field's, the alternatives too) → its glyph. */
+export function spellingIndex(t: T.Typing): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const [g, r] of Object.entries(t))
+    for (const f of ['latin', 'latin_alt', 'common', 'simplified', 'traditional'] as const)
+      for (const v of T.spells(r[f])) if (!out.has(v)) out.set(v, g);
+  return out;
+}
+
+/** The tooltip of a {{u}} word: how to type it with the main spellings, in 简体 then in ASCII ("掐起 · c"), whichever
+ *  spelling it was typed with. A word that is one glyph's spelling (after a colon or two) is that glyph's; any other
+ *  is written back a glyph at a time from how it was typed (`typed`). Nothing when no glyph spells it. */
+export function typeHint(text: string, typed: { glyphs: string[]; clusters?: number[] } | null, table: Record<string, string[]>, index?: Map<string, string>): string {
+  const [, colons, rest] = /^([:：]*)(.*)$/su.exec(text.trim())!;
+  const g = index?.get(rest);
+  let zh: string, ascii: string;
+  if (g && table[g]) { zh = colons + table[g][1]; ascii = colons.replace(/：/g, ':') + table[g][0]; }
+  else if (typed?.glyphs.length) { zh = spellOut(text, typed, table, 1); ascii = spellOut(text, typed, table, 0); }
+  else return '';
+  zh ||= ascii; ascii ||= zh;
+  if (zh === ascii) return zh === text.trim() && !g ? '' : zh;
+  return `${zh} · ${ascii}`;
 }

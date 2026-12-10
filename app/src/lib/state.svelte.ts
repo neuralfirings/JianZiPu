@@ -19,7 +19,7 @@ import { exampleSvg, fitToInk } from './upcoming';
 import { changeNote, GlossaryConflict, loadGlossary, loadVersion, publish as publishGlossaryFile, publishedVersion, saveGlossary, type GlossaryDoc, type GlossaryVersion, type Rendered, type Waiting } from './glossaryStore';
 import { changedLayout, changedSections, cleanLayout, cleanRows, emptyLayout, renameInRows, rowKey, sectionList, type GlossaryLayout, type GlossaryRows, type GRow, type Section } from './glossary';
 import * as T from './typing';
-import { spellingTable, typeHint } from './spellOut';
+import { spellingIndex, spellingTable, typeHint } from './spellOut';
 import { verticalOnlyGlyphs } from './vertical';
 
 const DRAFT_KEY = 'jzp-builder-draft';
@@ -527,11 +527,8 @@ class DesignState {
     if (want.length) {
       const res = await api.typingPreview({ design: this.design, rows: T.toRecords(this.typing), words: want, roundtrip: false,
         svg_names: this.extraGlyphs, svgs: this.extraSvgs });
-      const table = spellingTable(this.typing);
-      want.forEach((w, i) => {
-        const typed = res.words?.[i];
-        this.hintCache.set(w, typed?.glyphs?.length ? typeHint(w, typed, table) : '');
-      });
+      const table = spellingTable(this.typing), index = spellingIndex(this.typing);
+      want.forEach((w, i) => this.hintCache.set(w, typeHint(w, res.words?.[i] ?? null, table, index)));
     }
     return Object.fromEntries(words.flatMap((w) => { const h = this.hintCache.get(w); return h ? [[w, h]] : []; }));
   }

@@ -436,13 +436,14 @@
     /* {{u}} in a description, definition or footnote: a glyph in the line, its em its own (a word has no advance) */
     /* a draft {{u}}: its drawing in a jzp of its own, sized in font units like the font's (the script), then (draft) */
     .jzp-draft { white-space: nowrap; }
-    .jzp-draft jzp.drawn { min-width: 0; }   /* the drawing is as wide as it is */
     .jzp-draft .dtag { margin-left: 2px; font-size: 0.75em; color: var(--ink-muted); }
-    td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp { display: inline-block; min-width: 1em; white-space: pre; font-size: var(--jzp-size); line-height: 1; vertical-align: middle; }
-    /* notation in running text on a tint, so it reads as notation; a draft's (drawn, not yet in the font) the draft colour.
+    td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp { display: inline-block; min-width: 1em; white-space: pre; font-size: var(--jzp-size); line-height: 1; vertical-align: -0.2em; text-align: center; }
+    /* notation in running text on a tint, so it reads as notation, each in the same box: its em, grown to its ink where
+       that goes past it (fitJzp, in the script); a draft's drawing (not yet in the font) on the draft colour.
        Hovering or focusing it shows how to type it (.jzp-tip) */
-    :is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp:not(.drawn), .jzp-draft { background: var(--bg-sunken); border-radius: 2px; padding: 0 2px; cursor: help; }
-    .jzp-draft { background: var(--gh-draft-bg); }
+    :is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp { background: var(--bg-sunken); border-radius: 2px; cursor: help; }
+    :is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp.drawn { background: var(--gh-draft-bg); }
+    .jzp-draft { cursor: help; }
     .jzp-tip { position: fixed; z-index: 1090; max-width: 20rem; padding: 2px 8px; border-radius: 4px; background: var(--bg-bar); color: var(--on-bar);
       font-size: 0.85rem; line-height: 1.5; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
     /* a definition taller than 3 lines: 3, then More (the script before the download one) */
@@ -3602,8 +3603,32 @@
       document.addEventListener('focusin', (e) => { const j = target(e); if (j) show(j); });
       document.addEventListener('focusout', hide);
       addEventListener('scroll', hide, { passive: true });
-      // the keyboard reaches each one (a draft's when it's drawn)
-      document.querySelectorAll(INLINE).forEach((j) => { j.tabIndex = 0; });
+      // Each one's box: its em (1000 × 1000 font units: at line-height 1, 0.8em above its baseline and 0.2em below, the
+      // font's ascent and descent being 1100 and 500), grown to its ink where that goes past it (a chord like C3|4),
+      // the ink measured on a canvas, which shapes as the page does (app/src/lib/jzpBox.ts is the Builder's). And the
+      // keyboard reaches each one, the draft rows' too.
+      const inks = new Map();
+      let ctx = null, queued = false;
+      const fit = async () => {
+        ctx ??= document.createElement('canvas').getContext('2d');
+        for (const j of document.querySelectorAll(INLINE)) {
+          if (j.tabIndex < 0) j.tabIndex = 0;
+          const text = j.textContent, font = '1000px ' + getComputedStyle(j).fontFamily, key = font + '\n' + text;
+          if (!text.trim() || !ctx) continue;
+          if (!inks.has(key)) {
+            await document.fonts.load(font, text).catch(() => null);
+            ctx.font = font;
+            inks.set(key, ctx.measureText(text));
+          }
+          const m = inks.get(key), em = (n) => (n > 0 ? Math.round(n) / 1000 + 'em' : '0');
+          const pad = [em(m.actualBoundingBoxAscent - 800), em(m.actualBoundingBoxRight - m.width), em(m.actualBoundingBoxDescent - 200), em(m.actualBoundingBoxLeft)].join(' ');
+          if (j.style.padding !== pad) j.style.padding = pad;
+        }
+      };
+      const queue = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; fit(); }); } };
+      new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
+      document.fonts.ready.then(queue);
+      queue();
     }
     document.querySelectorAll('.jzp-example-container').forEach((box) => {
       const conv = box.querySelector('.jzp-convert'), input = box.querySelector('.text-entry');
