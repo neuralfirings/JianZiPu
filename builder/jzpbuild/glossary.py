@@ -255,9 +255,29 @@ def notes_of(footer: str) -> dict[str, int]:
     return {label: i for i, (label, _) in enumerate(footnotes(footer)[1], 1)}
 
 
+def footer_headings(footer: str) -> list[tuple[int, str, str]]:
+    """The foot of the page's headings in order, as (level, id, text): # (1) is in the contents beside How to
+    type, ## (2) under it like 1. Left Hand; the id (foot-thank-you) is the heading's on the page (footer_html)."""
+    out: list[tuple[int, str, str]] = []
+    seen: set[str] = set()
+    for kind, body in _footer_parts(footer):
+        for l in body if kind == "text" else []:
+            if not (m := _HEADING.match(l.strip())):
+                continue
+            plain = re.sub(r"<[^>]+>", "", _inline(_esc(_NOTE_REF.sub("", m.group(2)))))
+            text = html.unescape(re.sub(r"\s+", " ", plain)).strip()
+            base = "foot-" + (re.sub(r"\W+", "-", text.lower()).strip("-_") or "section")
+            hid, i = base, 2
+            while hid in seen:
+                hid, i = f"{base}-{i}", i + 1
+            seen.add(hid)
+            out.append((len(m.group(1)), hid, text))
+    return out
+
+
 def footer_html(footer: str) -> str:
     """The text at the foot of the page, above the copyright line: the footer as written, a little Markdown
-    (as a description, headings included: ## Thank you), each run of footnotes a numbered list where it
+    (as a description, headings included: # Thank you, each with its id for the contents), each run of footnotes a numbered list where it
     stands, each footnote's id fn-<label> for [^label] to link to. Empty when the footer is."""
     parts = _footer_parts(footer)
     if not any(p[0] == "notes" or "\n".join(p[1]).strip() for p in parts):
@@ -266,9 +286,10 @@ def footer_html(footer: str) -> str:
     try:
         lines = ['<section class="glossary-notes" id="footnotes">']
         n = 1
+        ids = iter([h[1] for h in footer_headings(footer)])
         for kind, body in parts:
             if kind == "text":
-                lines += ["  " + l for l in markdown("\n".join(body)).split("\n") if l]
+                lines += ["  " + l for l in markdown("\n".join(body), ids).split("\n") if l]
                 continue
             lines.append('  <ol class="footnotes"' + (f' start="{n}"' if n > 1 else "") + ">")
             lines += [f'    <li id="fn-{label}">{_inline(_esc(t))}</li>' for label, t in body]
@@ -305,9 +326,9 @@ def _inline(s: str) -> str:
     return re.sub(r"\0(\d+)\0", lambda m: f"<text>{codes[int(m.group(1))]}</text>", s)
 
 
-def markdown(text: str) -> str:
+def markdown(text: str, ids=None) -> str:
     """A description's HTML: paragraphs (a blank line between), a line break within one, lists of
-    "- " lines, # headings (## is the page's h3), **bold**, *italic*, `typed examples`, [links](https://…),
+    "- " lines, # headings (# is the page's h3, as How to type; ## its h4, as 1. Left Hand; `ids`: each one's id), **bold**, *italic*, `typed examples`, [links](https://…),
     footnotes ([^1], defined in the footer: footer_html), {{u}} drawn in the font, and the page's <u>, <jzp>,
     <text>, <small> and <br>. Any other HTML is escaped (app/src/lib/glossary.ts has the same)."""
     out = []
@@ -325,11 +346,12 @@ def markdown(text: str) -> str:
         for l in (l.strip() for l in block.strip().split("\n")):
             if not l:
                 continue
-            if m := _HEADING.match(l):          # ## Thank you: a heading a level under the page's own (## is an h3)
+            if m := _HEADING.match(l):          # # Thank you: the page's h3, as How to type; ## an h4, as 1. Left Hand
                 run(lines)
                 lines = []
-                h = min(len(m.group(1)) + 1, 6)
-                out.append(f"<h{h}>{_inline(m.group(2))}</h{h}>")
+                h = min(len(m.group(1)) + 2, 6)
+                hid = next(ids, None) if ids is not None else None
+                out.append(f"<h{h}" + (f' id="{hid}"' if hid else "") + f">{_inline(m.group(2))}</h{h}>")
             else:
                 lines.append(l)
         run(lines)
@@ -879,12 +901,16 @@ def page_html(sections: dict[str, dict], groups: list[dict], rows: dict[str, dic
     return "\n".join(INDENT + l if l else l for l in lines), count - start + 1
 
 
-def nav_html(sections: dict[str, dict], groups: list[dict]) -> str:
-    """The contents' links to the section titles (each one's short `nav` name, else its title)."""
+def nav_html(sections: dict[str, dict], groups: list[dict], footer: str = "") -> str:
+    """The contents' links to the section titles (each one's short `nav` name, else its title), then to the
+    foot of the page's # headings (beside Glossary) and ## ones (under the one before, as a section title)."""
     out = []
     for g in groups:
         if not g.get("hidden") and any(sid in sections and not is_hidden(sections[sid]) for sid in g.get("sections", [])):
             out.append(f'{INDENT}<a class="sub" href="#glossary-{_esc(g.get("id", ""))}">{_esc(g.get("nav") or g.get("title", ""))}</a>')
+    for level, hid, text in footer_headings(footer):
+        if level <= 2:
+            out.append(f'{INDENT}<a' + (' class="sub"' if level == 2 else "") + f' href="#{hid}">{_esc(text)}</a>')
     return "\n".join(out)
 
 
@@ -924,7 +950,7 @@ def _render(page: str, rows: dict[str, dict], sections: dict[str, dict], groups:
             count += n
             return f"{m.group(1)}\n{body}\n{INDENT}{m.group(4)}"
         if sid == NAV:
-            return f"{m.group(1)}\n{nav_html(sections, groups)}\n{INDENT}{m.group(4)}"
+            return f"{m.group(1)}\n{nav_html(sections, groups, footer)}\n{INDENT}{m.group(4)}"
         if sid == SPELLINGS:
             return f"{m.group(1)}\n{spellings_html(rows)}\n{INDENT}{m.group(4)}"
         if sid == FOOTER:
@@ -955,7 +981,7 @@ def fragment(rows: dict[str, dict], sections: dict[str, dict], groups: list[dict
     notes = _NOTES.set(notes_of(footer))
     try:
         body, n = page_html(sections, groups, rows)
-        return {"html": body, "nav": nav_html(sections, groups), "footer": footer_html(footer), "rows": n,
+        return {"html": body, "nav": nav_html(sections, groups, footer), "footer": footer_html(footer), "rows": n,
                 "waiting": waiting(rows, sections)}
     finally:
         _NOTES.reset(notes)

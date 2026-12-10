@@ -224,9 +224,9 @@ describe('footnotes', () => {
     expect(footerHtml(foot)).not.toContain('<h');
   });
   it('the foot of the page is written as given, headings and all, each run of footnotes a list where it stands', () => {
-    const f = '## Thank you\n\nTo Smith and Lee.\n\n## Footnotes\n\n[^1]: Smith, p. 12\n\n[^lee]: Lee\n\nMore text.\n[^3]: three';
-    expect(footerHtml(f)).toBe('<h3>Thank you</h3>\n<p>To Smith and Lee.</p>\n<h3>Footnotes</h3>\n<ol class="footnotes"><li id="fn-1">Smith, p. 12</li><li id="fn-lee">Lee</li></ol>\n<p>More text.</p>\n<ol class="footnotes" start="3"><li id="fn-3">three</li></ol>');
-    expect(markdown('# Big\ntext\n### Small ###')).toBe('<h2>Big</h2>\n<p>text</p>\n<h4>Small</h4>');
+    const f = '# Thank you\n\nTo Smith and Lee.\n\n## Footnotes\n\n[^1]: Smith, p. 12\n\n[^lee]: Lee\n\nMore text.\n[^3]: three';
+    expect(footerHtml(f)).toBe('<h3>Thank you</h3>\n<p>To Smith and Lee.</p>\n<h4>Footnotes</h4>\n<ol class="footnotes"><li id="fn-1">Smith, p. 12</li><li id="fn-lee">Lee</li></ol>\n<p>More text.</p>\n<ol class="footnotes" start="3"><li id="fn-3">three</li></ol>');
+    expect(markdown('# Big\ntext\n### Small ###')).toBe('<h3>Big</h3>\n<p>text</p>\n<h5>Small</h5>');
   });
   it('[^1] in a description or a definition links to its footnote; one that isn\'t there stays as typed and is reported', () => {
     const n = notesOf(foot);

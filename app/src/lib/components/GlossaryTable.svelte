@@ -1429,11 +1429,11 @@
     <section class="grp foot" aria-labelledby="g-foot">
       <h2 id="g-foot"><span class="gt">Foot of the page</span>
         {#if notes && Object.keys(notes).length}<span class="count">({Object.keys(notes).length} {Object.keys(notes).length === 1 ? 'footnote' : 'footnotes'})</span>{/if}</h2>
-      <p class="muted small">Shown at the foot of the font page, above the copyright line, as written here: Markdown, as in the descriptions, with headings (<code>## Thank you</code>, <code>## Footnotes</code>). A line <code>[^1]: Its source</code> is a footnote, numbered in the order written here, and footnotes together make a numbered list where they stand; <code>[^1]</code> in a description or a definition links to it.</p>
+      <p class="muted small">Shown at the foot of the font page, above the copyright line, as written here: Markdown, as in the descriptions, with headings, listed in the page's contents (<code># Thank you</code> like How to type, <code>## Footnotes</code> like 1. Left Hand). A line <code>[^1]: Its source</code> is a footnote, numbered in the order written here, and footnotes together make a numbered list where they stand; <code>[^1]</code> in a description or a definition links to it.</p>
       {#if footEdit !== null}
         <div class="dedit" onfocusout={keepOnLeave(saveFoot)}>
           <!-- svelte-ignore a11y_autofocus -->
-          <textarea bind:value={footEdit} rows="8" autofocus aria-label="Foot of the page" placeholder={'## Thank you\n\nTo … for their definitions.\n\n## Footnotes\n\n[^1]: Author, *Title* (year), page. [Where to find it](https://…)\n[^2]: …'}
+          <textarea bind:value={footEdit} rows="8" autofocus aria-label="Foot of the page" placeholder={'# Thank you\n\nTo … for their definitions.\n\n## Footnotes\n\n[^1]: Author, *Title* (year), page. [Where to find it](https://…)\n[^2]: …'}
             onkeydown={(e) => { if (e.key === 'Escape') footEdit = null; else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); saveFoot(); } }}></textarea>
           {#if footEdit.trim()}<div class="dprev notes">{@html footerHtml(footEdit)}</div>{/if}
           <p class="muted small"><code>#</code> starts a heading (<code>##</code> the size of the page's section headings). Each footnote on a line starting <code>[^1]:</code> (a letter or a word works too: <code>[^smith]</code>); a line after it without a blank line between goes on it. Leaving the box, Done or Ctrl+Enter keeps it.</p>
@@ -1663,7 +1663,8 @@
   .dprev { border-left: 2px solid var(--border); padding-left: var(--space-3); font-size: var(--t-small); }
   .notes :global(ol) { margin: 0 0 var(--space-2); padding-left: var(--space-7); }
   .notes :global(h2), .notes :global(h3), .notes :global(h4), .notes :global(h5), .notes :global(h6) { font-family: var(--font-display); margin: var(--space-3) 0 var(--space-1); font-size: var(--t-body); line-height: 1.3; }
-  .notes :global(h2), .notes :global(h3) { font-size: var(--t-panel); }
+  .notes :global(h3) { font-size: var(--t-heading); }
+  .notes :global(h4) { font-size: var(--t-panel); }
   .notes :global(li) { margin-bottom: var(--space-1); }
   .gloss :global(sup.fnref) { line-height: 0; }
   /* {{u}}: a word in the font page's font, its em given it (a word has no advance of its own) */

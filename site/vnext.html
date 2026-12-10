@@ -470,7 +470,7 @@
     sup.fnref a { padding: 0 1px; text-decoration: none; }
     /* {{u}} in a description, definition or footnote: a glyph in the line, its em its own (a word has no advance) */
     td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp { display: inline-block; min-width: 1em; white-space: pre; font-size: 1.6em; line-height: 1; vertical-align: middle; }
-    .glossary-notes { font-size: 0.9rem; }
+    .glossary-notes p, .glossary-notes ol { font-size: 0.9rem; }   /* its headings stay the page's size: # like How to type, ## like 1. Left Hand */
     .glossary-notes p { margin-bottom: .5rem; }
     .glossary-notes ol { padding-left: 1.5rem; margin-bottom: 1rem; }
     .glossary-notes li { margin-bottom: .25rem; }
@@ -3485,6 +3485,9 @@
         toc.style.setProperty('--toc-top', top + 'px');
         let cur = 0;
         targets.forEach((t, i) => { if (t && t.offsetParent !== null && t.getBoundingClientRect().top < Math.max(top + 24, 104)) cur = i; });   // a heading scrolled to sits 96px down (scroll-padding-top)
+        // at the end of the page the last headings can't scroll up that far: mark the last one in view
+        if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2)
+          targets.forEach((t, i) => { if (t && t.offsetParent !== null && t.getBoundingClientRect().top < innerHeight - 40) cur = i; });
         if (shown === cur) return;
         shown = cur;
         links.forEach((a, i) => (i === cur ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));

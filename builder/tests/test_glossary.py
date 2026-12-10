@@ -847,15 +847,30 @@ def test_the_footer_holds_numbered_footnotes_and_other_text():
 
 
 def test_the_foot_of_the_page_is_written_as_given_headings_and_all():
-    f = ("## Thank you\n\nTo Smith and Lee, for their *definitions*.\n\n## Footnotes\n\n[^1]: Smith, p. 12\n\n"
+    f = ("# Thank you\n\nTo Smith and Lee, for their *definitions*.\n\n## Footnotes\n\n[^1]: Smith, p. 12\n\n"
          "[^lee]: Lee, a\n  second line\n\nMore text.\n[^3]: three")
     html = glossary.footer_html(f)
-    order = ["<h3>Thank you</h3>", "<p>To Smith and Lee, for their <em>definitions</em>.</p>", "<h3>Footnotes</h3>",
+    order = ['<h3 id="foot-thank-you">Thank you</h3>', "<p>To Smith and Lee, for their <em>definitions</em>.</p>", '<h4 id="foot-footnotes">Footnotes</h4>',
              '<ol class="footnotes">', '<li id="fn-1">Smith, p. 12</li>', '<li id="fn-lee">Lee, a second line</li>',
              "<p>More text.</p>", '<ol class="footnotes" start="3">', '<li id="fn-3">three</li>']
     assert [html.index(x) for x in order] == sorted(html.index(x) for x in order)
     assert glossary.notes_of(f) == {"1": 1, "lee": 2, "3": 3}
-    assert glossary.markdown("# Big\ntext\n### Small ###") == "<h2>Big</h2>\n<p>text</p>\n<h4>Small</h4>"
+    assert glossary.markdown("# Big\ntext\n### Small ###") == "<h3>Big</h3>\n<p>text</p>\n<h5>Small</h5>"
+
+
+def test_the_foot_of_the_pages_headings_are_in_the_contents():
+    f = "# Thank you *all* [^1]\n\nText.\n\n## Footnotes\n\n[^1]: Smith\n\n## Footnotes\n### Not in the contents"
+    assert glossary.footer_headings(f) == [(1, "foot-thank-you-all", "Thank you all"), (2, "foot-footnotes", "Footnotes"),
+                                           (2, "foot-footnotes-2", "Footnotes"), (3, "foot-not-in-the-contents", "Not in the contents")]
+    groups = [{"id": "right", "title": "2: Right", "nav": "Right hand", "sections": ["2a"]}]
+    sec = {"2a": usage("2a", g("lg_gou", ""), template=("0{}5", "散{}五"))}
+    nav = glossary.nav_html(sec, groups, f).split("\n")
+    assert [l.strip() for l in nav] == ['<a class="sub" href="#glossary-right">Right hand</a>', '<a href="#foot-thank-you-all">Thank you all</a>',
+                                        '<a class="sub" href="#foot-footnotes">Footnotes</a>', '<a class="sub" href="#foot-footnotes-2">Footnotes</a>']
+    html = glossary.footer_html(f)
+    assert '<h4 id="foot-footnotes-2">Footnotes</h4>' in html and '<h5 id="foot-not-in-the-contents">' in html
+    out = glossary.fragment(rows("lg_gou,,,k,,勾,,gōu"), sec, groups, footer=f)
+    assert '<a href="#foot-thank-you-all">' in out["nav"] and 'id="foot-thank-you-all"' in out["footer"]
 
 
 def test_text_points_to_a_footnote_and_one_that_isnt_there_stays_as_typed():

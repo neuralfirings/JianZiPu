@@ -408,7 +408,7 @@ function inline(s: string, notes: Notes = {}): string {
   s = s.replace(/(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])/g, '<em>$1</em>');
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<text>${codes[+i]}</text>`);
 }
-/** A description's HTML: paragraphs, line breaks, "- " lists, # headings (## is the page's h3), **bold**, *italic*, `typed examples`, {{u}} drawn in the font, [links](…),
+/** A description's HTML: paragraphs, line breaks, "- " lists, # headings (# is the page's h3, as How to type; ## its h4, as 1. Left Hand), **bold**, *italic*, `typed examples`, {{u}} drawn in the font, [links](…),
  *  and footnotes ([^1], numbered by `notes`: notesOf the footer). */
 export function markdown(text: string, notes: Notes = {}): string {
   const out: string[] = [];
@@ -422,9 +422,9 @@ export function markdown(text: string, notes: Notes = {}): string {
     for (const l of block.trim().split('\n').map((x) => x.trim()).filter(Boolean)) {
       const m = HEADING.exec(l);
       if (!m) { lines.push(l); continue; }
-      // ## Thank you: a heading a level under the page's own (## is an h3)
+      // # Thank you: the page's h3, as How to type; ## an h4, as 1. Left Hand (the page's contents link to both)
       run(lines); lines = [];
-      const h = Math.min(m[1].length + 1, 6);
+      const h = Math.min(m[1].length + 2, 6);
       out.push(`<h${h}>${inline(m[2], notes)}</h${h}>`);
     }
     run(lines);
