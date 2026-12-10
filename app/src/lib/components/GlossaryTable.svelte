@@ -117,6 +117,9 @@
   }
   /** A cell folds its other spellings when they all run longer than this many characters (中文 is twice as wide). */
   const ZH_FOLD = 8, ASCII_FOLD = 16;
+  /** The Output column's size, px per font unit: {{u}} in a definition, description or the foot of the page is
+   *  drawn at the same size (--jzp-size, its em), as on the page. */
+  const OUT_SCALE = 0.04;
   /** 中文 stacks a line each only when its spellings run longer than this (分开 · 分開 stays on one line), as on the page. */
   const ZH_STACK = 4;
   /** Spellings folded: by cell (row key + zh/ascii), those opened. */
@@ -293,7 +296,15 @@
   /** Tells `set` whether the folded definition has more than it shows, as it's drawn and when its width changes. */
   function overflows(node: HTMLElement, set: (over: boolean) => void) {
     let tell = set;
-    const check = () => { if (!node.classList.contains('open')) tell(node.scrollHeight > node.clientHeight + 2); };
+    // its height unclamped against its 3 lines (not scrollHeight: a big {{u}} glyph's ink pokes past its line, which isn't more text)
+    const check = () => {
+      if (node.classList.contains('open')) return;
+      const clamped = node.offsetHeight;
+      node.style.display = 'block';
+      const full = node.offsetHeight;
+      node.style.display = '';
+      tell(full > clamped + 2);
+    };
     // measured again when its width, its words, a drawing in it ({{u}}, a draft's) or the fonts change
     const ro = new ResizeObserver(check), mo = new MutationObserver(check);
     ro.observe(node);
@@ -381,8 +392,11 @@
   $effect(() => {
     const words = wordsKey ? wordsKey.split('\n') : [];
     void app.drawnWords(words).then((d) => (drawnWords = d)).catch(() => {});
+    void app.wordHints(words).then((h) => (wordHints = h)).catch(() => {});
   });
-  const dw = (html: string) => withDrawnWords(html, drawnWords);
+  /** How to type each {{u}} word ("打圆 · dayuan"): its tooltip. */
+  let wordHints = $state<Record<string, string>>({});
+  const dw = (html: string) => withDrawnWords(html, drawnWords, wordHints);
   let newSub = $state<Record<string, { title: string }>>({});
   let newGroup = $state('');
   /** The one add box showing: `row:<subtitle>`, `sub:<section title>` or `group`; the rest are a + button. */
@@ -1137,7 +1151,7 @@
               {#if isCustom(r)}
               <td class="use"><div class="lines">{#each r.custom.input ?? [] as l, k (k)}<span class="line cl" class:mono={!/[\u3400-\u9fff]/.test(l)}>{@html redHtml(l)}</span>{/each}</div>
                 {#if gone.length}<span class="muted small waits"><I.Draft size={12} /> waits for {gone.join(', ')}</span>{/if}</td>
-              <td class="out">{#each r.custom.output ?? [] as l, k (k)}<span class="outline">{#each outParts(l) as p, j (j)}{#if drawn[p.word]}<GlossaryExample pieces={drawn[p.word]} mark={outMarks(p)} scale={0.04} />{:else}<span class="muted mono small">{p.word}</span>{/if}{/each}</span>{/each}</td>
+              <td class="out">{#each r.custom.output ?? [] as l, k (k)}<span class="outline">{#each outParts(l) as p, j (j)}{#if drawn[p.word]}<GlossaryExample pieces={drawn[p.word]} mark={outMarks(p)} scale={OUT_SCALE} />{:else}<span class="muted mono small">{p.word}</span>{/if}{/each}</span>{/each}</td>
               {:else}
               <td class="use" class:def={shared(r, s)}>
                   <div class="lines">
@@ -1169,7 +1183,7 @@
                   <button class="ga vert" data-picks onclick={(e) => openGlyph(r, `${key}:out`, e)} aria-label={isWord(r) ? `Choose a glyph of ${rowName(r)} to show` : `Show ${glyphsOfRow(r)[0]}`}
                     aria-haspopup={isWord(r) ? 'menu' : undefined} aria-expanded={isWord(r) ? picking?.key === `${key}:out` : undefined}
                     data-tip={picking?.key === `${key}:out` ? null : `${exampleOf(r, s)} as the font sets it · click: ${isWord(r) ? 'choose a glyph to show' : glyphsOfRow(r)[0]} in the glyph panel`}>
-                    <GlossaryExample pieces={drawn[exampleOf(r, s)]} mark={marked(r, s) ? marks(r) : []} scale={0.04} /></button>
+                    <GlossaryExample pieces={drawn[exampleOf(r, s)]} mark={marked(r, s) ? marks(r) : []} scale={OUT_SCALE} /></button>
                 {/if}
               </td>
               {/if}
@@ -1337,7 +1351,7 @@
   {#if layoutNote?.key === key}<p class="small bad" role="status"><I.Problem size={12} /> {layoutNote.text}</p>{/if}
 {/snippet}
 
-<div class="gloss" bind:this={root} class:dragging={!!drag || !!headDrag}>
+<div class="gloss" bind:this={root} class:dragging={!!drag || !!headDrag} style="--jzp-size: {OUT_SCALE * 1000}px">
   <p class="muted small intro">
     The font page's glossary, a section at a time, in page order. A row is one glyph, or a word written together (:少息);
     its 中文, ASCII and 拼音 come from the spellings. Drag a row by its grip to move it, within a section or to another.
@@ -1736,10 +1750,15 @@
   .notes :global(li) { margin-bottom: var(--space-1); }
   .gloss :global(sup.fnref) { line-height: 0; }
   /* {{u}}: a word in the font page's font, its em given it (a word has no advance of its own) */
-  .gloss :global(.jzp-draft) { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
-  .gloss :global(.jzp-draft img) { height: 1.6em; width: auto; }
-  .gloss :global(.jzp-draft .dtag) { font-size: var(--t-small); color: var(--ink-muted); }
-  .gloss :global(jzp) { display: inline-block; min-width: 1em; white-space: pre; font-family: 'JianZiPu page', var(--font-cjk); font-size: 1.6em; line-height: 1; vertical-align: middle; }
+  /* a draft {{u}}: its drawing in a jzp of its own, sized in font units like the font's (withDrawnWords), then (draft) */
+  /* notation in running text (a definition, a description, the foot of the page) on a tint, so it reads as notation;
+     a draft's tint is the draft colour. Hovering shows how to type it (data-tip). */
+  .gloss :global(jzp:not(.drawn)), .gloss :global(.jzp-draft) { background: var(--bg-sunken); border-radius: var(--radius-sm); padding: 0 2px; }
+  .gloss :global(.jzp-draft) { background: var(--status-draft-bg); white-space: nowrap; }
+  .gloss :global([data-tip]:is(jzp, .jzp-draft)) { cursor: help; }
+  .gloss :global(jzp.drawn) { min-width: 0; }
+  .gloss :global(.jzp-draft .dtag) { margin-left: 2px; font-size: var(--t-small); color: var(--ink-muted); }
+  .gloss :global(jzp) { display: inline-block; min-width: 1em; white-space: pre; font-family: 'JianZiPu page', var(--font-cjk); font-size: var(--jzp-size, 40px); line-height: 1; vertical-align: middle; }
   .addsub input, .addgrp input { width: 300px; height: 26px; }
   .addgrp { padding-top: var(--space-4); border-top: 1px solid var(--border); }
   @media (max-width: 759.98px) {

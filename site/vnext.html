@@ -149,8 +149,10 @@
     .glossary-search label { text-transform: none; }
     .glossary-search p { margin: 4px 0 0; color: var(--ink-muted); font-size: 0.875rem; min-height: 1.3em; }
     html { scroll-padding-top: 96px; }   /* a linked row or heading lands below the sticky download bar */
+    /* the notation's size: the glossary's Output column, and {{u}} in its words, the same (--jzp-size) */
+    :root { --jzp-size: 2.5rem; }
     jzp {
-      font-size: 2.5rem;
+      font-size: var(--jzp-size);
       font-family: 'JianZiPu', "CNSKai", "LXGW WenKai TC", serif;
       line-height: 1.5em;
       word-break: keep-all;   /* don't break between Han characters */
@@ -372,7 +374,7 @@
       .table td.ex { order: 7; flex-basis: calc(100% + var(--gid-room, 1.75rem)); margin: 10px calc(-1 * var(--gid-room, 1.75rem)) 0 0; min-width: 0; }
       .table td.ex .slip { background: var(--bg-panel); border: 1px solid var(--hairline); border-radius: 4px; padding: 6px 10px; }
       .table td.ex txs { font-size: 0.875rem; line-height: 1.45; }   /* 双弹中七，七｜散六 fits its half at 390 px */
-      .table td.ex jzp { font-size: 2.5rem; line-height: 1.6; }
+      .table td.ex jzp { font-size: var(--jzp-size); line-height: 1.6; }
       txs { word-break: normal; overflow-wrap: anywhere; }
       /* the sticky bar: one slim row, the contents on the left and the download button on the right */
       /* pinned to the top from the first screen, so Contents and Download are always in reach */
@@ -481,10 +483,17 @@
     sup.fnref { line-height: 0; }
     sup.fnref a { padding: 0 1px; text-decoration: none; }
     /* {{u}} in a description, definition or footnote: a glyph in the line, its em its own (a word has no advance) */
-    .jzp-draft { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; }
-    .jzp-draft img { height: 1.6em; width: auto; }
-    .jzp-draft .dtag { font-size: 0.75em; color: var(--ink-muted); }
-    td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp { display: inline-block; min-width: 1em; white-space: pre; font-size: 1.6em; line-height: 1; vertical-align: middle; }
+    /* a draft {{u}}: its drawing in a jzp of its own, sized in font units like the font's (the script), then (draft) */
+    .jzp-draft { white-space: nowrap; }
+    .jzp-draft jzp.drawn { min-width: 0; }   /* the drawing is as wide as it is */
+    .jzp-draft .dtag { margin-left: 2px; font-size: 0.75em; color: var(--ink-muted); }
+    td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp { display: inline-block; min-width: 1em; white-space: pre; font-size: var(--jzp-size); line-height: 1; vertical-align: middle; }
+    /* notation in running text on a tint, so it reads as notation; a draft's (drawn, not yet in the font) the draft colour.
+       Hovering or focusing it shows how to type it (.jzp-tip) */
+    :is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp:not(.drawn), .jzp-draft { background: var(--bg-sunken); border-radius: 2px; padding: 0 2px; cursor: help; }
+    .jzp-draft { background: var(--gh-draft-bg); }
+    .jzp-tip { position: fixed; z-index: 1090; max-width: 20rem; padding: 2px 8px; border-radius: 4px; background: var(--bg-bar); color: var(--on-bar);
+      font-size: 0.85rem; line-height: 1.5; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
     /* a definition taller than 3 lines: 3, then More (the script before the download one) */
     td.meaning > .def { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
     td.meaning.open > .def { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
@@ -3219,21 +3228,28 @@
       // comments and links stay with it.
       // {{u}} words in the definitions, descriptions and foot of the page with a glyph the font hasn't got yet:
       // drawn by the Builder at Publish (drafts.json's words: word → SVG), shown as that drawing, tagged (draft)
-      var draftWords = null;
+      var draftWords = null, draftHints = null;
       function drawWords() {
         if (!draftWords) return;
         document.querySelectorAll('td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp').forEach(function (j) {
           var w = j.textContent.trim(), svg = Object.prototype.hasOwnProperty.call(draftWords, w) && draftWords[w];   // the page gives each word a space after it
           if (typeof svg !== 'string' || !svg) return;
-          var s = el('span', 'jzp-draft'), img = s.appendChild(el('img'));
+          // in a jzp of its own, sized as the font would draw it: its viewBox is in font units, 1000 to the em
+          var s = el('span', 'jzp-draft'), box = s.appendChild(el('jzp', 'drawn')), img = box.appendChild(el('img'));
           img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); img.alt = w;
+          var vb = (/viewBox="([^"]+)"/.exec(svg) || [])[1], n = vb ? vb.split(/[\s,]+/).map(Number) : [];
+          if (n.length === 4 && n.every(isFinite)) { img.style.height = Math.round(n[3]) / 1000 + 'em'; img.style.width = 'auto'; img.style.verticalAlign = Math.round(-(n[1] + n[3])) / 1000 + 'em'; }
           s.appendChild(el('span', 'dtag', '(draft)'));
+          // how to type it, from the Builder that drew it (the font can't tell: it hasn't got it)
+          var hint = draftHints && Object.prototype.hasOwnProperty.call(draftHints, w) && draftHints[w];
+          if (typeof hint === 'string' && hint) { s.dataset.hint = hint; s.tabIndex = 0; }
           j.replaceWith(s);
         });
       }
       var ownDrafts = (window.JZP_GLOSSARY || Promise.resolve(null)).then(function (g) {
         if (!g || g.rc || !g.files) return [];
         return fetch(g.files + 'drafts.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+          if (j && j.hints && typeof j.hints === 'object') draftHints = j.hints;
           if (j && j.words && typeof j.words === 'object') { draftWords = j.words; drawWords(); }
           return (j && Array.isArray(j.drafts) ? j.drafts : []).map(function (d) {
             // its drawing travels in the file: an image of its own
@@ -3558,7 +3574,11 @@
           b.type = 'button'; b.className = 'def-more'; b.hidden = true;
           b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', 'More of the definition');
         }
-        if (!td.classList.contains('open')) td.querySelector(':scope > .def-more').hidden = d.scrollHeight <= d.clientHeight + 1;
+        if (td.classList.contains('open')) return;
+        // its height unclamped against its 3 lines (not scrollHeight: a big {{u}} glyph's ink pokes past its line)
+        var clamped = d.offsetHeight;
+        d.style.display = 'block'; var full = d.offsetHeight; d.style.display = '';
+        td.querySelector(':scope > .def-more').hidden = full <= clamped + 1;
       }
       // a cell's other spellings (glossary.py marks them rest): folded under "N more", its words CSS too
       function spellings(td) {
@@ -3701,6 +3721,44 @@
         });
         return out;
       }).join('\n');
+    }
+    // How to type the notation in the glossary's text ({{u}} in a definition, a description, the foot of the page):
+    // hovering or focusing it shows its main 简体 spelling, then its main ASCII one ("打圆 · dayuan"), from the font as
+    // the buttons above write it; a draft's (drawn, so the font can't tell) comes with its drawing (data-hint).
+    {
+      const INLINE = ':is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp:not(.drawn)';
+      const hints = new Map();
+      let tip = null, on = null;
+      const hintOf = async (j) => {
+        if (j.dataset.hint) return j.dataset.hint;
+        const text = j.textContent.trim();          // the page gives each word a space after it
+        if (!hints.has(text)) hints.set(text, load().then((f) => {
+          const zh = rewrite(f, text, 1), ascii = rewrite(f, text, 0);
+          return zh === ascii ? (zh === text ? '' : zh) : zh + ' · ' + ascii;
+        }).catch(() => ''));
+        return hints.get(text);
+      };
+      const hide = () => { on = null; if (tip) tip.hidden = true; };
+      const show = async (j) => {
+        on = j;
+        const hint = await hintOf(j);
+        if (on !== j || !hint) return;
+        if (!tip) { tip = document.createElement('div'); tip.className = 'jzp-tip'; tip.setAttribute('role', 'tooltip'); tip.id = 'jzp-tip'; document.body.append(tip); }
+        tip.textContent = hint; tip.hidden = false;
+        j.setAttribute('aria-describedby', 'jzp-tip');
+        const r = j.getBoundingClientRect(), t = tip.getBoundingClientRect();
+        let x = r.left + (r.width - t.width) / 2, y = r.bottom + 6;
+        if (y + t.height > innerHeight - 4) y = r.top - 6 - t.height;
+        tip.style.left = Math.round(Math.max(4, Math.min(x, innerWidth - t.width - 4))) + 'px';
+        tip.style.top = Math.round(y) + 'px';
+      };
+      const target = (e) => e.target instanceof Element ? e.target.closest(INLINE + ', .jzp-draft') : null;
+      document.addEventListener('mouseover', (e) => { const j = target(e); if (j && j !== on) show(j); else if (!j && on) hide(); });
+      document.addEventListener('focusin', (e) => { const j = target(e); if (j) show(j); });
+      document.addEventListener('focusout', hide);
+      addEventListener('scroll', hide, { passive: true });
+      // the keyboard reaches each one (a draft's when it's drawn)
+      document.querySelectorAll(INLINE).forEach((j) => { j.tabIndex = 0; });
     }
     document.querySelectorAll('.jzp-example-container').forEach((box) => {
       const conv = box.querySelector('.jzp-convert'), input = box.querySelector('.text-entry');

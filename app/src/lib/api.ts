@@ -78,7 +78,7 @@ export type TypingPreview = {
   drawn?: string[];
   /** Chinese characters the last build lacks, copied in from the base font; `base_font`: the server has it. */
   copied?: string[]; base_font?: boolean;
-  words?: (WordPayload['words'][number] & { texts: string[] })[];
+  words?: (WordPayload['words'][number] & { texts: string[]; clusters?: number[] })[];
   changed?: { word: string; before: string[]; after: string[]; after_texts: string[] }[];
 };
 /** Builder > More > Check the glossary. `problems`: glyphs left out, unknown sections; `typing`: examples whose

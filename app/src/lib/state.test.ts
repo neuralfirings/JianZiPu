@@ -588,9 +588,21 @@ describe('{{u}} words drawn for the glossary', () => {
     expect(Object.keys(drawn)).toEqual(['an']);
     expect(drawn.an).toContain('<svg');
     await app.drawnWords(['an', 'ming']);
-    expect(api.words).toHaveBeenCalledTimes(1);                       // kept until the spellings or drawings change
+    expect(api.words).toHaveBeenCalledTimes(2);                       // kept until the spellings or drawings change (here and as the font types)
     app.svgs = { ...app.svgs, md_an: SVG('M6 6h12v12z') };
     await app.drawnWords(['an']);
-    expect(api.words).toHaveBeenCalledTimes(2);
+    expect(api.words).toHaveBeenCalledTimes(4);
+  });
+  it("draws a word whose spelling the font hasn't got (a new alternative spelling of one of its glyphs)", async () => {
+    await app.load();
+    api.words.mockReset();
+    // the draft types 罨 as md_ming; the font's own spellings leave it as the character
+    api.words.mockImplementation(async (_d: unknown, words: string[], typed: { rows: Record<string, string>[] }) => {
+      const mine = typed.rows.some((r) => r.simplified?.includes('罨'));
+      return { ok: true, words: words.map((w) => ({ word: w, glyphs: w === '罨' && !mine ? ['ch_yan'] : ['md_ming'], advance: 0, pieces: [piece('md_ming')] })) };
+    });
+    app.typing = { ...app.typing, md_ming: { ...app.typing.md_ming, simplified: [app.typing.md_ming?.simplified ?? '名', '罨'].join(' ') } };
+    const drawn = await app.drawnWords(['罨', 'ming']);
+    expect(Object.keys(drawn)).toEqual(['罨']);
   });
 });

@@ -112,11 +112,12 @@ async function put(c: SupabaseClient, path: string, body: Blob, type: string) {
 
 /** Publish: store the file the page loads and the drafts of its waiting rows (and of its draft {{u}} words), then mark the version published. */
 export async function publish(c: SupabaseClient, uid: string | null, doc: GlossaryDoc, r: Rendered, id: number, drafts: import('./glossaryDrafts').PageDraft[] = [],
-    words: Record<string, string> = {}): Promise<string> {
+    words: Record<string, string> = {}, hints: Record<string, string> = {}): Promise<string> {
   const file = publishedFile(doc, r, id);
   // the drafts first: the page reads them after the glossary, so it never shows a waiting row's gap without its draft;
-  // `words`: the {{u}} words with a glyph the font hasn't got, drawn (word → SVG), shown tagged (draft)
-  await put(c, DRAFTS_FILE, new Blob([JSON.stringify({ id, published_at: file.published_at, drafts, words })], { type: 'application/json' }), 'application/json');
+  // `words`: the {{u}} words with a glyph or spelling the font hasn't got, drawn (word → SVG), shown tagged (draft);
+  // `hints`: how to type each of them (word → "打圆 · dayuan"), for its tooltip
+  await put(c, DRAFTS_FILE, new Blob([JSON.stringify({ id, published_at: file.published_at, drafts, words, hints })], { type: 'application/json' }), 'application/json');
   await put(c, PUBLISHED_FILE, new Blob([JSON.stringify(file)], { type: 'application/json' }), 'application/json');
   const { error } = await c.from(TABLE).update({ published_at: file.published_at, published_by: uid }).eq('id', id);
   if (error) throw new Error(error.message);

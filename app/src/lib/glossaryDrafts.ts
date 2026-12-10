@@ -154,14 +154,28 @@ export function jzpWords(doc: { rows: GlossaryRows; layout: GlossaryLayout }): s
   ];
   return [...new Set(texts.flatMap((t) => [...t.matchAll(JZP_WORD)].map((m) => m[1])))];
 }
+/** How a drawn word sits in its <jzp> as the font would set it: its viewBox is in font units (1000 to the em,
+ *  y down), so its height and how far its bottom is below the baseline, in the jzp's em. */
+export function drawnStyle(svg: string): string {
+  const vb = /viewBox="([^"]+)"/.exec(svg)?.[1].split(/[\s,]+/).map(Number);
+  if (!vb || vb.length !== 4 || vb.some((n) => !Number.isFinite(n))) return '';
+  const em = (n: number) => `${Math.round(n) / 1000}em`;
+  return `height:${em(vb[3])};width:auto;vertical-align:${em(-(vb[1] + vb[3]))}`;
+}
 /** A {{u}} word as the page writes it (<jzp>u</jzp>, its text escaped) with the ones drawn here (`drawn`: word →
- *  SVG, the words with a glyph the page's font hasn't got) as their drawing, tagged (draft), as the page shows them. */
-export function withDrawnWords(html: string, drawn: Record<string, string>): string {
-  if (!Object.keys(drawn).length) return html;
+ *  SVG, the words the page's font can't write) as their drawing, in a <jzp> of its own so it's the size the font
+ *  would draw it, tagged (draft), as the page shows them; and each with how to type it (`hints`: word → "打圆 ·
+ *  dayuan") as its tooltip (hover: the text around it is what focus and a click edit), and a space after each
+ *  word's text, as the page gives it. */
+export function withDrawnWords(html: string, drawn: Record<string, string>, hints: Record<string, string> = {}): string {
   const unesc = (s: string) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  const attr = (s: string) => s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   return html.replace(/<jzp>([^<]*)<\/jzp>/g, (m, w: string) => {
-    const svg = drawn[unesc(w)];
-    return svg ? `<span class="jzp-draft"><img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}" alt="${w}" /><span class="dtag">(draft)</span></span>` : m;
+    const word = unesc(w).trim(), svg = drawn[word], hint = hints[word];
+    const tip = hint ? ` data-tip="${attr(hint)}"` : '';
+    if (svg) return `<span class="jzp-draft"${tip}><jzp class="drawn"><img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}" alt="${w}" style="${drawnStyle(svg)}" /></jzp><span class="dtag">(draft)</span></span>`;
+    // a space after it, as the page gives each: a word typed in Latin takes its width from the space after it
+    return `<jzp${tip}>${w.trimEnd()} </jzp>`;
   });
 }
 /** The glyphs a laid-out word draws (its pieces' parts), control glyphs left out. */
