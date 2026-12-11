@@ -340,10 +340,14 @@ def test_a_candidate_whose_tests_fail_keeps_its_design_and_goes_on(repo):
     assert sh(repo, "log", "-1", "--format=%s") == "3.200: Hui spacing (Mei)"     # the design, committed
     assert sorted(release.dirty_files(repo)) == ["builder/VERSION", "site/JianZiPu.ttf"]
     release._check_scope(repo, "release/3.200")                                    # still in scope
+    # the shaping golden replaced, its differences intended: it goes in with the design
+    (repo / "builder" / "tests").mkdir(parents=True, exist_ok=True)
+    (repo / "builder" / "tests" / "JianZiPu.ttf").write_bytes(b"new golden")
     res = candidate(repo)
     assert res["tag"] == "v3.200-rc.1" and not release.dirty_files(repo)
-    assert sh(repo, "log", "--format=%s", "origin/main..HEAD").splitlines() == [
-        "v3.200-rc.1: JianZiPu 3.200, release candidate 1", "3.200: Hui spacing (Mei)"]
+    assert "builder/tests/JianZiPu.ttf" in sh(repo, "show", "--name-only", "--format=", "HEAD~1").splitlines()
+    assert sh(repo, "log", "--format=%s", "origin/main..HEAD").splitlines() == [      # (the fix: a design commit of its own)
+        "v3.200-rc.1: JianZiPu 3.200, release candidate 1", "3.200: Hui spacing (Mei)", "3.200: Hui spacing (Mei)"]
 
 
 def test_a_candidate_regenerates_the_next_releases_page_too(repo):
