@@ -177,6 +177,11 @@
             <div><strong>The glossary check has {rendered.problems.length === 1 ? 'a note' : `${rendered.problems.length} notes`}.</strong> You can publish all the same.
               <ul class="wait">{#each rendered.problems.slice(0, 8) as line}<li>{line}</li>{/each}{#if rendered.problems.length > 8}<li>and {rendered.problems.length - 8} more</li>{/if}</ul></div></div>
         {/if}
+        {#if rendered.unlisted?.length}
+          <div class="banner info"><span class="ic"><I.Info /></span>
+            <div><strong>{rendered.unlisted.length} {rendered.unlisted.length === 1 ? 'glyph' : 'glyphs'} with spellings {rendered.unlisted.length === 1 ? "isn't" : "aren't"} listed</strong> (no row), such as a shorthand. That's fine: publish as usual.
+              <details><summary>Show them</summary><ul class="wait">{#each rendered.unlisted as line}<li>{line}</li>{/each}</ul></details></div></div>
+        {/if}
         {#if problem}<div class="banner danger"><span class="ic"><I.Problem /></span> {problem}</div>{/if}
         <div class="row end"><button onclick={() => (dialog = null)} disabled={busy}>Cancel</button><button class="primary" onclick={publish} disabled={busy}>{busy ? 'Publishing…' : 'Publish glossary'}</button></div>
       {:else}

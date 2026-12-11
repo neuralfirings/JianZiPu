@@ -21,7 +21,7 @@ export type StoredGlossary = GlossaryVersion & GlossaryDoc;
 export type Waiting = { section: string; name: string; glyphs: string[] };
 /** What the server makes of a glossary with its font files (POST /api/glossary/render). `font`: the font
  *  version those files make; `fresh` (a release branch): the glyphs it has that main's font doesn't. */
-export type Rendered = { ok: boolean; error?: string; html: string; nav: string; footer?: string; rows: number; waiting: Waiting[]; problems: string[]; font: string; new?: string[] };
+export type Rendered = { ok: boolean; error?: string; html: string; nav: string; footer?: string; rows: number; waiting: Waiting[]; problems: string[]; unlisted?: string[]; font: string; new?: string[] };
 /** What the font page loads (published.json, or rc/<version>.json for a release candidate). */
 export type PublishedFile = GlossaryDoc & {
   id: number | null; published_at: string; font: string; html: string; nav: string; count: number;

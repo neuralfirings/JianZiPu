@@ -815,12 +815,13 @@ def glossary_render(body: dict) -> dict:
         out = glossary.fragment(rows, sections, groups, glossary.site_vertical_only(released[2], rows) if released else None, footer)
         problems = (glossary.missing(rows, glossary.effective(sections, groups)) + glossary.missing_layout(sections, groups)
                     + glossary.missing_notes(sections, groups, footer))
+        unlisted = glossary.unlisted(rows, glossary.effective(sections, groups))   # a note: typed, not listed
     except (ValueError, glossary.GlossaryError) as e:
         return {"ok": False, "error": str(e)}
     finally:
         if released and released[2]:
             released[2].unlink(missing_ok=True)
-    return {"ok": True, **out, "problems": problems, "font": released[1] if released else config.FONT_VERSION,
+    return {"ok": True, **out, "problems": problems, "unlisted": unlisted, "font": released[1] if released else config.FONT_VERSION,
             "new": [] if released else _new_glyphs(rows)}
 
 
