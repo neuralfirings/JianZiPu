@@ -3133,6 +3133,11 @@
       // spelling typed by hand on a planned ghost is only a guess (引's yin is 吟's), so it doesn't count.
       function arrived(g, realRows) {
         var zh = g.zh.split(' · ')[0], fromRequest = g.ascii && g.glyphs && g.glyphs.length;
+        // every glyph it's drawn with is in the page's rows: the font has it (vnext offering a candidate: the
+        // published glossary's drafts that the candidate brings in, its rows matched by glyph, not by 中文)
+        var inPage = {};
+        realRows.forEach(function (tr) { (tr.getAttribute('data-g') || '').split(' ').forEach(function (n) { if (n) inPage[n] = 1; }); });
+        if (g.glyphs && g.glyphs.length && g.glyphs.every(function (n) { return inPage[n]; })) return true;
         return realRows.some(function (tr) {
           if (fromRequest && text(tr, 'td.ascii').split(/[\s,]+/).indexOf(g.ascii) >= 0) return true;
           return shortOf(tr) === zh && sectionOfTable(tr.closest('table')) === g.section;
