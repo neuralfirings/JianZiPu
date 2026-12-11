@@ -57,8 +57,8 @@
   import { app } from '$lib/state.svelte';
   import SearchPick, { type Choice } from './SearchPick.svelte';
 
-  let { list, rows, family, page, onsave, onopen, picked = $bindable([]) }: {
-    list: Feedback[]; rows: Choice[]; family: string | null; page: string;
+  let { list, rows, family, nextFamily = null, page, onsave, onopen, picked = $bindable([]) }: {
+    list: Feedback[]; rows: Choice[]; family: string | null; nextFamily?: string | null; page: string;
     onsave: (id: string, patch: FeedbackPatch) => Promise<void>; onopen: (id: string) => void; picked?: string[];
   } = $props();
 
@@ -211,7 +211,8 @@
                 <input class="mono ex-in" value={f.example ?? ''} placeholder="k3 勾三" aria-label="Example for #{shortId(f.id)}"
                   onchange={(e) => put(f, { example: text(e) })} />
                 {#if f.example?.trim()}
-                  <span class="ex-out" style:font-family={family ? `"${family}"` : undefined} class:wait={!family}>{f.example.trim()}</span>
+                  {@const fam = f.status === 'next' ? nextFamily : family}
+                  <span class="ex-out" style:font-family={fam ? `"${fam}"` : undefined} class:wait={!fam} title={f.status === 'next' ? 'In the next release’s font' : undefined}>{f.example.trim()}</span>
                 {/if}
               {:else if c.key === 'comments'}
                 <textarea rows="2" value={f.comments ?? ''} placeholder="For the update email" aria-label="Comments for #{shortId(f.id)}"

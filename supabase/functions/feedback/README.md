@@ -79,8 +79,9 @@ and your own note.
 | New | `new` | Not looked at (every message starts here; opening it in Review marks it Read) |
 | Read | `read` | Seen |
 | Need info | `need_info` | Asked the sender for more |
-| WIP | `wip` | Being worked on. Only a status: **Add as a coming character…** in Review › Feedback puts the character on the font page as Planned (`supabase/011_feedback_wip.sql` dropped the trigger WIP used to fire) |
-| Done | `done` | Its character is released: write to them |
+| WIP | `wip` | Being worked on. Only a status (`supabase/011_feedback_wip.sql` dropped the trigger WIP used to fire) |
+| In next release | `next` | In the next release, on `/vnext`: the update email draws its example in that font and links its row there (`supabase/013_feedback_next.sql`) |
+| Done | `done` | In the released font: write to them |
 | Won't do | `wont_do` | Not changing it |
 
 `ticket` is still a value of `status` for messages set to it before; Review no

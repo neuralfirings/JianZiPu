@@ -52,8 +52,9 @@ one looks like.
   out.
 - Your copy must be clean, with no uncommitted changes. Commit or stash them
   first.
-- Supabase needs `supabase/012_feedback_table.sql` run for Review › Feedback's
-  glossary links and update emails, and the `notify` function with its webhook
+- Supabase needs `supabase/012_feedback_table.sql` and
+  `supabase/013_feedback_next.sql` run for Review › Feedback's glossary links,
+  the In next release status and update emails, and the `notify` function with its webhook
   for the testers' emails ([setup.md](setup.md)).
 
 ## Step by step

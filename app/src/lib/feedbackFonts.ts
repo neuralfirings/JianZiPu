@@ -37,6 +37,9 @@ export async function fontChoices(c: SupabaseClient | null, supabaseUrl: string 
   return [STABLE, ...rcs, NEXT];
 }
 
+/** The font a message's example is drawn in: the next release's when it's in the next release, else the one chosen. */
+export const fontFor = (status: string, chosen: FontChoice): FontChoice => (status === 'next' ? NEXT : chosen);
+
 const loaded = new Map<string, Promise<string>>();
 /** Load a font for the page under a family of its own; its family name. */
 export function loadFont(f: FontChoice): Promise<string> {
@@ -82,6 +85,8 @@ export async function uploadExample(c: SupabaseClient, supabaseUrl: string, blob
   const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
   const path = `mail/${[...bytes.slice(0, 10)].map((b) => b.toString(16).padStart(2, '0')).join('')}.png`;
   const { error } = await c.storage.from(BUCKET).upload(path, blob, { upsert: true, contentType: 'image/png', cacheControl: '31536000' });
-  if (error) throw new Error(`The example's picture couldn't be put up: ${error.message}`);
+  if (error) throw new Error(/mime type/i.test(error.message)
+    ? "The glossary bucket doesn't take pictures yet: run supabase/013_feedback_next.sql, then copy again."
+    : `The example's picture couldn't be put up: ${error.message}`);
   return `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/${BUCKET}/${path}`;
 }

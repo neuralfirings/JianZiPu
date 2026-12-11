@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byNewest, fontChoices, NEXT, STABLE } from './feedbackFonts';
+import { byNewest, fontChoices, fontFor, NEXT, STABLE } from './feedbackFonts';
 
 describe('the fonts an example is drawn in', () => {
   it('lists the candidates newest first', () => {
@@ -14,5 +14,12 @@ describe('the fonts an example is drawn in', () => {
   });
   it('are Stable and the next release without Supabase (the local Builder signed out)', async () => {
     expect(await fontChoices(null, null)).toEqual([STABLE, NEXT]);
+  });
+});
+
+describe('the font for a message', () => {
+  it("is the next release's for one In next release, else the one chosen", () => {
+    expect(fontFor('next', STABLE)).toBe(NEXT);
+    expect(fontFor('done', STABLE)).toBe(STABLE);
   });
 });

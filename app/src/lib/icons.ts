@@ -54,6 +54,7 @@ export { default as Working } from '@lucide/svelte/icons/loader-circle';
 export { default as Upload } from '@lucide/svelte/icons/upload';         // drop files here
 export { default as Info } from '@lucide/svelte/icons/info';
 export { default as Draft } from '@lucide/svelte/icons/circle-dashed';
+export { default as NextRelease } from '@lucide/svelte/icons/calendar-clock';   // feedback: in the next release
 export { default as Current } from '@lucide/svelte/icons/circle-dot';     // the one in use: font, rule row
 export { default as Lock } from '@lucide/svelte/icons/lock';               // held by a sent Change Request
 

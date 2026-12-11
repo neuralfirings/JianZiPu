@@ -7,7 +7,7 @@
   import { hosted } from '$lib/hosted.svelte';
   import { pilot } from '$lib/pilot.svelte';
   import { recipientOf, recipientsOf, updateEmail, UPDATE_SUBJECT, type Feedback } from '$lib/feedback';
-  import { drawExample, NEXT, STABLE, uploadExample, type FontChoice } from '$lib/feedbackFonts';
+  import { drawExample, fontFor, loadFont, NEXT, STABLE, uploadExample, type FontChoice } from '$lib/feedbackFonts';
   import { rowNamed, rowUrl } from '$lib/feedbackRows';
   import { app } from '$lib/state.svelte';
   import { onMount } from 'svelte';
@@ -22,16 +22,24 @@
   let drawing = $state(true);
   let copying = $state(false);
   let err = $state<string | null>(null);
-  let examples = $derived([...new Set(list.map((f) => f.example?.trim() ?? '').filter(Boolean))]);
-  const row = (id: string) => { const r = rowNamed(app.glossary, app.typing, id); return r ? { label: r.label, url: rowUrl(page, id) } : null; };
-  let preview = $derived(updateEmail(list, { row, image: (ex) => (pics[ex] ? { src: pics[ex].url, width: pics[ex].width, height: pics[ex].height } : null) }));
+  // each example in its message's font (In next release: the next release's), a picture per font and example
+  const picKey = (f: Feedback, ex: string) => `${fontFor(f.status, font).key}\u0000${ex}`;
+  let examples = $derived([...new Map(list.filter((f) => f.example?.trim()).map((f) => [picKey(f, f.example!.trim()), { ex: f.example!.trim(), fc: fontFor(f.status, font) }])).entries()]);
+  let soon = $derived(list.some((f) => f.status === 'next'));
+  /** A row's link: on /vnext for a message in the next release, else where Glossary links go to says. */
+  const row = (id: string, f: Feedback) => { const r = rowNamed(app.glossary, app.typing, id); return r ? { label: r.label, url: rowUrl(f.status === 'next' ? NEXT.page : page, id) } : null; };
+  let preview = $derived(updateEmail(list, { row, image: (ex, f) => { const p = pics[picKey(f, ex)]; return p ? { src: p.url, width: p.width, height: p.height } : null; } }));
   let to = $derived(recipientOf(list));
   let everyone = $derived(recipientsOf(list));
 
   onMount(() => {
     void (async () => {
       try {
-        if (family) for (const ex of examples) { const d = await drawExample(ex, family); pics = { ...pics, [ex]: { ...d, url: URL.createObjectURL(d.blob) } }; }
+        for (const [k, { ex, fc }] of examples) {
+          const fam = fc.key === font.key && family ? family : await loadFont(fc);
+          const d = await drawExample(ex, fam);
+          pics = { ...pics, [k]: { ...d, url: URL.createObjectURL(d.blob) } };
+        }
       } catch (e) { err = (e as Error).message; } finally { drawing = false; }
     })();
     return () => { for (const p of Object.values(pics)) URL.revokeObjectURL(p.url); };
@@ -44,11 +52,11 @@
     try {
       const url = hosted.config?.supabase_url;
       const up: Record<string, { src: string; width: number; height: number }> = {};
-      for (const [ex, p] of Object.entries(pics)) {
+      for (const [k, p] of Object.entries(pics)) {
         if (!hosted.client || !url) throw new Error('Sign in to put the examples\' pictures on the web.');
-        up[ex] = { src: await uploadExample(hosted.client, url, p.blob), width: p.width, height: p.height };
+        up[k] = { src: await uploadExample(hosted.client, url, p.blob), width: p.width, height: p.height };
       }
-      const mail = updateEmail(list, { row, image: (ex) => up[ex] ?? null });
+      const mail = updateEmail(list, { row, image: (ex, f) => up[picKey(f, ex)] ?? null });
       if (rich) {
         await navigator.clipboard.write([new ClipboardItem({
           'text/html': new Blob([mail.html], { type: 'text/html' }), 'text/plain': new Blob([mail.text], { type: 'text/plain' })
@@ -73,7 +81,7 @@
       <span class="spacer"></span>
       <button class="quiet sm" onclick={onclose} data-tip="Close" aria-label="Close"><I.Close /></button>
     </div>
-    <p class="muted small">{list.length} {list.length === 1 ? 'message' : 'messages'}, oldest first: {picked ? 'the rows ticked in the table' : 'the ones the menus show'}. Examples are drawn in {font.label}. Fill in Example and Comments in the table, then come back here.</p>
+    <p class="muted small">{list.length} {list.length === 1 ? 'message' : 'messages'}, oldest first: {picked ? 'the rows ticked in the table' : 'the ones the menus show'}. Examples are drawn in {font.label}{soon ? `, and those In next release in ${NEXT.label}, with their glossary links on /vnext` : ''}. Fill in Example and Comments in the table, then come back here.</p>
     <label class="small">Glossary links go to
       <select id="fbm-page" bind:value={page}>
         <option value={STABLE.page}>jianzipufont.com: the released glossary</option>
@@ -83,7 +91,6 @@
     {#if everyone.length > 1}<div class="banner draft"><span class="ic"><I.Warn /></span><span>These are from {everyone.length} people ({everyone.join(', ')}), and each would read the others' messages: the email is addressed to {to} only. Tick only one person's rows for each email.</span></div>{/if}
     {#if !everyone.length}<div class="banner info"><span class="ic"><I.Info /></span><span>None of these left an email address, so there's no one to send it to.</span></div>{/if}
     {#if err}<div class="banner danger"><span class="ic"><I.Problem /></span><span>{err}</span></div>{/if}
-    {#if !family && examples.length}<div class="banner info"><span class="ic"><I.Info /></span><span>The font isn't loaded, so the examples aren't drawn: choose a font above the table.</span></div>{/if}
     <div class="preview" aria-label="The email">{@html preview.html}</div>
     <div class="mfoot">
       <span class="muted small">{drawing ? 'Drawing the examples…' : 'Nothing is sent: copy it, then paste it into a new message.'}</span>

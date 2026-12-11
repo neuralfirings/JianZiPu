@@ -3,7 +3,7 @@
 // messages come in only through the feedback Edge Function.
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-export type FeedbackStatus = 'new' | 'read' | 'wip' | 'need_info' | 'ticket' | 'wont_do' | 'done';
+export type FeedbackStatus = 'new' | 'read' | 'wip' | 'need_info' | 'ticket' | 'wont_do' | 'next' | 'done';
 export type FeedbackKind = 'row' | 'page' | 'contact' | 'request' | 'comment';
 export type Feedback = {
   id: string; created_at: string; updated_at: string; status: FeedbackStatus; kind: FeedbackKind;
@@ -20,13 +20,13 @@ export const BUCKET = 'feedback';
 
 /** In the order the status menu lists them. A ticket is a link of its own, whatever the status: `ticket`
  *  stays in the database's list (006) for messages set to it before, but the menu doesn't offer it. */
-export const STATUSES: FeedbackStatus[] = ['new', 'read', 'need_info', 'wip', 'done', 'wont_do'];
+export const STATUSES: FeedbackStatus[] = ['new', 'read', 'need_info', 'wip', 'next', 'done', 'wont_do'];
 export const STATUS_LABEL: Record<FeedbackStatus, string> = {
-  new: 'New', read: 'Read', need_info: 'Need info', wip: 'WIP', ticket: 'Ticket (old status)', done: 'Done', wont_do: "Won't do"
+  new: 'New', read: 'Read', need_info: 'Need info', wip: 'WIP', ticket: 'Ticket (old status)', next: 'In next release', done: 'Done', wont_do: "Won't do"
 };
 /** The pill each status shows (app.css .pill.*): colour + icon + word. */
 export const STATUS_PILL: Record<FeedbackStatus, 'info' | 'draft' | 'saved' | ''> = {
-  new: 'info', read: '', need_info: 'draft', wip: 'draft', ticket: 'saved', done: 'saved', wont_do: ''
+  new: 'info', read: '', need_info: 'draft', wip: 'draft', ticket: 'saved', next: 'info', done: 'saved', wont_do: ''
 };
 /** Still yours to deal with: the Show menu's first choice, Open. */
 export const OPEN: FeedbackStatus[] = ['new', 'read', 'need_info'];
@@ -92,7 +92,7 @@ export function senders(list: Pick<Feedback, 'email' | 'name'>[]): { key: string
 /** Where a message stands, in an update to the person who sent it (the inbox's own words are for admins). */
 export const STATUS_FOR_SENDER: Record<FeedbackStatus, string> = {
   new: 'received', read: 'received', need_info: 'I need a little more from you', wip: 'in progress', ticket: 'in progress',
-  done: 'done', wont_do: "not something I'll change"
+  next: 'in the next release of the font', done: 'done', wont_do: "not something I'll change"
 };
 
 /** A mailto: link to write a sender an update on their messages: each one, oldest first, with what it was about and where
@@ -126,8 +126,10 @@ function updateText(list: Pick<Feedback, 'created_at' | 'status' | 'kind' | 'glo
 /** What the update email shows for a message's glossary row and example: the row's name and its link on the font page,
  *  and the example drawn (a PNG on the web, with its size in CSS pixels). */
 export type MailExtras = {
-  row?: (id: string) => { label: string; url: string } | null;
-  image?: (example: string) => { src: string; width: number; height: number } | null;
+  /** A message's glossary row: its name and link (a message in the next release: on /vnext). */
+  row?: (id: string, f: Feedback) => { label: string; url: string } | null;
+  /** A message's example drawn (in the font for its status). */
+  image?: (example: string, f: Feedback) => { src: string; width: number; height: number } | null;
 };
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -140,8 +142,9 @@ export function updateEmail(list: Feedback[], extras: MailExtras = {}): { to: st
     const zh = zhOfMessage(f), py = pinyinOfMessage(f);
     const title = [zh, py].filter(Boolean).join(' · ') || aboutLine(f);
     const what = f.kind === 'request' ? 'your request' : f.kind === 'row' ? 'your note on its glossary row' : 'your message';
-    const row = f.glossary_id ? extras.row?.(f.glossary_id) ?? null : null;
-    const img = f.example?.trim() ? extras.image?.(f.example.trim()) ?? null : null;
+    const row = f.glossary_id ? extras.row?.(f.glossary_id, f) ?? null : null;
+    const img = f.example?.trim() ? extras.image?.(f.example.trim(), f) ?? null : null;
+    const soon = f.status === 'next';
     const said = f.message.trim().length > 240 ? f.message.trim().slice(0, 240) + '…' : f.message.trim();
     const comments = (f.comments ?? '').trim();
     cards.push([
@@ -150,14 +153,15 @@ export function updateEmail(list: Feedback[], extras: MailExtras = {}): { to: st
       `<p style="margin:0 0 8px;font-size:13px;color:${faint}">${esc(what)} of ${esc(day(f.created_at))}</p>`,
       said ? `<p style="margin:0 0 10px;font-size:14px;color:${muted};font-style:italic">“${esc(said).replace(/\n/g, '<br>')}”</p>` : '',
       `<p style="margin:0 0 10px"><strong>Where it stands:</strong> ${esc(STATUS_FOR_SENDER[f.status] ?? f.status)}</p>`,
-      img ? `<p style="margin:0 0 4px">Type <code style="font-family:Menlo,Consolas,monospace;background:#f2efe9;padding:1px 4px;border-radius:3px">${esc(f.example!.trim())}</code> to write:</p>`
+      img ? `<p style="margin:0 0 4px">${soon ? 'In the next release, type' : 'Type'} <code style="font-family:Menlo,Consolas,monospace;background:#f2efe9;padding:1px 4px;border-radius:3px">${esc(f.example!.trim())}</code> to write:</p>`
         + `<p style="margin:0 0 10px"><img src="${esc(img.src)}" width="${Math.round(img.width)}" height="${Math.round(img.height)}" alt="${esc(f.example!.trim())}" style="display:block;border:0"></p>` : '',
-      row ? `<p style="margin:0 0 10px"><a href="${esc(row.url)}" style="color:#1d5fa8">${esc(row.label)} in the glossary</a></p>` : '',
+      row ? `<p style="margin:0 0 10px"><a href="${esc(row.url)}" style="color:#1d5fa8">${esc(row.label)} in the ${soon ? "next release's " : ''}glossary</a></p>` : '',
       comments ? `<p style="margin:0">${esc(comments).replace(/\n/g, '<br>')}</p>` : '',
       '</div>'
     ].filter(Boolean).join(''));
     texts.push([`- ${title} (${what} of ${day(f.created_at)}): ${STATUS_FOR_SENDER[f.status] ?? f.status}`,
-      ...(f.example?.trim() ? [`  Type ${f.example.trim()}`] : []), ...(row ? [`  ${row.label} in the glossary: ${row.url}`] : []),
+      ...(f.example?.trim() ? [`  ${soon ? 'In the next release, type' : 'Type'} ${f.example.trim()}`] : []),
+      ...(row ? [`  ${row.label} in the ${soon ? "next release's " : ''}glossary: ${row.url}`] : []),
       ...(comments ? comments.split('\n').map((l) => '  ' + l) : [])].join('\n'));
   }
   const hi = `Hi${name ? ' ' + name : ''},`, intro = 'Thank you for your feedback on the JianZiPu font. Here is where each of your messages stands.';
@@ -193,7 +197,8 @@ export type FeedbackPatch = Partial<Pick<Feedback, 'status' | 'ticket' | 'note' 
 export async function updateFeedback(c: SupabaseClient, id: string, patch: FeedbackPatch): Promise<Feedback> {
   const { data, error } = await c.from(TABLE).update(patch).eq('id', id).select().single();
   if (error) throw new Error(/glossary_id|example|comments/.test(error.message) && /column/.test(error.message)
-    ? 'Supabase\'s feedback table has no glossary ID, example or comments yet: run supabase/012_feedback_table.sql.' : error.message);
+    ? 'Supabase\'s feedback table has no glossary ID, example or comments yet: run supabase/012_feedback_table.sql.'
+    : /feedback_status/.test(error.message) && patch.status === 'next' ? 'Supabase doesn\'t know the status In next release yet: run supabase/013_feedback_next.sql.' : error.message);
   return data as Feedback;
 }
 

@@ -10,7 +10,7 @@
   import { hosted } from '$lib/hosted.svelte';
   import { day, hhmm, pilot } from '$lib/pilot.svelte';
   import { aboutOf, allFeedback, hasTableColumns, KIND_LABEL, OPEN, otherDetails, pictureBlobs, senderOf, senders, shortId, STATUSES, STATUS_LABEL, STATUS_PILL, updateFeedback, type Feedback, type FeedbackKind, type FeedbackPatch, type FeedbackStatus } from '$lib/feedback';
-  import { fontChoices, loadFont, STABLE, type FontChoice } from '$lib/feedbackFonts';
+  import { fontChoices, loadFont, NEXT, STABLE, type FontChoice } from '$lib/feedbackFonts';
   import { rowChoices, rowNamed, rowUrl } from '$lib/feedbackRows';
   import { draftRow, isDraftId } from '$lib/glossaryDrafts';
   import { app } from '$lib/state.svelte';
@@ -87,7 +87,7 @@
   /** supabase/012 not run yet: no glossary ID, example or comments to fill in. */
   let ready = $derived(hasTableColumns(list ?? []));
 
-  const ICON = { new: I.Info, read: I.Check, need_info: I.Help, wip: I.Draft, ticket: I.Link, done: I.Check, wont_do: I.Close };
+  const ICON = { new: I.Info, read: I.Check, need_info: I.Help, wip: I.Draft, ticket: I.Link, next: I.NextRelease, done: I.Check, wont_do: I.Close };
 
   $effect(() => { if (list === null && hosted.client) void load(); });
   $effect(() => { if (list) oncount?.(list.filter((f) => f.status === 'new').length); });
@@ -110,6 +110,12 @@
     family = null;
     fontErr = null;
     loadFont(f).then((fam) => { if (font === f) family = fam; }, (e) => { if (font === f) fontErr = (e as Error).message; });
+  });
+  // a message In next release has its example drawn in the next release's font, whatever is chosen above
+  let nextFamily = $state<string | null>(null);
+  $effect(() => {
+    if (nextFamily || !((list ?? []).some((f) => f.status === 'next') || status === 'next')) return;
+    loadFont(NEXT).then((fam) => (nextFamily = fam), (e) => (fontErr = (e as Error).message));
   });
 
   // ---- the glossary's rows, to link a message to
@@ -257,7 +263,7 @@
 {:else if !shown.length}
   <p class="muted">{q.trim() ? `Nothing matches "${q.trim()}" here.${show !== 'all' || kind !== 'all' || from !== 'all' ? ' Try Show: All, All kinds and From: Anyone.' : ''}` : from !== 'all' ? 'Nothing from them with these choices: try Show: All.' : show !== 'all' && same(show, OPEN) ? 'Nothing open: no message is New, Read or Need info.' : show !== 'all' && !show.length ? 'No status ticked in Show.' : 'None.'}</p>
 {:else if view === 'table'}
-  <FeedbackTable list={shown} bind:picked {rows} {family} page={font.page} onsave={saveRow} onopen={(id) => { const f = list!.find((x) => x.id === id); view = 'inbox'; if (f) void open(f); }} />
+  <FeedbackTable list={shown} bind:picked {rows} {family} {nextFamily} page={font.page} onsave={saveRow} onopen={(id) => { const f = list!.find((x) => x.id === id); view = 'inbox'; if (f) void open(f); }} />
 {:else}
   <div class="inbox">
     <ul class="msgs" aria-label="Messages">
@@ -337,7 +343,9 @@
               <input id="fb-example" class="mono" bind:value={example} placeholder="k3 勾三" />
             </label>
             {#if example.trim()}
-              <span class="ex-out" style:font-family={family ? `"${family}"` : undefined} aria-label="The example in {font.label}">{family ? example.trim() : `Loading ${font.label}…`}</span>
+              {@const exFont = status === 'next' ? NEXT : font}
+              {@const exFam = status === 'next' ? nextFamily : family}
+              <span class="ex-out" style:font-family={exFam ? `"${exFam}"` : undefined} aria-label="The example in {exFont.label}">{exFam ? example.trim() : `Loading ${exFont.label}…`}</span>
             {/if}
             <label class="small">Comments <span class="muted">(for the update email)</span>
               <textarea id="fb-comments" rows="3" bind:value={comments}></textarea>

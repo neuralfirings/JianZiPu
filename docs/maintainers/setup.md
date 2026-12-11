@@ -46,6 +46,7 @@ where the settings live. Secrets never go in this repository.
    | `008_feedback_requests.sql` | two more kinds, `request` (Request a character) and `comment` (on a draft row of the page; on old rows, a coming character), with `upcoming_id` and `details` |
    | `011_feedback_wip.sql` | WIP becomes only a status: drops 009's trigger that made a coming character when a request was set to WIP |
    | `012_feedback_table.sql` | Review › Feedback's Table view: a message's glossary row (`glossary_id`, replacing the link to a coming character), its `example` and the `comments` for the update email |
+   | `013_feedback_next.sql` | the status `next` (In next release), and PNG pictures in the public `glossary` bucket (`mail/`, the update email's examples) |
    | `009_upcoming.sql` | the retired coming characters (the font page's old ghost rows): the `upcoming` table, statuses `wip` and `done`, the public `upcoming` bucket. and a trigger that 011 drops. Still run it, for the statuses; the Builder no longer writes the table or the bucket, which hold only old data |
    | `010_glossary.sql` | the glossary, kept apart from the font: the `glossary_versions` table (every save a version; admins write, signed-in people read) and the public `glossary` bucket the font page loads the published glossary from |
 
@@ -134,7 +135,8 @@ In short:
 
 1. Run `supabase/006_feedback.sql`, `supabase/007_feedback_kind.sql`,
    `supabase/008_feedback_requests.sql`, `supabase/009_upcoming.sql`,
-   `supabase/011_feedback_wip.sql` and `supabase/012_feedback_table.sql`.
+   `supabase/011_feedback_wip.sql`, `supabase/012_feedback_table.sql` and
+   `supabase/013_feedback_next.sql`.
 2. Deploy with `supabase functions deploy feedback --no-verify-jwt`. It uses the
    Change Request emails' `RESEND_API_KEY` and `MAIL_FROM`; optionally set
    `FEEDBACK_SALT` to a long random string.

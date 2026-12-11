@@ -77,4 +77,16 @@ describe('the update email', () => {
     expect(mail.text).toContain('  Type k3 勾三');
     expect(mail.text).toContain('  輕 in the glossary: https://jianzipufont.com/vnext#r7kq2m');
   });
+  it('says a message In next release is coming, and asks for its picture and row with the message', () => {
+    const seen: string[] = [];
+    const m = updateEmail([{ ...list[0], status: 'next' }], {
+      row: (id, msg) => { seen.push(`row ${msg.status}`); return { label: '輕', url: `https://jianzipufont.com/vnext#${id}` }; },
+      image: (ex, msg) => { seen.push(`image ${msg.status}`); return { src: 'https://x/p.png', width: 10, height: 10 }; },
+    });
+    expect(seen.sort()).toEqual(['image next', 'row next']);
+    expect(m.html).toContain('<strong>Where it stands:</strong> in the next release of the font');
+    expect(m.html).toContain('In the next release, type <code');
+    expect(m.html).toContain("輕 in the next release's glossary</a>");
+    expect(m.text).toContain('  In the next release, type k3 勾三');
+  });
 });
