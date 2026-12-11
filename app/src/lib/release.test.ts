@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Design } from './api';
 import { makeBundle } from './bundle';
-import { commitMessage, forRelease, missing, nextVersion, releaseNotes, unreleasedLines } from './release';
+import { commitMessage, forRelease, missing, nextVersion, releaseNotes, stillToAdd, unreleasedLines } from './release';
 import type { ChangeRequest } from './requests';
 import { applyMerge } from './merge';
 
@@ -44,6 +44,21 @@ describe('release candidate', () => {
     expect(todo.map((i) => i.id)).toEqual(['design:area:hui']);
     const after = applyMerge(todo, { 'design:area:hui': true }, cur);
     expect(missing(r, {}, { ...cur, design: after.design })).toEqual([]);
+  });
+  it('once a request is in, a change you made since is yours; one back as it started still comes in', () => {
+    const r = req({});
+    const cur = { design: design(), typing: {}, svgs: {} };
+    const after = applyMerge(missing(r, {}, cur), { 'design:area:hui': true }, cur).design;
+    expect(stillToAdd(missing(r, {}, { ...cur, design: after }), false)).toBe(false);
+    // Check and adjust: the hui box moved again, past what the request made it
+    const adjusted = JSON.parse(JSON.stringify(after)) as Design;
+    adjusted.areas.hui.size = [400, 350];
+    const left = missing(r, {}, { ...cur, design: adjusted });
+    expect(left.map((i) => [i.id, !!i.conflict])).toEqual([['design:area:hui', true]]);
+    expect(stillToAdd(left, false)).toBe(true);                          // never in: a clash to pick through
+    expect(stillToAdd(left, true)).toBe(false);                          // in before: your adjustment stands
+    // the change undone, back as it started: it has to come in again
+    expect(stillToAdd(missing(r, {}, cur), true)).toBe(true);
   });
   it('writes the changelog entry and the commit message with credit', () => {
     const rs = [req({}), req({ id: 'r2', title: 'New glyph 歴', credit: '' })];

@@ -105,7 +105,10 @@ you want). A warning under a word says, when you hover over or tap it, which
 glyph isn't drawn and why: usually a new glyph in no area (add it in Layouts ›
 Area Properties) or one the word type's spacing rules don't name. Glyphs ›
 Glossary shows the same for a row. Fix anything you like here: you are the last
-reviewer. Then **Save**, which writes `builder/inputs/`. Glossary changes
+reviewer, and that includes a request's own changes (a spelling added to its new
+glyph, a gap moved). Once a request is in, a change you make to it here shows as
+**N adjusted here** beside its **in**, and stays as you made it: it doesn't make
+the request "not in yet" again. Then **Save**, which writes `builder/inputs/`. Glossary changes
 you make here are saved into the glossary online, as on any other branch: the
 glossary isn't a font file ([The glossary](#the-glossary)).
 
