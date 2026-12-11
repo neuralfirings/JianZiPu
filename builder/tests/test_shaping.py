@@ -98,8 +98,9 @@ def compare_fonts(old_path: str, new_path: str) -> int:
         else:
             old = shape(old_path, text)
             new = shape(new_path, text)
-        # the zero-width mark in front of a word typed in Latin letters (features.gen_word_mark)
-        # is newer than the golden font and moves nothing
+        # the zero-width mark in front of a word typed in Latin letters (features.gen_word_mark) moves
+        # nothing: left out on both sides, as a golden from before it has none and a newer one has it
+        old = [g for g in old if g[0] != "word_mark"]
         new = [g for g in new if g[0] != "word_mark"]
         if old != new:
             failures += 1
