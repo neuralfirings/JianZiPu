@@ -1,9 +1,9 @@
 glyph_name,vert_variant,common,latin,latin_alt,simplified,traditional,pinyin
-md_ming,,,s,,名,,míng
-md_zhong,,,d,,中,,zhōng
-md_shi,,,f,,食,,shí
+md_ming,,,s,ming,名,,míng
+md_zhong,,,d,zhong,中,,zhōng
+md_shi,,,f,shi,食,,shí
 md_da,,,v,da,大,,dà
-md_gui,,,x,,跪,,guì
+md_gui,gui4_md,,x,gui,跪,,guì
 md_san,md_san2,0,,,散,,sàn
 md_1,,1,,,一,,yī
 md_2,,2,,,二,,èr
@@ -20,33 +20,33 @@ md_12,,12,,,十二,,shí èr
 md_13,,13,,,十三,,shí sān
 md_wai,,13+,wai,,外,,wài
 md_jiu,md_jiu2,,jiu,,就,,jiù
-lg_tiao,,,u,,挑,,tiāo
-lg_gou,,,k,,勾,,gōu
-lg_pi,,,n,,劈,,pī
-lg_qiaqi,,,c,,掐起,,qiā qǐ
-lg_tuo,,,h,,托,,tuō
-lg_da,,,l,,打,,dǎ
-lg_ti,,,i,,剔,,tī
-lg_zhai,,,o,,摘,,zhāi
-lg_mo,,,j,,抹,,mǒ
-lg_yan,md_yan,,V,,掩,,yǎn
+lg_tiao,tiao1_md,,u,tiao,挑,,tiāo
+lg_gou,gou1_md,,k,gou,勾,,gōu
+lg_pi,bo1_md,,n,bo,擘 劈,,bō
+lg_qiaqi,qia1qi3_md,,c,qiaqi,掐起,搯起,qiā qǐ
+lg_tuo,tuo1_2_md,,h,tuo,托,,tuō
+lg_da,da3_md,,l,da3,打,,dǎ
+lg_ti,ti1_md,,i,ti,剔,,tī
+lg_zhai,zhai1_md,,o,zhai,摘,,zhāi
+lg_mo,mo3_md,,j,mo,抹,,mǒ
+lg_yan,md_yan,,V,yan,掩 罨,,yǎn
 lg_lun,md_lun,,lun,,轮,輪,lún
 lg_banlun,md_banlun,,banlun,bl,半轮,半輪,bàn lún
-lg_motiao,,,ju,,抹挑,,mǒ tiāo
-lg_gouti,,,ki,,勾剔,,gōu tī
-lg_dazhai,,,lo,,打摘,,dǎ zhāi
-lg_li,,,U,,历,歴,lì
-xl_cuo,,,C,,撮,,cuō
+lg_motiao,,,ju,motiao,抹挑,,mǒ tiāo
+lg_gouti,,,ki,gouti,勾剔,,gōu tī
+lg_dazhai,,,lo,dazhai,打摘,,dǎ zhāi
+lg_li,li4_md,,U,li,历,歴,lì
+xl_cuo,cuo1_md,,C,,撮,,cuō
 xl_dacuo,,,DC,,大撮,,dà cuō
 xl_fancuo,,,FC,,反撮,,fǎn cuō
 xl_tt,,,TT,,双弹,雙彈,shuāng dàn
 xl_ttt,,,TTT,,三弹,三彈,sān dàn
-xl_bo,,,B,,拨,撥,bō
-xl_la,,,L,,剌,剌,là
-xl_bola,,,BL,,拨剌,撥剌,bō là
-mod_chuo,,/,,,绰,綽,chuò
-mod_zhu,,\,,,注,註,zhù
-mod_ji,,>,,,急,,jí
+xl_bo,,,B,,拨 泼,撥 潑,bō
+xl_la,,,L,,剌刺,剌刺,là
+xl_bola,bo1la4_md,,BL,bola PL pola,拨剌 泼剌 拨刺 泼刺,撥剌 潑剌 撥刺 潑刺,bō là
+mod_chuo,chuo4_md,/,chuo,,绰,綽,chuò
+mod_zhu,,\,zhu,,注,註,zhù
+mod_ji,ji2_md,>,ji,,急,急,jí
 mod_fanyin,,,fanyin,fy,泛音,泛音,fànyīn
 md_ban,,,ban,,半,,bàn
 md_san2,,,san,,,,
@@ -64,36 +64,141 @@ md_qi,,,qi,,起,,qǐ
 md_zhi,,,zhi,,止,,zhì
 md_dai,,,dai,,带,帶,dài
 md_dui,,,dui,,对,對,duì
-md_zhua,,,zhua,,抓,,zhuā
+md_zhua,,,zhua,,抓 爪,,zhuā
 md_pie,,,pie,,撇,,piē
 md_yin,,,yin,,吟,,yín
 md_ding,,,ding,,定,,dìng
 md_xi4,,,xi4,,细,細,xì
-md_chang,,,zhang,,长,長,zhǎng
+md_chang,,,chang,,长,長,cháng
 md_xiao,,,xiao,,小,,xiǎo
-md_fu,,,fu4,,復,,fù
+md_fu,,,fu4,,复,復,fù
 md_yinghe,,,yinghe,,应合,應合,yīng hé
 md_nao,,,nao,,猱,,náo
 md_zhuang,,,zhuang,,撞,,zhuàng
 md_suo,,,suo,,璅,,suǒ
 md_duan,,,duan,,短,,duǎn
 md_bai,,,bei,,背,,bèi
-md_gun,,,gun,,滚,滾,gǔn
-md_fu2,,,fu,,沸,,fèi
+md_gun,,,gun,,滚 滚甲,滾 滾甲,gǔn
+md_fu2,,,fu,,沸 拂,,fèi
 md_zhi4,,,zhi4,,至,,zhì
 md_banfu,,,banfu,bf,半扶,,bàn fú
 md_quanfu,,,quanfu,qf,全扶,,quán fú
 md_diejuan,,,diejuan,dj,叠蠲,疊蠲,dié juān
 md_dayuan,,,dayuan,,打圆,打圓,dǎ yuán
-md_yuanlou,,,yanlou,yl,圆搂,圓摟,yuán lǒu
+md_yuanlou,,,yanlou,yl,圆搂 搂圆 龌龊,圓摟 摟圓 齷齪,yuán lǒu
 md_tang,,,tang,,淌,,
-bracket_left_md,,,[,,【,【,
-cong2_md,,,cong,,从,从,cóng
+bracket_left_md,,,[,,「 【,,
+cong2_md,,,cong,,从,從,cóng
 qu3_md,,,qu,,曲,曲,qǔ
-tou2_md,,,tou,,头,頭,tóu
+tou2_md,,,tou,,头,,tóu
 tui1chu1_md,,,tc,tuichu,推出,推出,tuīchū
-you2yin2_md,,,youyin,,游吟,游吟,yóuyín
+you2yin2_md,,,youyin,,游吟,逰吟,yóuyín
 you4_md,,,you,,又,又,yòu
 zai4_md,,,zai,,再,再,zài
-zhong1_var2_md,,,zhong,,终,終,zhōng
+zhong1_var2_md,,,zhong1,,终,終,zhōng
 zuo4_md,,,zuo,,作,作,zuò
+lian2_md,,,lian,,连,連,lián
+fu2_md,,,fu2,,伏,伏,fú
+la4fu2_md,,,lafu,,剌伏,剌伏,là fú
+bu4dong4_md,,,budong,,不动,不動,bú dòng
+suo3lin2_md,,,suoling,,索铃,索鈴,suǒ líng
+dou4_md,,,dou,,逗,逗,dòu
+an4_2_md,,,,,按丙,,
+an4_3_md,,,,,按乙,,
+an4_md,,,an,,按 按甲,按,àn
+bracket_right_md,,,],,」 】,,
+ci4_md,,,ci,,次,次,cì
+cuo1_2_md,,,,,撮乙 早,,
+cuo1_md,,,cuo,,,,
+cuo4_md,,,cuo4,,挫,挫,cuò
+dang4_md,,,dang,,宕,宕,dàng
+dang4nao2_md,,,dangnao,,荡猱,蕩猱,dàng náo
+dang4yin2_md,,,dangyin,,荡吟,蕩吟,dàng yín
+die2_md,,,die,,跌,跌,dié
+die3juan1_3_md,,,,,叠蠲丙,疊蠲丙,
+die3juan1_b_md,,,,,叠蠲乙,疊蠲乙,
+ding4_2_md,,,,,定乙,定乙,
+dou4_b_md,,,,,豆,頭,
+dun4_md,,,dun,,顿,頓,dùn
+er4sheng1_md,,,ersheng,,二声,二聲,èr shēng
+fan3_md,,,fan3,,反,反,fǎn
+fang4_md,,,fang,,放,放,fàng
+fang4he2_md,,,fanghe,fh,放合,放合,fàng hé
+fei1_md,,,fei,,飞,飛,fēi
+fu2gun3_md,,,fugun,,拂滚,拂滾,
+fu2li4_md,,,fuli,,拂历,拂歷,
+gu3_md,,,gu,,鼓,鼓,gǔ
+gun3_b_md,,,,,滚乙,滾乙,
+he2_md,,,he,,合,合,hé
+hu3_md,,,hu,,浒,滸,hǔ
+huan3_md,,,huan,,缓,緩,huǎn
+huan4_md,,,huan4,,唤,喚,huàn
+ji2_md,,,,,急乙,急乙,
+jian1gou1_md,,,,,间勾乙,間勾乙,jiàn gōu
+jian4gou1_md,,,jiangou,,间勾,間勾,jiàn gōu
+jie2la4_md,,,jiela,,截剌,截剌,jié là
+jin3_md,,,jin3,,紧,緊,jǐn
+ju4hao4_md,,,juhao,jh,句号,句號,jù hào
+juan1_md,,,juan,,蠲,蠲,juān
+li4_md,li4_md,,,,,,
+lin2_md,,,lin,,临,臨,lín
+ling2_md,,,ling,,铃,鈴,líng
+luo4zhi3_md,,,luozhi,,落指,落指,luò zhǐ
+lve4_md,,,lve,,略,略,lüè
+man4_md,,,man,,慢,慢,màn
+mo3gou1_lg,,,jk,,抹勾,抹勾,mǒgōu
+nian3_md,,,nian,,捻,捻,niǎn
+pa2_md,,,pa,,琶,琶,pá
+pai1sha1_md,,,paisha,,拍杀,拍殺,pāi shā
+qia1_md,,,qia,,掐,搯,
+qia1bo1la4er4sheng1_lg,,,qbl2s,,,,qiā bō là èr shēng
+qia1bo1la4san1sheng1_lg,,,qbl3s,,,,qiā bō là sān shēng
+qia1bo1la4si4sheng1_lg,,,qbl4s,,,,qiā bō là sì shēng
+qia1cuo4er4sheng1_md,,,qc2s,,,,qiā cuō èr shēng
+qia1cuo4san1sheng1_md,,,qc3s,,,,qiā cuō sān shēng
+qia1cuo4si4sheng1_md,,,qc4s,,,,qiā cuō sì shēng
+qia1fu2gun3er4sheng1_lg,,,qfg2s,,,,qiā fú gǔn èr shēng
+qia1fu2gun3san1sheng1_lg,,,qfg3s,,,,qiā fú gǔn sān shēng
+qia1fu2gun3si4sheng1_lg,,,qfg4s,,,,qiā fú gǔn sì shēng
+qia1fu2li4er4sheng1_lg,,,qfl2s,,,,qiā fú lì èr shēng
+qia1fu2li4san1sheng1_lg,,,qfl3s,,,,qiā fú lì sān shēng
+qia1fu2li4si4sheng1_lg,,,qfl4s,,,,qiā fú lì sì shēng
+qian1_md,,,qian,Q,牵,,qiān
+qian1_trad2_md,,,,,,牽乙,
+qian1_trad_md,,,,,,牽 牽甲,
+qing1_md,,,qing,,轻,輕,qīng
+que4zhuan3_md,,,quezhuan,,却转,却轉,què zhuǎn
+ru4_md,,,ru4,,入,入,rù
+ru4pai1_md,,,rupai,,入拍,入拍,rù pāi
+ruan3_md,,,ruan,,软,軟,ruǎn
+san1sheng1_md,,,sansheng,,三声,三聲,
+sha1_md,,,sha,,剎,殺,
+sheng1_md,,,sheng,,声,聲,
+shuang1_md,,,shuang,,双,雙,shuāng
+si4sheng1_md,,,sisheng,,四声,四聲,sì shēng
+tan2_xl,,,T,,弹,彈,tán
+tong2qi3_md,,,tongqi,,同起,同起,tóngqǐ
+tong2sheng1_md,,,tongsheng,,同声,同聲,tóng shēng
+tuo1_md,,,tuo1,,拖,拖,tuō
+wang3lai2_md,,,wanglai,,往来,往來,wǎng lái
+wu2sheng1_md,,,wusheng,,无声,無聲,wú shēng
+xi4nao2_md,,,xinao,,细猱,細猱,xì náo
+xi4yin1_md,,,xiyin,,细吟,細吟,xì yín
+xu1_md,,,xu,,虚,虛,xū
+xu1yan3_md,,,xuyan,xy,虚掩,虛掩,xū yǎn
+yang3tuo1_lg,,,hn,yangtuo,仰托,仰托,yǎng tuō
+yin3_md,,,yin3,,引,引,yǐn
+ying4_geng_md,,,ying,,硬,硬,yìng
+ying4_md,,,ying4,,應,,
+you2nao2_md,,,younao,,游猱,遊猱,yóu náo
+yuan2nao2_md,,,yuannao,,圆猱,圓猱,yuán náo
+yuan2suo3_md,,,yuansuo,,圆锁,圓鎖,yuán suǒ
+yuan2yin2_md,,,yuanyin,,圆吟,圓吟,yuán yín
+zai4dui4_md,,,zadui,,拶对,拶對,zā duì
+zhe2zhu2sheng1_md,,,zhezhusheng,,折竹声,折竹聲,zhé zhú shēng
+zhong4_md,,,zhong4,,重,重,zhòng
+zhu4nao4_md,,,zhunao,,注猱,注猱,zhù náo
+zhu4xia4_md,,,zhuxia,,注下,註下,zhù xià
+zhu4yin1_md,,,zhuyin,,注吟,註吟,zhù yīn
+shi3_md,,,shi3,,使,,
+zhai4bo1la4_xl,zhai1bo1la4_md,,ZBL,zhaibolai,摘拨剌 摘泼剌 摘拨刺 摘泼刺,摘撥剌 摘潑剌 摘撥刺 摘潑刺,zhāi bō là

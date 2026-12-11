@@ -228,7 +228,21 @@
         "lg_motiao",
         "lg_gouti",
         "lg_dazhai",
-        "lg_li"
+        "lg_li",
+        "mo3gou1_lg",
+        "yang3tuo1_lg",
+        "qia1fu2li4er4sheng1_lg",
+        "qia1fu2li4si4sheng1_lg",
+        "qia1fu2li4san1sheng1_lg",
+        "qia1fu2gun3er4sheng1_lg",
+        "qia1fu2gun3san1sheng1_lg",
+        "qia1fu2gun3si4sheng1_lg",
+        "qia1cuo4si4sheng1_md",
+        "qia1cuo4san1sheng1_md",
+        "qia1cuo4er4sheng1_md",
+        "qia1bo1la4si4sheng1_lg",
+        "qia1bo1la4san1sheng1_lg",
+        "qia1bo1la4er4sheng1_lg"
       ]
     },
     "string": {
@@ -328,7 +342,106 @@
         "you2yin2_md",
         "bracket_left_md",
         "qu3_md",
-        "zhong1_var2_md"
+        "zhong1_var2_md",
+        "lian2_md",
+        "fu2_md",
+        "la4fu2_md",
+        "bu4dong4_md",
+        "suo3lin2_md",
+        "dou4_md",
+        "ji2_md",
+        "fei1_md",
+        "hu3_md",
+        "huan3_md",
+        "yin3_md",
+        "tong2sheng1_md",
+        "huan4_md",
+        "ci4_md",
+        "cuo4_md",
+        "dang4_md",
+        "dang4nao2_md",
+        "dang4yin2_md",
+        "die2_md",
+        "dun4_md",
+        "fan3_md",
+        "fang4_md",
+        "fang4he2_md",
+        "gu3_md",
+        "he2_md",
+        "jian4gou1_md",
+        "jin3_md",
+        "ju4hao4_md",
+        "juan1_md",
+        "ling2_md",
+        "luo4zhi3_md",
+        "lve4_md",
+        "man4_md",
+        "nian3_md",
+        "pa2_md",
+        "pai1sha1_md",
+        "qing1_md",
+        "ru4_md",
+        "ru4pai1_md",
+        "ruan3_md",
+        "shuang1_md",
+        "wang3lai2_md",
+        "xu1_md",
+        "ying4_geng_md",
+        "you2nao2_md",
+        "yuan2nao2_md",
+        "yuan2suo3_md",
+        "yuan2yin2_md",
+        "zhe2zhu2sheng1_md",
+        "zhong4_md",
+        "tuo1_md",
+        "an4_md",
+        "xu1yan3_md",
+        "lin2_md",
+        "que4zhuan3_md",
+        "tong2qi3_md",
+        "zai4dui4_md",
+        "sha1_md",
+        "ying4_md",
+        "xi4yin1_md",
+        "xi4nao2_md",
+        "gun3_b_md",
+        "dou4_b_md",
+        "die3juan1_b_md",
+        "die3juan1_3_md",
+        "jian1gou1_md",
+        "wu2sheng1_md",
+        "jie2la4_md",
+        "chuo4_md",
+        "zhu4xia4_md",
+        "zhu4yin1_md",
+        "zhu4nao4_md",
+        "ding4_2_md",
+        "li4_md",
+        "an4_2_md",
+        "an4_3_md",
+        "bracket_right_md",
+        "qia1_md",
+        "cuo1_md",
+        "san1sheng1_md",
+        "fu2li4_md",
+        "sheng1_md",
+        "fu2gun3_md",
+        "er4sheng1_md",
+        "si4sheng1_md",
+        "bo1la4_md",
+        "cuo1_2_md",
+        "qia1qi3_md",
+        "bo1_md",
+        "tou1_2_md",
+        "mo3_md",
+        "tiao1_md",
+        "gou1_md",
+        "tuo1_2_md",
+        "ti1_md",
+        "da3_md",
+        "zhai1_md",
+        "shi3_md",
+        "zhai1bo1la4_md"
       ]
     },
     "chord": {
@@ -345,7 +458,12 @@
         "xl_ttt",
         "xl_bo",
         "xl_la",
-        "xl_bola"
+        "xl_bola",
+        "qian1_md",
+        "qian1_trad_md",
+        "qian1_trad2_md",
+        "tan2_xl",
+        "zhai4bo1la4_xl"
       ]
     },
     "colon": {
@@ -369,6 +487,16 @@
         "blank_bar"
       ],
       "advance": 500
+    },
+    "grid": {
+      "size": [
+        1000,
+        1000
+      ],
+      "label": "2x2 marker",
+      "glyphs": [
+        "blank_grid"
+      ]
     }
   },
   "layouts": [
@@ -440,6 +568,11 @@
             [
               "string_top:string",
               "string_bottom:string"
+            ],
+            [
+              "string_1:string",
+              "string_2:string",
+              "string_3:string"
             ]
           ]
         }
@@ -497,7 +630,8 @@
                 "lg_motiao",
                 "lg_yan",
                 "lg_lun",
-                "lg_banlun"
+                "lg_banlun",
+                "mo3gou1_lg"
               ]
             },
             {
@@ -519,6 +653,9 @@
               "when_base": [
                 "lg_li"
               ]
+            },
+            {
+              "value": 155
             }
           ],
           "axis": "x",
@@ -557,7 +694,8 @@
                 "lg_motiao",
                 "lg_yan",
                 "lg_lun",
-                "lg_banlun"
+                "lg_banlun",
+                "mo3gou1_lg"
               ]
             },
             {
@@ -579,6 +717,9 @@
               "when_base": [
                 "lg_li"
               ]
+            },
+            {
+              "value": 5
             }
           ],
           "axis": "x",
@@ -644,13 +785,14 @@
               ]
             },
             {
-              "value": -40,
+              "value": -20,
               "when_elem": [
                 "lg_mo",
                 "lg_motiao",
                 "lg_yan",
                 "lg_lun",
-                "lg_banlun"
+                "lg_banlun",
+                "mo3gou1_lg"
               ]
             },
             {
@@ -672,12 +814,16 @@
               "when_elem": [
                 "lg_li"
               ]
+            },
+            {
+              "value": 60
             }
           ],
           "axis": "y",
           "base": "jc",
           "elem": "right",
-          "base_edge": "bottom"
+          "base_edge": "bottom",
+          "elem_edge": "top"
         },
         {
           "gap": [
@@ -709,7 +855,8 @@
                 "lg_motiao",
                 "lg_yan",
                 "lg_lun",
-                "lg_banlun"
+                "lg_banlun",
+                "mo3gou1_lg"
               ]
             },
             {
@@ -731,6 +878,9 @@
               "when_elem": [
                 "lg_li"
               ]
+            },
+            {
+              "value": 13
             }
           ],
           "axis": "y",
@@ -768,7 +918,8 @@
                 "lg_motiao",
                 "lg_yan",
                 "lg_lun",
-                "lg_banlun"
+                "lg_banlun",
+                "mo3gou1_lg"
               ]
             },
             {
@@ -790,6 +941,9 @@
               "when_elem": [
                 "lg_li"
               ]
+            },
+            {
+              "value": -30
             }
           ],
           "axis": "y",
@@ -821,13 +975,14 @@
               ]
             },
             {
-              "value": -161,
+              "value": 0,
               "when_elem": [
                 "lg_mo",
                 "lg_motiao",
                 "lg_yan",
                 "lg_lun",
-                "lg_banlun"
+                "lg_banlun",
+                "mo3gou1_lg"
               ]
             },
             {
@@ -849,6 +1004,9 @@
               "when_elem": [
                 "lg_li"
               ]
+            },
+            {
+              "value": -113
             }
           ],
           "axis": "y",
@@ -886,7 +1044,8 @@
                 "lg_motiao",
                 "lg_yan",
                 "lg_lun",
-                "lg_banlun"
+                "lg_banlun",
+                "mo3gou1_lg"
               ]
             },
             {
@@ -908,6 +1067,9 @@
               "when_base": [
                 "lg_li"
               ]
+            },
+            {
+              "value": -60
             }
           ],
           "axis": "y",
@@ -921,7 +1083,9 @@
               "value": -181,
               "when_base": [
                 "lg_dazhai",
-                "lg_gouti"
+                "lg_gouti",
+                "lg_ti",
+                "lg_zhai"
               ]
             },
             {
@@ -935,7 +1099,8 @@
               "value": -120,
               "when_base": [
                 "lg_tiao",
-                "lg_tuo"
+                "lg_tuo",
+                "yang3tuo1_lg"
               ]
             },
             {
@@ -945,11 +1110,12 @@
                 "lg_motiao",
                 "lg_yan",
                 "lg_lun",
-                "lg_banlun"
+                "lg_banlun",
+                "mo3gou1_lg"
               ]
             },
             {
-              "value": -181,
+              "value": -180,
               "when_base": [
                 "lg_gou",
                 "lg_da"
@@ -963,10 +1129,13 @@
               ]
             },
             {
-              "value": -240,
+              "value": -80,
               "when_base": [
                 "lg_li"
               ]
+            },
+            {
+              "value": -80
             }
           ],
           "axis": "y",
@@ -983,17 +1152,49 @@
               ]
             },
             {
-              "value": -317,
+              "value": -180,
+              "when_base": [
+                "lg_ti",
+                "lg_zhai",
+                "lg_gouti",
+                "lg_dazhai"
+              ]
+            },
+            {
+              "value": -230,
+              "when_base": [
+                "lg_pi",
+                "lg_qiaqi"
+              ]
+            },
+            {
+              "value": -70,
+              "when_base": [
+                "lg_tiao",
+                "yang3tuo1_lg",
+                "lg_tuo"
+              ]
+            },
+            {
+              "value": -385,
               "when_base": [
                 "lg_yan",
                 "lg_mo",
                 "lg_lun",
                 "lg_banlun",
-                "lg_motiao"
+                "lg_motiao",
+                "mo3gou1_lg"
               ]
             },
             {
-              "value": -122
+              "value": -180,
+              "when_base": [
+                "lg_gou",
+                "lg_da"
+              ]
+            },
+            {
+              "value": -180
             }
           ],
           "axis": "y",
@@ -1164,6 +1365,46 @@
           "axis": "x",
           "base": null,
           "elem": "zhu"
+        },
+        {
+          "gap": -42,
+          "axis": "y",
+          "base": "string_2",
+          "elem": "string_3",
+          "base_edge": "bottom",
+          "elem_edge": "top"
+        },
+        {
+          "gap": -73,
+          "axis": "y",
+          "base": "string_1",
+          "elem": "string_3",
+          "base_edge": "bottom",
+          "elem_edge": "top"
+        },
+        {
+          "gap": -42,
+          "axis": "y",
+          "base": "string_1",
+          "elem": "string_2",
+          "base_edge": "bottom",
+          "elem_edge": "top"
+        },
+        {
+          "gap": 0,
+          "axis": "x",
+          "base": "string_1",
+          "elem": "string_2",
+          "base_edge": "right",
+          "elem_edge": "right"
+        },
+        {
+          "gap": 0,
+          "axis": "x",
+          "base": "string_1",
+          "elem": "string_3",
+          "base_edge": "right",
+          "elem_edge": "right"
         }
       ]
     },
@@ -1183,7 +1424,7 @@
           "name": "row",
           "repeat": [
             1,
-            4
+            5
           ],
           "alternatives": [
             [
@@ -1196,80 +1437,80 @@
           ]
         }
       ],
-      "relationships": [
-        {
-          "axis": "x",
-          "elem": "colon",
-          "base": null,
-          "gap": 0
-        },
-        {
-          "axis": "y",
-          "elem": "colon",
-          "base": null,
-          "gap": 0
-        },
-        {
-          "axis": "x",
-          "elem": "char",
-          "base": null,
-          "gap": 325
-        },
-        {
-          "axis": "x",
-          "elem": "left",
-          "base": null,
-          "gap": 150
-        },
-        {
-          "axis": "x",
-          "elem": "hui",
-          "base": "left",
-          "base_edge": "right",
-          "elem_edge": "left",
-          "gap": 0
-        },
-        {
-          "axis": "y",
-          "elem": "char",
-          "base": "prev",
-          "base_edge": "bottom",
-          "gap": -35
-        },
-        {
-          "axis": "y",
-          "elem": "left",
-          "base": "prev",
-          "base_edge": "bottom",
-          "gap": -35
-        },
-        {
-          "axis": "y",
-          "elem": "char",
-          "base": null,
-          "gap": 0
-        },
-        {
-          "axis": "y",
-          "elem": "left",
-          "base": null,
-          "gap": 0
-        },
-        {
-          "axis": "y",
-          "elem": "hui",
-          "base": "left",
-          "base_edge": "top",
-          "elem_edge": "top",
-          "gap": 0
-        }
-      ],
       "center": {
+        "x": null,
         "y": [
           "row"
-        ],
-        "x": null
-      }
+        ]
+      },
+      "relationships": [
+        {
+          "gap": 0,
+          "axis": "x",
+          "base": null,
+          "elem": "colon"
+        },
+        {
+          "gap": -903,
+          "axis": "y",
+          "base": null,
+          "elem": "colon"
+        },
+        {
+          "gap": 325,
+          "axis": "x",
+          "base": null,
+          "elem": "char"
+        },
+        {
+          "gap": 150,
+          "axis": "x",
+          "base": null,
+          "elem": "left"
+        },
+        {
+          "gap": 0,
+          "axis": "x",
+          "base": "left",
+          "elem": "hui",
+          "base_edge": "right",
+          "elem_edge": "left"
+        },
+        {
+          "gap": -35,
+          "axis": "y",
+          "base": "prev",
+          "elem": "char",
+          "base_edge": "bottom"
+        },
+        {
+          "gap": -35,
+          "axis": "y",
+          "base": "prev",
+          "elem": "left",
+          "base_edge": "bottom"
+        },
+        {
+          "gap": 0,
+          "axis": "y",
+          "base": null,
+          "elem": "char"
+        },
+        {
+          "gap": 0,
+          "axis": "y",
+          "base": null,
+          "elem": "left"
+        },
+        {
+          "gap": 0,
+          "axis": "y",
+          "base": "left",
+          "elem": "hui",
+          "base_edge": "top",
+          "elem_edge": "top"
+        }
+      ]
     },
     {
       "name": "chord",
@@ -1289,6 +1530,15 @@
           "alternatives": [
             [
               "chord"
+            ]
+          ]
+        },
+        {
+          "name": "fy_2",
+          "optional": true,
+          "alternatives": [
+            [
+              "fy_inner:fy"
             ]
           ]
         },
@@ -1338,200 +1588,268 @@
           ]
         }
       ],
-      "relationships": [
-        {
-          "axis": "x",
-          "elem": "chord",
-          "base": null,
-          "gap": 250
-        },
-        {
-          "axis": "y",
-          "elem": "chord",
-          "base": null,
-          "gap": -200
-        },
-        {
-          "axis": "x",
-          "elem": "fy",
-          "base": null,
-          "gap": 575
-        },
-        {
-          "axis": "y",
-          "elem": "fy",
-          "base": null,
-          "gap": 1050
-        },
-        {
-          "axis": "x",
-          "elem": "left",
-          "base": null,
-          "gap": 0
-        },
-        {
-          "axis": "y",
-          "elem": "left",
-          "base": null,
-          "gap": 220
-        },
-        {
-          "axis": "x",
-          "elem": "hui",
-          "base": "left",
-          "base_edge": "right",
-          "elem_edge": "left",
-          "gap": 0
-        },
-        {
-          "axis": "x",
-          "elem": "hui",
-          "base": null,
-          "gap": 350
-        },
-        {
-          "axis": "y",
-          "elem": "hui",
-          "base": "left",
-          "base_edge": "top",
-          "elem_edge": "top",
-          "gap": 0
-        },
-        {
-          "axis": "y",
-          "elem": "hui",
-          "base": null,
-          "gap": 220
-        },
-        {
-          "axis": "x",
-          "elem": "jc",
-          "base": null,
-          "gap": 250
-        },
-        {
-          "axis": "y",
-          "elem": "jc",
-          "base": "hui",
-          "base_edge": "bottom",
-          "gap": -28
-        },
-        {
-          "axis": "y",
-          "elem": "jc",
-          "base": "left",
-          "base_edge": "bottom",
-          "gap": -28
-        },
-        {
-          "axis": "y",
-          "elem": "jc",
-          "base": null,
-          "gap": 365
-        },
-        {
-          "axis": "x",
-          "elem": "string",
-          "base": "hui",
-          "base_edge": "left",
-          "elem_edge": "left",
-          "gap": -175
-        },
-        {
-          "axis": "x",
-          "elem": "string",
-          "base": "left",
-          "base_edge": "left",
-          "elem_edge": "left",
-          "gap": 175
-        },
-        {
-          "axis": "x",
-          "elem": "string",
-          "base": null,
-          "gap": 215
-        },
-        {
-          "axis": "y",
-          "elem": "string",
-          "base": "jc",
-          "base_edge": "bottom",
-          "gap": 3
-        },
-        {
-          "axis": "y",
-          "elem": "string",
-          "base": "hui",
-          "base_edge": "bottom",
-          "gap": -35
-        },
-        {
-          "axis": "y",
-          "elem": "string",
-          "base": "left",
-          "base_edge": "bottom",
-          "gap": -35
-        },
-        {
-          "axis": "y",
-          "elem": "string",
-          "base": null,
-          "gap": 15
-        },
-        {
-          "axis": "x",
-          "elem": "zhu",
-          "base": "string",
-          "base_edge": "left",
-          "elem_edge": "left",
-          "gap": -116
-        },
-        {
-          "axis": "x",
-          "elem": "zhu",
-          "base": null,
-          "gap": 99
-        },
-        {
-          "axis": "y",
-          "elem": "zhu",
-          "base": "string",
-          "base_edge": "bottom",
-          "elem_edge": "bottom",
-          "gap": 0
-        },
-        {
-          "axis": "y",
-          "elem": "zhu",
-          "base": "jc",
-          "base_edge": "bottom",
-          "gap": 6
-        },
-        {
-          "axis": "y",
-          "elem": "zhu",
-          "base": "hui",
-          "base_edge": "bottom",
-          "gap": -32
-        },
-        {
-          "axis": "y",
-          "elem": "zhu",
-          "base": "left",
-          "base_edge": "bottom",
-          "gap": -32
-        },
-        {
-          "axis": "y",
-          "elem": "zhu",
-          "base": null,
-          "gap": 15
-        }
-      ],
+      "center": {},
       "priority": [
         "string"
       ],
-      "center": {}
+      "relationships": [
+        {
+          "gap": 250,
+          "axis": "x",
+          "base": null,
+          "elem": "chord"
+        },
+        {
+          "gap": -200,
+          "axis": "y",
+          "base": null,
+          "elem": "chord"
+        },
+        {
+          "gap": 575,
+          "axis": "x",
+          "base": null,
+          "elem": "fy"
+        },
+        {
+          "gap": 1050,
+          "axis": "y",
+          "base": null,
+          "elem": "fy"
+        },
+        {
+          "gap": 0,
+          "axis": "x",
+          "base": null,
+          "elem": "left"
+        },
+        {
+          "gap": 0,
+          "axis": "y",
+          "base": "fy_inner",
+          "elem": "left",
+          "base_edge": "bottom",
+          "elem_edge": "top"
+        },
+        {
+          "gap": 220,
+          "axis": "y",
+          "base": null,
+          "elem": "left"
+        },
+        {
+          "gap": 0,
+          "axis": "x",
+          "base": "left",
+          "elem": "hui",
+          "base_edge": "right",
+          "elem_edge": "left"
+        },
+        {
+          "gap": 350,
+          "axis": "x",
+          "base": null,
+          "elem": "hui"
+        },
+        {
+          "gap": 0,
+          "axis": "y",
+          "base": "left",
+          "elem": "hui",
+          "base_edge": "top",
+          "elem_edge": "top"
+        },
+        {
+          "gap": 0,
+          "axis": "y",
+          "base": "fy_inner",
+          "elem": "hui",
+          "base_edge": "bottom",
+          "elem_edge": "top"
+        },
+        {
+          "gap": 220,
+          "axis": "y",
+          "base": null,
+          "elem": "hui"
+        },
+        {
+          "gap": 250,
+          "axis": "x",
+          "base": null,
+          "elem": "jc"
+        },
+        {
+          "gap": -28,
+          "axis": "y",
+          "base": "hui",
+          "elem": "jc",
+          "base_edge": "bottom"
+        },
+        {
+          "gap": -28,
+          "axis": "y",
+          "base": "left",
+          "elem": "jc",
+          "base_edge": "bottom"
+        },
+        {
+          "gap": 20,
+          "axis": "y",
+          "base": "fy_inner",
+          "elem": "jc",
+          "base_edge": "bottom",
+          "elem_edge": "top"
+        },
+        {
+          "gap": 365,
+          "axis": "y",
+          "base": null,
+          "elem": "jc"
+        },
+        {
+          "gap": -175,
+          "axis": "x",
+          "base": "hui",
+          "elem": "string",
+          "base_edge": "left",
+          "elem_edge": "left"
+        },
+        {
+          "gap": 175,
+          "axis": "x",
+          "base": "left",
+          "elem": "string",
+          "base_edge": "left",
+          "elem_edge": "left"
+        },
+        {
+          "gap": 215,
+          "axis": "x",
+          "base": null,
+          "elem": "string"
+        },
+        {
+          "gap": 3,
+          "axis": "y",
+          "base": "jc",
+          "elem": "string",
+          "base_edge": "bottom"
+        },
+        {
+          "gap": -35,
+          "axis": "y",
+          "base": "hui",
+          "elem": "string",
+          "base_edge": "bottom"
+        },
+        {
+          "gap": -35,
+          "axis": "y",
+          "base": "left",
+          "elem": "string",
+          "base_edge": "bottom"
+        },
+        {
+          "gap": -39,
+          "axis": "y",
+          "base": "fy_inner",
+          "elem": "string",
+          "base_edge": "bottom",
+          "elem_edge": "top"
+        },
+        {
+          "gap": 15,
+          "axis": "y",
+          "base": null,
+          "elem": "string"
+        },
+        {
+          "gap": -116,
+          "axis": "x",
+          "base": "string",
+          "elem": "zhu",
+          "base_edge": "left",
+          "elem_edge": "left"
+        },
+        {
+          "gap": 99,
+          "axis": "x",
+          "base": null,
+          "elem": "zhu"
+        },
+        {
+          "gap": 120,
+          "axis": "y",
+          "base": "string",
+          "elem": "zhu",
+          "base_edge": "top",
+          "elem_edge": "top"
+        },
+        {
+          "gap": 6,
+          "axis": "y",
+          "base": "jc",
+          "elem": "zhu",
+          "base_edge": "bottom"
+        },
+        {
+          "gap": -32,
+          "axis": "y",
+          "base": "hui",
+          "elem": "zhu",
+          "base_edge": "bottom"
+        },
+        {
+          "gap": -32,
+          "axis": "y",
+          "base": "left",
+          "elem": "zhu",
+          "base_edge": "bottom"
+        },
+        {
+          "gap": 12,
+          "axis": "y",
+          "base": "fy_inner",
+          "elem": "zhu",
+          "base_edge": "bottom",
+          "elem_edge": "top"
+        },
+        {
+          "gap": 15,
+          "axis": "y",
+          "base": null,
+          "elem": "zhu"
+        },
+        {
+          "gap": -175,
+          "axis": "y",
+          "base": "chord",
+          "elem": "fy_inner",
+          "base_edge": "top",
+          "elem_edge": "top"
+        },
+        {
+          "gap": 422,
+          "axis": "y",
+          "base": null,
+          "elem": "fy_inner"
+        },
+        {
+          "gap": -57,
+          "axis": "x",
+          "base": "chord",
+          "elem": "fy_inner",
+          "base_edge": "left",
+          "elem_edge": "left"
+        },
+        {
+          "gap": 206,
+          "axis": "x",
+          "base": null,
+          "elem": "fy_inner"
+        }
+      ]
     },
     {
       "name": "chord_right",
@@ -1542,6 +1860,15 @@
           "alternatives": [
             [
               "bar"
+            ]
+          ]
+        },
+        {
+          "name": "fy",
+          "optional": true,
+          "alternatives": [
+            [
+              "fy_inner:fy"
             ]
           ]
         },
@@ -1615,6 +1942,14 @@
           "elem": "left"
         },
         {
+          "gap": 0,
+          "axis": "y",
+          "base": "fy_inner",
+          "elem": "left",
+          "base_edge": "bottom",
+          "elem_edge": "top"
+        },
+        {
           "gap": 220,
           "axis": "y",
           "base": null,
@@ -1640,6 +1975,14 @@
           "base": "left",
           "elem": "hui",
           "base_edge": "top",
+          "elem_edge": "top"
+        },
+        {
+          "gap": 0,
+          "axis": "y",
+          "base": "fy_inner",
+          "elem": "hui",
+          "base_edge": "bottom",
           "elem_edge": "top"
         },
         {
@@ -1683,6 +2026,14 @@
           "base": "left",
           "elem": "jc",
           "base_edge": "bottom"
+        },
+        {
+          "gap": 20,
+          "axis": "y",
+          "base": "fy_inner",
+          "elem": "jc",
+          "base_edge": "bottom",
+          "elem_edge": "top"
         },
         {
           "gap": 365,
@@ -1732,6 +2083,14 @@
           "base": "left",
           "elem": "string",
           "base_edge": "bottom"
+        },
+        {
+          "gap": -35,
+          "axis": "y",
+          "base": "fy_inner",
+          "elem": "string",
+          "base_edge": "bottom",
+          "elem_edge": "top"
         },
         {
           "gap": 0,
@@ -1787,6 +2146,235 @@
           "axis": "y",
           "base": null,
           "elem": "zhu"
+        },
+        {
+          "gap": 625,
+          "axis": "y",
+          "base": "bar",
+          "elem": "fy_inner",
+          "base_edge": "bottom",
+          "elem_edge": "top"
+        },
+        {
+          "gap": 625,
+          "axis": "y",
+          "base": null,
+          "elem": "fy_inner"
+        },
+        {
+          "gap": 900,
+          "axis": "x",
+          "base": null,
+          "elem": "fy_inner"
+        }
+      ]
+    },
+    {
+      "name": "grid",
+      "label": "grid (::)",
+      "slots": [
+        {
+          "name": "colon",
+          "alternatives": [
+            [
+              "colon"
+            ]
+          ]
+        },
+        {
+          "name": "grid",
+          "alternatives": [
+            [
+              "grid"
+            ]
+          ]
+        },
+        {
+          "name": "char",
+          "optional": true,
+          "requires": [
+            "grid"
+          ],
+          "alternatives": [
+            [
+              "char"
+            ]
+          ]
+        },
+        {
+          "name": "char_2",
+          "optional": true,
+          "requires": [
+            "char"
+          ],
+          "alternatives": [
+            [
+              "char_2:char"
+            ]
+          ]
+        },
+        {
+          "name": "char_3",
+          "optional": true,
+          "requires": [
+            "char_2"
+          ],
+          "alternatives": [
+            [
+              "char_3:char"
+            ]
+          ]
+        },
+        {
+          "name": "char_4",
+          "optional": true,
+          "requires": [
+            "char_3"
+          ],
+          "alternatives": [
+            [
+              "char_4:char"
+            ]
+          ]
+        }
+      ],
+      "center": {},
+      "relationships": [
+        {
+          "gap": 0,
+          "axis": "y",
+          "base": null,
+          "elem": "colon"
+        },
+        {
+          "gap": 0,
+          "axis": "x",
+          "base": null,
+          "elem": "colon"
+        },
+        {
+          "gap": 0,
+          "axis": "y",
+          "base": null,
+          "elem": "grid"
+        },
+        {
+          "gap": 0,
+          "axis": "x",
+          "base": null,
+          "elem": "grid"
+        },
+        {
+          "gap": 447,
+          "axis": "y",
+          "base": null,
+          "elem": "char"
+        },
+        {
+          "gap": 131,
+          "axis": "x",
+          "base": null,
+          "elem": "char"
+        },
+        {
+          "gap": -35,
+          "axis": "y",
+          "base": "char",
+          "elem": "char_2",
+          "base_edge": "bottom",
+          "elem_edge": "top"
+        },
+        {
+          "gap": 0,
+          "axis": "y",
+          "base": null,
+          "elem": "char_2"
+        },
+        {
+          "gap": 0,
+          "axis": "x",
+          "base": "char",
+          "elem": "char_2",
+          "base_edge": "left",
+          "elem_edge": "left"
+        },
+        {
+          "gap": 288,
+          "axis": "x",
+          "base": "colon",
+          "elem": "char_2",
+          "base_edge": "left",
+          "elem_edge": "left"
+        },
+        {
+          "gap": 0,
+          "axis": "x",
+          "base": null,
+          "elem": "char_2"
+        },
+        {
+          "gap": 0,
+          "axis": "y",
+          "base": "char",
+          "elem": "char_3",
+          "base_edge": "top",
+          "elem_edge": "top"
+        },
+        {
+          "gap": 0,
+          "axis": "y",
+          "base": null,
+          "elem": "char_3"
+        },
+        {
+          "gap": 35,
+          "axis": "x",
+          "base": "char",
+          "elem": "char_3",
+          "base_edge": "right",
+          "elem_edge": "left"
+        },
+        {
+          "gap": 444,
+          "axis": "x",
+          "base": null,
+          "elem": "char_3"
+        },
+        {
+          "gap": 0,
+          "axis": "y",
+          "base": "char_2",
+          "elem": "char_4",
+          "base_edge": "top",
+          "elem_edge": "top"
+        },
+        {
+          "gap": -35,
+          "axis": "y",
+          "base": "char_3",
+          "elem": "char_4",
+          "base_edge": "bottom",
+          "elem_edge": "top"
+        },
+        {
+          "gap": 0,
+          "axis": "y",
+          "base": null,
+          "elem": "char_4"
+        },
+        {
+          "gap": 0,
+          "axis": "x",
+          "base": "char_3",
+          "elem": "char_4",
+          "base_edge": "left",
+          "elem_edge": "left"
+        },
+        {
+          "gap": 456,
+          "axis": "x",
+          "base": null,
+          "elem": "char_4"
         }
       ]
     }

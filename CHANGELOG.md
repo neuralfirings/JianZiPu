@@ -10,21 +10,38 @@ same text becomes the GitHub release notes.
 
 ## [Unreleased]
 
+## [4.000] - 2026-12-11
+
 ### Added
+
 - A vertical word can have five rows (`:zhi4v7zhangsuo3`). Five rows are taller than a line of text: give the text more line height.
 - A right-hand stroke takes up to three strings, stacked: `U432` is 历 over strings 4, 3 and 2 (was two at most, `U43`).
 - Two colons start a 2 × 2 word: `::cong[zaizuo` puts 从 and 【 in the left column, 再 and 作 in the right, each column read top to bottom. Two or three characters work too.
 - 弦 (絃) after a number marks it as a string: `名九七弦` is 9 hui, string 7, not 9.7, and so is `名九徽七弦` (弦 wins over a point before its number), with the numbers in digits too (`名9徽7弦`). In a chord it closes the first half: `撥大九四六弦|散五` is the same as `Bv9.4,6|05`.
 
 ### Fixed
+
 - A comma between characters of a vertical word no longer splits it into one word per character: `:cong,[,zai,zuo` is one stacked word, as `:9,9,9,9` always was.
 
 ### Changed
+
 - 十一, 十二 and 十三 typed in Chinese are always hui 11, 12 and 13 (they were 10.1, 10.2, 10.3): 10.2 is written `十徽二`, `十徽二分` or `十点二`. `十四` to `十九` are still 10.4 to 10.9.
 - 徽 before a 半 that starts a word ends the hui number, the way a comma does: `名九徽半轮六` is `名九，半轮六` (9 hui, then 半轮); `名九半轮六` is still 9.5, then 轮. Otherwise 徽 is still a decimal point (`名七徽六` is 7.6), 分 may close the decimal (`名十徽二分` is 10.2), and 徽 at the end just closes the number (`名十徽` is 10).
 - A character typed in ASCII now takes its own width: `k5` is one cell wide, `k5 k5` two and `k5  k5` three, where the last character of a line used to have no width until a space followed it. Text with a space after every character looks the same as before. A character typed in Chinese is unchanged: it still needs a space or `+` after it.
 - `#` no longer moves the character after it. Before a character or a space it takes no room; on its own it is still an empty cell. Typed before a character in Chinese (`#名九勾五`) it gives that character its own width, which is the way to type Chinese lyrics in a music program.
 - In Safari and on iPhone, text typed with `#` is now drawn where it is measured; it used to be drawn a cell wider than the room it was given.
+- cuo with fy on the inside of either side
+- Fix 长 as cháng
+- glossary typos (jiu & san) 
+- bolder nao
+- Add: 连 (lián) 
+- minor: copy editing
+- add: 伏 and 剌伏
+- add 不动 
+- Add: 索铃 (suǒ líng)
+- Add: 逗 dòu
+- Tons of new features and new glyphs
+- RC3: fixed zhai bo la, some glossary changes
 
 ## [3.301] - 2026-11-13
 
