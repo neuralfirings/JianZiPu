@@ -80,7 +80,7 @@ and your own note.
 | Read | `read` | Seen |
 | Need info | `need_info` | Asked the sender for more |
 | WIP | `wip` | Being worked on. Only a status (`supabase/011_feedback_wip.sql` dropped the trigger WIP used to fire) |
-| In next release | `next` | In the next release, on `/vnext`: the update email draws its example in that font and links its row there (`supabase/013_feedback_next.sql`) |
+| In next release | `next` | In the next release, on `/vnext`: the update email links its row there, and with Stable chosen in Review draws its example in the newest release candidate (`supabase/013_feedback_next.sql`) |
 | Done | `done` | In the released font: write to them |
 | Won't do | `wont_do` | Not changing it |
 

@@ -12,7 +12,7 @@
   import { app } from '$lib/state.svelte';
   import { onMount } from 'svelte';
 
-  let { list, picked = false, font, family, onclose }: { list: Feedback[]; picked?: boolean; font: FontChoice; family: string | null; onclose: () => void } = $props();
+  let { list, picked = false, font, nextFont = NEXT, family, onclose }: { list: Feedback[]; picked?: boolean; font: FontChoice; nextFont?: FontChoice; family: string | null; onclose: () => void } = $props();
 
   /** Where a glossary row's link goes: the font page in the chosen font's release (a candidate's: the next release's page). */
   // svelte-ignore state_referenced_locally
@@ -23,8 +23,8 @@
   let copying = $state(false);
   let err = $state<string | null>(null);
   // each example in its message's font (In next release: the next release's), a picture per font and example
-  const picKey = (f: Feedback, ex: string) => `${fontFor(f.status, font).key}\u0000${ex}`;
-  let examples = $derived([...new Map(list.filter((f) => f.example?.trim()).map((f) => [picKey(f, f.example!.trim()), { ex: f.example!.trim(), fc: fontFor(f.status, font) }])).entries()]);
+  const picKey = (f: Feedback, ex: string) => `${fontFor(f.status, font, nextFont).key}\u0000${ex}`;
+  let examples = $derived([...new Map(list.filter((f) => f.example?.trim()).map((f) => [picKey(f, f.example!.trim()), { ex: f.example!.trim(), fc: fontFor(f.status, font, nextFont) }])).entries()]);
   let soon = $derived(list.some((f) => f.status === 'next'));
   /** A row's link: on /vnext for a message in the next release, else where Glossary links go to says. */
   const row = (id: string, f: Feedback) => { const r = rowNamed(app.glossary, app.typing, id); return r ? { label: r.label, url: rowUrl(f.status === 'next' ? NEXT.page : page, id) } : null; };
@@ -81,7 +81,7 @@
       <span class="spacer"></span>
       <button class="quiet sm" onclick={onclose} data-tip="Close" aria-label="Close"><I.Close /></button>
     </div>
-    <p class="muted small">{list.length} {list.length === 1 ? 'message' : 'messages'}, oldest first: {picked ? 'the rows ticked in the table' : 'the ones the menus show'}. Examples are drawn in {font.label}{soon ? `, and those In next release in ${NEXT.label}, with their glossary links on /vnext` : ''}. Fill in Example and Comments in the table, then come back here.</p>
+    <p class="muted small">{list.length} {list.length === 1 ? 'message' : 'messages'}, oldest first: {picked ? 'the rows ticked in the table' : 'the ones the menus show'}. Examples are drawn in {font.label}{soon ? `, and those In next release in ${nextFont.label}, with their glossary links on /vnext` : ''}. Fill in Example and Comments in the table, then come back here.</p>
     <label class="small">Glossary links go to
       <select id="fbm-page" bind:value={page}>
         <option value={STABLE.page}>jianzipufont.com: the released glossary</option>

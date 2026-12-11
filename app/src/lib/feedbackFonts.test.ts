@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byNewest, fontChoices, fontFor, NEXT, STABLE } from './feedbackFonts';
+import { byNewest, fontChoices, fontFor, nextFontOf, NEXT, STABLE } from './feedbackFonts';
 
 describe('the fonts an example is drawn in', () => {
   it('lists the candidates newest first', () => {
@@ -19,7 +19,14 @@ describe('the fonts an example is drawn in', () => {
 
 describe('the font for a message', () => {
   it("is the next release's for one In next release, else the one chosen", () => {
-    expect(fontFor('next', STABLE)).toBe(NEXT);
-    expect(fontFor('done', STABLE)).toBe(STABLE);
+    const rc2 = { key: 'rc:4.000-rc.2', label: '4.000 RC2', url: 'x/rc/4.000-rc.2.ttf', page: NEXT.page };
+    const rc1 = { ...rc2, key: 'rc:4.000-rc.1', label: '4.000 RC1' };
+    expect(fontFor('next', STABLE, rc2)).toBe(rc2);
+    expect(fontFor('done', STABLE, rc2)).toBe(STABLE);
+    // Stable chosen: the newest candidate; a candidate or Next chosen: that one; no candidate: Next
+    expect(nextFontOf(STABLE, [STABLE, rc2, rc1, NEXT])).toBe(rc2);
+    expect(nextFontOf(rc1, [STABLE, rc2, rc1, NEXT])).toBe(rc1);
+    expect(nextFontOf(NEXT, [STABLE, rc2, NEXT])).toBe(NEXT);
+    expect(nextFontOf(STABLE, [STABLE, NEXT])).toBe(NEXT);
   });
 });

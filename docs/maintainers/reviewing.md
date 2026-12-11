@@ -224,8 +224,9 @@ pictures, then:
 - **Example**: what to type to write it (`k3 勾三`), drawn in the chosen font.
 - **Comments**: words for the person, which go in the update email.
 - **Status** (New, Read, Need info, WIP, In next release, Done, Won't do;
-  **WIP** is only a status; **In next release**: its example is drawn in the
-  next release's font and the update email links its row on `/vnext`;
+  **WIP** is only a status; **In next release**: the update email says so and
+  links its row on `/vnext`; with Examples in on Stable, its example is drawn
+  in the newest release candidate, else in the font chosen;
   `supabase/013_feedback_next.sql`), a **Ticket** link, **Your note** (only admins see it), then
   **Save**. **Copy** copies the short id, for a "dup of feedback …" note.
 

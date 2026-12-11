@@ -10,7 +10,7 @@
   import { hosted } from '$lib/hosted.svelte';
   import { day, hhmm, pilot } from '$lib/pilot.svelte';
   import { aboutOf, allFeedback, hasTableColumns, KIND_LABEL, OPEN, otherDetails, pictureBlobs, senderOf, senders, shortId, STATUSES, STATUS_LABEL, STATUS_PILL, updateFeedback, type Feedback, type FeedbackKind, type FeedbackPatch, type FeedbackStatus } from '$lib/feedback';
-  import { fontChoices, loadFont, NEXT, STABLE, type FontChoice } from '$lib/feedbackFonts';
+  import { fontChoices, loadFont, nextFontOf, STABLE, type FontChoice } from '$lib/feedbackFonts';
   import { rowChoices, rowNamed, rowUrl } from '$lib/feedbackRows';
   import { draftRow, isDraftId } from '$lib/glossaryDrafts';
   import { app } from '$lib/state.svelte';
@@ -111,11 +111,15 @@
     fontErr = null;
     loadFont(f).then((fam) => { if (font === f) family = fam; }, (e) => { if (font === f) fontErr = (e as Error).message; });
   });
-  // a message In next release has its example drawn in the next release's font, whatever is chosen above
+  // a message In next release has its example drawn in the next release's font (nextFontOf: the newest candidate when
+  // Stable is chosen above)
+  let nextFont = $derived(nextFontOf(font, fonts));
   let nextFamily = $state<string | null>(null);
   $effect(() => {
-    if (nextFamily || !((list ?? []).some((f) => f.status === 'next') || status === 'next')) return;
-    loadFont(NEXT).then((fam) => (nextFamily = fam), (e) => (fontErr = (e as Error).message));
+    const nf = nextFont;
+    nextFamily = null;
+    if (!((list ?? []).some((f) => f.status === 'next') || status === 'next')) return;
+    loadFont(nf).then((fam) => { if (nextFont === nf) nextFamily = fam; }, (e) => { if (nextFont === nf) fontErr = (e as Error).message; });
   });
 
   // ---- the glossary's rows, to link a message to
@@ -250,7 +254,7 @@
 </div>
 {#if fontErr}<div class="banner danger"><span class="ic"><I.Problem /></span><span>{fontErr}</span></div>{/if}
 {#if list && !ready}<div class="banner info"><span class="ic"><I.Info /></span><span>Glossary ID, Example and Comments need three new columns in Supabase: run <code>supabase/012_feedback_table.sql</code> in its SQL editor, then reload.</span></div>{/if}
-{#if mailing}<FeedbackMail list={mailList} picked={pickedShown.length > 0} {font} {family} onclose={() => (mailing = false)} />{/if}
+{#if mailing}<FeedbackMail list={mailList} picked={pickedShown.length > 0} {font} {nextFont} {family} onclose={() => (mailing = false)} />{/if}
 
 {#if app.rowsWithoutId}
   <div class="banner info"><span class="ic"><I.Info /></span><span>{app.rowsWithoutId} glossary {app.rowsWithoutId === 1 ? 'row has' : 'rows have'} no id yet, so Glossary ID can't list {app.rowsWithoutId === 1 ? 'it' : 'them'}: a row gets its id when the glossary is saved.{app.dirty ? ' Save or undo your other changes first.' : ''}</span>
@@ -343,7 +347,7 @@
               <input id="fb-example" class="mono" bind:value={example} placeholder="k3 勾三" />
             </label>
             {#if example.trim()}
-              {@const exFont = status === 'next' ? NEXT : font}
+              {@const exFont = status === 'next' ? nextFont : font}
               {@const exFam = status === 'next' ? nextFamily : family}
               <span class="ex-out" style:font-family={exFam ? `"${exFam}"` : undefined} aria-label="The example in {exFont.label}">{exFam ? example.trim() : `Loading ${exFont.label}…`}</span>
             {/if}

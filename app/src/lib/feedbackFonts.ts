@@ -37,8 +37,13 @@ export async function fontChoices(c: SupabaseClient | null, supabaseUrl: string 
   return [STABLE, ...rcs, NEXT];
 }
 
-/** The font a message's example is drawn in: the next release's when it's in the next release, else the one chosen. */
-export const fontFor = (status: string, chosen: FontChoice): FontChoice => (status === 'next' ? NEXT : chosen);
+/** The next release's font, for a message In next release: the one chosen when it's a candidate or Next release, else the
+ *  newest candidate (what /vnext offers to try), else Next release (site/JianZiPu-vnext.ttf, rebuilt by hand, so it can be
+ *  older than the candidates). */
+export const nextFontOf = (chosen: FontChoice, choices: FontChoice[]): FontChoice =>
+  chosen.key !== STABLE.key ? chosen : choices.find((c) => c.key.startsWith('rc:')) ?? NEXT;
+/** The font a message's example is drawn in: the next release's (`next`, nextFontOf) when it's in the next release, else the one chosen. */
+export const fontFor = (status: string, chosen: FontChoice, next: FontChoice): FontChoice => (status === 'next' ? next : chosen);
 
 const loaded = new Map<string, Promise<string>>();
 /** Load a font for the page under a family of its own; its family name. */
