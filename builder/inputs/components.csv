@@ -44,8 +44,8 @@ xl_ttt,,,TTT,,三弹,三彈,sān dàn
 xl_bo,,,B,,拨 泼,撥 潑,bō
 xl_la,,,L,,剌刺,剌刺,là
 xl_bola,bo1la4_md,,BL,bola PL pola,拨剌 泼剌 拨刺 泼刺,撥剌 潑剌 撥刺 潑刺,bō là
-mod_chuo,chuo4_md,/,,,绰,綽,chuò
-mod_zhu,,\,,,注,註,zhù
+mod_chuo,chuo4_md,/,chuo,,绰,綽,chuò
+mod_zhu,,\,zhu,,注,註,zhù
 mod_ji,ji2_md,>,ji,,急,急,jí
 mod_fanyin,,,fanyin,fy,泛音,泛音,fànyīn
 md_ban,,,ban,,半,,bàn
@@ -201,4 +201,4 @@ zhu4nao4_md,,,zhunao,,注猱,注猱,zhù náo
 zhu4xia4_md,,,zhuxia,,注下,註下,zhù xià
 zhu4yin1_md,,,zhuyin,,注吟,註吟,zhù yīn
 shi3_md,,,shi3,,使,,
-zhai1bo1la4_md,,,zhaibolai,zbl,摘拨剌 摘泼剌 摘拨刺 摘泼刺,摘撥剌 摘潑剌 摘撥刺 摘潑刺,zhāi bo
+zhai4bo1la4_xl,zhai1bo1la4_md,,ZBL,zhaibolai,摘拨剌 摘泼剌 摘拨刺 摘泼刺,摘撥剌 摘潑剌 摘撥刺 摘潑刺,zhāi bō là
