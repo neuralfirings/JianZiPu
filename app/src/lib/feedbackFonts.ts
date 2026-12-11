@@ -70,13 +70,20 @@ export async function drawExample(text: string, family: string, px = 44): Promis
   const scale = 2, pad = 6, font = `${px * scale}px "${family}"`;
   await document.fonts.load(font, text).catch(() => null);
   const c = document.createElement('canvas'), ctx = c.getContext('2d')!;
-  ctx.font = font;
+  // Chrome's canvas skips the font's positioning (GPOS: a word's parts in their places) and some of its substitutions
+  // unless asked for full text layout, as the page does it; resizing the canvas resets these, so set them each time
+  const shaped = () => {
+    ctx.font = font;
+    ctx.fontKerning = 'normal';
+    (ctx as CanvasRenderingContext2D & { textRendering?: string }).textRendering = 'optimizeLegibility';
+  };
+  shaped();
   const m = ctx.measureText(text);
   const left = Math.max(0, m.actualBoundingBoxLeft), right = Math.max(m.width, m.actualBoundingBoxRight);
   const up = Math.max(px * scale * 0.8, m.actualBoundingBoxAscent), down = Math.max(px * scale * 0.2, m.actualBoundingBoxDescent);
   c.width = Math.ceil(left + right + pad * 2 * scale);
   c.height = Math.ceil(up + down + pad * 2 * scale);
-  ctx.font = font;
+  shaped();
   ctx.fillStyle = '#2b2724';   // the email's ink, on a transparent ground
   ctx.textBaseline = 'alphabetic';
   ctx.fillText(text, left + pad * scale, up + pad * scale);
