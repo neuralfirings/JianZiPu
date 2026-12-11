@@ -678,9 +678,11 @@ def test_publish_renders_the_glossary_the_page_has():
     assert res["ok"] and res["font"] == config.FONT_VERSION and res["waiting"] == [] and res["problems"] == []
     page = config.SITE_INDEX.read_text(encoding="utf-8")
     assert res["html"] in page and res["nav"] in page          # the page file's tables are this glossary's
-    # a row for a glyph the font hasn't got yet is held back, and said
+    # a row for a glyph the font hasn't got yet is held back, and said (the files here: on a release branch the
+    # live page's would hold back this release's rows too)
     sid = next(iter(rows_by))
-    res = webserver.glossary_render({"glossary": {**rows_by, sid: [*rows_by[sid], {"glyph": "md_not_yet", "meaning": "soon"}]}, "layout": layout})
+    res = webserver.glossary_render({"glossary": {**rows_by, sid: [*rows_by[sid], {"glyph": "md_not_yet", "meaning": "soon"}]},
+                                     "layout": layout, "for": "candidate"})
     assert res["ok"] and res["waiting"] == [{"section": sid, "name": "md_not_yet", "glyphs": ["md_not_yet"]}]
     assert "md_not_yet" not in res["html"] and "soon" not in res["html"]
     assert webserver.glossary_render({"glossary": "nope", "layout": layout})["ok"] is False
