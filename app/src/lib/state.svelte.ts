@@ -15,9 +15,9 @@ import { allRequests, keptGlossary, lockedItems, myRequests, type ChangeRequest,
 import { isNetworkError } from './net';
 import { renameIn, renameProblem, type RenameImpact } from './rename';
 import { drawDrafts, jzpWords, piecesGlyphs, planDrafts, type PageDraft, type Undrawn } from './glossaryDrafts';
-import { exampleSvg, fitToInk } from './upcoming';
+import { exampleSvg, fitToInk } from './exampleSvg';
 import { changeNote, GlossaryConflict, loadGlossary, loadVersion, publish as publishGlossaryFile, publishedVersion, saveGlossary, type GlossaryDoc, type GlossaryVersion, type Rendered, type Waiting } from './glossaryStore';
-import { changedLayout, changedSections, cleanLayout, cleanRows, emptyLayout, renameInRows, rowKey, sectionList, type GlossaryLayout, type GlossaryRows, type GRow, type Section } from './glossary';
+import { changedLayout, changedSections, cleanLayout, cleanRows, emptyLayout, isRowId, renameInRows, rowKey, sectionList, withIds, type GlossaryLayout, type GlossaryRows, type GRow, type Section } from './glossary';
 import * as T from './typing';
 import { spellingIndex, spellingTable, typeHint } from './spellOut';
 import { verticalOnlyGlyphs } from './vertical';
@@ -226,6 +226,20 @@ class DesignState {
   get typingDirty() {
     return JSON.stringify(this.typing) !== this.savedTypingJson;
   }
+  /** Glossary rows with no id yet (a row gets one when the glossary is saved): Review › Feedback can't link to them. */
+  get rowsWithoutId() {
+    return Object.values(this.glossary).flat().filter((r) => !isRowId(r.id)).length;
+  }
+  /** Give every glossary row its id and save the glossary (an admin's: a new version online), when nothing else is
+   *  unsaved. */
+  async giveRowIds(): Promise<boolean> {
+    if (this.dirty || !this.rowsWithoutId) return false;
+    this.glossary = withIds(this.glossary, JSON.parse(this.savedGlossaryJson));
+    if (this.glossaryDirect) this.glossaryNote = 'Gave every row its id';   // the version's note in History (the local file has none)
+    const ok = await this.save();
+    if (!ok) this.glossaryNote = null;
+    return ok;
+  }
   get glossaryDirty() {
     return JSON.stringify(this.glossary) !== this.savedGlossaryJson || JSON.stringify(this.glossaryLayout) !== this.savedLayoutJson;
   }
@@ -393,8 +407,9 @@ class DesignState {
   private async saveGlossaryOnline(force: boolean): Promise<boolean> {
     const c = hosted.client;
     if (!c) return false;
-    const doc: GlossaryDoc = { rows: this.glossary, layout: this.glossaryLayout };
     const before: GlossaryDoc = { rows: JSON.parse(this.savedGlossaryJson), layout: JSON.parse(this.savedLayoutJson) };
+    this.glossary = withIds(this.glossary, before.rows);      // every row with its id, the ones it had kept
+    const doc: GlossaryDoc = { rows: this.glossary, layout: this.glossaryLayout };
     try {
       let expected = this.glossaryVersion?.id ?? null;
       if (force) expected = (await loadGlossary(c))?.id ?? null;
@@ -1029,6 +1044,7 @@ class DesignState {
         this.csvOrder = [...this.csvOrder, ...Object.keys(this.typing).filter((g) => !this.csvOrder.includes(g))];
       }
       if (this.glossaryDirty && !this.glossaryDirect) {
+        this.glossary = withIds(this.glossary, JSON.parse(this.savedGlossaryJson));   // every row with its id
         const r = await api.saveGlossary(this.glossary, force ? '' : this.glossaryHash, this.glossaryLayout);
         if (!r.ok) {
           if (r.conflict) { this.conflictFile = 'site/glossary.json'; this.conflict = r.error ?? 'conflict'; return false; }

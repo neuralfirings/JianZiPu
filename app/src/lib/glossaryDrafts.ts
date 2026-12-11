@@ -1,17 +1,17 @@
 // The published glossary's own drafts: its rows whose glyphs aren't in the released font yet. The font
 // page can't type them, so at Publish the Builder draws each one (its example, laid out by the design
 // here, from the drawings here) and stores the pictures beside the published glossary (drafts.json in
-// the public `glossary` bucket). The page shows each as a Draft row in its place, like a coming
-// character, until a release brings its glyph and the row is typed like the rest.
+// the public `glossary` bucket). The page shows each as a faded Draft row in its place, under Coming next,
+// until a release brings its glyph and the row is typed like the rest.
 import * as T from './typing';
-import { exampleSvg } from './upcoming';
+import { exampleSvg } from './exampleSvg';
 import { glyphsOfRow, isCustom, isWord, marksGlyph, rowExampleMarked, rowName, rowTemplate, type GlossaryLayout, type GlossaryRows, type GRow } from './glossary';
 import type { Waiting } from './glossaryStore';
 import type { WordPiece } from './api';
 
 type SvgMap = Record<string, string>;
 
-/** One draft row as the page gets it (the fields of a coming character's row, site/index.html ghostRow). */
+/** One draft row as the page gets it (site/index.html ghostRow). */
 export type PageDraft = {
   id: string; zh: string; pinyin: string | null; ascii: string | null; meaning: string | null;
   section: string; after: string | null; glyphs: string[];
@@ -110,15 +110,7 @@ export function drawDrafts(plans: DraftPlan[], laid: Record<string, WordPiece[]>
   return { drafts, undrawn };
 }
 
-/** The drafts that are a coming character too (site/index.html): the same character (its first 中文) or one of
- *  the same glyphs. The page shows such a row once, with the glossary's words and drawing, under the coming
- *  character's id, so its comments and links stay with it. */
-export function alreadyComing(drafts: Pick<PageDraft, 'id' | 'zh' | 'glyphs'>[], ghosts: { zh: string; glyphs?: string[] }[]): Set<string> {
-  const zh1 = (x: { zh: string }) => x.zh.split(' · ')[0];
-  return new Set(drafts.filter((d) => ghosts.some((g) => zh1(g) === zh1(d) || (g.glyphs ?? []).some((n) => d.glyphs.includes(n)))).map((d) => d.id));
-}
-
-/** A glossary draft's id (g-…), not a coming character's (u12): what a message on the page links to. */
+/** A glossary draft's id (g-…): what a comment on a draft row of the page links to (feedback.upcoming_id). */
 export const isDraftId = (id: string | null | undefined) => !!id && id.startsWith('g-');
 
 /** The drafts the font page shows now (drafts.json beside the published glossary, public); [] when there

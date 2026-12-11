@@ -122,6 +122,22 @@ def test_rows_show_every_spelling_and_an_id():
     assert ["泛音名九挑六", "fanyins9u6", "fys9u6"] in ex and ["绰名九挑六", "綽名九挑六", "/s9u6"] in ex
 
 
+def test_a_row_with_an_id_is_anchored_by_it_and_its_number_stays_an_anchor_too():
+    r = rows("mod_fanyin,,,fanyin,fy,泛音,泛音,fànyīn", "mod_chuo,,/,,,绰,綽,chuò")
+    sec = {"1c": usage("1c", {"id": "r7kq2m", **g("mod_fanyin")}, g("mod_chuo"), template=("{}s9u6", "{}名九挑六"))}
+    out = glossary.render(page("1c"), r, sec)
+    assert '<tr id="r7kq2m" data-g=' in out and '<a href="#r7kq2m" id="1">1</a>' in out   # a link to #1 still finds it
+    assert '<tr id="2" data-g=' in out and '<a href="#2">2</a>' in out                     # a row without one yet: its number
+
+
+def test_a_row_keeps_its_id_and_one_that_isnt_an_id_is_dropped():
+    assert glossary.clean_row({"glyph": "lg_gou", "id": "r7kq2m"}) == {"id": "r7kq2m", "glyph": "lg_gou"}
+    assert list(glossary.clean_row({"glyph": "lg_gou", "id": "r7kq2m"}))[0] == "id"          # first in the file
+    for bad in ("r0kq2m", "r7kq2", "bad!", 7):
+        assert "id" not in glossary.clean_row({"glyph": "lg_gou", "id": bad})
+    assert glossary.ROW_ID_CHARS == "23456789abcdefghjkmnpqrstuvwxyz"                        # as glossary.ts
+
+
 def test_spellings_are_escaped():
     r = rows("mod_ji,,>,,,急,,jí")
     out = glossary.render(page("1b"), r, {"1b": usage("1b", g("mod_ji"), template=("s9{}k3", "名九{}勾三"))})

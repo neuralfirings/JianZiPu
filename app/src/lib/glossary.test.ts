@@ -1,6 +1,6 @@
 import * as T from './typing';
 import { describe, expect, it } from 'vitest';
-import { footerHtml, footnotes, meaningHtml, missingNotes, notesOf, rowExample, rowExampleMarked, byId, changedLayout, cleanLayout, glossarySearchText, leftOut, marksGlyph, markWordIn, markdown, newId, sectionList, titlesSummary, exampleHtml, exampleText, usageFrom, verticalTemplate, changedSections, cleanRows, describeUses, moveRow, refuse, renameInRows, sectionSummary, usesOf, type Section } from './glossary';
+import { footerHtml, footnotes, meaningHtml, missingNotes, notesOf, rowExample, rowExampleMarked, byId, changedLayout, cleanLayout, glossarySearchText, leftOut, marksGlyph, markWordIn, markdown, newId, sectionList, titlesSummary, exampleHtml, exampleText, usageFrom, verticalTemplate, changedSections, cleanRows, cleanRow, isRowId, newRowId, rowById, withIds, describeUses, moveRow, refuse, renameInRows, sectionSummary, usesOf, type Section } from './glossary';
 
 import type { Typing } from './typing';
 import { empty } from './typing';
@@ -237,5 +237,46 @@ describe('footnotes', () => {
     expect(layout.footer).toBe(foot);
     expect(missingNotes(layout, { '2a': [{ glyph: 'lg_gou', meaning: 'x[^2] [^lee]' }] })).toEqual([['2', 'Strokes, lg_gou']]);
     expect(changedLayout(layout, { ...layout, footer: '' })).toEqual(['footer']);
+  });
+});
+
+describe("a row's id", () => {
+  it('is r and 5 characters with no look-alikes, never one already taken', () => {
+    const id = newRowId(new Set());
+    expect(isRowId(id)).toBe(true);
+    expect(isRowId('r7kq2m')).toBe(true);
+    expect(['r7kq2', 'r7kq2mm', 'x7kq2m', 'r0kq2m', 'rlkq2m', 'R7KQ2M'].some(isRowId)).toBe(false);
+    // a random source that gives r22222 first, then r33333: the first is taken
+    let n = 0;
+    const src = (k: number) => new Uint8Array(k).fill(n++ === 0 ? 0 : 1);
+    expect(newRowId(new Set(['r22222']), src)).toBe('r33333');
+  });
+  it('is kept by the file, and one that is not an id is left out', () => {
+    expect(cleanRow({ id: 'r7kq2m', glyph: 'lg_gou' })).toEqual({ id: 'r7kq2m', glyph: 'lg_gou' });
+    expect(cleanRow({ id: 'oops', glyph: 'lg_gou' })).toEqual({ glyph: 'lg_gou' });
+  });
+  it('is given to every row without one at a save, kept by the rest, and found again for a row made anew', () => {
+    const before = { '1a': [{ id: 'r22222', ...g('a') }, { id: 'r33333', ...w('ab', 'a', 'b') }] };
+    // b moved up, its id lost (the row made anew in an edit); c is new; a kept its own
+    const now = { '1a': [w('ab', 'a', 'b'), { id: 'r22222', ...g('a', 'edited') }, g('c')] };
+    const out = withIds(now, before);
+    expect(out['1a'][0].id).toBe('r33333');
+    expect(out['1a'][1]).toEqual({ id: 'r22222', glyph: 'a', meaning: 'edited' });
+    expect(isRowId(out['1a'][2].id) && !['r22222', 'r33333'].includes(out['1a'][2].id!)).toBe(true);
+    expect(withIds(out, before)).toBe(out);                                  // nothing to do: the same rows
+  });
+  it('is one row\'s only: a copy of a row (the same id twice) gets a new one', () => {
+    const out = withIds({ '1a': [{ id: 'r22222', ...g('a') }], '3e': [{ id: 'r22222', ...g('b') }] });
+    expect(out['1a'][0].id).toBe('r22222');
+    expect(out['3e'][0].id).not.toBe('r22222');
+  });
+  it('finds its row and section', () => {
+    const rows = { '1a': [g('a')], '3e': [{ id: 'r22222', ...g('b') }] };
+    expect(rowById(rows, 'r22222')).toEqual({ row: { id: 'r22222', glyph: 'b' }, section: '3e' });
+    expect(rowById(rows, 'r33333')).toBeNull();
+    expect(rowById(rows, 'u12')).toBeNull();
+  });
+  it("isn't a change of the row", () => {
+    expect(changedSections({ '1a': [g('a')] }, { '1a': [{ id: 'r22222', ...g('a') }] })).toEqual([]);
   });
 });

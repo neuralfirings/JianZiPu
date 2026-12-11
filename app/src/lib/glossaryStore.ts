@@ -3,7 +3,7 @@
 // Only admins write. Publish glossary puts one version where the font page loads it from: a file in
 // the public `glossary` bucket with its rows, its titles and its HTML as the page shows it.
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { cleanLayout, cleanRows, glyphsOfRow, rowName, type GlossaryLayout, type GlossaryRows } from './glossary';
+import { cleanLayout, cleanRows, glyphsOfRow, rowName, sansId, type GlossaryLayout, type GlossaryRows } from './glossary';
 
 export const TABLE = 'glossary_versions';
 export const BUCKET = 'glossary';
@@ -189,7 +189,8 @@ export function changeNote(a: GlossaryDoc, b: GlossaryDoc): string {
   for (const sid of new Set([...Object.keys(a.rows), ...Object.keys(b.rows)])) {
     const x = a.rows[sid] ?? [], y = b.rows[sid] ?? [];
     const key = (r: (typeof x)[number]) => `${rowName(r)}|${glyphsOfRow(r).join('+')}`;
-    const xm = new Map(x.map((r) => [key(r), JSON.stringify(r)])), ym = new Map(y.map((r) => [key(r), JSON.stringify(r)]));
+    // what each row says, its id aside (a row given its id at this save isn't an edit)
+    const xm = new Map(x.map((r) => [key(r), JSON.stringify(sansId(r))])), ym = new Map(y.map((r) => [key(r), JSON.stringify(sansId(r))]));
     let n = 0;
     for (const [k, v] of ym) { if (!xm.has(k)) { added++; n++; } else if (xm.get(k) !== v) { edited++; n++; } }
     for (const k of xm.keys()) if (!ym.has(k)) { removed++; n++; }

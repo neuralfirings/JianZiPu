@@ -75,7 +75,7 @@ $$;
 -- ---------------------------------------------------------------- what the page loads
 
 insert into storage.buckets (id, name, public, allowed_mime_types)
-values ('glossary', 'glossary', true, array['application/json', 'font/ttf', 'application/octet-stream'])
+values ('glossary', 'glossary', true, array['application/json', 'font/ttf', 'application/octet-stream', 'image/png'])   -- image/png: the update email's examples (013)
 on conflict (id) do update set public = true, allowed_mime_types = excluded.allowed_mime_types;
 do $$ begin
   if to_regprocedure('public.is_admin()') is not null then
