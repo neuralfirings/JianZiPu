@@ -1,6 +1,6 @@
 // The glossary kept online: the file the page loads, a version's note, and a Change Request's kept rows.
 import { describe, expect, it } from 'vitest';
-import { changeNote, publishedFile, waitingLines, candidatePage, candidateFile, previewPage, type GlossaryDoc, type Rendered } from './glossaryStore';
+import { changeNote, publishedFile, waitingLines, candidatePage, candidateFile, candidateToRefresh, previewPage, type GlossaryDoc, type Rendered } from './glossaryStore';
 import { isGlossaryId, keptGlossary, snapshot } from './requests';
 import { makeBundle } from './bundle';
 import type { Design } from './api';
@@ -27,6 +27,13 @@ describe('the published file', () => {
       notes_url: 'https://github.com/me/JianZiPu/releases/tag/v4.000-rc.1' });
     expect(candidateFile('4.000-rc.2').notes_url).toBe('https://github.com/neuralfirings/JianZiPu/releases/tag/v4.000-rc.2');
     expect(previewPage()).toBe('https://jianzipufont.com/vnext');
+  });
+  it("writes the offered candidate's page again only from its own release branch", () => {
+    const offered = candidateFile('4.000-rc.2');
+    expect(candidateToRefresh(['v4.000-rc.1', 'v4.000-rc.2'], offered)).toBe('4.000-rc.2');
+    expect(candidateToRefresh(['v4.000-rc.1'], offered)).toBeNull();      // the branch is behind what the page offers
+    expect(candidateToRefresh(['v4.000-rc.2'], null)).toBeNull();         // the page offers none
+    expect(candidateToRefresh(undefined, offered)).toBeNull();            // not on a release branch (or hosted)
   });
   it('says which rows wait for the font', () => {
     expect(waitingLines([{ section: '2a', name: '引上', glyphs: ['yin3_md'] }], (s) => `title of ${s}`)).toEqual(['引上 (title of 2a) waits for yin3_md']);
