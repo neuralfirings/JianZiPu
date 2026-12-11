@@ -30,17 +30,18 @@ same text becomes the GitHub release notes.
 - A character typed in ASCII now takes its own width: `k5` is one cell wide, `k5 k5` two and `k5  k5` three, where the last character of a line used to have no width until a space followed it. Text with a space after every character looks the same as before. A character typed in Chinese is unchanged: it still needs a space or `+` after it.
 - `#` no longer moves the character after it. Before a character or a space it takes no room; on its own it is still an empty cell. Typed before a character in Chinese (`#名九勾五`) it gives that character its own width, which is the way to type Chinese lyrics in a music program.
 - In Safari and on iPhone, text typed with `#` is now drawn where it is measured; it used to be drawn a cell wider than the room it was given.
-- cuo with fy on the inside of either side (thanks to Nancy Liang)
-- Fix 长 as cháng (thanks to Nancy Liang)
-- glossary typos (jiu & san) (thanks to Nancy Liang)
-- bolder nao (thanks to Nancy Liang)
-- Add: 连 (lián) (thanks to Nancy Liang)
-- minor: copy editing (thanks to Nancy Liang)
-- add: 伏 and 剌伏 (thanks to Nancy Liang)
-- add 不动 (thanks to Nancy Liang)
-- Add: 索铃 (suǒ líng) (thanks to Nancy Liang)
-- Add: 逗 dòu (thanks to Nancy Liang)
-- Tons of new features and new glyphs (thanks to Nancy Liang)
+- cuo with fy on the inside of either side
+- Fix 长 as cháng
+- glossary typos (jiu & san) 
+- bolder nao
+- Add: 连 (lián) 
+- minor: copy editing
+- add: 伏 and 剌伏
+- add 不动 
+- Add: 索铃 (suǒ líng)
+- Add: 逗 dòu
+- Tons of new features and new glyphs
+- RC3: fixed zhai bo la, some glossary changes
 
 ## [3.301] - 2026-11-13
 
