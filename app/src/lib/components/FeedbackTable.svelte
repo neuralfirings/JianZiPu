@@ -158,7 +158,7 @@
               {#if c.key === 'id'}
                 <button class="link mono" onclick={() => onopen(f.id)} data-tip="Open it in the Inbox">#{shortId(f.id)}</button>
               {:else if c.key === 'from'}
-                {f.email || f.name || ''}
+                <span class="addr">{f.email || f.name || ''}</span>
               {:else if c.key === 'info'}
                 {@const zh = zhOfMessage(f)}
                 {@const py = pinyinOfMessage(f)}
@@ -253,23 +253,20 @@
   .fbt tr.busy td { opacity: 0.7; }
   .fbt tr.picked td { background: var(--sel-bg); }
   .fbt .pick { width: 1%; cursor: default; padding-right: 0; }
-  td.info { min-width: 16rem; max-width: 26rem; }
-  .info { display: flex; flex-direction: column; gap: var(--space-2); }
+  .info { width: 24rem; display: flex; flex-direction: column; gap: var(--space-2); }
   .mono { font-family: var(--font-mono); }
   .nowrap { white-space: nowrap; }
   .cjk { font-family: var(--font-cjk); font-size: var(--t-body); }
   .link { border: 0; background: none; color: var(--link); padding: 0; height: auto; font-weight: 400; }
-  td.message { min-width: 16rem; max-width: 24rem; }
+  td.message .clamp { width: 20rem; }   /* widths go on what's inside: a cell's own min- or max-width leaves gaps between the columns */
   .clamp { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-wrap; }
-  td.from { max-width: 14rem; overflow-wrap: anywhere; }
+  .addr { display: block; max-width: 14rem; overflow-wrap: anywhere; }
   .thumbs { display: flex; gap: var(--space-2); }
   .thumbs img, .thumb-wait { display: block; width: 48px; height: 48px; object-fit: cover; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-field); }
   .thumb-wait { border-style: dashed; }
-  td.glossary { min-width: 13rem; }
-  .gid { display: flex; flex-direction: column; gap: var(--space-1); }
+  .gid { min-width: 13rem; display: flex; flex-direction: column; gap: var(--space-1); }
   .gid :global(.pick) { flex: none; max-width: 16rem; }
   .gacts { display: inline-flex; gap: var(--space-2); align-items: center; }
-  td.example { min-width: 9rem; }
   .ex-in { width: 9rem; }
   .ex-out { display: block; margin-top: var(--space-2); font-size: 2.25rem; line-height: 1.2; white-space: nowrap; }
   .ex-out.wait { color: var(--ink-faint); font-size: var(--t-small); }

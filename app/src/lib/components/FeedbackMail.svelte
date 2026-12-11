@@ -37,7 +37,8 @@
     return () => { for (const p of Object.values(pics)) URL.revokeObjectURL(p.url); };
   });
 
-  async function copy() {
+  /** Copy the email: `rich` as an email (paste it into a new message), else its HTML code. */
+  async function copy(rich: boolean) {
     err = null;
     copying = true;
     try {
@@ -48,10 +49,15 @@
         up[ex] = { src: await uploadExample(hosted.client, url, p.blob), width: p.width, height: p.height };
       }
       const mail = updateEmail(list, { row, image: (ex) => up[ex] ?? null });
-      await navigator.clipboard.write([new ClipboardItem({
-        'text/html': new Blob([mail.html], { type: 'text/html' }), 'text/plain': new Blob([mail.text], { type: 'text/plain' })
-      })]);
-      pilot.say(`Copied the email${examples.length ? ', its examples drawn' : ''}: paste it into a new message to ${to}.`);
+      if (rich) {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([mail.html], { type: 'text/html' }), 'text/plain': new Blob([mail.text], { type: 'text/plain' })
+        })]);
+        pilot.say(`Copied the email${examples.length ? ', its examples drawn' : ''}: paste it into a new message to ${to}.`);
+      } else {
+        await navigator.clipboard.writeText(mail.html);
+        pilot.say('Copied the email\'s HTML code.');
+      }
     } catch (e) {
       err = (e as Error).message;
     } finally {
@@ -80,10 +86,11 @@
     {#if !family && examples.length}<div class="banner info"><span class="ic"><I.Info /></span><span>The font isn't loaded, so the examples aren't drawn: choose a font above the table.</span></div>{/if}
     <div class="preview" aria-label="The email">{@html preview.html}</div>
     <div class="mfoot">
-      <span class="muted small">{drawing ? 'Drawing the examples…' : 'Copy it, then paste it into a new message.'}</span>
+      <span class="muted small">{drawing ? 'Drawing the examples…' : 'Nothing is sent: copy it, then paste it into a new message.'}</span>
       <span class="spacer"></span>
       {#if to}<a class="btnlink" href="mailto:{encodeURIComponent(to)}?subject={encodeURIComponent(UPDATE_SUBJECT)}"><I.Mail size={14} /> Open your email app</a>{/if}
-      <button class="primary" onclick={copy} disabled={drawing || copying}><I.Copy size={14} /> {copying ? 'Copying…' : 'Copy email'}</button>
+      <button onclick={() => copy(false)} disabled={drawing || copying} data-tip="The email as HTML code, for a tool that takes HTML"><I.Copy size={14} /> Copy HTML</button>
+      <button class="primary" onclick={() => copy(true)} disabled={drawing || copying} data-tip="The email as you see it: paste it into a new message"><I.Copy size={14} /> {copying ? 'Copying…' : 'Copy email'}</button>
     </div>
   </div>
 </div>

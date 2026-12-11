@@ -248,7 +248,8 @@ stands in plain words (*in progress*, *done*), its example drawn as a picture
 in the chosen font, a link to its glossary row (**Glossary links go to**
 jianzipufont.com or `/vnext`), and your comments. **Copy email** uploads the
 pictures to the public `glossary` bucket (`mail/`, named by each picture's
-hash) and copies the email; **Open your email app** starts a message with their
+hash) and copies the email as shown (**Copy HTML**: its HTML code); nothing is
+sent from the Builder; **Open your email app** starts a message with their
 address and the subject: paste it in, read it over and send. The admins' email
 for each message opens it here.
 
