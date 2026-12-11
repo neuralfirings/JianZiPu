@@ -1,21 +1,23 @@
 <script lang="ts" module>
-  /** The Table view's columns, in their first order; `on`: shown until you choose otherwise. The last ones
-   *  (Glossary ID, Example, Comments, and Status and Note when shown) are yours to fill in. */
+  /** The Table view's columns, in their first order; `on`: shown until you choose otherwise. Feedback info is what
+   *  they sent, a line each (Chinese (pinyin), photo, type, description, source); each can have a column of its own
+   *  instead. Glossary ID, Example, Comments, Status and Your note are yours to fill in. */
   export const COLUMNS = [
     { key: 'id', label: 'ID', on: true },
     { key: 'from', label: 'Email of requestor', on: true },
-    { key: 'zh', label: 'Chinese', on: true },
-    { key: 'pinyin', label: 'Pinyin', on: true },
-    { key: 'message', label: 'Description', on: true },
-    { key: 'source', label: 'Source', on: true },
-    { key: 'photo', label: 'Photo', on: true },
-    { key: 'type', label: 'Type', on: true },
+    { key: 'info', label: 'Feedback info', on: true },
     { key: 'glossary', label: 'Glossary ID', on: true },
     { key: 'example', label: 'Example', on: true },
     { key: 'comments', label: 'Comments', on: true },
-    { key: 'status', label: 'Status', on: false },
+    { key: 'status', label: 'Status', on: true },
     { key: 'date', label: 'Date', on: false },
     { key: 'note', label: 'Your note', on: false },
+    { key: 'zh', label: 'Chinese', on: false },
+    { key: 'pinyin', label: 'Pinyin', on: false },
+    { key: 'photo', label: 'Photo', on: false },
+    { key: 'type', label: 'Type', on: false },
+    { key: 'message', label: 'Description', on: false },
+    { key: 'source', label: 'Source', on: false },
   ] as const;
   export type ColumnKey = (typeof COLUMNS)[number]['key'];
   export type ColumnSetting = { key: ColumnKey; on: boolean };
@@ -43,7 +45,8 @@
 
 <script lang="ts">
   // Review › Feedback › Table: the messages the menus leave, a row each, with the columns you choose (Columns:
-  // show, hide, reorder; or drag a column's heading). Glossary ID, Example and Comments (and Status and Your note,
+  // show, hide, reorder; or drag a column's heading). The tick at the start of a row selects it for an update email
+  // (`picked`, the ids; the heading's tick selects every row shown or none). Glossary ID, Example and Comments (and Status and Your note,
   // when shown) are filled in here and saved as you leave each; the example is drawn in the font chosen above.
   // ID opens the message in the Inbox.
   import * as I from '$lib/icons';
@@ -54,12 +57,16 @@
   import { app } from '$lib/state.svelte';
   import SearchPick, { type Choice } from './SearchPick.svelte';
 
-  let { list, rows, family, page, onsave, onopen }: {
+  let { list, rows, family, page, onsave, onopen, picked = $bindable([]) }: {
     list: Feedback[]; rows: Choice[]; family: string | null; page: string;
-    onsave: (id: string, patch: FeedbackPatch) => Promise<void>; onopen: (id: string) => void;
+    onsave: (id: string, patch: FeedbackPatch) => Promise<void>; onopen: (id: string) => void; picked?: string[];
   } = $props();
 
-  const KEY = 'jzp.feedback.columns';
+  let nPicked = $derived(list.filter((f) => picked.includes(f.id)).length);
+  const pick = (id: string, on: boolean) => (picked = on ? [...picked.filter((x) => x !== id), id] : picked.filter((x) => x !== id));
+  const pickAll = (on: boolean) => { const ids = new Set(list.map((f) => f.id)); picked = on ? [...picked.filter((x) => !ids.has(x)), ...ids] : picked.filter((x) => !ids.has(x)); };
+
+  const KEY = 'jzp.feedback.columns.2';   // .2: since Feedback info (the first settings showed its parts each in a column)
   let cols = $state<ColumnSetting[]>(columnSettings((() => { try { return JSON.parse(localStorage.getItem(KEY) ?? 'null'); } catch { return null; } })()));
   $effect(() => { try { localStorage.setItem(KEY, JSON.stringify(cols)); } catch { /* private mode: they last this visit */ } });
   let shownCols = $derived(cols.filter((c) => c.on).map((c) => COLUMNS.find((x) => x.key === c.key)!));
@@ -83,7 +90,7 @@
   let pics = $state<Record<string, string>>({});
   let asked = new Set<string>();
   $effect(() => {
-    if (!shownCols.some((c) => c.key === 'photo') || !hosted.client) return;
+    if (!shownCols.some((c) => c.key === 'photo' || c.key === 'info') || !hosted.client) return;
     const want = list.flatMap((f) => f.pictures).filter((p) => !asked.has(p));
     if (!want.length) return;
     want.forEach((p) => asked.add(p));
@@ -122,13 +129,15 @@
       </div>
     {/if}
   </div>
-  <span class="muted small">{list.length} {list.length === 1 ? 'message' : 'messages'}{busy ? ' · saving…' : ''}</span>
+  <span class="muted small">{list.length} {list.length === 1 ? 'message' : 'messages'}{nPicked ? `, ${nPicked} selected` : ''}{busy ? ' · saving…' : ''}</span>
 </div>
 
 <div class="scroll">
   <table class="fbt">
     <thead>
       <tr>
+        <th class="pick"><input type="checkbox" checked={nPicked > 0 && nPicked === list.length} indeterminate={nPicked > 0 && nPicked < list.length}
+          onchange={(e) => pickAll(e.currentTarget.checked)} aria-label={nPicked === list.length ? 'Select none' : 'Select every row shown'} data-tip={nPicked === list.length ? 'Select none' : 'Select all'} /></th>
         {#each shownCols as c (c.key)}
           <th class={c.key} class:over={over === c.key && dragging !== c.key} draggable="true"
             ondragstart={(e) => { dragging = c.key; e.dataTransfer?.setData('text/plain', c.key); }}
@@ -141,13 +150,33 @@
     </thead>
     <tbody>
       {#each list as f (f.id)}
-        <tr class:busy={busy === f.id}>
+        {@const on = picked.includes(f.id)}
+        <tr class:busy={busy === f.id} class:picked={on}>
+          <td class="pick"><input type="checkbox" checked={on} onchange={(e) => pick(f.id, e.currentTarget.checked)} aria-label="Select #{shortId(f.id)}" /></td>
           {#each shownCols as c (c.key)}
             <td class={c.key}>
               {#if c.key === 'id'}
                 <button class="link mono" onclick={() => onopen(f.id)} data-tip="Open it in the Inbox">#{shortId(f.id)}</button>
               {:else if c.key === 'from'}
                 {f.email || f.name || ''}
+              {:else if c.key === 'info'}
+                {@const zh = zhOfMessage(f)}
+                {@const py = pinyinOfMessage(f)}
+                {@const src = sourceOf(f)}
+                <div class="info">
+                  {#if zh || py}<span>{#if zh}<span class="cjk">{zh}</span>{/if}{#if py}{zh ? ' ' : ''}({py}){/if}</span>{/if}
+                  {#if f.pictures.length}
+                    <span class="thumbs">
+                      {#each f.pictures as p (p)}
+                        {#if pics[p]}<a href={pics[p]} target="_blank" rel="noopener" data-tip="Open full size"><img src={pics[p]} alt="Picture {p.split('/').pop()}" /></a>
+                        {:else}<span class="thumb-wait" aria-label="Loading a picture"></span>{/if}
+                      {/each}
+                    </span>
+                  {/if}
+                  <span class="muted">{TYPE_LABEL[f.kind]}</span>
+                  {#if f.message.trim()}<span class="clamp" title={f.message}>{f.message.trim()}</span>{/if}
+                  {#if src}<span class="muted">Source: {src}</span>{/if}
+                </div>
               {:else if c.key === 'zh'}
                 <span class="cjk">{zhOfMessage(f)}</span>
               {:else if c.key === 'pinyin'}
@@ -222,6 +251,10 @@
   .fbt th.over { box-shadow: inset 2px 0 0 var(--sel-border); }
   .fbt td { padding: var(--space-3); border-bottom: 1px solid var(--border); vertical-align: top; }
   .fbt tr.busy td { opacity: 0.7; }
+  .fbt tr.picked td { background: var(--sel-bg); }
+  .fbt .pick { width: 1%; cursor: default; padding-right: 0; }
+  td.info { min-width: 16rem; max-width: 26rem; }
+  .info { display: flex; flex-direction: column; gap: var(--space-2); }
   .mono { font-family: var(--font-mono); }
   .nowrap { white-space: nowrap; }
   .cjk { font-family: var(--font-cjk); font-size: var(--t-body); }

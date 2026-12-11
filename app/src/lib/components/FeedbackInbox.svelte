@@ -23,14 +23,34 @@
 
   let list = $state<Feedback[] | null>(null);
   let err = $state<string | null>(null);
-  let show = $state<'open' | FeedbackStatus | 'all'>('open');
+  /** Show: the statuses ticked (any number), or all of them. Open (New, Read, Need info) to start with. */
+  let show = $state<FeedbackStatus[] | 'all'>([...OPEN]);
   let kind = $state<'all' | FeedbackKind>('all');
   let openId = $state<string | null>(null);
   /** Inbox or Table, as you last left it. */
   const VIEW_KEY = 'jzp.feedback.view';
   let view = $state<'inbox' | 'table'>((() => { try { return localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'inbox'; } catch { return 'inbox'; } })());
   $effect(() => { try { localStorage.setItem(VIEW_KEY, view); } catch { /* this visit only */ } });
-  const byStatus = (f: Feedback, v: typeof show) => v === 'all' || (v === 'open' ? OPEN.includes(f.status) : f.status === v);
+  const byStatus = (f: Feedback, v: typeof show) => v === 'all' || v.includes(f.status);
+  const same = (a: FeedbackStatus[], b: FeedbackStatus[]) => a.length === b.length && a.every((x) => b.includes(x));
+  /** The Show button's words: All, Open, the one status, two of them, or how many. */
+  let showLabel = $derived(show === 'all' ? 'All' : same(show, OPEN) ? 'Open' : !show.length ? 'None'
+    : show.length <= 2 ? show.map((x) => STATUS_LABEL[x]).join(', ') : `${show.length} statuses`);
+  /** Tick or untick a status (from All: every status but that one). */
+  function tickStatus(st: FeedbackStatus, on: boolean) {
+    const now = show === 'all' ? [...showable] : show;
+    const next = on ? [...new Set([...now, st])] : now.filter((x) => x !== st);
+    show = showable.every((x) => next.includes(x)) ? 'all' : next;
+  }
+  let showing = $state(false);
+  let showMenu = $state<HTMLDivElement | null>(null);
+  $effect(() => {
+    if (!showing) return;
+    const away = (e: PointerEvent) => { if (showMenu && !showMenu.contains(e.target as Node)) showing = false; };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') showing = false; };
+    document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  });
   const byKind = (f: Feedback, v: typeof kind) => v === 'all' || f.kind === v;
   /** Glossary ID: linked to a row of the glossary, or not. */
   let linkedTo = $state<'all' | 'linked' | 'unlinked'>('all');
@@ -57,6 +77,10 @@
   /** Write the chosen sender an update on the messages listed (all of theirs, unless the other menus narrow it). */
   let mailing = $state(false);
   let canMail = $derived(from !== 'all' && shown.some((f) => (f.email ?? '').trim()));
+  // the Table's ticked rows (kept while the menus change; only the ones shown go in an email)
+  let picked = $state<string[]>([]);
+  let pickedShown = $derived(view === 'table' ? shown.filter((f) => picked.includes(f.id)) : []);
+  let mailList = $derived(pickedShown.length ? pickedShown : shown);
   /** The statuses to offer: the menu's, and an old one (ticket) while any message still has it. */
   let showable = $derived([...STATUSES, ...[...new Set((list ?? []).map((f) => f.status))].filter((s) => !STATUSES.includes(s))]);
   let current = $derived(list?.find((f) => f.id === openId) ?? null);
@@ -91,6 +115,12 @@
   // ---- the glossary's rows, to link a message to
   const sectionTitle = (sid: string) => app.glossarySections.find((x) => x.id === sid)?.title || sid;
   let rows = $derived(rowChoices(app.glossary, app.typing, sectionTitle));
+
+  let givingIds = $state(false);
+  async function giveIds() {
+    givingIds = true;
+    try { if (await app.giveRowIds()) pilot.say('Every glossary row has its id now.'); } finally { givingIds = false; }
+  }
 
   async function copyId(id: string) {
     try { await navigator.clipboard.writeText(shortId(id)); pilot.say(`Copied #${shortId(id)}.`); } catch { /* the id is on screen to copy by hand */ }
@@ -166,13 +196,22 @@
     <button class="chip sm" aria-pressed={view === 'inbox'} onclick={() => (view = 'inbox')}>Inbox</button>
     <button class="chip sm" aria-pressed={view === 'table'} onclick={() => (view = 'table')}>Table</button>
   </span>
-  <label class="muted small">Show
-    <select id="fb-show" bind:value={show}>
-      <option value="open">Open: New, Read, Need info ({nStatus('open')})</option>
-      {#each showable as s}<option value={s}>{STATUS_LABEL[s]} ({nStatus(s)})</option>{/each}
-      <option value="all">All ({nStatus('all')})</option>
-    </select>
-  </label>
+  <div class="showpick muted small" bind:this={showMenu}>Show
+    <button id="fb-show" class="sm face" onclick={() => (showing = !showing)} aria-haspopup="true" aria-expanded={showing}>
+      {showLabel} ({nStatus(show)}) <I.Dropdown size={14} /></button>
+    {#if showing}
+      <div class="float showmenu" role="group" aria-label="Statuses to show">
+        <div class="quick">
+          <button class="chip sm" aria-pressed={show !== 'all' && same(show, OPEN)} onclick={() => (show = [...OPEN])}>Open: New, Read, Need info ({nStatus([...OPEN])})</button>
+          <button class="chip sm" aria-pressed={show === 'all'} onclick={() => (show = 'all')}>All ({nStatus('all')})</button>
+        </div>
+        {#each showable as st (st)}
+          <label><input type="checkbox" checked={show === 'all' || show.includes(st)} onchange={(e) => tickStatus(st, e.currentTarget.checked)} />
+            {STATUS_LABEL[st]} <span class="muted">({nStatus([st])})</span></label>
+        {/each}
+      </div>
+    {/if}
+  </div>
   <label class="muted small">Kind
     <select id="fb-kind" bind:value={kind}>
       <option value="all">All kinds ({nKind('all')})</option>
@@ -192,7 +231,8 @@
       {#each fromChoices as x (x.key)}<option value={x.key}>{x.label} ({x.n})</option>{/each}
     </select>
   </label>
-  {#if canMail}<button class="sm" id="fb-mail" onclick={() => (mailing = true)} data-tip="An email to them on these {shown.length}: where each stands, its example drawn, its glossary row and your comments"><I.Mail size={14} /> Email them an update…</button>{/if}
+  {#if pickedShown.length}<button class="sm" id="fb-mail" onclick={() => (mailing = true)} data-tip="An email on the rows ticked in the table: where each stands, its example drawn, its glossary row and your comments"><I.Mail size={14} /> Email the {pickedShown.length} selected…</button>
+  {:else if canMail}<button class="sm" id="fb-mail" onclick={() => (mailing = true)} data-tip="An email to them on these {shown.length}: where each stands, its example drawn, its glossary row and your comments"><I.Mail size={14} /> Email them an update…</button>{/if}
   <label class="muted small">Find <input id="fb-find" type="search" placeholder="#a1b2c3d4, or words" bind:value={q} /></label>
   <label class="muted small">Examples in
     <select id="fb-font" bind:value={fontKey}>
@@ -204,16 +244,20 @@
 </div>
 {#if fontErr}<div class="banner danger"><span class="ic"><I.Problem /></span><span>{fontErr}</span></div>{/if}
 {#if list && !ready}<div class="banner info"><span class="ic"><I.Info /></span><span>Glossary ID, Example and Comments need three new columns in Supabase: run <code>supabase/012_feedback_table.sql</code> in its SQL editor, then reload.</span></div>{/if}
-{#if mailing}<FeedbackMail list={shown} {font} {family} onclose={() => (mailing = false)} />{/if}
+{#if mailing}<FeedbackMail list={mailList} picked={pickedShown.length > 0} {font} {family} onclose={() => (mailing = false)} />{/if}
 
+{#if app.rowsWithoutId}
+  <div class="banner info"><span class="ic"><I.Info /></span><span>{app.rowsWithoutId} glossary {app.rowsWithoutId === 1 ? 'row has' : 'rows have'} no id yet, so Glossary ID can't list {app.rowsWithoutId === 1 ? 'it' : 'them'}: a row gets its id when the glossary is saved.{app.dirty ? ' Save or undo your other changes first.' : ''}</span>
+    <button class="sm" onclick={giveIds} disabled={givingIds || app.dirty || app.saving}>{givingIds ? 'Saving…' : 'Give every row an id'}</button></div>
+{/if}
 {#if err}<div class="banner danger"><span class="ic"><I.Problem /></span><span>{err}</span></div>{/if}
 
 {#if list === null}
   <p class="muted">Loading feedback…</p>
 {:else if !shown.length}
-  <p class="muted">{q.trim() ? `Nothing matches "${q.trim()}" here.${show !== 'all' || kind !== 'all' || from !== 'all' ? ' Try Show: All, All kinds and From: Anyone.' : ''}` : from !== 'all' ? 'Nothing from them with these choices: try Show: All.' : show === 'open' ? 'Nothing open: no message is New, Read or Need info.' : 'None.'}</p>
+  <p class="muted">{q.trim() ? `Nothing matches "${q.trim()}" here.${show !== 'all' || kind !== 'all' || from !== 'all' ? ' Try Show: All, All kinds and From: Anyone.' : ''}` : from !== 'all' ? 'Nothing from them with these choices: try Show: All.' : show !== 'all' && same(show, OPEN) ? 'Nothing open: no message is New, Read or Need info.' : show !== 'all' && !show.length ? 'No status ticked in Show.' : 'None.'}</p>
 {:else if view === 'table'}
-  <FeedbackTable list={shown} {rows} {family} page={font.page} onsave={saveRow} onopen={(id) => { const f = list!.find((x) => x.id === id); view = 'inbox'; if (f) void open(f); }} />
+  <FeedbackTable list={shown} bind:picked {rows} {family} page={font.page} onsave={saveRow} onopen={(id) => { const f = list!.find((x) => x.id === id); view = 'inbox'; if (f) void open(f); }} />
 {:else}
   <div class="inbox">
     <ul class="msgs" aria-label="Messages">
@@ -334,6 +378,11 @@
 
 <style>
   .views { display: inline-flex; gap: var(--space-1); }
+  .showpick { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); }
+  .showpick .face { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 400; color: var(--ink); }
+  .showmenu { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 16rem; padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); color: var(--ink); }
+  .showmenu .quick { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--border); }
+  .showmenu label { display: flex; align-items: center; gap: var(--space-2); }
   .ex-out { font-size: 2.5rem; line-height: 1.2; }
   .ghost label { display: flex; flex-direction: column; gap: var(--space-2); }
   .bar { display: flex; gap: var(--space-5); align-items: center; flex-wrap: wrap; }

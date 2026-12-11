@@ -203,7 +203,7 @@ page's messages (the `feedback` table) with their pictures from the private
 `feedback` bucket. **View** switches between **Inbox** and **Table**; the
 menus work in both:
 
-- **Show** (by status), **Kind**, **Glossary ID** (Any, Linked to a row, Not
+- **Show** (statuses: tick any number, or Open or All), **Kind**, **Glossary ID** (Any, Linked to a row, Not
   linked), **From** (everyone who wrote, by email, else the name they gave,
   with how many messages) and **Find** (a message's short id, `#a1b2c3d4`, or
   its words).
@@ -231,15 +231,19 @@ A message linked to a coming character before they were retired (`u12`) says
 so: choose its glossary row, then **Remove the old link**.
 
 **Table.** The same messages, a row each: ID (opens the message in the Inbox),
-Email of requestor, Chinese, Pinyin, Description, Source (where they saw it),
-Photo, Type (Glossary row feedback, New request, Page feedback, Contact, Comment
-on a draft), then Glossary ID, Example and Comments; Status, Date and Your note
-can be added. **Columns** ticks which show and sets their order with the
+Email of requestor, Feedback info (a line each: Chinese (pinyin), photo, type
+(Glossary row feedback, New request, Page feedback, Contact, Comment on a
+draft), the message, where they saw it), then Glossary ID, Example, Comments
+and Status; Date and Your note can be added, and each part of Feedback info
+can have its own column. The tick at the start of a row selects it for an
+email (the heading's selects every row shown, or none). **Columns** ticks which show and sets their order with the
 arrows, or drag a heading onto another; the browser remembers it. A cell saves
 when you leave it.
 
-**Email them an update…** (with one person chosen in From) previews an HTML
-email on the messages shown, oldest first: for each, what they sent, where it
+**Email the N selected…** (rows ticked in the Table) or **Email them an
+update…** (one person chosen in From, nothing ticked) previews an HTML email on
+those messages, oldest first (ticked rows from several people: a warning, and
+it is addressed to the first only): for each, what they sent, where it
 stands in plain words (*in progress*, *done*), its example drawn as a picture
 in the chosen font, a link to its glossary row (**Glossary links go to**
 jianzipufont.com or `/vnext`), and your comments. **Copy email** uploads the

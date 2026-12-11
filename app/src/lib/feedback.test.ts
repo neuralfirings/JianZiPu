@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pinyinOfMessage, senderOf, senders, sourceOf, updateEmail, updateMail, zhOfMessage, type Feedback } from './feedback';
+import { pinyinOfMessage, recipientOf, recipientsOf, senderOf, senders, sourceOf, updateEmail, updateMail, zhOfMessage, type Feedback } from './feedback';
 
 const f = (o: Partial<Feedback>): Feedback => ({ id: 'x', created_at: '2026-11-17T10:00:00Z', updated_at: '', status: 'new', kind: 'page',
   glossary_row: null, link: null, message: 'hello', name: null, email: null, pictures: [], ticket: null, note: null, upcoming_id: null, details: null,
@@ -41,6 +41,15 @@ describe("the table's columns", () => {
     const row = f({ kind: 'row', glossary_row: '59 · 荡猱 · dangnao · dàng náo (2.2. Slides)' });
     expect([zhOfMessage(row), pinyinOfMessage(row), sourceOf(row)]).toEqual(['荡猱', 'dàng náo', '']);
     expect(zhOfMessage(f({}))).toBe('');
+  });
+});
+
+describe('the selected rows', () => {
+  it('say who they are from, once each, so an email to several people can be caught', () => {
+    const list = [f({ email: 'A@x.org' }), f({ email: null }), f({ email: 'a@x.org ' }), f({ email: 'b@y.org' })];
+    expect(recipientsOf(list)).toEqual(['A@x.org', 'b@y.org']);
+    expect(recipientOf(list)).toBe('A@x.org');
+    expect(recipientsOf([f({})])).toEqual([]);
   });
 });
 

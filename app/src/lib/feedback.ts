@@ -105,6 +105,12 @@ export function updateMail(list: Pick<Feedback, 'created_at' | 'status' | 'kind'
 export const UPDATE_SUBJECT = 'Your feedback on the JianZiPu font';
 /** The address an update goes to: the first email among the messages; null when they left none. */
 export const recipientOf = (list: Pick<Feedback, 'email'>[]) => list.find((f) => (f.email ?? '').trim())?.email?.trim() ?? null;
+/** Everyone the messages are from, by email (case aside), in the order they come. */
+export const recipientsOf = (list: Pick<Feedback, 'email'>[]) => {
+  const out = new Map<string, string>();
+  for (const f of list) { const e = (f.email ?? '').trim(); if (e && !out.has(e.toLowerCase())) out.set(e.toLowerCase(), e); }
+  return [...out.values()];
+};
 const nameOf = (list: Pick<Feedback, 'name'>[]) => list.find((f) => (f.name ?? '').trim())?.name?.trim() ?? '';
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const oldestFirst = <T extends Pick<Feedback, 'created_at'>>(list: T[]) => [...list].sort((a, b) => a.created_at.localeCompare(b.created_at));

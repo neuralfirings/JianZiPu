@@ -6,13 +6,13 @@
   import * as I from '$lib/icons';
   import { hosted } from '$lib/hosted.svelte';
   import { pilot } from '$lib/pilot.svelte';
-  import { recipientOf, updateEmail, UPDATE_SUBJECT, type Feedback } from '$lib/feedback';
+  import { recipientOf, recipientsOf, updateEmail, UPDATE_SUBJECT, type Feedback } from '$lib/feedback';
   import { drawExample, NEXT, STABLE, uploadExample, type FontChoice } from '$lib/feedbackFonts';
   import { rowNamed, rowUrl } from '$lib/feedbackRows';
   import { app } from '$lib/state.svelte';
   import { onMount } from 'svelte';
 
-  let { list, font, family, onclose }: { list: Feedback[]; font: FontChoice; family: string | null; onclose: () => void } = $props();
+  let { list, picked = false, font, family, onclose }: { list: Feedback[]; picked?: boolean; font: FontChoice; family: string | null; onclose: () => void } = $props();
 
   /** Where a glossary row's link goes: the font page in the chosen font's release (a candidate's: the next release's page). */
   // svelte-ignore state_referenced_locally
@@ -26,6 +26,7 @@
   const row = (id: string) => { const r = rowNamed(app.glossary, app.typing, id); return r ? { label: r.label, url: rowUrl(page, id) } : null; };
   let preview = $derived(updateEmail(list, { row, image: (ex) => (pics[ex] ? { src: pics[ex].url, width: pics[ex].width, height: pics[ex].height } : null) }));
   let to = $derived(recipientOf(list));
+  let everyone = $derived(recipientsOf(list));
 
   onMount(() => {
     void (async () => {
@@ -66,13 +67,15 @@
       <span class="spacer"></span>
       <button class="quiet sm" onclick={onclose} data-tip="Close" aria-label="Close"><I.Close /></button>
     </div>
-    <p class="muted small">{list.length} {list.length === 1 ? 'message' : 'messages'}, oldest first: the ones the menus show. Examples are drawn in {font.label}. Fill in Example and Comments in the table, then come back here.</p>
+    <p class="muted small">{list.length} {list.length === 1 ? 'message' : 'messages'}, oldest first: {picked ? 'the rows ticked in the table' : 'the ones the menus show'}. Examples are drawn in {font.label}. Fill in Example and Comments in the table, then come back here.</p>
     <label class="small">Glossary links go to
       <select id="fbm-page" bind:value={page}>
         <option value={STABLE.page}>jianzipufont.com: the released glossary</option>
         <option value={NEXT.page}>jianzipufont.com/vnext: the next release's</option>
       </select>
     </label>
+    {#if everyone.length > 1}<div class="banner draft"><span class="ic"><I.Warn /></span><span>These are from {everyone.length} people ({everyone.join(', ')}), and each would read the others' messages: the email is addressed to {to} only. Tick only one person's rows for each email.</span></div>{/if}
+    {#if !everyone.length}<div class="banner info"><span class="ic"><I.Info /></span><span>None of these left an email address, so there's no one to send it to.</span></div>{/if}
     {#if err}<div class="banner danger"><span class="ic"><I.Problem /></span><span>{err}</span></div>{/if}
     {#if !family && examples.length}<div class="banner info"><span class="ic"><I.Info /></span><span>The font isn't loaded, so the examples aren't drawn: choose a font above the table.</span></div>{/if}
     <div class="preview" aria-label="The email">{@html preview.html}</div>
