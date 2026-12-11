@@ -92,6 +92,7 @@
         {"glyph": "yin3_md", "meaning": "slide slowly, unhurried, translates as \"lead to\"", "usage": ["{}shang9", "{}上九"], "typed": "yin3"},
         {"glyph": "lian2_md", "meaning": "connected, smooth, legato", "usage": ["{}shang64", "{}上六四"]},
         {"glyph": "md_fenkai"},
+        {"glyph": "shi3_md"},
         {"glyph": "md_yin"},
         {"glyph": "md_nao"},
         {"glyph": "md_ding", "meaning": "\"Fixed.\" Compared to the regular variant, the pitch amplitude is smaller as the wrist stays in a fixed position, instead making small jumps with the fingertip, and is almost unnoticeable by the eye. [^juni]", "usage": ["{}yin {}nao", "{}吟 {}猱"], "typed": "ding"},
@@ -282,7 +283,8 @@
         {"word": "入慢", "glyphs": ["ru4_md", "man4_md"], "custom": {"zh": "入慢", "ascii": "ru4man", "pinyin": "rù màn", "input": ["入慢", "ru4man"], "output": ["入慢"]}, "meaning": "Play section, slowed down. (Ritardando)"},
         {"glyph": "he2_md"},
         {"glyph": "ci4_md"},
-        {"glyph": "ying4_md", "meaning": "\"Match.\" Denotes the 2 previous notes should produce a matching pitch and played in legato succession."}
+        {"glyph": "ying4_md", "meaning": "\"Match.\" Denotes the 2 previous notes should produce a matching pitch and played in legato succession."},
+        {"glyph": "zhai1bo1la4_md", "meaning": "On the mentioned two (consecutive) strings, perform a {{:摘}} on the lower string, then the upper string, and then a {{潑剌}} on both strings. Produces 4 sounds."}
       ]
     },
     "sized-to-character-box": {
