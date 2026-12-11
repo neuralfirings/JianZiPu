@@ -21,6 +21,14 @@ const names = (rs?: GRow[]) => (rs ?? []).map((r) => ('glyph' in r ? r.glyph : r
 const start = { '2b': [g('xl_cuo'), g('xl_dacuo')] };
 
 describe('the glossary, one row at a time', () => {
+  it("a draft from before rows had ids: its untouched rows aren't changes, an edited one keeps the font's id", () => {
+    const withId = { '2b': [{ id: 'r22222', ...g('xl_cuo') }, { id: 'r33333', ...g('xl_dacuo') }] };
+    expect(glossaryItems(draft(start, start), font(withId))).toEqual([]);
+    const items = glossaryItems(draft(start, { '2b': [g('xl_cuo', 'a chord'), g('xl_dacuo')] }), font(withId));
+    expect(items.map((i) => [i.id, i.conflict])).toEqual([['glossary-row:2b:g:xl_cuo', false]]);
+    expect(applyMerge(items, keepAll(items), font(withId)).glossary!['2b'][0]).toEqual({ id: 'r22222', glyph: 'xl_cuo', meaning: 'a chord' });
+  });
+
   it('two rows added to a subtitle are two items, each added', () => {
     const items = glossaryItems(draft(start, { '2b': [g('xl_cuo'), g('xl_dacuo'), g('qia1'), g('qia2')] }), font(start));
     expect(items.map((i) => [i.id, i.status])).toEqual([['glossary-row:2b:g:qia1', 'added'], ['glossary-row:2b:g:qia2', 'added']]);

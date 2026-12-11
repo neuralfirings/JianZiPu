@@ -46,6 +46,8 @@ describe("a version's note", () => {
     const b = doc({ '2a': [{ glyph: 'lg_gou' }, { glyph: 'lg_tiao', meaning: 'outward' }, { glyph: 'lg_ti' }] });
     expect(changeNote(a, b)).toBe('1 row added, 1 row edited, 1 row removed in 2a');
     expect(changeNote(a, a)).toBe('no changes');
+    // ids given at a save aren't edits
+    expect(changeNote(a, doc({ '2a': a.rows['2a'].map((r, i) => ({ id: `r2222${i + 2}`, ...r })) }))).toBe('no changes');
     expect(changeNote(a, doc({ '2a': [a.rows['2a'][1], a.rows['2a'][0], a.rows['2a'][2]] }))).toBe('1 subtitle reordered in 2a');
     expect(changeNote(a, { rows: a.rows, layout: { ...layout, sections: { '2a': { title: 'Strokes' } } } })).toBe('titles or descriptions');
   });

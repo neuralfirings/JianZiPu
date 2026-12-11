@@ -369,6 +369,12 @@ their spellings are the font's:
   together (`{"word": "带起", "glyphs": ["md_dai", "md_qi"]}`), with an optional
   `"meaning"` for the Definition column (a section gets that column once one of
   its rows has one).
+- Each row has an `"id"` (`r` and 5 of `23456789abcdefghjkmnpqrstuvwxyz`,
+  `r7kq2m`), given by the Builder the first time the glossary is saved with the
+  row and kept when it moves or changes (`withIds` in `app/src/lib/glossary.ts`;
+  `clean_row` in `glossary.py` keeps it). The page anchors a row by it
+  (`<tr id="r7kq2m">`), with its number as a second anchor (`#60`, which changes
+  when a row above it moves). Feedback can link a message to a row by it.
 - A section can have a default example, `"usage": [ASCII, 中文]`, with `{}`
   where the row's glyph goes (the Builder's "Default example" under a
   subtitle). Without one, each row is typed on its own after a colon where the

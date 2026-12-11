@@ -407,7 +407,8 @@ describe('the glossary', () => {
     app.redo();
     expect(await app.save()).toBe(true);
     expect((api as unknown as { saveGlossary: ReturnType<typeof vi.fn> }).saveGlossary)
-      .toHaveBeenCalledWith({ '1a': [{ glyph: 'md_ming' }], '3e': [{ word: '名七', glyphs: ['md_ming', 'md_7'], meaning: 'seven' }] }, 'g0',
+      .toHaveBeenCalledWith({ '1a': [{ id: expect.stringMatching(/^r[2-9a-z]{5}$/), glyph: 'md_ming' }],   // each row given its id at the save
+        '3e': [{ id: expect.stringMatching(/^r[2-9a-z]{5}$/), word: '名七', glyphs: ['md_ming', 'md_7'], meaning: 'seven' }] }, 'g0',
         expect.objectContaining({ groups: [expect.objectContaining({ sections: ['1a', '3e'] })] }));
     expect(app.glossaryDirty).toBe(false);
     expect(app.glossaryHash).toBe('g1');

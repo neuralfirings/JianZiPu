@@ -4,14 +4,16 @@
   // details, and your status, ticket link and note. Opening a new message marks it Read. Its coming
   // character (feedback.upcoming_id) shows as the font page will; link it to one, make a new one, or unlink.
   // A coming character is either a row of the upcoming table (u12: Glossary drafts) or a draft of the published
-  // glossary (g-…: a glossary row whose glyph isn't released yet, drawn at Review and publish); both are listed.
+  // glossary (g-…: a glossary row whose glyph isn't released yet, drawn at Review and publish); both are listed,
+  // and so is every row of the glossary (r7kq2m: its id, which the font page's anchor uses), for a character in the font.
   // Find looks for a message by its id (#a1b2c3d4, for "dup of …" notes) or its words.
   import * as I from '$lib/icons';
   import { hosted } from '$lib/hosted.svelte';
   import { day, hhmm, pilot } from '$lib/pilot.svelte';
   import { aboutOf, allFeedback, KIND_LABEL, OPEN, otherDetails, pictureBlobs, senderOf, senders, shortId, STATUSES, STATUS_LABEL, STATUS_PILL, updateFeedback, updateMail, type Feedback, type FeedbackKind, type FeedbackStatus } from '$lib/feedback';
-  import { allUpcoming, createUpcoming, drawingBlob, stageLabel, type UpcomingRow } from '$lib/upcoming';
-  import { alreadyComing, draftRow, isDraftId, publishedDrafts, type PageDraft } from '$lib/glossaryDrafts';
+  import { allUpcoming, createUpcoming, drawingBlob, stageLabel, zhOf, type UpcomingRow } from '$lib/upcoming';
+  import { alreadyComing, draftId, draftRow, isDraftId, publishedDrafts, type PageDraft } from '$lib/glossaryDrafts';
+  import { isRowId, rowById } from '$lib/glossary';
   import { app } from '$lib/state.svelte';
   import GlossaryPreview from './GlossaryPreview.svelte';
   import SearchPick, { type Choice } from './SearchPick.svelte';
@@ -26,13 +28,13 @@
   let openId = $state<string | null>(null);
   const byStatus = (f: Feedback, v: typeof show) => v === 'all' || (v === 'open' ? OPEN.includes(f.status) : f.status === v);
   const byKind = (f: Feedback, v: typeof kind) => v === 'all' || f.kind === v;
-  /** Coming character: drafted (linked to one with a drawing: a draft of the published glossary, or one from Glossary
-   *  drafts at Draft design, In a release candidate or released), or not (no link, or a Planned one, or one gone). */
+  /** Coming character: drafted (linked to one with a drawing: a draft of the published glossary, a row of the glossary, or
+   *  one from Glossary drafts at Draft design, In a release candidate or released), or not (no link, or a Planned one, or one gone). */
   let coming = $state<'all' | 'drafted' | 'undrafted'>('all');
   const drafted = (f: Feedback) => {
     const id = f.upcoming_id;
     if (!id) return false;
-    if (isDraftId(id)) return true;
+    if (isDraftId(id) || isRowId(id)) return true;
     const u = upcoming?.find((x) => x.id === id);
     return !!u && (u.stage !== 'planned' || (u.glyphs ?? []).length > 0);   // a Planned one a glyph draws (linked in Glyphs) counts
   };
@@ -85,13 +87,24 @@
     const d = drafts ?? [], taken = alreadyComing(d, linkable);
     return d.filter((x) => !taken.has(x.id));
   });
-  /** The link menu: Glossary drafts' coming characters, then the published glossary's drafts. */
+  /** The glossary's rows, each by its id (given at a save; a row without one yet isn't listed), the drafts aside. */
+  let linkableRows = $derived.by(() => {
+    const waiting = new Set((drafts ?? []).map((d) => d.id));
+    return Object.entries(app.glossary).flatMap(([section, list]) => list.filter((r) => isRowId(r.id) && !waiting.has(draftId(r))).map((row) => ({ row, section })));
+  });
+  const pinyinOf = (r: import('$lib/glossary').GRow) => ('word' in r ? '' : app.typing[r.glyph]?.pinyin ?? '');
+  /** The link menu: Glossary drafts' coming characters, then the published glossary's drafts, then the glossary's rows. */
   let linkChoices = $derived<Choice[]>([
     ...linkable.map((u) => ({ value: u.id, label: `${u.zh || '(no 中文)'}${u.pinyin ? ` · ${u.pinyin}` : ''}`, note: `${u.id} · ${stageLabel(u)}`,
       group: 'Coming characters (Glossary drafts)', search: `${u.id} ${u.ascii ?? ''} ${u.section ? sectionTitle(u.section) : ''}` })),
     ...linkableDrafts.map((d) => ({ value: d.id, label: `${d.zh}${d.pinyin ? ` · ${d.pinyin}` : ''}`, note: sectionTitle(d.section),
-      group: 'Drafts of the published glossary', search: `${d.ascii ?? ''} ${d.glyphs.join(' ')} ${sectionTitle(d.section)}` }))
+      group: 'Drafts of the published glossary', search: `${d.ascii ?? ''} ${d.glyphs.join(' ')} ${sectionTitle(d.section)}` })),
+    ...linkableRows.map(({ row, section }) => ({ value: row.id!, label: `${zhOf(row, app.typing)}${pinyinOf(row) ? ` · ${pinyinOf(row)}` : ''}`,
+      note: `${row.id} · ${sectionTitle(section)}`, group: 'In the glossary',
+      search: `${row.id} ${'word' in row ? row.glyphs.join(' ') : `${row.glyph} ${app.typing[row.glyph]?.latin ?? ''}`} ${sectionTitle(section)}` }))
   ]);
+  /** A linked row of the glossary (in the font, or on its way as a draft). */
+  let linkedRow = $derived(rowById(app.glossary, current?.upcoming_id));
   let linkedDraft = $derived(isDraftId(current?.upcoming_id) ? (drafts ?? []).find((d) => d.id === current!.upcoming_id) ?? null : null);
   /** A linked glossary draft the page no longer has: its row, typed on the page now that its glyph is released. */
   let draftNow = $derived(isDraftId(current?.upcoming_id) && drafts !== null && !linkedDraft ? draftRow(current!.upcoming_id!, app.glossary) : null);
@@ -112,8 +125,8 @@
   async function link(id: string | null) {
     await save({ upcoming_id: id }, true);
     linking = false;
-    const d = id && isDraftId(id) ? (drafts ?? []).find((x) => x.id === id) : null;
-    pilot.say(id ? `Linked to ${d ? `${d.zh.split(' · ')[0]}, a draft of the published glossary` : id}.` : 'Unlinked: no coming character.');
+    const d = id && isDraftId(id) ? (drafts ?? []).find((x) => x.id === id) : null, r = rowById(app.glossary, id);
+    pilot.say(id ? `Linked to ${d ? `${d.zh.split(' · ')[0]}, a draft of the published glossary` : r ? `${rowLabel(r.row)}, in the glossary (${id})` : id}.` : 'Unlinked: no coming character.');
   }
   /** Add as a coming character: the panel's choices. */
   let adding = $state(false);
@@ -305,10 +318,18 @@
               <a class="btnlink sm" href="/glyphs?view=glossary"><I.EditRow size={14} /> Edit in Glyphs › Glossary</a>
               <button class="sm" onclick={() => { linking = !linking; adding = false; pick = ''; }}>Change…</button>
               <button class="sm" onclick={() => link(null)}>Unlink</button>
+            {:else if linkedRow}
+              <span class="muted small">{rowLabel(linkedRow.row)} · in the glossary, in {sectionTitle(linkedRow.section)} · {current.upcoming_id}</span>
+              <span class="spacer"></span>
+              <a class="btnlink sm" href="https://jianzipufont.com/#{current.upcoming_id}" target="_blank" rel="noopener" data-tip="Its row on the font page, once the glossary is published with it">
+                <I.Opens size={14} /> On the font page</a>
+              <button class="sm" onclick={() => { linking = !linking; adding = false; pick = ''; }}>Change…</button>
+              <button class="sm" onclick={() => link(null)}>Unlink</button>
             {:else if current.upcoming_id}
               <span class="muted small">{upcoming === null || drafts === null ? `${current.upcoming_id} · loading…`
                 : draftNow ? `${rowLabel(draftNow.row)} is in the font now: its glossary row in ${sectionTitle(draftNow.section)} is on the page`
                 : isDraftId(current.upcoming_id) ? `${current.upcoming_id} isn't on the font page any more: its glossary row was removed, or the glossary hasn't been published since`
+                : isRowId(current.upcoming_id) ? `${current.upcoming_id} isn't in the glossary any more: its row was removed`
                 : `${current.upcoming_id} isn't in Glossary drafts any more`}</span>
               <span class="spacer"></span>
               <button class="sm" onclick={() => { linking = !linking; adding = false; pick = ''; }}>Change…</button>
@@ -322,11 +343,11 @@
           </div>
           {#if linking}
             <div class="linkrow">
-              <SearchPick id="fb-link" bind:value={pick} choices={linkChoices} label="Coming character to link" placeholder="Choose a coming character…" search="Search by 中文, pinyin, spelling or section" autoopen />
+              <SearchPick id="fb-link" bind:value={pick} choices={linkChoices} label="Character to link" placeholder="Choose a character…" search="Search by 中文, pinyin, spelling, id or section" autoopen />
               <button onclick={() => link(pick)} disabled={!pick || pick === current.upcoming_id}>Link</button>
               <button class="quiet" onclick={() => (linking = false)}>Cancel</button>
             </div>
-            <p class="muted small">Link a request to the character it asks for when the page shows it as coming already: one from Glossary drafts, or a draft of the published glossary (a glossary row whose glyph isn't released yet). Use this for a second request for the same character.</p>
+            <p class="muted small">Link a message to the character it's about: one the page shows as coming (from Glossary drafts, or a draft of the published glossary: a glossary row whose glyph isn't released yet), or a row of the glossary, by its id (a row gets one when the glossary is saved). Use this for a second request for the same character, or one that's in the font already.</p>
           {/if}
           {#if adding && !current.upcoming_id}
             {@const zh = newZh(current)}
@@ -430,7 +451,7 @@
   .link { border: 0; background: none; color: var(--link); padding: 0; height: auto; font-weight: 400; }
   @media (max-width: 759.98px) { .inbox { grid-template-columns: 1fr; } }
   /* Email them an update: a link (mailto:) that looks like a small button */
-  .mailbtn { display: inline-flex; align-items: center; height: var(--control-sm); padding: 0 var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-md);
+  .mailbtn, .btnlink { display: inline-flex; align-items: center; height: var(--control-sm); padding: 0 var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-md);
     background: var(--bg-field); color: inherit; font-weight: 600; font-size: var(--t-small); text-decoration: none; white-space: nowrap; }
-  .mailbtn:hover { background: var(--bg-hover); }
+  .mailbtn:hover, .btnlink:hover { background: var(--bg-hover); }
 </style>

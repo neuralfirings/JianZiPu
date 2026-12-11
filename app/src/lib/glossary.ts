@@ -6,8 +6,10 @@ import * as T from './typing';
 
 /** `usage`: the row's own example word as [ASCII, 中文] templates ({} = the glyph's spelling), in a usage section. */
 /** `typed`: what was typed to add or edit the row (k, 勾, :shaoxi), shown again to edit it. */
-export type GlyphRow = { glyph: string; meaning?: string; usage?: [string, string]; typed?: string };
-export type WordRow = { word: string; glyphs: string[]; meaning?: string; typed?: string; usage?: [string, string]; custom?: Custom };
+/** `id`: the row's own id (r7kq2m), given once when the glossary is saved (withIds) and kept through edits and reorders:
+ *  the font page's anchor for the row, so a link to it (a feedback message's, a shared one) still finds it. */
+export type GlyphRow = { id?: string; glyph: string; meaning?: string; usage?: [string, string]; typed?: string };
+export type WordRow = { id?: string; word: string; glyphs: string[]; meaning?: string; typed?: string; usage?: [string, string]; custom?: Custom };
 /** A custom row (Make this row custom): every cell written by hand, nothing generated. Its `glyphs` (a word row's)
  *  are what it stands for; its `word` the name it goes by. `input`: what to type, a line each, <r>…</r> red;
  *  `output`: what the page draws in the font, a line each, independent of the input. */
@@ -49,14 +51,66 @@ export function cleanRow(x: unknown): GRow | null {
   const o = x as Record<string, unknown>;
   const meaning = String(o.meaning ?? '').trim(), typed = String(o.typed ?? '').trim();
   const m = { ...(meaning ? { meaning } : {}), ...(typed ? { typed } : {}) };
+  const id = typeof o.id === 'string' && isRowId(o.id) ? { id: o.id } : {};
   if (o.word != null) {
     const word = String(o.word).trim();
     const gs = Array.isArray(o.glyphs) ? o.glyphs.map((g) => String(g).trim()).filter(Boolean) : [];
     // a custom row may stand for no glyph: a term written out by hand (虚, said of the notes after it)
-    return word && (gs.length || o.custom != null) ? { word, glyphs: gs, ...m, ...usageOf(o), ...(o.custom != null ? { custom: cleanCustom(o.custom) } : {}) } : null;
+    return word && (gs.length || o.custom != null) ? { ...id, word, glyphs: gs, ...m, ...usageOf(o), ...(o.custom != null ? { custom: cleanCustom(o.custom) } : {}) } : null;
   }
   const glyph = String(o.glyph ?? '').trim();
-  return glyph ? { glyph, ...m, ...usageOf(o) } : null;
+  return glyph ? { ...id, glyph, ...m, ...usageOf(o) } : null;
+}
+
+/** A row's id: r and 5 of these (no 0/o, 1/l/i to misread), as ROW_ID in glossary.py. */
+export const ROW_ID_CHARS = '23456789abcdefghjkmnpqrstuvwxyz';
+export const isRowId = (s: unknown): s is string => typeof s === 'string' && /^r[23456789abcdefghjkmnpqrstuvwxyz]{5}$/.test(s);
+
+/** A new row id none of `taken` has (31^5, about 29 million, for a few hundred rows: a clash is drawn again). */
+export function newRowId(taken: Set<string>, random: (n: number) => Uint8Array = (n) => crypto.getRandomValues(new Uint8Array(n))): string {
+  for (;;) {
+    // 248 = 8 × 31: a byte under it picks a character evenly
+    const id = 'r' + [...random(16)].filter((b) => b < 248).slice(0, 5).map((b) => ROW_ID_CHARS[b % 31]).join('');
+    if (id.length === 6 && !taken.has(id)) return id;
+  }
+}
+
+/** The row without its id: to compare what a row says (a draft's row against the glossary's, which has its id). */
+export function sansId<R extends GRow>(r: R): Omit<R, 'id'>;
+export function sansId<R extends GRow>(r: R | null | undefined): Omit<R, 'id'> | null | undefined;
+export function sansId<R extends GRow>(r: R | null | undefined) {
+  if (!r || !('id' in r)) return r;
+  const { id: _, ...rest } = r;
+  return rest;
+}
+
+/** Every row with an id, the ones it has kept: a row without one takes the id its glyph or word had in `before` (the glossary
+ *  as saved: an edit that made the row anew keeps its id), else a new one; a second row with the same id gets a new one.
+ *  The same object when nothing changes. */
+export function withIds(rows: GlossaryRows, before: GlossaryRows = {}): GlossaryRows {
+  const used = new Set<string>(), seen = new Set<string>();
+  for (const list of Object.values(rows)) for (const r of list) if (isRowId(r.id)) used.add(r.id);
+  const old = new Map<string, string>();
+  for (const list of Object.values(before)) for (const r of list) if (isRowId(r.id) && !old.has(rowKey(r))) old.set(rowKey(r), r.id);
+  let changed = false;
+  const out: GlossaryRows = {};
+  for (const [sid, list] of Object.entries(rows)) {
+    out[sid] = list.map((r) => {
+      if (isRowId(r.id) && !seen.has(r.id)) { seen.add(r.id); return r; }
+      const was = old.get(rowKey(r));
+      const id = was && !used.has(was) && !seen.has(was) ? was : newRowId(new Set([...used, ...seen]));
+      seen.add(id); used.add(id); changed = true;
+      return { id, ...sansId(r) } as GRow;
+    });
+  }
+  return changed ? out : rows;
+}
+
+/** The row with this id, and its section; null when no row has it. */
+export function rowById(rows: GlossaryRows, id: string | null | undefined): { row: GRow; section: string } | null {
+  if (!isRowId(id)) return null;
+  for (const [section, list] of Object.entries(rows)) for (const row of list) if (row.id === id) return { row, section };
+  return null;
 }
 
 function usageOf(o: Record<string, unknown>): { usage?: [string, string] } {
@@ -78,7 +132,9 @@ const json = (rows: GRow[] | undefined) => JSON.stringify((rows ?? []).map(clean
 
 /** The sections whose rows differ between two versions (added, removed, moved or edited). */
 export function changedSections(a: GlossaryRows, b: GlossaryRows): string[] {
-  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((s) => json(a[s]) !== json(b[s])).sort(byId);
+  // what the rows say, their ids aside (one given at a save, or lost when a row was made anew, isn't a change)
+  const said = (rs: GRow[] | undefined) => rs?.map((r) => sansId(r) as GRow);
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((s) => json(said(a[s])) !== json(said(b[s]))).sort(byId);
 }
 
 /** Section ids in page order: 1a, 1b, …, 3x, 4, 99 (numbers by value, then the letters). */

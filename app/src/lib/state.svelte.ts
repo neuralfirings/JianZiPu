@@ -17,7 +17,7 @@ import { renameIn, renameProblem, type RenameImpact } from './rename';
 import { drawDrafts, jzpWords, piecesGlyphs, planDrafts, type PageDraft, type Undrawn } from './glossaryDrafts';
 import { exampleSvg, fitToInk } from './upcoming';
 import { changeNote, GlossaryConflict, loadGlossary, loadVersion, publish as publishGlossaryFile, publishedVersion, saveGlossary, type GlossaryDoc, type GlossaryVersion, type Rendered, type Waiting } from './glossaryStore';
-import { changedLayout, changedSections, cleanLayout, cleanRows, emptyLayout, renameInRows, rowKey, sectionList, type GlossaryLayout, type GlossaryRows, type GRow, type Section } from './glossary';
+import { changedLayout, changedSections, cleanLayout, cleanRows, emptyLayout, renameInRows, rowKey, sectionList, withIds, type GlossaryLayout, type GlossaryRows, type GRow, type Section } from './glossary';
 import * as T from './typing';
 import { spellingIndex, spellingTable, typeHint } from './spellOut';
 import { verticalOnlyGlyphs } from './vertical';
@@ -393,8 +393,9 @@ class DesignState {
   private async saveGlossaryOnline(force: boolean): Promise<boolean> {
     const c = hosted.client;
     if (!c) return false;
-    const doc: GlossaryDoc = { rows: this.glossary, layout: this.glossaryLayout };
     const before: GlossaryDoc = { rows: JSON.parse(this.savedGlossaryJson), layout: JSON.parse(this.savedLayoutJson) };
+    this.glossary = withIds(this.glossary, before.rows);      // every row with its id, the ones it had kept
+    const doc: GlossaryDoc = { rows: this.glossary, layout: this.glossaryLayout };
     try {
       let expected = this.glossaryVersion?.id ?? null;
       if (force) expected = (await loadGlossary(c))?.id ?? null;
@@ -1029,6 +1030,7 @@ class DesignState {
         this.csvOrder = [...this.csvOrder, ...Object.keys(this.typing).filter((g) => !this.csvOrder.includes(g))];
       }
       if (this.glossaryDirty && !this.glossaryDirect) {
+        this.glossary = withIds(this.glossary, JSON.parse(this.savedGlossaryJson));   // every row with its id
         const r = await api.saveGlossary(this.glossary, force ? '' : this.glossaryHash, this.glossaryLayout);
         if (!r.ok) {
           if (r.conflict) { this.conflictFile = 'site/glossary.json'; this.conflict = r.error ?? 'conflict'; return false; }

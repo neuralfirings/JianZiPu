@@ -246,7 +246,9 @@ Review has two more tabs for admins, online and local:
   one from the message, Planned, with a section if you pick one (then the font
   page shows it at once); **Link to one…** links the message to a character the
   page shows as coming already, from Glossary drafts or a draft of the published
-  glossary (a duplicate request); **Unlink** takes the link off. A linked
+  glossary (a duplicate request), or to a row of the glossary by its id
+  (**In the glossary**, `r7kq2m`; a character that's in the font already);
+  **Unlink** takes the link off. A linked
   character shows as the font page will. Each message
   shows a short id (`#a1b2c3d4`, **Copy** for a "dup of feedback …" note), and
   **Find** looks one up by it or by its words. **From** lists everyone who
