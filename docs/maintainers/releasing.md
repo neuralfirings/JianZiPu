@@ -415,12 +415,14 @@ their spellings are the font's:
   by position, so a row added anywhere renumbers the rows after it.
 
 `builder/tests/test_glossary.py` fails when the page's tables are out of date,
-when a glyph with a spelling has no row, or when an example anywhere on the
-page (the lessons too) doesn't type what it shows. A new glyph in a release
-needs a row in the **published** glossary before the candidate's tests pass:
-keep its row in Review, then **Publish glossary** (the Release screen offers it
-when the saved glossary isn't the published one). The row waits, off the live
-page, until the release.
+when a row can't be shown, or when an example anywhere on the page (the lessons
+too) doesn't type what it shows. A glyph with spellings and no row is only a
+note: a shorthand can be typed without being listed. Check the glossary and
+Publish glossary list them, and the glossary command prints them as `note:`
+lines. To list a new glyph, its row goes in the **published** glossary: keep
+its row in Review, then **Publish glossary** (the Release screen offers it when
+the saved glossary isn't the published one). The row waits, off the live page,
+until the release.
 
 ## The next release's page (vnext)
 
@@ -525,9 +527,10 @@ to 500 fixed it.
 **"The builder tests failed" in `test_glossary.py`.** These come from the
 release's spellings and the published glossary, not from code:
 
-- `test_every_glyph_with_a_spelling_has_a_row` lists glyphs that have a
-  spelling but no glossary row. Add their rows in Glyphs › Glossary, Save, and
-  **Publish glossary** (the candidate takes the published one).
+- A row the page can't show (a glyph twice in a section, a word of one glyph)
+  fails `test_the_shipped_glossary_has_no_rows_it_cant_show`. Fix it in Glyphs ›
+  Glossary, Save, and **Publish glossary** (the candidate takes the published
+  one). A glyph with spellings and no row doesn't fail anything.
 - A test that says an example types differently in ASCII and in Chinese names
   the example and both glyph lists: one of the spellings it uses changed. Fix
   the spelling in Glyphs › List view or the example in Glyphs › Glossary.

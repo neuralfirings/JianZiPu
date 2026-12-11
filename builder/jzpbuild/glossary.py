@@ -858,10 +858,32 @@ def waiting(rows: dict[str, dict], sections: dict[str, dict]) -> list[dict]:
     return out
 
 
-def missing(rows: dict[str, dict], sections: dict[str, dict]) -> list[str]:
-    """Problems that leave a glyph out of the glossary, or a row the page can't show."""
-    problems = []
+def _shown(rows: dict[str, dict], sections: dict[str, dict]) -> set[str]:
+    """The glyphs some row of the glossary shows (a vertical form by its partner's row)."""
     shown: set[str] = set()
+    for sid, sec in sections.items():
+        for e in entries(sid, sec):
+            for g in e.glyphs:
+                if g in rows:
+                    shown.add(g)
+                    if default_example(sec) is None and not e.word and _partner(rows, g):
+                        shown.add(rows[g]["vert_variant"])
+    return shown
+
+
+def unlisted(rows: dict[str, dict], sections: dict[str, dict]) -> list[str]:
+    """Glyphs with spellings that no row shows: a note, not a problem. A glyph can be typed and not be in the
+    glossary (a shorthand only some people use); the Builder lists them in Glyphs > Glossary's Not in the
+    glossary, to add one there when it should be."""
+    shown = _shown(rows, sections)
+    return [f"{g} ({first(r, 'simplified') or spellings(r)[0]}) has spellings but no row in the glossary, so the page "
+            f"doesn't list it. Fine for a shorthand; to list it, add it to a section in Glyphs > Glossary."
+            for g, r in rows.items() if has_spelling(r) and g not in shown]
+
+
+def missing(rows: dict[str, dict], sections: dict[str, dict]) -> list[str]:
+    """Rows the page can't show as they are (the glyphs no row shows are unlisted(), a note)."""
+    problems = []
     for sid, sec in sections.items():
         seen: set[str] = set()
         for e in entries(sid, sec):
@@ -871,16 +893,6 @@ def missing(rows: dict[str, dict], sections: dict[str, dict]) -> list[str]:
             seen.add(key)
             if e.word and len(e.glyphs) < 2 and e.custom is None:
                 problems.append(f"glossary {sid}: the word {e.word} is one glyph; give the glyph its own row instead.")
-            for g in e.glyphs:
-                if g not in rows:
-                    continue                      # waits for its glyph (waiting())
-                shown.add(g)
-                if default_example(sec) is None and not e.word and _partner(rows, g):
-                    shown.add(rows[g]["vert_variant"])
-    for g, r in rows.items():
-        if has_spelling(r) and g not in shown:
-            problems.append(f"{g} ({first(r, 'simplified') or spellings(r)[0]}) has spellings but no row in the glossary: "
-                            f"add it to a section in Glyphs > Glossary (one switched off leaves it out on purpose).")
     return problems
 
 
@@ -1267,6 +1279,7 @@ def _check(rows, design, font, svg, sections, groups, footer="") -> dict:
     order = [sid for sid in section_order(sections, groups) if not is_hidden(sections[sid])]
     try:
         out["problems"] = missing(rows, sections) + missing_layout(sections, groups) + missing_notes(sections, groups, footer)
+        out["unlisted"] = unlisted(rows, sections)          # a note: typed, not in the glossary
         out["waiting"] = waiting(rows, sections)
         render(page, rows, sections, groups, footer=footer)   # the same errors a release would stop on
         count = 0
@@ -1360,6 +1373,8 @@ def main(argv=None) -> int:
         return 1
     for p in problems:
         print(f"error: {p}", file=sys.stderr)
+    for n in unlisted(rows, effective(sections, groups)):
+        print(f"note: {n}")
     for w in waiting(rows, effective(sections, groups)):
         print(f"waiting: {w['name']} ({w['section']}) is left off the page until the font has {', '.join(w['glyphs'])}")
     stale = [p for p in pages if news[p] != texts[p]]

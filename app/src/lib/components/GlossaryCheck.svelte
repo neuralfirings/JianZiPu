@@ -109,9 +109,14 @@
           <div class="banner info"><span class="ic"><I.Info /></span>
             <span><b>Chinese characters not in the font yet:</b> {res.missing_chars.join(' ')}. Only a Build adds characters, from the base font; until then the examples that use them aren't checked.</span></div>
         {/if}
+        {#if res.unlisted?.length}
+          <div class="banner info"><span class="ic"><I.Info /></span>
+            <span><b>{plural(res.unlisted.length, 'glyph')} with spellings {res.unlisted.length === 1 ? "isn't" : "aren't"} in the glossary</b>, so the page doesn't list {res.unlisted.length === 1 ? 'it' : 'them'}. Fine for a shorthand, and a release goes on; to list one, drag it from <b>Not in the glossary</b> in Glyphs › Glossary.
+              <details><summary>Show them</summary><ul>{#each res.unlisted as u}<li>{u}</li>{/each}</ul></details></span></div>
+        {/if}
         {#if clean}
           <div class="banner saved"><span class="ic"><I.Check /></span>
-            <span><b>Nothing to fix.</b> Every glyph with a spelling has a row, and every example types what it shows.</span></div>
+            <span><b>Nothing to fix.</b> Every row can be shown, and every example types what it shows.</span></div>
         {/if}
         {#if res.tables?.length}
           <div class="search" role="search">
