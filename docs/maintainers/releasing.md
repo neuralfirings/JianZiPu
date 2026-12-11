@@ -16,7 +16,8 @@ one looks like.
    Undo), and, if you like, put new glyphs on the font page as drafts for
    comments with **Publish draft to glossary**.
 2. Release → **Start release** `3.300`.
-3. **Add kept changes**, check them in Layouts and Build & test, then **Save**.
+3. **Copy them in** (the changes you kept in Review), check them in Layouts and
+   Build & test, then **Save**.
 4. **Publish glossary** if the release's new glyphs have glossary rows you
    haven't published (the Release screen says so), then **Build candidate**. This
    tags `v3.300-rc.1`, GitHub publishes a pre-release, and the candidate gets a
@@ -72,22 +73,31 @@ A release branch holds **only font files**:
 
 Builder code goes to main on its own branch (see [Scope rules](#scope-rules)).
 
-### 2. Bring in the kept changes
+### 2. Add the changes you kept in Review
 
-**Add kept changes** applies every kept change from the requests that are In
-review, oldest request first, as unsaved changes. When a kept change clashes,
-because main or an earlier request changed the same thing since the tester's
-draft started, the screen opens that request with the change marked
-**Conflict**: before, the request's version and what the release branch has now,
-side by side. Pick which one wins (**Use <tester>'s** or **Keep yours**), then
-**Apply**, and it carries on with the next request. When you keep yours for
-every change shown, there is nothing to apply: the button says **Done: keep
-what's here**, and it carries on the same way.
+In Review you chose Keep or Skip for each change in a Change Request. Every
+kept change goes into the release. **Copy them in** copies them from the
+requests that are In review into the release's files, oldest request first, as
+unsaved changes; nothing reaches git until you **Save**. Each request's row
+says where it stands:
+
+- **In this release**: your Builder has every change you kept from it.
+- **N to copy in**: changes still to copy.
+- **N changed here since: pick**: changes your Builder has changed since the
+  request was sent (main, or an earlier request). The button then says **Pick
+  versions…**.
+
+For changes changed here since, the screen opens that request with each marked
+**Conflict**: before, the request's version and your Builder's now, side by
+side. Pick one (**Use the request's** or **Keep your Builder's**), then
+**Apply**, and it carries on with the next request. When you keep your
+Builder's for every change shown, there is nothing to apply: the button says
+**Done: keep your Builder's**, and it carries on the same way.
 
 Only kept changes come in. Skipped ones are back in the tester's draft (they
 unlock as soon as you save your decisions).
 
-**Seeing a clash before this step.** You don't have to wait for Add kept changes
+**Seeing a clash before this step.** You don't have to wait for Copy them in
 to find one. In Review, with your Builder on main and nothing tried (Undo or
 Discard first), a request's page marks each such change **Changed in your
 Builder too**, and its **Conflicts** button lists them; for a word type, **Show
@@ -107,8 +117,8 @@ Area Properties) or one the word type's spacing rules don't name. Glyphs ›
 Glossary shows the same for a row. Fix anything you like here: you are the last
 reviewer, and that includes a request's own changes (a spelling added to its new
 glyph, a gap moved). Once a request is in, a change you make to it here shows as
-**N adjusted here** beside its **in**, and stays as you made it: it doesn't make
-the request "not in yet" again. Then **Save**, which writes `builder/inputs/`. Glossary changes
+**N changed by you since** beside its **In this release**, and stays as you
+saved it: there's nothing to copy in again. Then **Save**, which writes `builder/inputs/`. Glossary changes
 you make here are saved into the glossary online, as on any other branch: the
 glossary isn't a font file ([The glossary](#the-glossary)).
 
