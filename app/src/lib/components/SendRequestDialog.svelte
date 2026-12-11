@@ -12,13 +12,16 @@
   import { hosted } from '$lib/hosted.svelte';
   import { companions, glyphOf, itemName, type Item } from '$lib/merge';
   import { pilot } from '$lib/pilot.svelte';
-  import { buildInputs, myCredit, sendRequest, setCredit, snapshot, startingTicks } from '$lib/requests';
+  import { buildInputs, myCredit, sendRequest, setCredit, snapshot, startingTicks, type Lock } from '$lib/requests';
   import { app } from '$lib/state.svelte';
   import * as T from '$lib/typing';
   import { draftRows, exampleSvg, fitToInk, publicGhosts, stageLabel, suggestGhost, type Ghost } from '$lib/upcoming';
   import GlossaryPreview from './GlossaryPreview.svelte';
 
-  let { items, onclose }: { items: Item[]; onclose: () => void } = $props();
+  // `waiting`: changes that need a new glyph another of your requests holds (lib/requests.ts waitingOn):
+  // listed, but they can't be ticked until that request is decided
+  let { items, waiting = {}, onclose }: { items: Item[]; waiting?: Record<string, { glyph: string; lock: Lock }>; onclose: () => void } = $props();
+  const ready = $derived(items.filter((i) => !waiting[i.id]));
 
   // everything ticked to start with, or where a saved draft request left off (the list doesn't
   // change while the dialog is open)
@@ -49,7 +52,7 @@
   const tagOf = (g: string) => (g in tags ? tags[g] : suggestGhost(app.typing[g], ghosts) ?? '');
   const ghostById = (id: string) => ghosts.find((x) => x.id === id);
   const nameOf = itemName;
-  let picked = $derived(items.filter((i) => chosen[i.id]));
+  let picked = $derived(ready.filter((i) => chosen[i.id]));
   /** The new glyphs whose glossary entry goes in this request: each can be for a coming character (the
    *  entry is what the font page shows). A glyph row, not a word; the glyph must be new in the draft. */
   let fresh = $derived([...new Set(picked.flatMap((i) => (i.kind === 'glossary-row' && i.status === 'added' && i.row.startsWith('g:') ? [i.row.slice(2)] : []))
@@ -116,7 +119,7 @@
     chosen = next;
   }
   /** Tick or untick every change (a new glyph and its spellings stay together either way). */
-  const setAll = (v: boolean) => (chosen = Object.fromEntries(items.map((i) => [i.id, v])));
+  const setAll = (v: boolean) => (chosen = Object.fromEntries(items.map((i) => [i.id, v && !waiting[i.id]])));
 
   /** Build a font from the chosen changes only; resolves with the failure, or null. */
   async function buildCheck(inputs: ReturnType<typeof buildInputs>): Promise<string | null> {
@@ -186,16 +189,18 @@
     <p class="muted">The font's maintainer reviews it and keeps or skips each change. Once it's sent, these changes are locked in your draft: you can read them, but not edit or undo them, unless you withdraw the request or it's declined.</p>
 
     <fieldset>
-      <legend>Changes to send <span class="muted">{picked.length} of {items.length}</span></legend>
+      <legend>Changes to send <span class="muted">{picked.length} of {ready.length}</span></legend>
       <div class="all">
-        <button class="quiet sm" onclick={() => setAll(true)} disabled={step !== 'form' || picked.length === items.length}>Select all</button>
+        <button class="quiet sm" onclick={() => setAll(true)} disabled={step !== 'form' || picked.length === ready.length}>Select all</button>
         <button class="quiet sm" onclick={() => setAll(false)} disabled={step !== 'form' || !picked.length}>Clear all</button>
       </div>
       <ul class="pick">
         {#each items as it (it.id)}
-          <li><label><input type="checkbox" checked={chosen[it.id]} onchange={(e) => toggle(it, (e.target as HTMLInputElement).checked)} />
+          {@const w = waiting[it.id]}
+          <li><label class:waits={w}><input type="checkbox" checked={!w && chosen[it.id]} disabled={!!w} onchange={(e) => toggle(it, (e.target as HTMLInputElement).checked)} />
             <span class="mono">{nameOf(it)}</span> <span class="tag {it.status}">{it.status}</span>
-            {#if it.kind === 'design'}<span class="muted small">{it.summary.join(' · ')}</span>{/if}</label></li>
+            {#if it.kind === 'design'}<span class="muted small">{it.summary.join(' · ')}</span>{/if}</label>
+            {#if w}<p class="muted small waitnote">Waits for your Change Request "{w.lock.title}": it uses the new glyph <span class="mono">{w.glyph}</span>, which that request holds. Send it once that request is kept, or withdraw that request and send both together.</p>{/if}</li>
         {/each}
       </ul>
     </fieldset>
@@ -263,6 +268,8 @@
   legend { padding: 0 var(--space-2); font-weight: 600; }
   .all { display: flex; gap: var(--space-2); margin: 0 0 var(--space-3) calc(-1 * var(--space-3)); }
   .pick { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); max-height: 220px; overflow: auto; }
+  .pick label.waits { color: var(--ink-muted); }
+  .waitnote { margin: var(--space-1) 0 0 var(--space-6); }
   .pick label { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
   .mono { font-family: var(--font-mono); font-size: var(--t-small); }
   .small { font-size: var(--t-small); }

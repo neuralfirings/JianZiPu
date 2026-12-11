@@ -226,8 +226,8 @@
             {/each}
           </ul>
           {#if resolving}
-            <div class="banner draft"><span class="ic"><I.Warn /></span><span>Some of "{resolving.r.title}" changes things already changed here. Pick for each, then Apply.</span></div>
-            <ReviewView bundle={resolving.bundle} mode="owner" name={resolving.r.author_name ?? 'the tester'} onapplied={resolved} />
+            <div class="banner draft"><span class="ic"><I.Warn /></span><span>Some of "{resolving.r.title}" changes things already changed here. Pick for each, then Apply (or Done, when you keep what's here for all of them).</span></div>
+            <ReviewView bundle={resolving.bundle} mode="owner" name={resolving.r.author_name ?? 'the tester'} onapplied={resolved} doneLabel="Done: keep what's here" />
           {:else}
             <div class="row"><button class="primary" onclick={addKept} disabled={!onRelease || !waiting.length}>Add kept changes</button>
               {#if !waiting.length}<span class="muted small">All kept changes are in.</span>{/if}</div>

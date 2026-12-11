@@ -850,6 +850,27 @@ def _released_files():
     return rows, version, font
 
 
+def released_payload() -> dict:
+    """What the font page's font has when it isn't the files here: on a release branch, the released font's
+    spellings and glyph names (origin/main's), so that Publish glossary draws the words only the next font
+    types. `release: false` anywhere else (the files here are the released ones)."""
+    released = _released_files()
+    if not released:
+        return {"ok": True, "release": False}
+    rows, version, font = released
+    glyphs = None
+    try:
+        if font:
+            from fontTools.ttLib import TTFont
+            glyphs = sorted(TTFont(font).getGlyphOrder())
+    except Exception:  # noqa: BLE001 — no font: the spellings alone tell
+        glyphs = None
+    finally:
+        if font:
+            font.unlink(missing_ok=True)
+    return {"ok": True, "release": True, "version": version, "rows": list(rows.values()), "glyphs": glyphs}
+
+
 def _new_glyphs(rows: dict) -> list[str]:
     """The glyphs with spellings here that origin/main's components.csv hasn't got (none when git can't say)."""
     if SETTINGS.hosted:
@@ -1132,6 +1153,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._font_bytes(p.font_bytes)
             if path == "/api/glossary/font":            # hosted: main's, nobody's own
                 return self._font(glossary_font(MAIN if SETTINGS.hosted else "local"))
+            if path == "/api/released":                # a release branch: the font the page serves
+                return self._json(released_payload())
             if path == "/api/release/status":
                 if SETTINGS.hosted:
                     return self._json({"ok": False, "error": "Releases are made from the Builder on your own computer."}, 403)

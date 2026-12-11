@@ -54,8 +54,8 @@ def no_tests(log):
 
 
 def candidate(repo, notes="- wider hui", **kw):
-    return release.candidate(notes, "3.200: Hui spacing (Mei)", repo=repo, log=lambda _: None, build=fake_build,
-                             tests=no_tests, today="2026-10-21", **kw)
+    kw = {"build": fake_build, "tests": no_tests, **kw}
+    return release.candidate(notes, "3.200: Hui spacing (Mei)", repo=repo, log=lambda _: None, today="2026-10-21", **kw)
 
 
 def test_scope_both_ways():
@@ -75,6 +75,10 @@ def test_scope_lets_a_release_regenerate_only_the_glossary():
     # writes it (from the published glossary), and a code branch may change it too
     assert release.scope(["site/glossary.json"], "release/3.200") == []
     assert release.scope(["site/glossary.json"], "fix/site") == []
+    # the next release's page has the same tables, regenerated the same way
+    assert release.scope(["site/vnext.html"], "release/3.200") == ["site/vnext.html"]
+    assert release.scope(["site/index.html", "site/vnext.html"], "release/3.200", {"site/vnext.html"}) == ["site/index.html"]
+    assert release.scope(["site/vnext.html"], "fix/site") == []
 
 
 CSV_HEAD = "glyph_name,vert_variant,common,latin,latin_alt,simplified,traditional,pinyin\n"
@@ -304,6 +308,68 @@ def test_candidate_logs_the_failure_and_names_the_test(monkeypatch):
         release.run_tests(said.append)
     assert "  FAILED tests/test_shaping.py::test_shaping_matches_current_font" in said
     assert "  E   AssertionError: assert 5 == 0" in said
+
+
+def test_a_candidate_runs_the_tests_on_the_font_it_built_without_supabase(repo, monkeypatch):
+    release.start("3.200", repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": 2}\n')
+    seen = []
+    candidate(repo, tests=lambda log: seen.append((repo / "site" / "JianZiPu.ttf").read_text()))
+    design = sh(repo, "rev-parse", "--short", "HEAD~1")
+    assert seen == [f"font from {design}"]          # the release's font, not the last release's
+
+    class R:
+        returncode = 0
+        stdout = "1 passed"
+        stderr = ""
+    got = {}
+    monkeypatch.setenv("SUPABASE_URL", "https://abc123.supabase.co")
+    monkeypatch.setattr(release.subprocess, "run", lambda *a, **k: (got.update(k), R())[1])
+    release.run_tests(lambda _: None)
+    assert "SUPABASE_URL" not in got["env"] and got["env"].get("PATH")
+
+
+def test_a_candidate_whose_tests_fail_keeps_its_design_and_goes_on(repo):
+    release.start("3.200", repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": 2}\n')
+
+    def failing(log):
+        raise ReleaseError("The builder tests failed (test_x)")
+    with pytest.raises(ReleaseError, match="test_x"):
+        candidate(repo, tests=failing)
+    assert sh(repo, "log", "-1", "--format=%s") == "3.200: Hui spacing (Mei)"     # the design, committed
+    assert sorted(release.dirty_files(repo)) == ["builder/VERSION", "site/JianZiPu.ttf"]
+    release._check_scope(repo, "release/3.200")                                    # still in scope
+    res = candidate(repo)
+    assert res["tag"] == "v3.200-rc.1" and not release.dirty_files(repo)
+    assert sh(repo, "log", "--format=%s", "origin/main..HEAD").splitlines() == [
+        "v3.200-rc.1: JianZiPu 3.200, release candidate 1", "3.200: Hui spacing (Mei)"]
+
+
+def test_a_candidate_regenerates_the_next_releases_page_too(repo):
+    (repo / "builder" / "inputs" / "components.csv").write_text(CSV_HEAD + "lg_gou,,,k,,勾,,gōu\n")
+    sec = {"title": "2a: Basic Right Hand", "kind": "usage", "usage": ["0{}5", "散{}五"], "rows": [{"glyph": "lg_gou"}]}
+    (repo / "site" / "glossary.json").write_text(json.dumps({"sections": {"2a": sec}}))
+    (repo / "site" / "index.html").write_text(PAGE)
+    (repo / "site" / "vnext.html").write_text(PAGE.replace("hand-written", "next"))
+    sh(repo, "add", "-A")
+    sh(repo, "commit", "-m", "glossary")
+    sh(repo, "push", "origin", "main")
+    release.start("3.200", repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "components.csv").write_text(CSV_HEAD + "lg_gou,,,k,,勾,,gōu\nlg_tiao,,,u,,挑,,tiāo\n")
+    sec["rows"].append({"glyph": "lg_tiao"})
+    (repo / "site" / "glossary.json").write_text(json.dumps({"sections": {"2a": sec}}))
+    candidate(repo)
+    for name in ("index.html", "vnext.html"):
+        assert '<td class="zh">挑<' in (repo / "site" / name).read_text()
+    files = sh(repo, "diff", "--name-only", "origin/main...HEAD").splitlines()
+    assert "site/vnext.html" in files and not release.dirty_files(repo)
+    assert release.scope(files, "release/3.200", release.generated_pages(files, "origin/main", "HEAD", repo)) == []
+    # a hand-written change to the next release's page is still out of scope
+    (repo / "site" / "vnext.html").write_text((repo / "site" / "vnext.html").read_text().replace("next", "changed"))
+    sh(repo, "commit", "-am", "edit the next page")
+    with pytest.raises(ReleaseError, match="site/vnext.html"):
+        candidate(repo)
 
 
 def test_a_candidate_takes_the_published_glossary_and_writes_the_page_from_it(repo):

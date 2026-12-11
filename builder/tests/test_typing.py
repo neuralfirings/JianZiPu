@@ -31,6 +31,13 @@ def csv_records():
     return list(csv.DictReader(io.StringIO(config.COMPONENTS_CSV.read_text(encoding="utf-8-sig"))))
 
 
+def spelled(*glyphs):
+    """How the spellings in components.csv type these glyphs in one vertical word: each glyph's main Latin
+    spelling (or its digit), a comma between them so that no two run together into another spelling."""
+    recs = {r["glyph_name"]: r for r in csv_records()}
+    return ":" + ",".join((recs[g]["latin"] or recs[g]["common"]).split()[0] for g in glyphs)
+
+
 def row(name, **kw):
     return GlyphRow(glyph_name=name, **kw)
 
@@ -279,8 +286,9 @@ def test_a_comma_between_characters_keeps_one_vertical_word(shipped):
 
 
 def test_a_vertical_word_has_up_to_five_rows(shipped, grid_design):
-    five = shipped(":zhi4v7zhangsuo3")
-    assert [g for g, _, _ in five] == ["blank_colon", "md_zhi4", "md_da", "md_7", "md_chang", "md_suo", "md_3"]
+    glyphs = ["md_zhi4", "md_da", "md_7", "md_chang", "md_suo", "md_3"]
+    five = shipped(spelled(*glyphs))                 # :zhi4v7zhangsuo3 with today's spellings
+    assert [g for g, _, _ in five] == ["blank_colon", *glyphs]
     rows = [y for g, _, y in five if g != "md_7" and g != "blank_colon"]
     assert rows == sorted(rows, reverse=True) and len(set(rows)) == 5
     # five finger + hui rows: the centred forms and the automatic colon look that far
@@ -290,7 +298,7 @@ def test_a_vertical_word_has_up_to_five_rows(shipped, grid_design):
         assert features.vertical_reach() >= 9
     finally:
         features._DESIGN_OVERRIDE.reset(token)
-    assert len({y for _, _, y in shipped(":s3s3s3s3s3")[1:]}) == 5
+    assert len({y for _, _, y in shipped(spelled(*["md_ming", "md_3"] * 5))[1:]}) == 5
 
 
 def test_a_right_hand_stroke_takes_up_to_three_strings(shipped):
@@ -335,10 +343,11 @@ def test_write_keeps_order_drops_empty_rows_and_returns_the_new_hash(csv_copy):
     res = webserver.write_glyph_rows(list(reversed(rows)), payload["hash"])
     text = csv_copy.read_text(encoding="utf-8")
     assert res["ok"] and res["hash"] == webserver._hash(text)
-    names = [r["glyph_name"] for r in csv.DictReader(io.StringIO(text))]
+    saved = list(csv.DictReader(io.StringIO(text)))
+    names = [r["glyph_name"] for r in saved]
     assert names[:3] == payload["order"][:3]                     # file order, not request order
     assert "md_1.1" not in names                                  # decimals have nothing to say
-    assert "lg_tiao,,,t," in text
+    assert next(r for r in saved if r["glyph_name"] == "lg_tiao")["latin"] == "t"
 
 
 def test_the_old_glossary_columns_are_dropped_on_save(csv_copy):
@@ -415,7 +424,7 @@ def test_a_character_the_font_lacks_is_reported_not_compiled(built_font, monkeyp
         if r["glyph_name"] == "md_tang":
             r["simplified"] = "往"
     p = tp.FONTS.get(built_font, tp.rows_from(recs, DESIGN), DESIGN)
-    assert p.missing_chars == {"md_tang": ["往"]}
+    assert p.missing_chars.get("md_tang") == ["往"]
     s = tp.shape(p, ["往"])[0]
     assert s["glyphs"] == [".notdef"] and s["texts"] == ["往"]
 
@@ -484,10 +493,11 @@ def test_a_new_character_is_copied_in_from_the_base_font(tmp_path, monkeypatch):
     rows = tp.rows_from([dict(r, simplified="淼焱") if r["glyph_name"] == "md_tang" else r for r in csv_records()], DESIGN)
     monkeypatch.setattr(config, "SOURCE_FONT", tmp_path / "none.ttf")
     p = tp.FONTS.get(font, rows, DESIGN)
-    assert p.missing_chars == {"md_tang": ["淼焱"]} and p.lacking == {"淼", "焱"} and p.copied == []
+    # (on a release branch the released font also lacks the release's own new characters: only 淼 and 焱 count here)
+    assert p.missing_chars.get("md_tang") == ["淼焱"] and {"淼", "焱"} <= p.lacking and p.copied == []
     monkeypatch.setattr(config, "SOURCE_FONT", fake_base_font(tmp_path / "TW-Kai-98.ttf"))
     p = tp.FONTS.get(font, rows, DESIGN)
-    assert p.copied == ["淼", "焱"] and p.missing_chars == {} and p.lacking == set()
+    assert p.copied == ["淼", "焱"] and "md_tang" not in p.missing_chars and not {"淼", "焱"} & p.lacking
     assert "md_tang" in tp.shape(p, ["淼焱"])[0]["glyphs"]
 
 
