@@ -134,9 +134,12 @@
     }
     /* a cell's other spellings, when they run long (glossary.py marks them rest): folded under "N more" (the script) */
     td.folds:not(.open) > .rest { display: none !important; }
+    /* the Example cell's other lines (each 简体, 繁體 and ASCII spelling of it): its first Chinese and first ASCII line show, as in the Builder */
+    .ex-in.folds:not(.open) > .rest { display: none !important; }
+    .ex-in > .sp-more { margin: 2px auto 0; }
     .sp-more { display: block; border: 0; background: none; padding: 0; color: var(--link); font: inherit; font-size: 0.8rem; text-decoration: underline; cursor: pointer; }
     .sp-more::after { content: attr(data-more); }
-    td.folds.open > .sp-more::after { content: "Less"; }
+    td.folds.open > .sp-more::after, .ex-in.folds.open > .sp-more::after { content: "Less"; }
     /* the Example cell: a slip, what to type → the glyph, each half centred in its side, the arrow in the middle */
     .slip { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 10px; }
     .slip .ex-in, .slip .ex-out { justify-self: center; text-align: center; min-width: 0; }
@@ -3657,9 +3660,26 @@
         b.setAttribute('aria-label', rest.length + ' more spellings');
         td.insertBefore(b, td.querySelector(':scope > .py'));
       }
+      // an example's lines, one for each way to spell the glyph: the first in Chinese and the first in ASCII show
+      // (as the Builder's Input column), the rest fold under "N more"
+      function lines(div) {
+        if (div.querySelector(':scope > .sp-more')) return;
+        var cjk = /[\u3400-\u9fff\uf900-\ufaff]/, seen = {}, rest = 0;
+        Array.prototype.forEach.call(div.querySelectorAll(':scope > txs'), function (t) {
+          var k = cjk.test(t.textContent) ? 'zh' : 'ascii';
+          if (seen[k]) { t.classList.add('rest'); rest++; } else seen[k] = 1;
+        });
+        if (!rest) return;
+        div.classList.add('folds');
+        var b = div.appendChild(document.createElement('button'));
+        b.type = 'button'; b.className = 'sp-more';
+        b.setAttribute('aria-expanded', 'false'); b.setAttribute('data-more', rest + ' more');
+        b.setAttribute('aria-label', rest + ' more spellings');
+      }
       function all() {
         document.querySelectorAll('tr:not(.ghost) > td.meaning').forEach(fold);
         document.querySelectorAll('tr:not(.ghost) > td.zh, tr:not(.ghost) > td.ascii').forEach(spellings);
+        document.querySelectorAll('tr:not(.ghost) .ex-in').forEach(lines);
       }
       document.addEventListener('click', function (e) {
         var m = e.target.closest && e.target.closest('.sp-more');
