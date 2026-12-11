@@ -495,6 +495,8 @@
        Hovering or focusing it shows how to type it (.jzp-tip) */
     :is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp { background: var(--well); border: 1px solid var(--hairline); border-radius: 8px; cursor: help; }
     :is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp.drawn { background: var(--gh-draft-bg); border-color: rgba(138, 90, 18, 0.25); }
+    /* vnext offering a release candidate: a word new in it, in the font, edged in the green of the rows' "new" badge */
+    :is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp.new { border-color: var(--gh-test); }
     .jzp-draft { cursor: help; }
     .jzp-tip { position: fixed; z-index: 1090; max-width: 20rem; padding: 2px 8px; border-radius: 4px; background: var(--bg-bar); color: var(--on-bar);
       font-size: 0.85rem; line-height: 1.5; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
@@ -3292,13 +3294,15 @@
         document.querySelectorAll('td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp, .ex-out jzp').forEach(function (j) {
           var w = j.textContent.trim(), svg = Object.prototype.hasOwnProperty.call(draftWords, w) && draftWords[w];   // the page gives each word a space after it
           if (typeof svg !== 'string' || !svg) return;
+          var hint = draftHints && Object.prototype.hasOwnProperty.call(draftHints, w) && draftHints[w];
+          // vnext offering a release candidate: its font has the glyph, so the word stays in the font, its tooltip saying it's new
+          if (window.JZP_OFFER) { j.classList.add('new'); if (!j.dataset.hint) j.dataset.hint = typeof hint === 'string' && hint ? 'new: ' + hint : 'new'; return; }
           // in a jzp of its own, sized as the font would draw it: its viewBox is in font units, 1000 to the em
           var s = el('span', 'jzp-draft'), box = s.appendChild(el('jzp', 'drawn')), img = box.appendChild(el('img'));
           img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); img.alt = w;
           var vb = (/viewBox="([^"]+)"/.exec(svg) || [])[1], n = vb ? vb.split(/[\s,]+/).map(Number) : [];
           if (n.length === 4 && n.every(isFinite)) { img.style.height = Math.round(n[3]) / 1000 + 'em'; img.style.width = 'auto'; img.style.verticalAlign = Math.round(-(n[1] + n[3])) / 1000 + 'em'; }
           // its tooltip: a draft, and how to type it, from the Builder that drew it (the font can't tell: it hasn't got it)
-          var hint = draftHints && Object.prototype.hasOwnProperty.call(draftHints, w) && draftHints[w];
           s.dataset.hint = typeof hint === 'string' && hint ? 'draft: ' + hint : 'draft'; s.tabIndex = 0;
           j.replaceWith(s);
         });
