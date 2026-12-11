@@ -509,7 +509,14 @@ shows the golden's glyph and numbers against the new build's.
 - If the difference is a mistake, fix it and build again.
 - If it's intended, the golden can be replaced on the release branch.
   `builder/tests/JianZiPu.ttf` is allowed there. Do this only when every listed
-  difference is intended, because the golden is what the test protects.
+  difference is intended, because the golden is what the test protects. The
+  golden is built with the classic positioning, the way the test builds:
+
+  ```bash
+  cd builder && python3 -m jzpbuild --classic_pos -o tests/JianZiPu.ttf --fea-out ""
+  ```
+
+  Then **Build candidate** again: it commits the golden with the design.
 
 For example, 3.200 first failed because the chord divider `|` had become 1000
 units wide where v3.1 had 500. Setting **Width of |** in Area Properties back

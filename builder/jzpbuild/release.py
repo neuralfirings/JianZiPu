@@ -40,7 +40,8 @@ SHARED_PATHS = ("CHANGELOG.md",)
 # also allowed on a release branch: the classic-positioning golden, if a release refreshes it, and the
 # repository's copy of the glossary, which a candidate takes from the published one (the glossary is kept
 # online, apart from the font, so the copy is no font file: a code branch may change it too)
-RELEASE_EXTRA = ("builder/tests/JianZiPu.ttf", "site/glossary.json")
+GOLDEN = "builder/tests/JianZiPu.ttf"           # the shaping test's golden font
+RELEASE_EXTRA = (GOLDEN, "site/glossary.json")
 # the font page, whose glossary tables a release regenerates from site/glossary.json and components.csv (glossary.py):
 # allowed on a release branch when nothing else in it changed
 GLOSSARY_PAGE = "site/index.html"
@@ -334,7 +335,8 @@ def candidate(notes: str, message: str = "", repo: Path = REPO, log: Log = print
         log("took the published glossary into site/glossary.json")
     if regenerate_glossary(repo):
         log("updated the glossary on the font page")
-    git("add", "--", "builder/inputs", *[p for p in (*PAGES, GLOSSARY_FILE) if (repo / p).exists()], repo=repo)
+    # the design, the pages, and a shaping golden you replaced because its differences are intended
+    git("add", "--", "builder/inputs", *[p for p in (*PAGES, GLOSSARY_FILE, GOLDEN) if (repo / p).exists()], repo=repo)
     if git("diff", "--cached", "--name-only", repo=repo):
         git("commit", "-m", message.strip() or f"{version}: design changes for the release", repo=repo)
         log("committed the design")
