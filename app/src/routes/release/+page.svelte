@@ -7,9 +7,9 @@
   import { onMount } from 'svelte';
   import { api, type ReleaseStatus } from '$lib/api';
   import { hosted } from '$lib/hosted.svelte';
-  import { applyMerge } from '$lib/merge';
+  import { applyMerge, type Item } from '$lib/merge';
   import { day, pilot } from '$lib/pilot.svelte';
-  import { commitMessage, forRelease, missing, nextVersion, releaseNotes } from '$lib/release';
+  import { commitMessage, forRelease, loadIn, missing, nextVersion, releaseNotes, saveIn, stillToAdd } from '$lib/release';
   import { allRequests, keptIds, setStatus, snapshot, type ChangeRequest } from '$lib/requests';
   import { app } from '$lib/state.svelte';
   import { toCandidate, toReleased } from '$lib/upcoming';
@@ -25,7 +25,9 @@
   let notesFor: string | null = null;
   /** A request whose kept changes clash with what's already in: picked in Review's view. */
   let resolving = $state<{ r: ChangeRequest; bundle: ChangeRequest['bundle'] } | null>(null);
-  /** Requests whose clashes you picked through by hand: in, whatever you picked. */
+  /** Requests that are in: they showed all in, or you picked through their clashes. A change that differs
+   *  from theirs after that is your adjustment (Check and adjust), not one still to add. Kept in this
+   *  browser per release, so a reload or a restarted Builder remembers. */
   let settled = $state<string[]>([]);
 
   const g = $derived(st?.git);
@@ -36,7 +38,18 @@
   const admin = $derived(!!hosted.user && hosted.isAdmin);
   let taking = $derived(requests && rel ? forRelease(requests, rel) : []);
   const cur = () => ({ design: app.design!, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout });
-  let waiting = $derived(app.design ? taking.filter((r) => !settled.includes(r.id) && missing(r, app.mainSvgs, cur()).length) : []);
+  /** Each request's kept changes not in the Builder (as `missing` finds them). */
+  let lefts = $derived(app.design ? Object.fromEntries(taking.map((r) => [r.id, missing(r, app.mainSvgs, cur())])) : {} as Record<string, Item[]>);
+  let waiting = $derived(taking.filter((r) => lefts[r.id] && stillToAdd(lefts[r.id], settled.includes(r.id))));
+  /** Changes you made here to a request's after it came in (they stay as you made them). */
+  const adjusted = (r: ChangeRequest) => (settled.includes(r.id) ? (lefts[r.id] ?? []).filter((i) => i.conflict).length : 0);
+  $effect(() => { if (rel) settled = loadIn(rel); });
+  // a request all in is remembered as in
+  $effect(() => {
+    if (!rel) return;
+    const now = taking.filter((r) => lefts[r.id] && !lefts[r.id].length && !settled.includes(r.id)).map((r) => r.id);
+    if (now.length) { settled = [...settled, ...now]; saveIn(rel, settled); }
+  });
 
   async function refresh() {
     try {
@@ -87,7 +100,8 @@
   /** Bring every kept change in, request by request (oldest first); stop at the first that clashes. */
   function addKept() {
     for (const r of waiting) {
-      const todo = missing(r, app.mainSvgs, cur());
+      // (a request in before: what you changed here since stays, only what went back comes in again)
+      const todo = missing(r, app.mainSvgs, cur()).filter((i) => !settled.includes(r.id) || !i.conflict);
       if (!todo.length) continue;
       if (todo.some((i) => i.conflict)) {
         resolving = { r, bundle: snapshot(r.bundle, app.mainSvgs, keptIds(r)).bundle };
@@ -99,7 +113,7 @@
     pilot.say(`The kept changes are in, as unsaved changes. Look them over, then Save.`, { undo: true });
   }
   function resolved() {
-    if (resolving) settled = [...settled, resolving.r.id];
+    if (resolving && !settled.includes(resolving.r.id)) { settled = [...settled, resolving.r.id]; if (rel) saveIn(rel, settled); }
     resolving = null;
     addKept();
   }
@@ -220,14 +234,15 @@
         {:else}
           <ul class="reqs">
             {#each taking as r (r.id)}
-              {@const left = app.design && !settled.includes(r.id) ? missing(r, app.mainSvgs, cur()).length : 0}
+              {@const left = waiting.includes(r) ? (lefts[r.id] ?? []).length : 0}
+              {@const mine = adjusted(r)}
               <li><RequestStatusPill status={r.status} release={r.release} /> <b>{r.title}</b> <span class="muted">· {r.author_name} · {keptIds(r).length} of {r.item_ids.length} kept · sent {day(r.created_at)}</span>
-                {#if left}<span class="pill draft"><I.Draft size={14} />{left} not in yet</span>{:else}<span class="pill saved"><I.Check size={14} />in</span>{/if}</li>
+                {#if left}<span class="pill draft"><I.Draft size={14} />{left} not in yet</span>{:else}<span class="pill saved"><I.Check size={14} />in</span>{#if mine}<span class="muted small" data-tip="Changed here after it came in (Check and adjust). It stays as you made it.">{mine} adjusted here</span>{/if}{/if}</li>
             {/each}
           </ul>
           {#if resolving}
-            <div class="banner draft"><span class="ic"><I.Warn /></span><span>Some of "{resolving.r.title}" changes things already changed here. Pick for each, then Apply.</span></div>
-            <ReviewView bundle={resolving.bundle} mode="owner" name={resolving.r.author_name ?? 'the tester'} onapplied={resolved} />
+            <div class="banner draft"><span class="ic"><I.Warn /></span><span>Some of "{resolving.r.title}" changes things already changed here. Pick for each, then Apply (or Done, when you keep what's here for all of them).</span></div>
+            <ReviewView bundle={resolving.bundle} mode="owner" name={resolving.r.author_name ?? 'the tester'} onapplied={resolved} doneLabel="Done: keep what's here" />
           {:else}
             <div class="row"><button class="primary" onclick={addKept} disabled={!onRelease || !waiting.length}>Add kept changes</button>
               {#if !waiting.length}<span class="muted small">All kept changes are in.</span>{/if}</div>

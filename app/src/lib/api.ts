@@ -187,6 +187,8 @@ export const api = {
   base: () => call<BaseInfo>('GET', '/api/base'),
   buildStatus: () => call<BuildStatus>('GET', '/api/build/status'),
   releaseStatus: () => call<ReleaseStatus>('GET', '/api/release/status'),
+  /** On a release branch (local): the released font's spellings and glyph names, what the font page types with. */
+  released: () => call<{ ok: boolean; release: boolean; version?: string; rows?: Record<string, string>[]; glyphs?: string[] | null }>('GET', '/api/released'),
   /** One release step, in the background on the local server; poll releaseStatus for its log. */
   release: (step: 'start' | 'candidate' | 'publish', body: { version?: string; notes?: string; message?: string } = {}) =>
     call<ReleaseStatus & { ok: boolean; error: string | null }>('POST', `/api/release/${step}`, body)

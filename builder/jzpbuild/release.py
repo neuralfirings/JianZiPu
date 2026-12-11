@@ -20,12 +20,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable
+from typing import Callable, Iterable
 
 from . import config
 
@@ -43,6 +44,9 @@ RELEASE_EXTRA = ("builder/tests/JianZiPu.ttf", "site/glossary.json")
 # the font page, whose glossary tables a release regenerates from site/glossary.json and components.csv (glossary.py):
 # allowed on a release branch when nothing else in it changed
 GLOSSARY_PAGE = "site/index.html"
+# the next release's page (while there is one): the same tables, regenerated and allowed the same way
+VNEXT_PAGE = "site/vnext.html"
+PAGES = (GLOSSARY_PAGE, VNEXT_PAGE)
 # the repository's copy of the glossary. The glossary itself is kept online (the Builder's Glyphs > Glossary saves
 # it to Supabase, Publish glossary puts it on the page); a candidate copies the published one here (pull_glossary)
 GLOSSARY_FILE = "site/glossary.json"
@@ -67,26 +71,31 @@ def _under(path: str, prefixes: tuple[str, ...]) -> bool:
     return any(path == p or (p.endswith("/") and path.startswith(p)) for p in prefixes)
 
 
-def scope(files: list[str], branch: str, glossary_only: bool = False) -> list[str]:
+def scope(files: list[str], branch: str, glossary_only: bool | Iterable[str] = False) -> list[str]:
     """The files a branch may not change: anything but font files (and CHANGELOG.md) on a release
-    branch, and any font file on every other branch. `glossary_only`: the font page changed only in
-    its generated glossary tables, which a release may do."""
+    branch, and any font file on every other branch. `glossary_only`: the font pages (PAGES) whose
+    changes are only their generated glossary tables, which a release may make (True: the font page)."""
+    ok = {GLOSSARY_PAGE} if glossary_only is True else set(glossary_only or ())
     if branch.startswith(PREFIX):
-        return [f for f in files if not _under(f, FONT_PATHS + SHARED_PATHS + RELEASE_EXTRA)
-                and not (f == GLOSSARY_PAGE and glossary_only)]
+        return [f for f in files if not _under(f, FONT_PATHS + SHARED_PATHS + RELEASE_EXTRA) and f not in ok]
     return [f for f in files if _under(f, FONT_PATHS)]
 
 
-def glossary_only(base: str, head: str | None, repo: Path = REPO) -> bool:
-    """site/index.html at `head` (a commit; None: the working tree) differs from the merge base with
+def glossary_only(base: str, head: str | None, repo: Path = REPO, page: str = GLOSSARY_PAGE) -> bool:
+    """`page` (a font page) at `head` (a commit; None: the working tree) differs from the merge base with
     `base` only in its generated glossary tables."""
     from . import glossary
     mb = git("merge-base", base, head or "HEAD", repo=repo)
-    old = git("show", f"{mb}:{GLOSSARY_PAGE}", repo=repo, check=False)
-    new = git("show", f"{head}:{GLOSSARY_PAGE}", repo=repo, check=False) if head else \
-        (repo / GLOSSARY_PAGE).read_text(encoding="utf-8") if (repo / GLOSSARY_PAGE).exists() else ""
+    old = git("show", f"{mb}:{page}", repo=repo, check=False)
+    new = git("show", f"{head}:{page}", repo=repo, check=False) if head else \
+        (repo / page).read_text(encoding="utf-8") if (repo / page).exists() else ""
     # git() trims its output, so the committed page has lost its last newline and the working tree's hasn't
     return glossary.strip_generated(old).strip() == glossary.strip_generated(new).strip()
+
+
+def generated_pages(files: list[str], base: str, head: str | None, repo: Path = REPO) -> set[str]:
+    """The font pages among `files` that changed only in their generated glossary tables."""
+    return {p for p in PAGES if p in files and glossary_only(base, head, repo, p)}
 
 
 def parse_version(v: str) -> tuple[int, int]:
@@ -169,7 +178,7 @@ def start(version: str, repo: Path = REPO, log: Log = print) -> dict:
 def _check_scope(repo: Path, branch: str):
     committed = git("diff", "--name-only", "origin/main...HEAD", repo=repo).splitlines()
     files = sorted(set(committed + dirty_files(repo)))
-    bad = scope(files, branch, branch.startswith(PREFIX) and GLOSSARY_PAGE in files and glossary_only("origin/main", None, repo))
+    bad = scope(files, branch, generated_pages(files, "origin/main", None, repo) if branch.startswith(PREFIX) else ())
     if bad:
         raise ReleaseError("A release branch carries only font files, and these aren't: "
                            + ", ".join(bad[:8]) + (" …" if len(bad) > 8 else "")
@@ -198,15 +207,20 @@ def pull_glossary(repo: Path = REPO, log: Log = print) -> bool:
 
 
 def regenerate_glossary(repo: Path = REPO) -> bool:
-    """Rewrite the font page's glossary tables from site/glossary.json and components.csv; True when they changed."""
+    """Rewrite the glossary tables of the font page (and of the next release's page, while there is one)
+    from site/glossary.json and components.csv; True when they changed."""
     from . import glossary
-    page, sections = repo / GLOSSARY_PAGE, repo / GLOSSARY_FILE
-    if not (page.exists() and sections.exists()):
+    sections = repo / GLOSSARY_FILE
+    pages = [repo / p for p in PAGES if (repo / p).exists()]
+    if not (pages and sections.exists()):
         return False
-    try:
-        return glossary.write(page, repo / "builder" / "inputs" / "components.csv", sections)
-    except glossary.GlossaryError as e:
-        raise ReleaseError(f"The glossary on the font page can't be made from site/glossary.json and components.csv: {e}") from e
+    changed = False
+    for page in pages:
+        try:
+            changed = glossary.write(page, repo / "builder" / "inputs" / "components.csv", sections) or changed
+        except glossary.GlossaryError as e:
+            raise ReleaseError(f"The glossary on {page.relative_to(repo)} can't be made from site/glossary.json and components.csv: {e}") from e
+    return changed
 
 
 def queued_notes(release: str | None = None, repo: Path = REPO) -> dict:
@@ -279,10 +293,16 @@ def test_failures(output: str) -> tuple[list[str], list[str]]:
     return failed, details
 
 
+# settings the local Builder reads from builder/.env that a test run must not see: with them, tests that are
+# meant to stay on this machine would read the real published glossary from Supabase
+NOT_FOR_TESTS = ("SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_KEY")
+
+
 def run_tests(log: Log = print):
     log("running the builder tests ...")
+    env = {k: v for k, v in os.environ.items() if k not in NOT_FOR_TESTS}
     r = subprocess.run([sys.executable, "-m", "pytest", "tests", "-q", "-rf", "--tb=short"],
-                       cwd=config.BUILDER_DIR, capture_output=True, text=True)
+                       cwd=config.BUILDER_DIR, capture_output=True, text=True, env=env)
     log("  " + ((r.stdout.strip().splitlines() or [""])[-1]))
     if r.returncode == 0:
         return
@@ -298,9 +318,12 @@ def run_tests(log: Log = print):
 def candidate(notes: str, message: str = "", repo: Path = REPO, log: Log = print, push: bool = True,
               build: Callable[[Path, str, Log], None] = build_release_font, tests: Callable[[Log], None] = run_tests,
               today: str | None = None, glossary: Callable[[Path, Log], bool] = pull_glossary) -> dict:
-    """Commit the design on the release branch, build the font into site/, write the version and
-    the changelog, and tag the next release candidate. The page file's glossary is the one published
-    from the Builder (`glossary` fetches it), written with this release's spellings."""
+    """Commit the design on the release branch, build the font into site/, run the tests, write the
+    version and the changelog, and tag the next release candidate. The page file's glossary is the one
+    published from the Builder (`glossary` fetches it), written with this release's spellings.
+    The tests run on the font just built: tests that type with site/JianZiPu.ttf need the font that
+    goes with the release's spellings, not the last release's. Tests that fail leave the design
+    committed and the font built (both in scope); the next candidate goes on from there."""
     branch = current_branch(repo)
     if not branch.startswith(PREFIX):
         raise ReleaseError(f"Start a release first: you're on {branch}, not a {PREFIX}… branch.")
@@ -311,8 +334,7 @@ def candidate(notes: str, message: str = "", repo: Path = REPO, log: Log = print
         log("took the published glossary into site/glossary.json")
     if regenerate_glossary(repo):
         log("updated the glossary on the font page")
-    tests(log)
-    git("add", "--", "builder/inputs", *[p for p in (GLOSSARY_PAGE, GLOSSARY_FILE) if (repo / p).exists()], repo=repo)
+    git("add", "--", "builder/inputs", *[p for p in (*PAGES, GLOSSARY_FILE) if (repo / p).exists()], repo=repo)
     if git("diff", "--cached", "--name-only", repo=repo):
         git("commit", "-m", message.strip() or f"{version}: design changes for the release", repo=repo)
         log("committed the design")
@@ -322,6 +344,7 @@ def candidate(notes: str, message: str = "", repo: Path = REPO, log: Log = print
     # the glossary again with the font just built: what it sets vertically by itself needs no colon on the page
     if regenerate_glossary(repo):
         log("updated the glossary on the font page for the new font")
+    tests(log)
     date = today or datetime.now(timezone.utc).strftime("%Y-%m-%d")
     slug = github_slug(repo)
     (repo / "site" / "version.json").write_text(json.dumps(
@@ -331,7 +354,7 @@ def candidate(notes: str, message: str = "", repo: Path = REPO, log: Log = print
     n = len(rc_tags(version, repo)) + 1
     tag = f"v{version}-rc.{n}"
     git("add", "--", "builder/VERSION", "site/JianZiPu.ttf", "site/version.json", "CHANGELOG.md",
-        *[p for p in (GLOSSARY_PAGE,) if (repo / p).exists()], repo=repo)
+        *[p for p in PAGES if (repo / p).exists()], repo=repo)
     git("commit", "-m", f"{tag}: JianZiPu {version}, release candidate {n}", repo=repo)
     git("tag", "-a", tag, "-m", f"JianZiPu {version}, release candidate {n}", repo=repo)
     log(f"tagged {tag}")
@@ -436,8 +459,7 @@ def main(argv=None) -> int:
             sys.stdout.write(tag_notes(args.tag))
         elif args.cmd == "scope":
             files = git("diff", "--name-only", f"{args.base}...{args.head}").splitlines()
-            bad = scope(files, args.branch, args.branch.startswith(PREFIX) and GLOSSARY_PAGE in files
-                        and glossary_only(args.base, args.head))
+            bad = scope(files, args.branch, generated_pages(files, args.base, args.head) if args.branch.startswith(PREFIX) else ())
             kind = "a release branch may change only font files" if args.branch.startswith(PREFIX) else \
                 "font files change only through a release branch (release/<version>)"
             for f in bad:

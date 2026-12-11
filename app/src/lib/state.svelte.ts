@@ -500,14 +500,17 @@ class DesignState {
     const kept = (w: string) => { const c = this.wordCache.get(w); return !!c && Object.entries(c.drew).every(([g, v]) => this.svgs[g] === v); };
     const want = [...new Set(words)].filter((w) => !kept(w));
     if (want.length) {
+      // the page's font: on a release branch, the released one (origin/main's), not the next font's files here
+      const rel = await this.releasedFont();
       const [res, font] = await Promise.all([
         api.words(this.design, want, this.typedWith),                     // the spellings here, and the drawings the server hasn't got
-        api.words(this.mainDesign ?? this.design, want, { rows: T.toRecords(this.mainTyping), svgs: {} })   // as the font's own spellings type it
+        api.words(this.mainDesign ?? this.design, want, { rows: rel?.rows ?? T.toRecords(this.mainTyping), svgs: {} })   // as the font's own spellings type it
       ]);
       if (res.ok === false || font.ok === false) throw new Error("the glossary's words couldn't be laid out");
+      const fontHas = (g: string) => (rel?.glyphs ? rel.glyphs.has(g) : g in this.mainSvgs);
       want.forEach((w, i) => {
         const pieces = res.words[i]?.pieces ?? [], used = piecesGlyphs(pieces, this.control).filter((g) => g in this.svgs);
-        const draft = used.some((g) => !(g in this.mainSvgs))            // a glyph drawn here, not on the server
+        const draft = used.some((g) => !fontHas(g))                      // a glyph drawn here, not in the page's font
           || (res.words[i]?.glyphs ?? []).join(' ') !== (font.words[i]?.glyphs ?? []).join(' ');   // or a spelling the font hasn't got
         const svg = draft ? exampleSvg(pieces, this.svgs, [], this.control) : null;
         this.wordCache.set(w, { svg: svg ? fitToInk(svg) : null, drew: Object.fromEntries(used.map((g) => [g, this.svgs[g]])) });
@@ -516,6 +519,18 @@ class DesignState {
     return Object.fromEntries(words.flatMap((w) => { const svg = this.wordCache.get(w)?.svg; return svg ? [[w, svg]] : []; }));
   }
   private wordCache = new Map<string, { svg: string | null; drew: Record<string, string> }>();
+  /** On a release branch (the local Builder): the released font's spellings and glyph names, which the font page
+   *  types with; null elsewhere, where the server's files are the released ones. Asked each time: Start release
+   *  changes the branch while the Builder is open. */
+  private async releasedFont(): Promise<{ rows: Record<string, string>[]; glyphs: Set<string> | null } | null> {
+    if (hosted.isHosted) return null;
+    try {
+      const r = await api.released();
+      return r.ok && r.release && r.rows ? { rows: r.rows, glyphs: r.glyphs ? new Set(r.glyphs) : null } : null;
+    } catch {
+      return null;
+    }
+  }
   private wordStamp = '';
   /** How to type each {{u}} word, for its tooltip: its main 简体 spelling, then its main ASCII one ("打圆 · dayuan"),
    *  from the spellings here. Kept until the spellings change. */

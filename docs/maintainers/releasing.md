@@ -80,7 +80,9 @@ because main or an earlier request changed the same thing since the tester's
 draft started, the screen opens that request with the change marked
 **Conflict**: before, the request's version and what the release branch has now,
 side by side. Pick which one wins (**Use <tester>'s** or **Keep yours**), then
-it carries on with the next request.
+**Apply**, and it carries on with the next request. When you keep yours for
+every change shown, there is nothing to apply: the button says **Done: keep
+what's here**, and it carries on the same way.
 
 Only kept changes come in. Skipped ones are back in the tester's draft (they
 unlock as soon as you save your decisions).
@@ -103,7 +105,10 @@ you want). A warning under a word says, when you hover over or tap it, which
 glyph isn't drawn and why: usually a new glyph in no area (add it in Layouts ›
 Area Properties) or one the word type's spacing rules don't name. Glyphs ›
 Glossary shows the same for a row. Fix anything you like here: you are the last
-reviewer. Then **Save**, which writes `builder/inputs/`. Glossary changes
+reviewer, and that includes a request's own changes (a spelling added to its new
+glyph, a gap moved). Once a request is in, a change you make to it here shows as
+**N adjusted here** beside its **in**, and stays as you made it: it doesn't make
+the request "not in yet" again. Then **Save**, which writes `builder/inputs/`. Glossary changes
 you make here are saved into the glossary online, as on any other branch: the
 glossary isn't a font file ([The glossary](#the-glossary)).
 
@@ -122,17 +127,24 @@ and the GitHub release notes. Use the Keep a Changelog headings: `### Added`,
 1. Checks the branch carries only font files.
 2. Copies the **published** glossary from Supabase into `site/glossary.json`
    (the repository's copy), then rewrites the glossary tables on the font page
-   (`site/index.html`) from it and `components.csv`
-   (`python3 -m jzpbuild.glossary --pull`), so the page file has the published
-   glossary with this release's spellings: rows that waited for the release's
-   new glyphs are in it now. With no network, or nothing published yet, the file
-   stays as it is and the log says so. See [The glossary](#the-glossary).
-3. Runs the builder tests (`cd builder && python3 -m pytest tests`). If they
-   fail, it stops and the log shows which test failed and why; see
-   [Troubleshooting](#troubleshooting).
-4. Commits `builder/inputs/` and the page as "3.300: changes from N Change Requests".
-5. Writes `builder/VERSION` and builds the font into `site/JianZiPu.ttf`, with
-   name ID 5 "Version 3.300; git-<that commit>" and `head.fontRevision` 3.3.
+   (`site/index.html`, and `site/vnext.html` when there is one) from it and
+   `components.csv` (`python3 -m jzpbuild.glossary --pull`), so the page files
+   have the published glossary with this release's spellings: rows that waited
+   for the release's new glyphs are in it now. With no network, or nothing
+   published yet, the files stay as they are and the log says so. See
+   [The glossary](#the-glossary).
+3. Commits `builder/inputs/` and the pages as "3.300: changes from N Change Requests".
+4. Writes `builder/VERSION` and builds the font into `site/JianZiPu.ttf`, with
+   name ID 5 "Version 3.300; git-<that commit>" and `head.fontRevision` 3.3,
+   then rewrites the glossary tables once more with the new font.
+5. Runs the builder tests (`cd builder && python3 -m pytest tests`) on that
+   font: the tests that type the page's examples need the font that goes with
+   this release's spellings, not the last release's. They run without the
+   Supabase settings in `builder/.env`, so they never read or write the live
+   glossary. If they fail, it stops there and the log shows which test failed
+   and why ([Troubleshooting](#troubleshooting)); the design commit and the
+   built font stay, so fix what the log names, **Save**, and **Build
+   candidate** again.
 6. Writes `site/version.json` and the `CHANGELOG.md` entry (and empties
    `## [Unreleased]`: its lines are in the entry now), then commits them
    as "v3.300-rc.1: JianZiPu 3.300, release candidate 1".
@@ -492,6 +504,19 @@ shows the golden's glyph and numbers against the new build's.
 For example, 3.200 first failed because the chord divider `|` had become 1000
 units wide where v3.1 had 500. Setting **Width of |** in Area Properties back
 to 500 fixed it.
+
+**"The builder tests failed" in `test_glossary.py`.** These come from the
+release's spellings and the published glossary, not from code:
+
+- `test_every_glyph_with_a_spelling_has_a_row` lists glyphs that have a
+  spelling but no glossary row. Add their rows in Glyphs › Glossary, Save, and
+  **Publish glossary** (the candidate takes the published one).
+- A test that says an example types differently in ASCII and in Chinese names
+  the example and both glyph lists: one of the spellings it uses changed. Fix
+  the spelling in Glyphs › List view or the example in Glyphs › Glossary.
+
+Then **Save** and **Build candidate** again: it goes on from the design commit
+and the font it built.
 
 **Build candidate is greyed out.** It is greyed out in any of these cases:
 

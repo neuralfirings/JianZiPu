@@ -6,7 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { BuildInputs } from './api';
 import { diffSvgs, fromStored, makeBundle, toJson, type Bundle, type SvgMap } from './bundle';
-import { applyMerge, designItems, diffBundle, glossaryItems, type Current, type Item } from './merge';
+import { applyMerge, designItems, diffBundle, glossaryItems, glyphOf, type Current, type Item } from './merge';
 import * as T from './typing';
 import { glyphsOfRow, rowExampleMarked, type GlossaryLayout, type GlossaryRows } from './glossary';
 import { verticalOnlyGlyphs } from './vertical';
@@ -62,6 +62,19 @@ export function lockedItems(reqs: ChangeRequest[]): Record<string, Lock> {
     const ids = r.status === 'sent' ? r.item_ids
       : r.status === 'in_review' || r.status === 'in_candidate' ? r.item_ids.filter((id) => r.decisions[id] !== 'skip') : [];
     for (const id of ids) out[id] ??= { id: r.id, title: r.title, sent: r.created_at };
+  }
+  return out;
+}
+
+/** Changes ready to send that need a new glyph a sent Change Request holds (its spellings, its place in an
+ *  area, its glossary row): sent without the glyph, the check build fails for want of it, so each waits for
+ *  that request. `items` is every change in the draft, `ready` the ones not locked. Change id → the glyph
+ *  and the request holding it. */
+export function waitingOn(items: Item[], ready: Item[], locks: Record<string, Lock>): Record<string, { glyph: string; lock: Lock }> {
+  const out: Record<string, { glyph: string; lock: Lock }> = {};
+  for (const it of ready) {
+    const g = glyphOf(items, it), lock = g ? locks[`glyph:${g}`] : undefined;
+    if (g && lock) out[it.id] = { glyph: g, lock };
   }
   return out;
 }

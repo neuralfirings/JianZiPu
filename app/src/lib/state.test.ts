@@ -2,6 +2,7 @@
 // files, and the hosted draft: load on top of the font, save, "saved elsewhere", builds, update.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Design } from './api';
+import * as T from './typing';
 
 const SVG = (d: string) => `<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`;
 const design = (): Design => ({
@@ -15,7 +16,7 @@ const api = vi.hoisted(() => ({
   design: vi.fn(), glyphs: vi.fn(), svgs: vi.fn(), base: vi.fn(), check: vi.fn(async () => ({ ok: true, warnings: [] })),
   saveSvg: vi.fn(async () => ({ ok: true })), deleteSvg: vi.fn(async () => ({ ok: true })),
   saveDesign: vi.fn(async () => ({ ok: true, hash: 'd1' })), saveGlyphs: vi.fn(async () => ({ ok: true, hash: 'c1' })),
-  words: vi.fn()
+  words: vi.fn(), released: vi.fn(async () => ({ ok: true, release: false }))
 }));
 vi.mock('./api', () => ({ api }));
 const store = vi.hoisted(() => ({ draft: null as null | { text: string; stamp: string }, n: 0 }));
@@ -604,5 +605,23 @@ describe('{{u}} words drawn for the glossary', () => {
     app.typing = { ...app.typing, md_ming: { ...app.typing.md_ming, simplified: [app.typing.md_ming?.simplified ?? '名', '罨'].join(' ') } };
     const drawn = await app.drawnWords(['罨', 'ming']);
     expect(Object.keys(drawn)).toEqual(['罨']);
+  });
+  it("on a release branch compares with the released font, not the next font's files here", async () => {
+    await app.load();
+    api.words.mockReset();
+    // md_an is in this branch's files (a kept Change Request's new glyph), and typed by its spellings,
+    // but the released font (origin/main's) has neither: the page can't write "an" yet
+    app.svgs = { ...app.svgs, md_an: SVG('M5 5h10v10z') };
+    app.mainSvgs = { ...app.mainSvgs, md_an: app.svgs.md_an };
+    app.typing = { ...app.typing, md_an: { ...T.empty(), latin: 'an' } };
+    app.mainTyping = { ...app.mainTyping, md_an: app.typing.md_an };
+    api.words.mockImplementation(async (_d: unknown, words: string[], typed: { rows: Record<string, string>[] }) => {
+      const knows = typed.rows.some((r) => r.glyph_name === 'md_an');
+      return { ok: true, words: words.map((w) => ({ word: w, glyphs: w === 'an' && knows ? ['md_an'] : w === 'an' ? ['a', 'n'] : ['md_ming'], advance: 0, pieces: [piece(w === 'an' && knows ? 'md_an' : 'md_ming')] })) };
+    });
+    expect(Object.keys(await app.drawnWords(['an', 'ming']))).toEqual([]);           // main: the files here are the font's
+    api.released.mockResolvedValueOnce({ ok: true, release: true, rows: [{ glyph_name: 'md_ming', latin: 's' }], glyphs: ['md_ming'] } as never);
+    app.typing = { ...app.typing, md_an: { ...app.typing.md_an, simplified: '安' } };     // (new spellings: drawn afresh)
+    expect(Object.keys(await app.drawnWords(['an', 'ming']))).toEqual(['an']);
   });
 });

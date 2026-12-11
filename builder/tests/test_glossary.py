@@ -480,7 +480,7 @@ def test_the_shipped_glossary_has_its_words():
     secs = glossary.load_sections()
     words = [e for sid, sec in secs.items() for e in glossary.entries(sid, sec) if e.word]
     rows_ = glossary.load_rows()
-    assert words and all(e.glyphs and set(e.glyphs) <= set(rows_) for e in words)
+    assert words and all(e.glyphs and not glossary.lacking(e, rows_) for e in words)
     assert not (config.INPUTS_DIR / "words.csv").exists()
 
 
@@ -647,13 +647,17 @@ def _app_shape():
     doc = glossary.load_file()
     rows_by = {sid: sec.get("rows", []) for sid, sec in doc["sections"].items()}
     layout = {"groups": doc["groups"], "sections": {sid: {k: v for k, v in sec.items() if k != "rows"} for sid, sec in doc["sections"].items()}}
+    if doc.get("footer"):               # the foot of the page, with the footnotes its definitions link to
+        layout["footer"] = doc["footer"]
     return rows_by, layout
 
 
 def test_publish_renders_the_glossary_the_page_has():
     from jzpbuild import webserver
     rows_by, layout = _app_shape()
-    res = webserver.glossary_render({"glossary": rows_by, "layout": layout})
+    # as a candidate writes the page (the files here): on main the same as the live page, and on a release
+    # branch the live page's glossary is written with the released font's spellings, where this release's rows wait
+    res = webserver.glossary_render({"glossary": rows_by, "layout": layout, "for": "candidate"})
     assert res["ok"] and res["font"] == config.FONT_VERSION and res["waiting"] == [] and res["problems"] == []
     page = config.SITE_INDEX.read_text(encoding="utf-8")
     assert res["html"] in page and res["nav"] in page          # the page file's tables are this glossary's
@@ -695,6 +699,27 @@ def test_on_a_release_branch_the_live_glossary_is_written_with_the_released_spel
     cand = webserver.glossary_render({"glossary": rows_by, "layout": layout, "for": "candidate"})
     assert cand["ok"] and cand["font"] == config.FONT_VERSION and cand["waiting"] == []
     assert 'data-g="lg_gou"' in cand["html"]                                          # the candidate's page has them
+
+
+def test_on_a_release_branch_publish_is_told_what_the_released_font_has(monkeypatch, tmp_path):
+    from fontTools.fontBuilder import FontBuilder
+    from fontTools.ttLib.tables._g_l_y_f import Glyph
+    from jzpbuild import webserver
+    monkeypatch.setattr(webserver, "_released_files", lambda: None)                  # main: the files here are it
+    assert webserver.released_payload() == {"ok": True, "release": False}
+    fb = FontBuilder(1000, isTTF=True)
+    fb.setupGlyphOrder([".notdef", "md_ming"])
+    fb.setupGlyf({".notdef": Glyph(), "md_ming": Glyph()})
+    fb.setupHorizontalMetrics({".notdef": (500, 0), "md_ming": (500, 0)})
+    fb.setupHorizontalHeader()
+    fb.setupPost()
+    font = tmp_path / "released.ttf"
+    fb.save(str(font))
+    released = {"md_ming": {"glyph_name": "md_ming", "latin": "s"}}
+    monkeypatch.setattr(webserver, "_released_files", lambda: (released, "3.301", font))
+    res = webserver.released_payload()
+    assert res == {"ok": True, "release": True, "version": "3.301", "rows": [released["md_ming"]], "glyphs": [".notdef", "md_ming"]}
+    assert not font.exists()                                                          # its temporary copy, removed
 
 
 def test_a_row_that_cant_be_kept_is_named_with_its_subtitle():
@@ -893,18 +918,22 @@ def test_text_points_to_a_footnote_and_one_that_isnt_there_stays_as_typed():
 def test_the_footer_is_published_saved_and_pulled_with_the_glossary(tmp_path, monkeypatch):
     from jzpbuild import webserver
     rows_by, layout = _app_shape()
-    res = webserver.glossary_render({"glossary": rows_by, "layout": {**layout, "footer": "[^1]: A source"}})
-    assert res["ok"] and '<li id="fn-1">A source</li>' in res["footer"] and res["problems"] == []
-    assert webserver.glossary_render({"glossary": rows_by, "layout": layout})["footer"] == ""
+    # the shipped glossary's own footnotes (its definitions link to them) and one more
+    bare = {k: v for k, v in layout.items() if k != "footer"}
+    foot = (layout["footer"] + "\n" if layout.get("footer") else "") + "[^zz9]: A source"
+    notes = lambda res: [p for p in res["problems"] if "footnote" in p]
+    res = webserver.glossary_render({"glossary": rows_by, "layout": {**bare, "footer": foot}})
+    assert res["ok"] and '<li id="fn-zz9">A source</li>' in res["footer"] and notes(res) == []
+    assert webserver.glossary_render({"glossary": rows_by, "layout": bare})["footer"] == ""
     sid = next(iter(rows_by))
-    bad = {**rows_by, sid: [{**rows_by[sid][0], "meaning": "x[^2]"}, *rows_by[sid][1:]]}
-    assert any("[^2]" in p for p in webserver.glossary_render({"glossary": bad, "layout": layout})["problems"])
+    bad = {**rows_by, sid: [{**rows_by[sid][0], "meaning": "x[^zz8]"}, *rows_by[sid][1:]]}
+    assert any("[^zz8]" in p for p in webserver.glossary_render({"glossary": bad, "layout": layout})["problems"])
     # pull: the published footer goes into the repository's copy, and one taken away goes from it
     f = tmp_path / "glossary.json"
     f.write_text(config.GLOSSARY_SECTIONS.read_text(encoding="utf-8"), encoding="utf-8")
-    monkeypatch.setattr(glossary, "fetch_published", lambda url=None: {"id": 9, "rows": rows_by, "layout": {**layout, "footer": "[^1]: A source"}})
-    assert glossary.pull(f) is True and glossary.load_footer(f) == "[^1]: A source"
-    monkeypatch.setattr(glossary, "fetch_published", lambda url=None: {"id": 10, "rows": rows_by, "layout": layout})
+    monkeypatch.setattr(glossary, "fetch_published", lambda url=None: {"id": 9, "rows": rows_by, "layout": {**bare, "footer": "[^zz9]: A source"}})
+    assert glossary.pull(f) is True and glossary.load_footer(f) == "[^zz9]: A source"
+    monkeypatch.setattr(glossary, "fetch_published", lambda url=None: {"id": 10, "rows": rows_by, "layout": bare})
     assert glossary.pull(f) is True and glossary.load_footer(f) == ""
     # the local Builder's Save writes it into site/glossary.json
     monkeypatch.setattr(config, "GLOSSARY_SECTIONS", f)

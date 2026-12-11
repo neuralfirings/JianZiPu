@@ -754,7 +754,8 @@ def section_rows(sid: str, sec: dict, rows: dict[str, dict]) -> list[Row]:
     out: list[Row] = []
     numbers: list[dict] = []
     # a row with a glyph the font hasn't got waits for it (waiting()): the page shows it once a release has it
-    for e in [e for e in entries(sid, sec) if all(g in rows for g in e.glyphs)] + [None]:
+    have = in_font(rows)
+    for e in [e for e in entries(sid, sec) if not lacking(e, rows, have)] + [None]:
         if e is not None and e.custom is not None:      # written by hand: nothing generated
             if numbers:
                 out.append(_number_row(numbers))
@@ -826,17 +827,30 @@ def _example_cell(r: Row) -> str:
             f'{INDENT}      </div>\n{INDENT}    ')
 
 
+def in_font(rows: dict[str, dict]) -> set[str]:
+    """The glyphs components.csv gives the font: its rows, and each vertical form a row links to, which may
+    have no row of its own (bo1la4_md, typed with its partner's spellings after a colon)."""
+    return set(rows) | {r["vert_variant"] for r in rows.values() if r.get("vert_variant")}
+
+
+def lacking(e: "Entry", rows: dict[str, dict], have: set[str] | None = None) -> list[str]:
+    """The glyphs of a row that the font hasn't got. A custom row is written by hand, so a vertical form
+    with no row of its own counts (in_font); any other row is spelled from its glyphs' rows."""
+    have = in_font(rows) if have is None else have
+    return [g for g in e.glyphs if g not in (have if e.custom is not None else rows)]
+
+
 def waiting(rows: dict[str, dict], sections: dict[str, dict]) -> list[dict]:
     """The rows the page leaves out because a glyph of theirs isn't in the font (components.csv) yet:
     {section, name, glyphs: the ones it lacks}. The glossary is kept apart from the font (the Builder's
     Glyphs > Glossary saves it online), so a row can be there before its glyph is released; a glyph
     renamed or deleted in the font leaves its row here too."""
-    out = []
+    out, have = [], in_font(rows)
     for sid, sec in sections.items():
         if is_hidden(sec):
             continue
         for e in entries(sid, sec):
-            if lacks := [g for g in e.glyphs if g not in rows]:
+            if lacks := lacking(e, rows, have):
                 out.append({"section": sid, "name": e.word or e.glyph, "glyphs": lacks})
     return out
 
