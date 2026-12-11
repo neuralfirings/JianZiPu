@@ -58,7 +58,8 @@ def test_the_page_is_up_to_date():
     assert glossary.render(text) == text, "run `cd builder && python3 -m jzpbuild.glossary` and commit site/index.html"
 
 
-def test_every_glyph_with_a_spelling_has_a_row():
+def test_the_shipped_glossary_has_no_rows_it_cant_show():
+    # (a glyph with spellings and no row is a note, unlisted(): a shorthand can be typed and not listed)
     assert glossary.missing(glossary.load_rows(), glossary.load_sections()) == []
 
 
@@ -142,11 +143,13 @@ def test_vertical_rows_words_partners_and_numbers_in_the_files_order():
     assert out.index('<td class="ascii">:qi</td>') < out.index(":1..:2")
 
 
-def test_missing_names_glyphs_with_no_row_and_rows_that_cant_be_shown():
+def test_missing_names_rows_that_cant_be_shown_and_unlisted_the_glyphs_with_no_row():
     r = rows("lg_gou,,,k,,勾,,gōu", "lg_tiao,,,u,,挑,,tiāo")
     sec = {"2a": usage("2a", g("lg_tiao"), g("lg_tiao"), g("lg_gone"), w("挑挑", "lg_tiao", "lg_tiao"))}
     problems = glossary.missing(r, sec)
-    assert any(p.startswith("lg_gou") and "no row" in p and "Glyphs > Glossary" in p for p in problems)
+    assert not any("lg_gou" in p for p in problems)                  # typed, not listed: a note, not a problem
+    notes = glossary.unlisted(r, sec)
+    assert len(notes) == 1 and notes[0].startswith("lg_gou") and "no row" in notes[0] and "Glyphs > Glossary" in notes[0]
     assert any("lg_tiao is in the section twice" in p for p in problems)
     assert not any("lg_gone" in p for p in problems)                 # not in the font yet: it waits (below)
     assert not any("挑挑" in p for p in problems)                     # a word fits an example-word section too
@@ -203,6 +206,19 @@ def test_a_vertical_row_can_have_an_example_of_its_own():
     assert "<r>" not in alone.split("<table")[1]
     ex = [e for _, e in glossary.examples(out, r, sec)]
     assert [":vxi7", ":大息七"] in ex and [":05", ":散五"] in ex and [":daxi", ":大息"] not in ex
+
+
+def test_a_glyph_spelled_in_one_language_shows_its_example_in_that_one():
+    # 滾乙 is spelled only in Chinese: its example {}沸 / {}fu is written in Chinese alone, not as "fu",
+    # which would be 沸 without it (the Builder's rowTemplate leaves that line out the same way)
+    r = rows("gun3_b_md,,,,,滾乙,,gǔn", "md_fu2,,,fu,,沸,,fèi", "fu2gun3_md,,,fugun,,,,fú gǔn")
+    sec = {"2c": vertical("2c", {"glyph": "gun3_b_md", "usage": ["{}fu", "{}沸"]},
+                          {"glyph": "fu2gun3_md", "usage": ["qia{}", "掐{}"]})}
+    out = glossary.render(page("2c"), r, sec)
+    ex = [e for _, e in glossary.examples(out, r, sec)]
+    assert ["滾乙沸"] in ex and not any("fu" in e for e in ex if "滾乙沸" in e)
+    assert ["qiafugun"] in ex and not any("掐" in x for e in ex for x in e)        # spelled only in ASCII
+    assert "<txs>fu</txs>" not in out and "<text>掐</text>" not in out
 
 
 def test_rows_from_the_builder_are_checked():
@@ -357,9 +373,10 @@ def test_the_check_reports_what_a_release_would_stop_on():
     assert not out["ok"] and "needs an ASCII and a Chinese spelling" in out["error"]
 
 
-def test_the_check_reports_a_new_glyph_with_no_row():
+def test_the_check_notes_a_new_glyph_with_no_row():
     out = glossary.check(glossary.records(shipped(md_foo={"latin": "mz", "simplified": "淼焱"})))
-    assert out["ok"] and any(p.startswith("md_foo") and "no row in the glossary" in p for p in out["problems"])
+    assert out["ok"] and any(p.startswith("md_foo") and "no row in the glossary" in p for p in out["unlisted"])
+    assert not any(p.startswith("md_foo") for p in out["problems"])           # a note: a release goes on
 
 
 def test_http_check_locally_and_online(monkeypatch):
@@ -405,8 +422,8 @@ def test_http_check_locally_and_online(monkeypatch):
         new = NEW
         layout, rows_ = test_layout([g("md_foo")])
         assert post({"rows": shipped(), "glossary": {"9z": []}}, "tok-a")[1]["ok"] is False
-        status, res = post({"rows": shipped(md_foo=new)}, "tok-a")       # no row for it yet: reported
-        assert any(p.startswith("md_foo") for p in res["problems"])
+        status, res = post({"rows": shipped(md_foo=new)}, "tok-a")       # no row for it yet: a note
+        assert any(p.startswith("md_foo") for p in res["unlisted"])
         status, res = post({"rows": shipped(md_foo=new), "layout": layout, "glossary": rows_}, "tok-a")
         assert status == 200 and res["ok"] and res["not_built"] == ["md_foo"]
         assert any('<td class="ascii">mz</td>' in t["html"] for t in res["tables"])
@@ -424,9 +441,9 @@ def test_http_check_locally_and_online(monkeypatch):
 def test_a_hidden_section_has_no_table_and_leaves_its_glyphs_out_on_purpose():
     sec = {"2a": usage("2a", g("lg_gou"), template=("0{}5", "散{}五")), "99": {"title": "99: Hidden in Glossary", "kind": "hidden", "rows": [g("md_tc")]}}
     r = rows("lg_gou,,,k,,勾,,gōu", "md_tc,,,tc,,,,", "md_left,,,lf,,左,,zuǒ")
-    probs = glossary.missing(r, sec)
-    assert not any("md_tc" in p for p in probs)                  # hidden on purpose: no complaint
-    assert any("md_left" in p and "switched off" in p for p in probs)   # in no section: reported, says how
+    notes = glossary.unlisted(r, sec)
+    assert not any("md_tc" in p for p in notes)                  # hidden on purpose: not even a note
+    assert any("md_left" in p for p in notes) and glossary.missing(r, sec) == []   # in no section: a note
     out = glossary.render(page("2a"), r, sec)                     # no marker for 99, and none needed
     assert "tc" not in out and glossary.section_rows("99", sec["99"], r) == []
     assert [sorted(ex) for _, ex in glossary.examples(out, r, sec)] == [sorted(["0k5", "散勾五"])]

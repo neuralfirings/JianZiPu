@@ -81,13 +81,14 @@ export type TypingPreview = {
   words?: (WordPayload['words'][number] & { texts: string[]; clusters?: number[] })[];
   changed?: { word: string; before: string[]; after: string[]; after_texts: string[] }[];
 };
-/** Builder > More > Check the glossary. `problems`: glyphs left out, unknown sections; `typing`: examples whose
+/** Builder > More > Check the glossary. `problems`: rows the page can't show, unknown sections; `unlisted`: glyphs with
+ *  spellings and no row (a note: a shorthand can be typed and not listed); `typing`: examples whose
  *  spellings give different glyphs; `not_built`: glyphs with no drawing yet, whose examples wait; `drawn`: glyphs
  *  the last build hasn't got, drawn in from their files; `missing_chars`: Chinese characters only a Build adds;
  *  `tables`: each section's table as the next release writes it; `error`: what a release would stop on;
  *  `font_url`: the font the examples were typed with, to draw them in. */
 export type GlossaryCheck = {
-  ok: boolean; error?: string; problems?: string[]; typing?: string[]; not_built?: string[]; drawn?: string[]; missing_chars?: string[];
+  ok: boolean; error?: string; problems?: string[]; unlisted?: string[]; typing?: string[]; not_built?: string[]; drawn?: string[]; missing_chars?: string[];
   tables?: { id: string; title: string; html: string }[]; font?: 'build' | 'released'; font_url?: string;
   /** Rows left out because these spellings lack one of their glyphs (kept from a Change Request before its release). */
   waiting?: { section: string; name: string; glyphs: string[] }[];
