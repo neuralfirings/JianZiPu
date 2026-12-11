@@ -28,10 +28,6 @@ the tester's guide. In short:
 - Before a request goes, the Builder saves the draft, checks the spellings
   don't clash, and builds a font from just those changes. A request that
   arrives has built at least once.
-- A new glyph's glossary entry for a character on the font page's **Coming
-  next** is tagged with it (**Is this for a coming character?**, under each
-  glossary entry they send, suggested from its spelling, with the character
-  Before and After), so you can put its drawing on the page (step 6 below).
 - Sent changes are **locked** in their draft. They can see them but not edit or
   undo them. Everything else in the draft stays editable, and a change you skip
   unlocks as soon as you save your decisions.
@@ -59,7 +55,6 @@ the tester's guide. In short:
    web server.
 3. **Review** a request. You see:
    - at the top: who sent it, their notes, and how they want to be credited;
-   - **On the glossary** (when it adds glyphs with a glossary row; step 6);
    - then each change, before and after: glyphs drawn over each other,
      spellings side by side, design changes with sample words and the JSON, and
      glossary rows before and after, each with its example under it. Each row
@@ -100,39 +95,9 @@ the tester's guide. In short:
    changes, each with the decision the area had. Likewise a request sent while
    a glossary subtitle was one change shows as its rows, each with the
    subtitle's decision.
-6. **On the glossary** (optional): show the request's drawings on the font page
-   now, as drafts experts can comment on, before you decide on the release.
-   - Each new glyph with a glossary row is listed with the coming character it
-     draws: the tester's tag (**Is this for a coming character?** when they
-     sent it), the row it's already in if you published it before, or **A new
-     row on the page**. Change it if it's wrong.
-   - **Now** is its row on the font page today; **After** is how it will look:
-     its spellings, the definition, where it goes, and the example Glyphs ›
-     Glossary shows for it (its own, like 引上九; else its section's default,
-     like 散抹勾五; else the row typed on its own), as the font sets it, red
-     where the page puts red.
-   - The request's glossary row replaces the coming character's words (中文,
-     spelling, definition, section, place, example); what the row leaves empty,
-     such as a definition from a visitor's request, stays. The tester sees the
-     same preview when tagging the glyph in **Send Change Request**.
-   - **Publish draft to glossary** uploads each example to the public `upcoming`
-     bucket and writes its row in the `upcoming` table (stage `draft`); the font
-     page shows it as **Draft (not live yet)** within a minute: it isn't in the font
-     people download until the release. Publishing again (**Update
-     the draft on the glossary**, or the same glyph in a later request) updates
-     the same row; it never adds a second one.
-   - To ask people for comments, send them
-     `https://jianzipufont.com/#coming`: the page opens with **Show only these**
-     on, so it lists just the coming characters (pressing the button puts
-     `#coming` in the address bar too). `#coming-u14` lands on one of them.
-   - It doesn't depend on your decisions, and declining the request doesn't take
-     a draft down. To take one down, **Delete…** it in Review › Glossary drafts (below).
-   - If the After drawing shows the word in pieces, the new glyph fits no word
-     type: it's in no area, or the design's spacing rules don't name it. That's
-     the tester's draft to fix; Build & test's warning says which.
-7. If you like, write a reply. The tester sees it on Your Change Requests and in
+6. If you like, write a reply. The tester sees it on Your Change Requests and in
    the email.
-8. **Save decisions.** The request becomes **In review** and its author gets an
+7. **Save decisions.** The request becomes **In review** and its author gets an
    email. If you skipped everything, it becomes **Declined** instead. Keep /
    Skip and the reply stay on the page until then: leaving the request first
    asks whether to save them.
@@ -196,23 +161,21 @@ your own edits in Glyphs › Glossary ──Save──▶ a glossary version (no
   words and a picture of its example, drawn from the glyphs in your Builder
   (`drafts.json` in the `glossary` bucket). A glyph that's only in a kept Change
   Request is drawn alone, from the request's file. Visitors can comment on a
-  draft. Once a release has the glyph, the row is typed like the rest, by
+  draft: to ask for comments, send them `https://jianzipufont.com/#coming`,
+  which opens the page with **Show only these** on, listing just the drafts.
+  Once a release has the glyph, the row is typed like the rest, by
   itself. A row whose glyph your Builder can't draw is listed in the box and
   left off the page. If a waiting row's glyph was renamed or deleted, edit the
   row or remove it.
-- **A glyph you drew yourself for a coming character** (one added from a
-  request in Feedback): in Glyphs, click the glyph, and under **Coming
-  character** in its panel use **Link to a coming character…**. That adds the
-  glyph to the coming character's glyphs (and gives it the glyph's glossary
-  section if it had none), so the page shows the two as one row once you
-  publish, and Feedback counts its requests as Drafted.
-- **Publish draft to glossary** (step 6 above) is still there for a request you
-  haven't kept yet, or to link a drawing to a visitor's request: a character in
-  both lists shows once, with the glossary's words and drawing (the glossary is
-  where they're edited; a coming character's words are a copy from when its
-  draft was published) under the coming character's link, so its comments stay
-  with it. The Review and publish box marks the drafts that are **already
-  coming**.
+- **A character on its way into the font** is a row too: add its row in
+  Glyphs › Glossary, a custom row (+ Add an entry's Advanced) with a `*` for its
+  glyph until it's drawn, and **Save**, which gives the row its id (`r7kq2m`).
+  Review › Feedback links the requests for it to the row by that id (below), and
+  the update email links to the row on the font page. Published, the page shows
+  it as written, with the `*` (it names no glyph, so it waits for none). Once the glyph is drawn
+  (by a tester, kept from their Change Request, or by you) and the row names it,
+  publishing puts it on the page as a draft. See
+  [releasing.md](releasing.md#characters-on-their-way).
 - **History…** lists every version with its author and note. **Bring back**
   makes an older one your unsaved changes; Save makes it the newest.
 - **Two admins at once.** A save made on top of an older version than the
@@ -233,33 +196,68 @@ What the page shows, and when:
   page uses it only while that is the font it serves. After a release, the
   Release screen's Publish step writes it again for the new font.
 
-## Feedback and Glossary drafts
+## Feedback
 
-Review has two more tabs for admins, online and local:
+Review has one more tab for admins, online and local: **Feedback**, the font
+page's messages (the `feedback` table) with their pictures from the private
+`feedback` bucket. **View** switches between **Inbox** and **Table**; the
+menus work in both:
 
-- **Feedback**: the font page's messages (the `feedback` table) as an inbox,
-  with their pictures from the private `feedback` bucket. Set a status (New,
-  Read, Need info, WIP, Done, Won't do), a ticket link (whatever the
-  status) and your own note. Opening a New message marks it Read. **WIP** is only a
-  status (since `supabase/011_feedback_wip.sql` it no longer makes a coming
-  character). Under **Coming character**, **Add as a coming character…** makes
-  one from the message, Planned, with a section if you pick one (then the font
-  page shows it at once); **Link to one…** links the message to a character the
-  page shows as coming already, from Glossary drafts or a draft of the published
-  glossary (a duplicate request); **Unlink** takes the link off. A linked
-  character shows as the font page will. Each message
-  shows a short id (`#a1b2c3d4`, **Copy** for a "dup of feedback …" note), and
-  **Find** looks one up by it or by its words. The admins' email for each
-  message opens it here.
-- **Glossary drafts**: every row of `upcoming`, by stage, each shown as the
-  font page will show it: in its section's table (read from `/site/`), between
-  the rows around it.
-  **Edit** changes the words, section, place (`after`), stage, version or the
-  public note; **Delete…** removes the row and its drawing. A row without a
-  section isn't on the font page.
+- **Show** (statuses: tick any number, or Open or All), **Kind**, **Glossary ID** (Any, Linked to a row, Not
+  linked), **From** (everyone who wrote, by email, else the name they gave,
+  with how many messages) and **Find** (a message's short id, `#a1b2c3d4`, or
+  its words).
+- **Examples in** picks the font the examples are drawn in: Stable (the
+  released font, `/site/JianZiPu.ttf`), each release candidate (`rc/<tag>.ttf`
+  in the public `glossary` bucket, newest first), or Next release
+  (`/site/JianZiPu-vnext.ttf`, built from main).
 
-Use these screens rather than the Supabase dashboard: they show the pictures
-and the page, and write the same rows.
+**Inbox.** Messages on the left, newest first; opening a New one marks it Read.
+A message shows what was sent, where on the page, a request's details and its
+pictures, then:
+
+- **Glossary**: the row it's about or became, chosen from a menu with a search
+  box (its 中文, pinyin, spelling, id or section), with **On the font page** to
+  see it there. A row gets its id when the glossary is saved, so save one you
+  just added first. A comment on a draft row of the page (`upcoming_id` =
+  `g-…`) comes with its row chosen: **Save** keeps it.
+- **Example**: what to type to write it (`k3 勾三`), drawn in the chosen font.
+- **Comments**: words for the person, which go in the update email.
+- **Status** (New, Read, Need info, WIP, In next release, Done, Won't do;
+  **WIP** is only a status; **In next release**: the update email says so and
+  links its row on `/vnext`; with Examples in on Stable, its example is drawn
+  in the newest release candidate, else in the font chosen;
+  `supabase/013_feedback_next.sql`), a **Ticket** link, **Your note** (only admins see it), then
+  **Save**. **Copy** copies the short id, for a "dup of feedback …" note.
+
+A message linked to a coming character before they were retired (`u12`) says
+so: choose its glossary row, then **Remove the old link**.
+
+**Table.** The same messages, a row each: ID (opens the message in the Inbox),
+Email of requestor, Feedback info (a line each: Chinese (pinyin), photo, type
+(Glossary row feedback, New request, Page feedback, Contact, Comment on a
+draft), the message, where they saw it), then Glossary ID, Example, Comments
+and Status; Date and Your note can be added, and each part of Feedback info
+can have its own column. The tick at the start of a row selects it for an
+email (the heading's selects every row shown, or none). **Columns** ticks which show and sets their order with the
+arrows, or drag a heading onto another; the browser remembers it. A cell saves
+when you leave it.
+
+**Email the N selected…** (rows ticked in the Table) or **Email them an
+update…** (one person chosen in From, nothing ticked) previews an HTML email on
+those messages, oldest first (ticked rows from several people: a warning, and
+it is addressed to the first only): for each, what they sent, where it
+stands in plain words (*in progress*, *done*), its example drawn as a picture
+in the chosen font, a link to its glossary row (**Glossary links go to**
+jianzipufont.com or `/vnext`), and your comments. **Copy email** uploads the
+pictures to the public `glossary` bucket (`mail/`, named by each picture's
+hash) and copies the email as shown (**Copy HTML**: its HTML code); nothing is
+sent from the Builder; **Open your email app** starts a message with their
+address and the subject: paste it in, read it over and send. The admins' email
+for each message opens it here.
+
+Use this screen rather than the Supabase dashboard: it shows the pictures and
+the page, and writes the same rows.
 
 ## Statuses
 

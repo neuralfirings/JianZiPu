@@ -1,6 +1,6 @@
 // The published glossary's drafts: rows whose glyphs aren't in the released font, drawn for the page.
 import { describe, expect, it } from 'vitest';
-import { alreadyComing, draftId, draftRow, drawDrafts, drawnStyle, isDraftId, jzpWords, planDrafts, publishedDrafts, withDrawnWords } from './glossaryDrafts';
+import { draftId, draftRow, drawDrafts, drawnStyle, isDraftId, jzpWords, planDrafts, publishedDrafts, withDrawnWords } from './glossaryDrafts';
 import type { Typing } from './typing';
 import * as T from './typing';
 import type { WordPiece } from './api';
@@ -56,11 +56,6 @@ describe('drafts for rows that wait for the font', () => {
   it('gives each a link id of letters, digits and hyphens', () => {
     expect(draftId({ glyph: 'la4fu2_md' })).toBe('g-la4fu2-md');
     expect(draftId({ word: '剌伏', glyphs: ['md_la', 'md_fu'] })).toMatch(/^[a-z0-9][a-z0-9-]{0,39}$/);
-  });
-  it('knows which drafts are a coming character too: the same character, or one of the same glyphs', () => {
-    const drafts = [{ id: 'a', zh: '引', glyphs: ['yin3_md'] }, { id: 'b', zh: '索铃 · 索鈴', glyphs: ['suo_md'] }, { id: 'c', zh: '伏', glyphs: ['fu2_md'] }, { id: 'd', zh: '逗', glyphs: ['dou_md'] }];
-    const ghosts = [{ zh: '引', glyphs: [] }, { zh: '索铃', glyphs: [] }, { zh: '別', glyphs: ['fu2_md'] }];
-    expect([...alreadyComing(drafts, ghosts)]).toEqual(['a', 'b', 'c']);
   });
   it('reads the drafts the page shows, and finds a released one\'s glossary row by its id', async () => {
     const ok = (body: unknown) => (async () => ({ ok: true, json: async () => body })) as unknown as typeof fetch;

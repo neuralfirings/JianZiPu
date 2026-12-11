@@ -17,15 +17,12 @@
   import { allRequests, isGlossaryId, keptIds, OPEN, saveDecisions, STATUS_LABEL, type ChangeRequest, type RequestStatus } from '$lib/requests';
   import ReviewView from '$lib/components/ReviewView.svelte';
   import RequestStatusPill from '$lib/components/RequestStatus.svelte';
-  import ComingDrafts from '$lib/components/ComingDrafts.svelte';
   import FeedbackInbox from '$lib/components/FeedbackInbox.svelte';
-  import GlossaryDrafts from '$lib/components/GlossaryDrafts.svelte';
 
   let mine = $derived(page.url.searchParams.has('mine'));
   /** The admin's three lists: ?tab=feedback, ?tab=glossary (&u=<id> opens one), else Change Requests. */
-  let tab = $derived<'requests' | 'feedback' | 'glossary'>(page.url.searchParams.get('tab') === 'feedback' ? 'feedback' : page.url.searchParams.get('tab') === 'glossary' ? 'glossary' : 'requests');
+  let tab = $derived<'requests' | 'feedback'>(page.url.searchParams.get('tab') === 'feedback' ? 'feedback' : 'requests');
   let newFeedback = $state<number | null>(null);
-  let coming = $state<number | null>(null);
   const toTab = (t: string, extra = '') => goto(`/review${t === 'requests' ? '' : `?tab=${t}${extra}`}`, { keepFocus: true, noScroll: true });
   let err = $state<string | null>(null);
   let fileInput = $state<HTMLInputElement | null>(null);
@@ -199,7 +196,6 @@
     <label class="replybox">Your reply <span class="muted">(they see it on Your Change Requests and in the email)</span>
       <textarea id="cr-reply" bind:value={reply} rows="3" maxlength="20000"></textarea>
     </label>
-    <ComingDrafts request={current} />
     <ReviewView bundle={current.bundle} mode="decide" name={current.title} decisions={current.decisions} ondecide={decide} bind:edited bind:choices />
   {:else if mine && myBundle}
     <ReviewView bundle={myBundle} mode="mine" name="You" onexport={() => (pilot.dialog = 'export')} send={page.url.searchParams.has('send')} />
@@ -238,15 +234,12 @@
       <div class="tabs" role="group" aria-label="What to review">
         <button class="chip" aria-pressed={tab === 'requests'} onclick={() => toTab('requests')}>Change Requests</button>
         <button class="chip" aria-pressed={tab === 'feedback'} onclick={() => toTab('feedback')}>Feedback{#if newFeedback}<span class="count">{newFeedback} new</span>{/if}</button>
-        <button class="chip" aria-pressed={tab === 'glossary'} onclick={() => toTab('glossary')}>Glossary drafts{#if coming != null}<span class="count muted">{coming}</span>{/if}</button>
       </div>
     {/if}
     {#if !hosted.user || !hosted.isAdmin}
       <!-- not an admin: nothing more -->
     {:else if tab === 'feedback'}
-      <FeedbackInbox focus={page.url.searchParams.get('f')} onupcoming={(id) => toTab('glossary', `&u=${encodeURIComponent(id)}`)} oncount={(n) => (newFeedback = n)} />
-    {:else if tab === 'glossary'}
-      <GlossaryDrafts focus={page.url.searchParams.get('u')} oncount={(n) => (coming = n)} />
+      <FeedbackInbox focus={page.url.searchParams.get('f')} oncount={(n) => (newFeedback = n)} />
     {:else}
       <div class="row top">
         <h3>Change Requests</h3>

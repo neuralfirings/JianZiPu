@@ -569,7 +569,18 @@
     .bar-feedback:hover, .bar-feedback:focus-visible { text-decoration-thickness: 2px; }
     .bar-feedback .fb-ic { width: 16px; height: 16px; }
     .bar-feedback .t-short { display: none; }
+    /* the glossary's search in the bar, kept in step with the one above the glossary (script after the glossary's);
+       a phone has no room for it: a magnifier that takes you to that one */
+    .bar-search { position: relative; display: inline-flex; align-items: center; margin-left: 22px; vertical-align: baseline; }
+    .bar-search svg { position: absolute; left: 8px; width: 15px; height: 15px; color: var(--ink-muted); pointer-events: none; }
+    .bar-search input { width: 220px; height: 30px; padding: 0 8px 0 29px; border: 1px solid transparent; border-radius: 4px; background: var(--on-bar); color: var(--ink); font: inherit; font-size: 0.9rem; }
+    .bar-search input:focus { outline: 2px solid var(--on-bar-muted); outline-offset: 1px; }
+    .bar-search-go { display: none; }
     @media (max-width: 759.98px) {
+      .bar-search { display: none; }
+      .bar-search-go { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--on-bar); cursor: pointer; }
+      .bar-search-go svg { width: 20px; height: 20px; }
+      .fb-ready .download-bar .bar-search-go { order: 1; }
       /* each entry's ID and button sit in its top-right corner, at the same place in every entry */
       .fb-ready .table > tbody > tr, .fb-ready .table > tr { --gid-room: calc(1.75rem + 40px); }
       .fb-ready .table td:nth-child(1) { top: 20px; right: 54px; }
@@ -800,6 +811,8 @@
       Download<span class="download-name"> JianZiPu Font</span>
     </a>
     <button type="button" class="bar-feedback fb-on" data-fb-site hidden><span class="t-long">Give Feedback</span><span class="t-short">Feedback</span><svg class="fb-ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.45455 19L2 22.5V4C2 3.44772 2.44772 3 3 3H21C21.5523 3 22 3.44772 22 4V18C22 18.5523 21.5523 19 21 19H6.45455ZM4 18.3851L5.76282 17H20V5H4V18.3851ZM11 13H13V15H11V13ZM11 7H13V12H11V7Z"/></svg></button>
+    <span class="bar-search" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="bar-search" type="search" autocomplete="off" spellcheck="false" aria-label="Search the glossary" placeholder="Search the glossary" /></span>
+    <button type="button" class="bar-search-go" aria-label="Search the glossary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
     <small class="font-version" id="font-version"></small>
   </div>
   <div class="container">
@@ -3031,7 +3044,7 @@
         $('fb-done').innerHTML = '<div class="fb-done" role="status">'
           + '<div class="fb-tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div>'
           + '<h2 id="fb-done-title" tabindex="-1">Sent. Thank you.</h2>'
-          + '<p>' + (row ? 'Your note on ' + esc(zh || 'the row') + ' (row ' + esc(row.id) + ')' : kind === 'contact' ? 'Your message'
+          + '<p>' + (row ? 'Your note on ' + esc(zh || 'the row') + ' (row ' + esc(text(row, 'td.gid')) + ')' : kind === 'contact' ? 'Your message'
             : kind === 'request' ? 'Your request for ' + esc(asked) : kind === 'comment' ? 'Your comment on ' + esc(ghost.zh.split(' · ')[0]) : 'Your note')
           + (pictures ? (pictures === 1 ? ' and its picture' : ' and its ' + pictures + ' pictures') : '')
           + ' reached me.' + (kind === 'contact' || kind === 'comment' ? '' : kind === 'request' ? ' If I take it on, it shows in the glossary as planned.'
@@ -3079,9 +3092,9 @@
         });
       }
 
-      // ---- Coming next: characters on their way into the font, from the function's list (supabase/009's
-      // upcoming table, which you edit in Supabase and the Builder writes). Each is a faded "ghost" row in its
-      // section, after the row it names, until the glossary on this page has the character itself.
+      // ---- Coming next: characters on their way into the font, the published glossary's drafts (drafts.json: its rows
+      // whose glyph isn't in the font yet). Each is a faded "ghost" row in its section, after the row it names, until
+      // the glossary on this page has the character itself.
       var STAGE = {
         planned: function () { return 'Planned'; },
         draft: function () { return 'Draft (not live yet)'; },   // a drawing to comment on: not in the font you download yet
@@ -3282,12 +3295,8 @@
         var target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
         if (target && target.classList.contains('ghost')) target.scrollIntoView({ block: 'center' });
       }
-      // Two lists: the coming characters (the upcoming table: requests taken on, drafts published from a Change
-      // Request), and the published glossary's own drafts: its rows whose glyphs aren't in the font yet, each
-      // drawn by the Builder at Publish (drafts.json beside the published glossary). A character in both shows
-      // once, with the glossary's words and drawing (the glossary is where they're edited; the coming
-      // character's are a copy from when its draft was published) under the coming character's id, so its
-      // comments and links stay with it.
+      // The published glossary's drafts: its rows whose glyphs aren't in the font yet, each drawn by the Builder at
+      // Publish (drafts.json beside the published glossary).
       // {{u}} words in the definitions, descriptions and foot of the page with a glyph the font hasn't got yet:
       // drawn by the Builder at Publish (drafts.json's words: word → SVG), shown as that drawing on the draft tint, its tooltip saying it's a draft
       var draftWords = null, draftHints = null;
@@ -3323,26 +3332,11 @@
           });
         });
       }).catch(function () { return []; });
-      var coming = fetch(FORM, { method: 'GET' })
-        .then(function (r) { return r.ok ? r.json() : { ghosts: [] }; })
-        .then(function (j) { return Array.isArray(j.ghosts) ? j.ghosts : []; })
-        .catch(function () { return []; });
-      Promise.all([coming, ownDrafts]).then(function (got) {
-        var mine = got[1].filter(function (d) { return d.zh; }), by = {}, rest = [];
-        var zh1 = function (g) { return g.zh.split(' · ')[0]; };
-        var same = function (g, d) { return zh1(g) === zh1(d) || (g.glyphs || []).some(function (n) { return d.glyphs.indexOf(n) >= 0; }); };
-        got[0].forEach(function (g) {
-          var d = mine.filter(function (x) { return same(g, x); })[0];
-          if (!d) rest.push(g);
-          else if (!by[d.id]) by[d.id] = g;     // two coming characters for one row: the first stands for it
-        });
-        // the glossary's drafts in the glossary's order (so rows that follow the same row keep their order), then the rest
-        placeGhosts(mine.map(function (d) {
-          var g = by[d.id];
-          if (!g) return d;
-          return { id: g.id, note: g.note, stage: g.stage === 'test' ? 'test' : 'draft', release: g.release, testFont: g.testFont,
-            zh: d.zh, pinyin: d.pinyin, ascii: d.ascii, meaning: d.meaning, section: d.section, after: d.after, glyphs: d.glyphs, example: d.example, drawing: d.drawing };
-        }).concat(rest));
+      // the glossary's drafts in the glossary's order (so rows that follow the same row keep their order). The coming
+      // characters of the upcoming table are retired: a character on its way is a row of the glossary (a * for its
+      // glyph until it's drawn), and a request names it by the row's id (Review › Feedback).
+      ownDrafts.then(function (mine) {
+        placeGhosts(mine.filter(function (d) { return d.zh; }));
         drawWords();       // the draft rows' definitions too
       });
 
@@ -4058,6 +4052,20 @@
         }
       }
       input.addEventListener('input', run);
+      // the bar's search: the same search, from anywhere on the page. What it finds is the glossary, so a search
+      // started below or above it brings the glossary's top into view; the two boxes show the same words.
+      var bar = document.getElementById('bar-search'), go = document.querySelector('.bar-search-go');
+      var box = input.closest('.glossary-search');
+      var away = function () { var t = box.getBoundingClientRect().top; return t < 0 || t > innerHeight * 0.6; };
+      if (bar) {
+        bar.addEventListener('input', function () {
+          input.value = bar.value; run();
+          if (bar.value.trim() && away()) box.scrollIntoView();
+        });
+        bar.addEventListener('keydown', function (e) { if (e.key === 'Enter') box.scrollIntoView(); });
+        input.addEventListener('input', function () { bar.value = input.value; });
+      }
+      if (go) go.addEventListener('click', function () { box.scrollIntoView(); input.focus({ preventScroll: true }); });
     })();
   </script>
   <script type="text/plain" data-late>

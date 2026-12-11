@@ -12,7 +12,6 @@
   import { commitMessage, forRelease, loadIn, missing, nextVersion, releaseNotes, saveIn, stillToAdd } from '$lib/release';
   import { allRequests, keptIds, setStatus, snapshot, type ChangeRequest } from '$lib/requests';
   import { app } from '$lib/state.svelte';
-  import { toCandidate, toReleased } from '$lib/upcoming';
   import { candidatePage, offerCandidate, previewPage, publishCandidate } from '$lib/glossaryStore';
   import ReviewView from '$lib/components/ReviewView.svelte';
   import RequestStatusPill from '$lib/components/RequestStatus.svelte';
@@ -163,12 +162,6 @@
       await setStatus(hosted.client!, taking.filter((r) => r.status !== 'in_candidate').map((r) => r.id), 'in_candidate', rel);
       requests = null;
     } catch (e) { err = `Tagged ${res.tag}, but the requests weren't updated: ${(e as Error).message}`; }
-    // the font page's draft rows this candidate holds: In release, with its test font
-    let moved = '';
-    try {
-      const rows = await toCandidate(hosted.client!, new Set(Object.keys(app.svgs)), (res.tag ?? rel).replace(/^v/, ''));
-      if (rows.length) moved = ` On the font page, ${rows.map((r) => r.zh.split(' · ')[0]).join(', ')} ${rows.length === 1 ? 'is' : 'are'} In release ${rel} now.`;
-    } catch (e) { err = `Tagged ${res.tag}, but the font page's coming characters weren't moved on: ${(e as Error).message}`; }
     // the preview page (jianzipufont.com/vnext) draws with the candidate's font and offers it for download;
     // the candidate's own glossary page: the saved glossary written with the candidate's spellings, drawn in its font
     let pageNote = '';
@@ -184,7 +177,7 @@
         pageNote += ` Its glossary page is up: ${candidateUrl}`;
       }
     } catch (e) { err = `Tagged ${res.tag}, but its pages weren't put up: ${(e as Error).message}`; }
-    pilot.say(`Built and tagged ${res.tag}. GitHub publishes it as a pre-release; open the pull request next.${moved}${pageNote}`);
+    pilot.say(`Built and tagged ${res.tag}. GitHub publishes it as a pre-release; open the pull request next.${pageNote}`);
   }
 
   async function publish() {
@@ -195,18 +188,12 @@
       await setStatus(hosted.client!, ids, 'released', res.version);
       requests = null;
     } catch (e) { err = `Released ${res.tag}, but the requests weren't updated: ${(e as Error).message}`; }
-    // its coming characters are ordinary rows now: off the font page's Coming next
-    let gone = '';
-    try {
-      const rows = await toReleased(hosted.client!, new Set(Object.keys(app.svgs)), res.version ?? rel);
-      if (rows.length) gone = ` ${rows.map((r) => r.zh.split(' · ')[0]).join(', ')} left Coming next: set their requests to done in Supabase and write to the people who asked.`;
-    } catch (e) { err = `Released ${res.tag}, but the font page's coming characters weren't moved on: ${(e as Error).message}`; }
     // the published glossary was written for the last font: write the same version again for this one
     let again = '';
     try {
       if (app.glossaryDirect && (await app.republishGlossary())) again = ' The published glossary was written again for the new font.';
     } catch (e) { err = `Released ${res.tag}, but the glossary wasn't published again for it (Glyphs › Glossary › Review and publish does it): ${(e as Error).message}`; }
-    pilot.say(`Released ${res.tag}. GitHub publishes it with the font attached, and the site updates from main.${gone}${again}`);
+    pilot.say(`Released ${res.tag}. GitHub publishes it with the font attached, and the site updates from main.${again}`);
   }
 </script>
 

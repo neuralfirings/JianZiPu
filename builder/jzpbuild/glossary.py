@@ -139,6 +139,7 @@ class Row:
     meaning: str = ""           # the row's definition as HTML (meaning_html); a section with any gets a Definition column
     glyphs: tuple[str, ...] = ()  # the glyph(s) the row is for
     typed: list[str] = field(default_factory=list)  # the Input cell: what to type for the Output, one HTML line each
+    id: str = ""                # its row's id (r7kq2m): the page's anchor for it, which a reorder leaves alone
 
 
 @dataclass
@@ -149,6 +150,7 @@ class Entry:
     meaning: str = ""
     usage: tuple[str, str] | None = None   # its own example word as [ASCII, 中文] templates (a usage section)
     custom: dict | None = None  # a custom row: every cell written by hand (clean_custom), its glyphs what it stands for
+    id: str = ""                # its id (ROW_ID), given by the Builder when the glossary is saved
 
     @property
     def glyph(self) -> str:
@@ -359,8 +361,14 @@ def markdown(text: str, ids=None) -> str:
     return "\n".join(out)
 
 
+# A row's id: r and 5 of these (no 0/o, 1/l/i to misread), given once by the Builder (newRowId in lib/glossary.ts) and
+# kept through edits and reorders: the page's anchor for the row (#r7kq2m), so a link to it still finds it.
+ROW_ID_CHARS = "23456789abcdefghjkmnpqrstuvwxyz"
+ROW_ID = re.compile(rf"^r[{ROW_ID_CHARS}]{{5}}$")
+
+
 def clean_row(x) -> dict:
-    """A row as site/glossary.json keeps it, or ValueError saying what's wrong with it."""
+    """A row as site/glossary.json keeps it, or ValueError saying what's wrong with it. An id that isn't one is left out."""
     if not isinstance(x, dict):
         raise ValueError("a glossary row is an object")
     meaning = str(x.get("meaning") or "").strip()
@@ -392,7 +400,9 @@ def clean_row(x) -> dict:
     typed = str(x.get("typed") or "").strip()
     if len(typed) > MAX_USAGE:
         raise ValueError(f"an entry longer than {MAX_USAGE} characters")
-    return {**out, **({"meaning": meaning} if meaning else {}), **({"usage": usage} if usage and any(usage) else {}),
+    rid = x.get("id")
+    return {**({"id": rid} if isinstance(rid, str) and ROW_ID.match(rid) else {}),
+            **out, **({"meaning": meaning} if meaning else {}), **({"usage": usage} if usage and any(usage) else {}),
             **({"typed": typed} if typed else {})}
 
 
@@ -539,9 +549,9 @@ def entries(sid: str, sec: dict, rows: dict[str, dict] | None = None) -> list[En
         r = clean_row(r)
         if "word" in r:
             out.append(Entry(tuple(r["glyphs"]), r["word"], r.get("meaning", ""), tuple(r["usage"]) if "usage" in r else None,
-                             r.get("custom")))
+                             r.get("custom"), r.get("id", "")))
         else:
-            out.append(Entry((r["glyph"],), "", r.get("meaning", ""), tuple(r["usage"]) if "usage" in r else None))
+            out.append(Entry((r["glyph"],), "", r.get("meaning", ""), tuple(r["usage"]) if "usage" in r else None, id=r.get("id", "")))
     return out
 
 
@@ -756,27 +766,34 @@ def section_rows(sid: str, sec: dict, rows: dict[str, dict]) -> list[Row]:
     ex = default_example(sec)
     out: list[Row] = []
     numbers: list[dict] = []
+    first_number = ""           # the id of a run of numbers' first row: the one page row they make goes by it
+
+    def add(row: Row, rid: str) -> None:
+        row.id = rid
+        out.append(row)
     # a row with a glyph the font hasn't got waits for it (waiting()): the page shows it once a release has it
     have = in_font(rows)
     for e in [e for e in entries(sid, sec) if not lacking(e, rows, have)] + [None]:
         if e is not None and e.custom is not None:      # written by hand: nothing generated
             if numbers:
-                out.append(_number_row(numbers))
+                add(_number_row(numbers), first_number)
                 numbers = []
-            out.append(_custom_row(e))
+            add(_custom_row(e), e.id)
             continue
         if ex is None and e is not None and not e.word and not e.meaning and not e.usage and _is_number(rows[e.glyph]):
+            if not numbers:
+                first_number = e.id
             numbers.append(rows[e.glyph])
             continue
         if numbers:
-            out.append(_number_row(numbers))
+            add(_number_row(numbers), first_number)
             numbers = []
         if e is None:
             break
         if ex is not None and not e.word:
-            out.append(_usage_row(ex, e.glyph, rows[e.glyph], e.meaning, e.usage))
+            add(_usage_row(ex, e.glyph, rows[e.glyph], e.meaning, e.usage), e.id)
         else:                   # a vertical section's row, or a word anywhere: typed on its own after a colon
-            out.append(_vertical_row(rows, e))
+            add(_vertical_row(rows, e), e.id)
     return out
 
 
@@ -795,9 +812,12 @@ def table_html(sid: str, sec: dict, rows: dict[str, dict], start: int = 1) -> st
     lines += ([f'      <th width="{widths[3]}%">Definition</th>'] if meaning else [])
     lines += ["    </tr>", "  </thead>"]
     for n, r in enumerate(body, start):
-        rid = str(n)                  # by position: a row added above renumbers the ones below it
+        # its id (r7kq2m), which a reorder leaves alone; a row saved before rows had ids goes by its number. The number
+        # shows, and stays an anchor too, so an older link (#34) still lands on the row now 34th
+        rid = r.id or str(n)
+        num = f' id="{n}"' if r.id else ""
         # data-g: the row's glyphs, so a release candidate's page can mark the rows whose glyphs are new in it
-        lines += [f'  <tr id="{rid}" data-g="{_esc(" ".join(r.glyphs))}">', f'    <td class="gid"><a href="#{rid}">{rid}</a></td>',
+        lines += [f'  <tr id="{rid}" data-g="{_esc(" ".join(r.glyphs))}">', f'    <td class="gid"><a href="#{rid}"{num}>{n}</a></td>',
                   f'    <td class="{_zh_class(r)}">{_zh_cell(r)}</td>', f'    <td class="ascii">{r.ascii}</td>',
                   f'    <td class="ex">{_example_cell(r)}</td>',
                   *([f'    <td class="meaning">{r.meaning}</td>'] if meaning else []), "  </tr>"]

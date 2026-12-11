@@ -394,6 +394,18 @@ describe('adding several glyphs from files', () => {
 describe('the glossary', () => {
   const sections = [{ id: '1a', title: '1a: Left Hand Finger', usage: ['{}9k3', '{}九勾三'] as [string, string], rows: [{ glyph: 'md_ming' }] },
     { id: '3e', title: '3e: E', rows: [{ word: '名七', glyphs: ['md_ming', 'md_7'] }] }];
+  it('Give every row an id: a glossary saved before rows had ids gets them, saved, with nothing else changed', async () => {
+    api.glyphs.mockResolvedValue({ fields: [], glyphs: [{ glyph: 'md_ming', svg: true, areas: ['left'], latin: 'ming' }, { glyph: 'md_7', svg: true, areas: [] }], control: [], order: ['md_ming'], hash: 'c0', glossary_sections: sections, glossary_hash: 'g0' });
+    const save = vi.fn(async () => ({ ok: true, hash: 'g1' }));
+    (api as unknown as { saveGlossary: unknown }).saveGlossary = save;
+    await app.load();
+    expect(app.rowsWithoutId).toBe(2);
+    expect(await app.giveRowIds()).toBe(true);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(app.rowsWithoutId).toBe(0);
+    expect(app.glossaryDirty).toBe(false);
+    expect(await app.giveRowIds()).toBe(false);   // nothing left to give
+  });
   it('edits are undo steps, Save writes site/glossary.json (local), and a rename follows into it', async () => {
     api.glyphs.mockResolvedValue({ fields: [], glyphs: [{ glyph: 'md_ming', svg: true, areas: ['left'], latin: 'ming' }, { glyph: 'md_7', svg: true, areas: [] }], control: [], order: ['md_ming'], hash: 'c0', glossary_sections: sections, glossary_hash: 'g0' });
     (api as unknown as { saveGlossary: unknown }).saveGlossary = vi.fn(async () => ({ ok: true, hash: 'g1' }));
@@ -407,7 +419,8 @@ describe('the glossary', () => {
     app.redo();
     expect(await app.save()).toBe(true);
     expect((api as unknown as { saveGlossary: ReturnType<typeof vi.fn> }).saveGlossary)
-      .toHaveBeenCalledWith({ '1a': [{ glyph: 'md_ming' }], '3e': [{ word: '名七', glyphs: ['md_ming', 'md_7'], meaning: 'seven' }] }, 'g0',
+      .toHaveBeenCalledWith({ '1a': [{ id: expect.stringMatching(/^r[2-9a-z]{5}$/), glyph: 'md_ming' }],   // each row given its id at the save
+        '3e': [{ id: expect.stringMatching(/^r[2-9a-z]{5}$/), word: '名七', glyphs: ['md_ming', 'md_7'], meaning: 'seven' }] }, 'g0',
         expect.objectContaining({ groups: [expect.objectContaining({ sections: ['1a', '3e'] })] }));
     expect(app.glossaryDirty).toBe(false);
     expect(app.glossaryHash).toBe('g1');
