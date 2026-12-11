@@ -126,6 +126,17 @@ def test_a_spelling_a_digit_spelling_could_cut_into_runs_with_it():
     assert "lun" not in dict(entries) and "gou" not in dict(entries)
 
 
+def test_a_spelling_with_one_of_those_further_in_runs_with_them_too():
+    # zhu runs with huan4 (zhu ends in the hu it starts with), so zhezhusheng, with zhu in its middle, must too: that lookup
+    # runs over the whole word first and would take the zhu out of it (z + 合 + 注 + 声), and so on for any
+    # spelling holding zhezhusheng
+    rs = [row("mod_zhu", latin="zhu"), row("huan4_md", latin="huan4"), row("he2_md", latin="he"), row("sheng1_md", latin="sheng"),
+          row("zhe2zhu2sheng1_md", latin="zhezhusheng"), row("md_x", latin="xzhezhusheng"), row("lg_gou", latin="k gou")]
+    entries = dict(features.digit_entries(rs))
+    assert {"huan4", "zhu", "zhezhusheng", "xzhezhusheng"} <= set(entries)
+    assert "he" not in entries and "sheng" not in entries and "gou" not in entries
+
+
 def test_no_digit_lookup_without_digit_spellings():
     rows = [row("lg_gou", latin="k", areas={"right"})]
     assert features.gen_l2j_digit_liga(rows) == []
