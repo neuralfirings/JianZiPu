@@ -151,6 +151,23 @@ export function candidateFile(tag: string, repo = 'neuralfirings/JianZiPu', now 
   return { version: safe.replace(/-rc\.\d+$/, ''), tag: safe, ttf: `rc/${safe}.ttf`, date: now.toISOString(), notes_url: `https://github.com/${repo}/releases/tag/v${safe}` };
 }
 
+/** The candidate the preview page offers now (`rc/latest.json`), or null. */
+export async function offeredCandidate(supabaseUrl: string, f: typeof fetch = fetch): Promise<CandidateFile | null> {
+  try {
+    const r = await f(`${supabaseUrl.replace(/\/$/, '')}/storage/v1/object/public/${BUCKET}/${LATEST_FILE}`, { cache: 'no-store' });
+    if (!r.ok) return null;
+    const j = await r.json() as CandidateFile;
+    return j && typeof j.tag === 'string' && typeof j.ttf === 'string' ? j : null;
+  } catch { return null; }
+}
+
+/** The candidate whose glossary page a Publish on this release branch writes again: the branch's last candidate,
+ *  when it's the one the preview page offers (its page is written with this branch's spellings, as Build candidate does). */
+export function candidateToRefresh(candidates: string[] | undefined, offered: CandidateFile | null): string | null {
+  const last = candidates?.length ? safeTag(candidates[candidates.length - 1]) : null;
+  return last && offered && offered.tag === last ? last : null;
+}
+
 /** Put a candidate's font in the public bucket and make it the one the preview page offers. The page
  *  goes back to its own font once the released version catches up with this one. */
 export async function offerCandidate(c: SupabaseClient, tag: string, font: Blob, repo?: string | null): Promise<CandidateFile> {

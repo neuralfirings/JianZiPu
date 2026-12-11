@@ -184,7 +184,12 @@ and the GitHub release notes. Use the Keep a Changelog headings: `### Added`,
    Download gives `JianZiPu-3.300-rc.1.ttf` straight away (no sign-up form: the
    form's email links to the released font), and its version line says
    "Release candidate 3.300-rc.1" with a link to the pre-release. Once the
-   release is published the page goes back to `JianZiPu-vnext.ttf`. A candidate
+   release is published the page goes back to `JianZiPu-vnext.ttf`. The page
+   shows the candidate's glossary page (`rc/<tag>.json`), so a later **Publish
+   glossary** reaches it only when it's done in the local Builder on the release
+   branch whose last candidate the page offers: Publish then writes that file
+   again with the branch's spellings. A glyph added since the candidate isn't in
+   its font, so its row shows properly only from the next candidate. A candidate
    built before this step existed: **Put 3.300-rc.1 there** on the Release
    screen (on the release branch, whose `site/JianZiPu.ttf` is that candidate's
    font).

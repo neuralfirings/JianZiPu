@@ -6,7 +6,8 @@
   import * as I from '$lib/icons';
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
-  import { listVersions, type GlossaryVersion, type Rendered } from '$lib/glossaryStore';
+  import { candidateToRefresh, listVersions, offeredCandidate, publishCandidate, previewPage, type GlossaryVersion, type Rendered } from '$lib/glossaryStore';
+  import { api } from '$lib/api';
   import { alreadyComing, publishedDrafts, type PageDraft, type Undrawn } from '$lib/glossaryDrafts';
   import { publicGhosts } from '$lib/upcoming';
   import { allRequests, STATUS_LABEL, type ChangeRequest } from '$lib/requests';
@@ -71,10 +72,26 @@
     busy = true; problem = null;
     try {
       await app.publishGlossary(rendered, drafts);
+      const rc = await refreshCandidate();
       dialog = null;
-      onnotice('Glossary published: jianzipufont.com shows it within a minute or so');
+      onnotice('Glossary published: jianzipufont.com shows it within a minute or so' + rc);
     } catch (e) { problem = (e as Error).message; }
     finally { busy = false; }
+  }
+  /** On the release branch whose last candidate the preview page (/vnext) offers: that page's glossary, written
+   *  again with this branch's spellings (as Build candidate wrote it), so it shows this publish too. */
+  async function refreshCandidate(): Promise<string> {
+    const url = hosted.config?.supabase_url;
+    if (!url || !hosted.client || !app.glossaryVersion) return '';
+    const st = await api.releaseStatus().catch(() => null);      // the local Builder only
+    const tag = candidateToRefresh(st?.git?.candidates, st?.git?.release ? await offeredCandidate(url) : null);
+    if (!tag) return '';
+    try {
+      const r = await api.glossaryRender(app.glossary, app.glossaryLayout, true);
+      if (!r.ok) throw new Error(r.error ?? "it couldn't be written");
+      await publishCandidate(hosted.client, tag, { rows: app.glossary, layout: app.glossaryLayout }, r, app.glossaryVersion.id);
+      return `, and ${previewPage().replace(/^https:\/\//, '')} (${tag}) too`;
+    } catch (e) { return `. The release candidate's page (${tag}) wasn't written again: ${(e as Error).message}`; }
   }
   async function openHistory() {
     dialog = 'history'; problem = null; versions = [];
