@@ -1,0 +1,87 @@
+// Review › Feedback's examples (k3 勾三): drawn in a font of the admin's choosing, the released one, the next
+// release's (built from main) or a release candidate's (rc/<tag>.ttf in the public glossary bucket, written by
+// the Release screen's Build candidate), and drawn again as a PNG for the update email: email apps don't load a
+// web font, so the email shows a picture of the notation, put on the web beside the candidates' fonts (mail/).
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { BUCKET } from './glossaryStore';
+
+export type FontChoice = {
+  key: string; label: string; url: string;
+  /** The font page that shows the glossary in this font: a row's link in the email goes there. */
+  page: string;
+};
+
+export const SITE = 'https://jianzipufont.com';
+export const STABLE: FontChoice = { key: 'stable', label: 'Stable (the released font)', url: '/site/JianZiPu.ttf', page: `${SITE}/` };
+export const NEXT: FontChoice = { key: 'next', label: 'Next release (built from main)', url: '/site/JianZiPu-vnext.ttf', page: `${SITE}/vnext` };
+
+/** "4.000-rc.10" after "4.000-rc.9": the candidates, newest first. */
+export function byNewest(tags: string[]): string[] {
+  const parts = (t: string) => (t.match(/\d+/g) ?? []).map(Number);
+  return [...tags].sort((a, b) => {
+    const x = parts(a), y = parts(b);
+    for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (y[i] ?? 0) - (x[i] ?? 0);
+    return 0;
+  });
+}
+
+/** The fonts to draw in: Stable, each release candidate in the bucket (newest first), the next release. */
+export async function fontChoices(c: SupabaseClient | null, supabaseUrl: string | null | undefined): Promise<FontChoice[]> {
+  const rcs: FontChoice[] = [];
+  if (c && supabaseUrl) {
+    const { data } = await c.storage.from(BUCKET).list('rc', { limit: 200 });
+    const tags = byNewest((data ?? []).map((o) => o.name).filter((n) => /^[0-9][0-9A-Za-z.-]*\.ttf$/.test(n)).map((n) => n.replace(/\.ttf$/, '')));
+    const base = `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/${BUCKET}/rc/`;
+    for (const t of tags) rcs.push({ key: `rc:${t}`, label: t.replace(/-rc\./, ' RC'), url: base + encodeURIComponent(t) + '.ttf', page: `${SITE}/vnext` });
+  }
+  return [STABLE, ...rcs, NEXT];
+}
+
+const loaded = new Map<string, Promise<string>>();
+/** Load a font for the page under a family of its own; its family name. */
+export function loadFont(f: FontChoice): Promise<string> {
+  let p = loaded.get(f.url);
+  if (!p) {
+    const family = 'jzp-fb-' + f.key.replace(/[^0-9A-Za-z]+/g, '-');
+    p = fetch(f.url).then(async (r) => {
+      if (!r.ok) throw new Error(`${f.label}: the font couldn't be loaded (${r.status})`);
+      const face = new FontFace(family, await r.arrayBuffer());
+      await face.load();
+      document.fonts.add(face);
+      return family;
+    });
+    p.catch(() => loaded.delete(f.url));
+    loaded.set(f.url, p);
+  }
+  return p;
+}
+
+/** An example drawn in a loaded font, as the update email shows it: a PNG at twice its size (sharp on a phone),
+ *  with its size in CSS pixels. `px`: the font size; ink past the em (a chord) grows the picture. */
+export async function drawExample(text: string, family: string, px = 44): Promise<{ blob: Blob; width: number; height: number }> {
+  const scale = 2, pad = 6, font = `${px * scale}px "${family}"`;
+  await document.fonts.load(font, text).catch(() => null);
+  const c = document.createElement('canvas'), ctx = c.getContext('2d')!;
+  ctx.font = font;
+  const m = ctx.measureText(text);
+  const left = Math.max(0, m.actualBoundingBoxLeft), right = Math.max(m.width, m.actualBoundingBoxRight);
+  const up = Math.max(px * scale * 0.8, m.actualBoundingBoxAscent), down = Math.max(px * scale * 0.2, m.actualBoundingBoxDescent);
+  c.width = Math.ceil(left + right + pad * 2 * scale);
+  c.height = Math.ceil(up + down + pad * 2 * scale);
+  ctx.font = font;
+  ctx.fillStyle = '#2b2724';   // the email's ink, on a transparent ground
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillText(text, left + pad * scale, up + pad * scale);
+  const blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("The example couldn't be drawn"))), 'image/png'));
+  return { blob, width: c.width / scale, height: c.height / scale };
+}
+
+/** Put a drawn example on the web for the email (the public glossary bucket, mail/, named by the picture's own bytes, so
+ *  the same drawing is one file and an email already sent keeps its picture); its address. */
+export async function uploadExample(c: SupabaseClient, supabaseUrl: string, blob: Blob): Promise<string> {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()));
+  const path = `mail/${[...bytes.slice(0, 10)].map((b) => b.toString(16).padStart(2, '0')).join('')}.png`;
+  const { error } = await c.storage.from(BUCKET).upload(path, blob, { upsert: true, contentType: 'image/png', cacheControl: '31536000' });
+  if (error) throw new Error(`The example's picture couldn't be put up: ${error.message}`);
+  return `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/${BUCKET}/${path}`;
+}

@@ -15,7 +15,7 @@ import { allRequests, keptGlossary, lockedItems, myRequests, type ChangeRequest,
 import { isNetworkError } from './net';
 import { renameIn, renameProblem, type RenameImpact } from './rename';
 import { drawDrafts, jzpWords, piecesGlyphs, planDrafts, type PageDraft, type Undrawn } from './glossaryDrafts';
-import { exampleSvg, fitToInk } from './upcoming';
+import { exampleSvg, fitToInk } from './exampleSvg';
 import { changeNote, GlossaryConflict, loadGlossary, loadVersion, publish as publishGlossaryFile, publishedVersion, saveGlossary, type GlossaryDoc, type GlossaryVersion, type Rendered, type Waiting } from './glossaryStore';
 import { changedLayout, changedSections, cleanLayout, cleanRows, emptyLayout, renameInRows, rowKey, sectionList, withIds, type GlossaryLayout, type GlossaryRows, type GRow, type Section } from './glossary';
 import * as T from './typing';

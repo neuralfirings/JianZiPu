@@ -13,7 +13,9 @@ Its `GET` is the font page's list of coming characters (the glossary's ghost row
 `supabase/009_upcoming.sql`): only the rows at stage planned, draft or test with a
 section, and only what the page shows (never who asked or what they wrote), each
 drawing as its public address and, at stage test, the candidate's font. Any page
-may read it; it's kept for a minute.
+may read it; it's kept for a minute. Coming characters are retired: the Builder no longer
+writes `upcoming`, and `site/vnext.html` (the next release's page) no longer reads
+this list, so the `GET` serves only the current page until that one replaces it.
 
 | File | What it does |
 | --- | --- |

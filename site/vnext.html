@@ -3092,9 +3092,9 @@
         });
       }
 
-      // ---- Coming next: characters on their way into the font, from the function's list (supabase/009's
-      // upcoming table, which you edit in Supabase and the Builder writes). Each is a faded "ghost" row in its
-      // section, after the row it names, until the glossary on this page has the character itself.
+      // ---- Coming next: characters on their way into the font, the published glossary's drafts (drafts.json: its rows
+      // whose glyph isn't in the font yet). Each is a faded "ghost" row in its section, after the row it names, until
+      // the glossary on this page has the character itself.
       var STAGE = {
         planned: function () { return 'Planned'; },
         draft: function () { return 'Draft (not live yet)'; },   // a drawing to comment on: not in the font you download yet
@@ -3295,12 +3295,8 @@
         var target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
         if (target && target.classList.contains('ghost')) target.scrollIntoView({ block: 'center' });
       }
-      // Two lists: the coming characters (the upcoming table: requests taken on, drafts published from a Change
-      // Request), and the published glossary's own drafts: its rows whose glyphs aren't in the font yet, each
-      // drawn by the Builder at Publish (drafts.json beside the published glossary). A character in both shows
-      // once, with the glossary's words and drawing (the glossary is where they're edited; the coming
-      // character's are a copy from when its draft was published) under the coming character's id, so its
-      // comments and links stay with it.
+      // The published glossary's drafts: its rows whose glyphs aren't in the font yet, each drawn by the Builder at
+      // Publish (drafts.json beside the published glossary).
       // {{u}} words in the definitions, descriptions and foot of the page with a glyph the font hasn't got yet:
       // drawn by the Builder at Publish (drafts.json's words: word → SVG), shown as that drawing on the draft tint, its tooltip saying it's a draft
       var draftWords = null, draftHints = null;
@@ -3336,26 +3332,11 @@
           });
         });
       }).catch(function () { return []; });
-      var coming = fetch(FORM, { method: 'GET' })
-        .then(function (r) { return r.ok ? r.json() : { ghosts: [] }; })
-        .then(function (j) { return Array.isArray(j.ghosts) ? j.ghosts : []; })
-        .catch(function () { return []; });
-      Promise.all([coming, ownDrafts]).then(function (got) {
-        var mine = got[1].filter(function (d) { return d.zh; }), by = {}, rest = [];
-        var zh1 = function (g) { return g.zh.split(' · ')[0]; };
-        var same = function (g, d) { return zh1(g) === zh1(d) || (g.glyphs || []).some(function (n) { return d.glyphs.indexOf(n) >= 0; }); };
-        got[0].forEach(function (g) {
-          var d = mine.filter(function (x) { return same(g, x); })[0];
-          if (!d) rest.push(g);
-          else if (!by[d.id]) by[d.id] = g;     // two coming characters for one row: the first stands for it
-        });
-        // the glossary's drafts in the glossary's order (so rows that follow the same row keep their order), then the rest
-        placeGhosts(mine.map(function (d) {
-          var g = by[d.id];
-          if (!g) return d;
-          return { id: g.id, note: g.note, stage: g.stage === 'test' ? 'test' : 'draft', release: g.release, testFont: g.testFont,
-            zh: d.zh, pinyin: d.pinyin, ascii: d.ascii, meaning: d.meaning, section: d.section, after: d.after, glyphs: d.glyphs, example: d.example, drawing: d.drawing };
-        }).concat(rest));
+      // the glossary's drafts in the glossary's order (so rows that follow the same row keep their order). The coming
+      // characters of the upcoming table are retired: a character on its way is a row of the glossary (a * for its
+      // glyph until it's drawn), and a request names it by the row's id (Review › Feedback).
+      ownDrafts.then(function (mine) {
+        placeGhosts(mine.filter(function (d) { return d.zh; }));
         drawWords();       // the draft rows' definitions too
       });
 

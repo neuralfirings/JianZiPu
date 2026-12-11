@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { senderOf, senders, updateMail, type Feedback } from './feedback';
+import { pinyinOfMessage, senderOf, senders, sourceOf, updateEmail, updateMail, zhOfMessage, type Feedback } from './feedback';
 
 const f = (o: Partial<Feedback>): Feedback => ({ id: 'x', created_at: '2026-11-17T10:00:00Z', updated_at: '', status: 'new', kind: 'page',
-  glossary_row: null, link: null, message: 'hello', name: null, email: null, pictures: [], ticket: null, note: null, upcoming_id: null, details: null, ...o });
+  glossary_row: null, link: null, message: 'hello', name: null, email: null, pictures: [], ticket: null, note: null, upcoming_id: null, details: null,
+  glossary_id: null, example: null, comments: null, ...o });
 
 describe('who sent it', () => {
   it('is their email, whatever its case, else their name, else nobody', () => {
@@ -30,5 +31,41 @@ describe('an update to a sender', () => {
   it('falls back to the message for one about nothing in particular, and is null without an email', () => {
     expect(decodeURIComponent(updateMail([f({ email: 'a@x.com', message: 'Love the font\nthanks' })])!)).toContain('- Love the font (17 Nov 2026): received');
     expect(updateMail([f({ name: 'Kim' })])).toBeNull();
+  });
+});
+
+describe("the table's columns", () => {
+  it("read a request's character, a glossary row's, and where it was seen", () => {
+    const req = f({ kind: 'request', details: { zh: '輕', pinyin: 'qing1', seen: '山居吟' } });
+    expect([zhOfMessage(req), pinyinOfMessage(req), sourceOf(req)]).toEqual(['輕', 'qing1', '山居吟']);
+    const row = f({ kind: 'row', glossary_row: '59 · 荡猱 · dangnao · dàng náo (2.2. Slides)' });
+    expect([zhOfMessage(row), pinyinOfMessage(row), sourceOf(row)]).toEqual(['荡猱', 'dàng náo', '']);
+    expect(zhOfMessage(f({}))).toBe('');
+  });
+});
+
+describe('the update email', () => {
+  const list = [
+    f({ email: 'yo@x.com', name: 'Yoyo', kind: 'request', details: { zh: '輕', pinyin: 'qing1' }, status: 'wip', created_at: '2026-12-05T10:00:00Z',
+      message: 'The opposite of <zhong4>', glossary_id: 'r7kq2m', example: 'k3 勾三', comments: 'Drawn now.\nTell me what you think.' }),
+    f({ email: 'yo@x.com', kind: 'row', glossary_row: '34 · 游吟 · youyin · yóu yín', status: 'done', created_at: '2026-11-18T10:00:00Z' }),
+  ];
+  const mail = updateEmail(list, {
+    row: (id) => (id === 'r7kq2m' ? { label: '輕', url: 'https://jianzipufont.com/vnext#r7kq2m' } : null),
+    image: (ex) => ({ src: `https://x.supabase.co/mail/${encodeURIComponent(ex)}.png`, width: 120.4, height: 48 }),
+  });
+  it('goes to the sender with a card per message, oldest first', () => {
+    expect(mail.to).toBe('yo@x.com');
+    expect(mail.html).toContain('Hi Yoyo,');
+    expect(mail.html.indexOf('游吟 · yóu yín')).toBeLessThan(mail.html.indexOf('輕 · qing1'));
+    expect(mail.html).toContain('<strong>Where it stands:</strong> in progress');
+  });
+  it('shows the example drawn, the glossary row and the comments, escaped', () => {
+    expect(mail.html).toContain('<img src="https://x.supabase.co/mail/k3%20%E5%8B%BE%E4%B8%89.png" width="120" height="48" alt="k3 勾三"');
+    expect(mail.html).toContain('<a href="https://jianzipufont.com/vnext#r7kq2m"');
+    expect(mail.html).toContain('Drawn now.<br>Tell me what you think.');
+    expect(mail.html).toContain('The opposite of &lt;zhong4&gt;');
+    expect(mail.text).toContain('  Type k3 勾三');
+    expect(mail.text).toContain('  輕 in the glossary: https://jianzipufont.com/vnext#r7kq2m');
   });
 });
