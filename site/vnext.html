@@ -3861,7 +3861,20 @@
           if (j.style.padding !== pad) j.style.padding = pad;
         }
       };
-      const queue = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; fit(); }); } };
+      const queue = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; fit(); mixed(); }); } };
+      // A word typed partly in ASCII, partly in Chinese ({{shang早}}): a browser shapes each script apart (a run of
+      // Latin, then one of Han), so the font sees two words, where HarfBuzz and the Builder see one (上 over 早).
+      // Written in 简体 (上撮乙: each glyph's main spelling) it is one run, drawn as the Builder draws it. Hidden until then.
+      const LATIN = /[A-Za-z]/, HAN = /[\u3400-\u9fff\uf900-\ufaff]/;
+      const mixed = () => {
+        for (const j of document.querySelectorAll(INLINE + ', .ex-out jzp')) {
+          const text = j.textContent;
+          if (j.dataset.mixed || j.children.length || !LATIN.test(text) || !HAN.test(text)) continue;
+          j.dataset.mixed = text; j.style.visibility = 'hidden';
+          load().then((f) => { const zh = rewrite(f, text, 1); if (zh && !LATIN.test(zh)) j.textContent = zh; })
+            .catch(() => {}).finally(() => { j.style.visibility = ''; });
+        }
+      };
       new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
       document.fonts.ready.then(queue);
       queue();
