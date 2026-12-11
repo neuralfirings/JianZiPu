@@ -13,7 +13,7 @@
   import { allRequests, keptIds, setStatus, snapshot, type ChangeRequest } from '$lib/requests';
   import { app } from '$lib/state.svelte';
   import { toCandidate, toReleased } from '$lib/upcoming';
-  import { candidatePage, publishCandidate } from '$lib/glossaryStore';
+  import { candidatePage, offerCandidate, previewPage, publishCandidate } from '$lib/glossaryStore';
   import ReviewView from '$lib/components/ReviewView.svelte';
   import RequestStatusPill from '$lib/components/RequestStatus.svelte';
 
@@ -76,6 +76,26 @@
 
   /** The page of the candidate just built (the font site with ?rc=…). */
   let candidateUrl = $state<string | null>(null);
+  /** The candidate the preview page offers, once put there from this screen. */
+  let offered = $state<string | null>(null);
+  let offering = $state(false);
+
+  /** The candidate's font (site/JianZiPu.ttf on the release branch) on the preview page, jianzipufont.com/vnext. */
+  async function offer(tag: string) {
+    const font = await fetch('/site/JianZiPu.ttf', { cache: 'no-store' });
+    if (!font.ok) throw new Error(`the candidate's font wasn't found (${font.status})`);
+    await offerCandidate(hosted.client!, tag, await font.blob(), g?.repo);
+    offered = tag;
+  }
+
+  async function offerLast(tag: string) {
+    offering = true; err = null;
+    try {
+      await offer(tag);
+      pilot.say(`${tag} is on ${previewPage()} now, to try and download.`);
+    } catch (e) { err = `${tag} wasn't put on the preview page: ${(e as Error).message}`; }
+    offering = false;
+  }
 
   /** Run one step on the server, then follow its log until it's done. */
   async function step(s: 'start' | 'candidate' | 'publish', body: Parameters<typeof api.release>[1] = {}) {
@@ -149,20 +169,21 @@
       const rows = await toCandidate(hosted.client!, new Set(Object.keys(app.svgs)), (res.tag ?? rel).replace(/^v/, ''));
       if (rows.length) moved = ` On the font page, ${rows.map((r) => r.zh.split(' · ')[0]).join(', ')} ${rows.length === 1 ? 'is' : 'are'} In release ${rel} now.`;
     } catch (e) { err = `Tagged ${res.tag}, but the font page's coming characters weren't moved on: ${(e as Error).message}`; }
+    // the preview page (jianzipufont.com/vnext) draws with the candidate's font and offers it for download;
     // the candidate's own glossary page: the saved glossary written with the candidate's spellings, drawn in its font
     let pageNote = '';
+    const tag = (res.tag ?? rel).replace(/^v/, '');
     try {
-      const tag = (res.tag ?? rel).replace(/^v/, '');
+      await offer(tag);
+      pageNote = ` Testers can try and download it at ${previewPage()}.`;
       if (app.glossaryDirect && app.glossaryVersion) {
         const r = await api.glossaryRender(app.glossary, app.glossaryLayout, true);
         if (!r.ok) throw new Error(r.error ?? "the glossary couldn't be written");
-        const font = await fetch('/site/JianZiPu.ttf', { cache: 'no-store' });
-        if (!font.ok) throw new Error(`the candidate's font wasn't found (${font.status})`);
-        await publishCandidate(hosted.client!, tag, { rows: app.glossary, layout: app.glossaryLayout }, r, await font.blob(), app.glossaryVersion.id);
+        await publishCandidate(hosted.client!, tag, { rows: app.glossary, layout: app.glossaryLayout }, r, app.glossaryVersion.id);
         candidateUrl = candidatePage(tag);
-        pageNote = ` Its glossary page is up: ${candidateUrl}`;
+        pageNote += ` Its glossary page is up: ${candidateUrl}`;
       }
-    } catch (e) { err = `Tagged ${res.tag}, but its glossary page wasn't put up: ${(e as Error).message}`; }
+    } catch (e) { err = `Tagged ${res.tag}, but its pages weren't put up: ${(e as Error).message}`; }
     pilot.say(`Built and tagged ${res.tag}. GitHub publishes it as a pre-release; open the pull request next.${moved}${pageNote}`);
   }
 
@@ -280,7 +301,9 @@
           {#if waiting.length}<span class="muted small">Copy in the changes you kept first.</span>{/if}
         </div>
         {#if g?.candidates.length}{@const last = g.candidates[g.candidates.length - 1].replace(/^v/, '')}
-          <p class="small">The last candidate's glossary page, with its new glyphs marked: <a href={candidateUrl ?? candidatePage(last)} target="_blank" rel="noopener">{candidateUrl ?? candidatePage(last)}</a>. Send it to people who should try the candidate.</p>{/if}
+          <p class="small">The last candidate's glossary page, with its new glyphs marked: <a href={candidateUrl ?? candidatePage(last)} target="_blank" rel="noopener">{candidateUrl ?? candidatePage(last)}</a>. Send it to people who should try the candidate.</p>
+          <p class="small">The preview page, <a href={previewPage()} target="_blank" rel="noopener">{previewPage()}</a>, draws with the newest candidate's font and its Download gives that font{offered === last ? `: ${last} is there now` : ''}. Each candidate is put there when it's built.
+            {#if offered !== last}<button class="sm" onclick={() => offerLast(last)} disabled={running || offering || !admin || !onRelease}>{offering ? 'Putting it there…' : `Put ${last} there`}</button>{/if}</p>{/if}
         {#if g?.candidates.length}<p class="small">Candidates so far: {g.candidates.join(', ')}{#if g.repo} · <a href={`https://github.com/${g.repo}/compare/main...${g.branch}?expand=1`} target="_blank" rel="noopener">Open the pull request <I.Opens size={14} /></a>{/if}</p>{/if}
       </li>
 

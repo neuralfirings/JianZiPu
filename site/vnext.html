@@ -34,17 +34,21 @@
   <link href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:ital,wght@0,300;0,400;0,700;1,300;1,400;1,700&family=Eczar:wght@400..800&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=LXGW+WenKai+TC:wght@300;400;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Noto+Music&family=Noto+Sans+SC:wght@400;700&family=Noto+Sans+TC:wght@400;700&family=Roboto+Mono:ital,wght@0,100..700;1,100..700&family=Yuji+Mai&display=swap" rel="stylesheet">  
   
   <script>document.documentElement.classList.add('fonts-loading');</script>
-  <style>
-    /* until the JianZiPu font is in, notation would show as its raw spellings: keep it hidden, not the whole page */
-    .fonts-loading jzp, .fonts-loading .jzp, .fonts-loading .jzp-entry { visibility: hidden; }
+  <noscript><style>
     @font-face {
       font-family: 'JianZiPu';
-      src: url('./JianZiPu-vnext.ttf');   /* vnext.html: the next release's font, built from main (site/index.html has the released one) */
+      src: url('./JianZiPu-vnext.ttf');
       font-weight: 400;
       font-style: normal;
       font-display: swap; /* avoids invisible text in Safari */
       font-feature-settings: "kern", "liga"; /* required on Firefox */
     }
+  </style></noscript>
+  <style>
+    /* until the JianZiPu font is in, notation would show as its raw spellings: keep it hidden, not the whole page */
+    .fonts-loading jzp, .fonts-loading .jzp, .fonts-loading .jzp-entry { visibility: hidden; }
+    /* vnext.html: the font is picked by the script after the glossary's (below): the newest release
+       candidate's, or site/JianZiPu-vnext.ttf, built from main. Without JavaScript, the latter. */
     /* The scroll: rice paper, calligraphy ink and one seal red (the JZP design system's tokens, the same names as the Builder's app.css) */
     :root {
       --bg-app: #f3f1ed; --bg-panel: #f7f5f1; --bg-field: #fcfbf9; --bg-sunken: #e3ded8; --bg-hover: #e8e3dd;
@@ -682,9 +686,49 @@
         });
       };
       var files = base + '/storage/v1/object/public/glossary/';
-      window.JZP_GLOSSARY = !base ? Promise.resolve(null) : Promise.all([
-        get(files + (rc ? 'rc/' + encodeURIComponent(rc) + '.json' : 'published.json')), rc ? null : get('./version.json')
-      ]).then(function (got) { return { file: got[0], font: got[1] && got[1].version, rc: rc, files: files }; });
+      // vnext: the font this page draws with, and offers for download. The newest release candidate's
+      // (rc/latest.json, put there by the Builder's Build candidate) while it is newer than the released
+      // font; otherwise ./JianZiPu-vnext.ttf, built from main. ?rc=… draws with that candidate's font.
+      var VNEXT = new URL('./JianZiPu-vnext.ttf', location.href).href;
+      var newer = function (a, b) {        // "4.000" after "3.301"
+        var x = String(a || '').split('.'), y = String(b || '').split('.');
+        return (+x[0] || 0) !== (+y[0] || 0) ? (+x[0] || 0) > (+y[0] || 0) : (+x[1] || 0) > (+y[1] || 0);
+      };
+      var useFont = function (url) {
+        var face = function (u) {
+          if (!window.FontFace || !document.fonts) {
+            var css = document.createElement('style');
+            css.textContent = "@font-face { font-family: 'JianZiPu'; src: url('" + u + "'); font-weight: 400; font-style: normal; font-display: swap; font-feature-settings: 'kern', 'liga'; }";
+            document.head.appendChild(css);
+            return Promise.resolve(u);
+          }
+          var f;
+          try { f = new FontFace('JianZiPu', 'url(' + JSON.stringify(u) + ')', { weight: '400', style: 'normal', display: 'swap', featureSettings: '"kern", "liga"' }); }
+          catch (e) { f = new FontFace('JianZiPu', 'url(' + JSON.stringify(u) + ')', { weight: '400', style: 'normal', display: 'swap' }); }
+          document.fonts.add(f);
+          return f.load().then(function () { return u; }, function () { document.fonts.delete(f); return null; });
+        };
+        return face(url).then(function (u) { return u || (url === VNEXT ? null : face(VNEXT)); });
+      };
+      var got = !base ? Promise.resolve([null, null, null]) : Promise.all([
+        get(files + (rc ? 'rc/' + encodeURIComponent(rc) + '.json' : 'published.json')), get('./version.json'), rc ? null : get(files + 'rc/latest.json')
+      ]);
+      window.JZP_FONT = got.then(function (g) {
+        var latest = g[2], released = g[1] && g[1].version;
+        var offer = latest && latest.tag && latest.ttf && newer(latest.version, released) ? latest : null;
+        var url = rc ? files + 'rc/' + encodeURIComponent(rc) + '.ttf' : offer ? files + offer.ttf + '?v=' + encodeURIComponent(offer.date || '') : VNEXT;
+        useFont(url);              // loads on its own: fonts.ready waits for it before the notation shows
+        window.JZP_OFFER = offer;
+        return { url: url, offer: offer };
+      });
+      // the glossary: a candidate's (written with its spellings) while the page offers it, else the published one
+      window.JZP_GLOSSARY = !base ? Promise.resolve(null) : Promise.all([got, window.JZP_FONT]).then(function (all) {
+        var g = all[0], offer = all[1].offer;
+        return (offer ? get(files + 'rc/' + encodeURIComponent(offer.tag) + '.json') : Promise.resolve(null)).then(function (own) {
+          if (own && own.html) return { file: own, offer: offer, files: files, fontSet: true };
+          return { file: g[0], font: rc ? null : g[1] && g[1].version, rc: rc, files: files, fontSet: true };
+        });
+      });
     })();
   </script>
 </head>
@@ -695,10 +739,10 @@
     <div class="container" style="margin-top: 0px; margin-bottom: 0px; padding-top: 20px; padding-bottom: 20px">
       <div class="title-row">
         <span class="seal" aria-hidden="true">减字谱</span>
-        <h1>JianZiPu Font (v3)</h1>
+        <h1>JianZiPu Font (v4)</h1>
         <small class="v2-link"><a href="https://guqintabs.com/jianzipu/v2/index.html">looking for v2?</a></small>
       </div>
-      <p class="vnext-note">A preview of the next release: the examples on this page use the font that release will have. Download gets the released font. <a href="./">The page for the released font</a></p>
+      <p class="vnext-note" id="vnext-note">A preview of the next release: the examples on this page use the font that release will have. Download gets the released font. <a href="./">The page for the released font</a></p>
       
       <p>The JianZiPu font system is designed for rendering traditional Chinese guqin notation 减字谱 or JianZiPu. The font supports Chinese characters and ASCII input.</p>
 
@@ -2611,7 +2655,7 @@
           note.append(el('strong', null, 'No release candidate ' + g.rc + ' here.'), ' This is the released glossary. ');
         } else {
           put('all', f.html); put('nav', f.nav); put('footer', f.footer);
-          if (f.ttf) {                // the candidate's font, in place of the released one
+          if (f.ttf && !g.fontSet) {  // the candidate's font, in place of the released one (vnext: put in already)
             var css = el('style');
             css.textContent = "@font-face { font-family: 'JianZiPu'; src: url('" + g.files + f.ttf + "?v=" + encodeURIComponent(f.published_at || '') + "'); font-weight: 400; font-style: normal; font-display: swap; font-feature-settings: 'kern', 'liga'; }";
             document.head.appendChild(css);
@@ -2640,6 +2684,15 @@
         if (!g) return;
         if (g.rc) return candidate(g);
         var f = g.file;
+        if (g.offer) {                // vnext offering a candidate: its glossary, its new rows marked
+          put('all', f.html); put('nav', f.nav); put('footer', f.footer);
+          var fresh = {};
+          (f.fresh || []).forEach(function (n) { fresh[n] = 1; });
+          Array.prototype.forEach.call(document.querySelectorAll('tr[data-g]'), function (tr) {
+            if (tr.getAttribute('data-g').split(' ').some(function (n) { return fresh[n]; })) tr.classList.add('rc-new');
+          });
+          return;
+        }
         // only a glossary written for the font this page serves (a release changes spellings and what the font can type)
         if (f && f.html && g.font && f.font === g.font) { put('all', f.html); put('nav', f.nav); put('footer', f.footer); }
       }
@@ -3424,14 +3477,15 @@
     });
   </script>
   <script type="text/plain" data-late>
-    // The released version (site/version.json, written by each release): "Version 3.200 · Release notes · Older versions"
-    fetch('./version.json', { cache: 'no-cache' })
-      .then((r) => (r.ok ? r.json() : null))
+    // The released version (site/version.json, written by each release): "Version 3.200 · Release notes · Older versions".
+    // vnext, while it offers a release candidate: "Release candidate 4.000-rc.1, 11 Dec 2026 · Release notes · Older versions".
+    (window.JZP_OFFER ? Promise.resolve({ version: window.JZP_OFFER.tag, date: window.JZP_OFFER.date, notes_url: window.JZP_OFFER.notes_url, rc: true })
+      : fetch('./version.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)))
       .then((v) => {
         if (!v || !v.version) return;
         const link = (href, text) => Object.assign(document.createElement('a'), { href, textContent: text, target: '_blank', rel: 'noopener' });
         for (const el of [document.getElementById('font-version'), document.getElementById('font-version-top')]) {
-          el.append(`Version ${v.version}` + (v.date ? `, ${new Date(v.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}` : '') + ' · ');
+          el.append(`${v.rc ? 'Release candidate' : 'Version'} ${v.version}` + (v.date ? `, ${new Date(v.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}` : '') + ' · ');
           if (v.notes_url) { el.append(link(v.notes_url, 'Release notes'), ' · '); }
           el.append(link('https://github.com/neuralfirings/JianZiPu/releases', 'Older versions'));
         }
@@ -3631,7 +3685,7 @@
     let ready = null;
     const load = () => (ready ??= Promise.all([
       import(HB),
-      fetch(new URL('./JianZiPu-vnext.ttf', location.href)).then((r) => { if (!r.ok) throw new Error('font ' + r.status); return r.arrayBuffer(); }),
+      (window.JZP_FONT || Promise.resolve(null)).then((f) => fetch(f ? f.url : new URL('./JianZiPu-vnext.ttf', location.href))).then((r) => { if (!r.ok) throw new Error('font ' + r.status); return r.arrayBuffer(); }),
     ]).then(([hb, data]) => { const face = new hb.Face(new hb.Blob(data)); return { hb, upem: face.upem, font: new hb.Font(face) }; })
       .catch((e) => { ready = null; throw e; }));
 
@@ -3852,6 +3906,25 @@
       const link = document.getElementById('download-font');
       const dialog = document.getElementById('get-the-font');
       const id = (window.EO_FORM_ID || '').trim();
+      // vnext, while it offers a release candidate: Download gets the candidate's font straight away
+      // (the form's email links to the released font), and the note above says so
+      const rc = window.JZP_OFFER;
+      if (rc && link) {
+        const name = 'JianZiPu-' + rc.tag + '.ttf';
+        const files = (window.FEEDBACK_URL || '').replace(/\/functions\/.*$/, '') + '/storage/v1/object/public/glossary/';
+        const href = files + rc.ttf + '?download=' + encodeURIComponent(name);
+        for (const a of [link, document.querySelector('#signup-done .signup-download')]) if (a) { a.href = href; a.setAttribute('download', name); }
+        const label = link.querySelector('.download-name');
+        if (label) label.textContent = ' ' + rc.tag;
+        link.title = 'Download the release candidate, ' + name;
+        const note = document.getElementById('vnext-note');
+        if (note) {
+          const n = (rc.tag.match(/-rc\.(\d+)$/) || [])[1];
+          note.textContent = `A preview of version ${rc.version}: the examples on this page use its release candidate${n ? ' ' + n : ''} (${rc.tag}), and Download gets that font. It may still change before the release: tell us what you find with Give Feedback. `;
+          note.append(Object.assign(document.createElement('a'), { href: './', textContent: 'The page for the released font' }));
+        }
+        return;
+      }
       if (!link || !dialog || !id || typeof dialog.showModal !== 'function') return;
       let loaded = false;
       link.addEventListener('click', (e) => {

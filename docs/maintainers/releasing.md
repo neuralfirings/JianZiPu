@@ -21,7 +21,8 @@ one looks like.
 4. **Publish glossary** if the release's new glyphs have glossary rows you
    haven't published (the Release screen says so), then **Build candidate**. This
    tags `v3.300-rc.1`, GitHub publishes a pre-release, and the candidate gets a
-   glossary page of its own to send to people who should try it.
+   glossary page of its own. https://jianzipufont.com/vnext now draws with its
+   font and its Download gives it: send that to people who should try it.
 5. Open the pull request, test the candidate, and build `rc.2` and so on if
    something needs fixing.
 6. Merge the pull request with **Create a merge commit**, not squash or rebase.
@@ -176,6 +177,17 @@ and the GitHub release notes. Use the Keep a Changelog headings: `### Added`,
    (`rc/3.300-rc.1.json` and `.ttf`). Each candidate gets its own; send the
    address to people who should try the candidate. The page shows the glossary
    as saved, published or not, so look it over before you send it.
+11. Puts the candidate on the preview page, https://jianzipufont.com/vnext:
+   `rc/latest.json` in the same bucket names the newest candidate, and
+   `vnext.html` reads it. While that candidate is newer than the released font
+   (`site/version.json`), the page draws with its font and glossary, its
+   Download gives `JianZiPu-3.300-rc.1.ttf` straight away (no sign-up form: the
+   form's email links to the released font), and its version line says
+   "Release candidate 3.300-rc.1" with a link to the pre-release. Once the
+   release is published the page goes back to `JianZiPu-vnext.ttf`. A candidate
+   built before this step existed: **Put 3.300-rc.1 there** on the Release
+   screen (on the release branch, whose `site/JianZiPu.ttf` is that candidate's
+   font).
 
 So every candidate is **two commits**: the design, then the built font. The
 font records the hash of the design commit it was built from, and that hash
@@ -428,14 +440,19 @@ until the release.
 
 When the font page needs to change with a release (new rules it explains, examples only the next
 font draws right), the new page waits in `site/vnext.html` and `site/index.html` stays as it is.
-`vnext.html` draws its examples with `site/JianZiPu-vnext.ttf`, a font built from main
+`vnext.html` draws its examples with the newest release candidate's font while there is one
+newer than the released font, and its Download gives that font (step 11 of Build candidate).
+Otherwise it uses `site/JianZiPu-vnext.ttf`, a font built from main
 (`cd builder && python3 -m jzpbuild -o ../site/JianZiPu-vnext.ttf`; rebuild it when the font's
-inputs change), while its Download buttons still give the released font. It is kept out of search
+inputs change), and its Download buttons give the released font. It is the page for the next
+major version, so its heading says so (v4). It is kept out of search
 results (`noindex`, and `X-Robots-Tag` in `site/_headers`). `python3 -m jzpbuild.glossary` updates
 the glossary tables in both pages, and `tests/test_glossary.py` checks both.
 
 After the release is published, open a pull request that moves `vnext.html` into `index.html`:
-copy it over, point its `@font-face` and the SVG/PNG download's `fetch` back at `./JianZiPu.ttf`,
+copy it over, put back the `@font-face` for `./JianZiPu.ttf` (vnext's is in a `<noscript>`, its
+script picks the font: take out that script's font part, `JZP_FONT`/`JZP_OFFER`, and the
+candidate branch of the Download script), point the SVG/PNG download's `fetch` back at `./JianZiPu.ttf`,
 take out the `noindex` meta, the `.vnext-note` paragraph and its CSS and the `<title>` change, and
 delete `vnext.html`, `JianZiPu-vnext.ttf` and their lines in `_headers`.
 

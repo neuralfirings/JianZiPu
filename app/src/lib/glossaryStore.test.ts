@@ -1,6 +1,6 @@
 // The glossary kept online: the file the page loads, a version's note, and a Change Request's kept rows.
 import { describe, expect, it } from 'vitest';
-import { changeNote, publishedFile, waitingLines, candidatePage, type GlossaryDoc, type Rendered } from './glossaryStore';
+import { changeNote, publishedFile, waitingLines, candidatePage, candidateFile, previewPage, type GlossaryDoc, type Rendered } from './glossaryStore';
 import { isGlossaryId, keptGlossary, snapshot } from './requests';
 import { makeBundle } from './bundle';
 import type { Design } from './api';
@@ -20,6 +20,13 @@ describe('the published file', () => {
     const f = publishedFile(doc({}), R, null, new Date(), { version: '3.400-rc.2', ttf: 'rc/3.400-rc.2.ttf' });
     expect(f).toMatchObject({ font: '3.400-rc.2', rc: '3.400-rc.2', ttf: 'rc/3.400-rc.2.ttf', fresh: ['md_new'] });
     expect(candidatePage('3.400-rc.2')).toBe('https://jianzipufont.com/?rc=3.400-rc.2#glossary');
+  });
+  it("names the candidate the preview page offers", () => {
+    expect(candidateFile('v4.000-rc.1', 'me/JianZiPu', new Date('2026-12-11T09:00:00Z'))).toEqual({
+      version: '4.000', tag: '4.000-rc.1', ttf: 'rc/4.000-rc.1.ttf', date: '2026-12-11T09:00:00.000Z',
+      notes_url: 'https://github.com/me/JianZiPu/releases/tag/v4.000-rc.1' });
+    expect(candidateFile('4.000-rc.2').notes_url).toBe('https://github.com/neuralfirings/JianZiPu/releases/tag/v4.000-rc.2');
+    expect(previewPage()).toBe('https://jianzipufont.com/vnext');
   });
   it('says which rows wait for the font', () => {
     expect(waitingLines([{ section: '2a', name: '引上', glyphs: ['yin3_md'] }], (s) => `title of ${s}`)).toEqual(['引上 (title of 2a) waits for yin3_md']);
