@@ -124,16 +124,41 @@ export async function publish(c: SupabaseClient, uid: string | null, doc: Glossa
   return file.published_at;
 }
 
-/** A release candidate's page: the glossary written with the candidate's spellings, and its font. */
-export async function publishCandidate(c: SupabaseClient, version: string, doc: GlossaryDoc, r: Rendered, font: Blob, id: number | null) {
-  const safe = version.replace(/[^0-9A-Za-z.-]/g, '');
-  await put(c, `rc/${safe}.ttf`, font, 'font/ttf');
+/** A release candidate's page: the glossary written with the candidate's spellings, drawn in its font
+ *  (`rc/<version>.ttf`, put up first by `offerCandidate`). */
+export async function publishCandidate(c: SupabaseClient, version: string, doc: GlossaryDoc, r: Rendered, id: number | null) {
+  const safe = safeTag(version);
   const file = publishedFile(doc, r, id, new Date(), { version: safe, ttf: `rc/${safe}.ttf` });
   await put(c, `rc/${safe}.json`, new Blob([JSON.stringify(file)], { type: 'application/json' }), 'application/json');
 }
 
 /** The address a candidate's page has on the font site. */
 export const candidatePage = (version: string, site = 'https://jianzipufont.com') => `${site}/?rc=${encodeURIComponent(version)}#glossary`;
+
+/** The preview page (site/vnext.html): it draws with the newest candidate's font and offers it for download. */
+export const previewPage = (site = 'https://jianzipufont.com') => `${site}/vnext`;
+
+/** Where the preview page reads which candidate to offer. */
+export const LATEST_FILE = 'rc/latest.json';
+
+/** What `rc/latest.json` holds: the newest candidate, its font in the bucket and its GitHub pre-release. */
+export type CandidateFile = { version: string; tag: string; ttf: string; date: string; notes_url: string };
+
+const safeTag = (tag: string) => tag.replace(/^v/, '').replace(/[^0-9A-Za-z.-]/g, '');
+
+export function candidateFile(tag: string, repo = 'neuralfirings/JianZiPu', now = new Date()): CandidateFile {
+  const safe = safeTag(tag);
+  return { version: safe.replace(/-rc\.\d+$/, ''), tag: safe, ttf: `rc/${safe}.ttf`, date: now.toISOString(), notes_url: `https://github.com/${repo}/releases/tag/v${safe}` };
+}
+
+/** Put a candidate's font in the public bucket and make it the one the preview page offers. The page
+ *  goes back to its own font once the released version catches up with this one. */
+export async function offerCandidate(c: SupabaseClient, tag: string, font: Blob, repo?: string | null): Promise<CandidateFile> {
+  const f = candidateFile(tag, repo || undefined);
+  await put(c, f.ttf, font, 'font/ttf');
+  await put(c, LATEST_FILE, new Blob([JSON.stringify(f)], { type: 'application/json' }), 'application/json');
+  return f;
+}
 
 /** "引 (1c) waits for yin3_md" lines, for the Publish dialog. */
 export function waitingLines(w: Waiting[], title: (sid: string) => string): string[] {
