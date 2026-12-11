@@ -205,6 +205,19 @@ def test_a_vertical_row_can_have_an_example_of_its_own():
     assert [":vxi7", ":大息七"] in ex and [":05", ":散五"] in ex and [":daxi", ":大息"] not in ex
 
 
+def test_a_glyph_spelled_in_one_language_shows_its_example_in_that_one():
+    # 滾乙 is spelled only in Chinese: its example {}沸 / {}fu is written in Chinese alone, not as "fu",
+    # which would be 沸 without it (the Builder's rowTemplate leaves that line out the same way)
+    r = rows("gun3_b_md,,,,,滾乙,,gǔn", "md_fu2,,,fu,,沸,,fèi", "fu2gun3_md,,,fugun,,,,fú gǔn")
+    sec = {"2c": vertical("2c", {"glyph": "gun3_b_md", "usage": ["{}fu", "{}沸"]},
+                          {"glyph": "fu2gun3_md", "usage": ["qia{}", "掐{}"]})}
+    out = glossary.render(page("2c"), r, sec)
+    ex = [e for _, e in glossary.examples(out, r, sec)]
+    assert ["滾乙沸"] in ex and not any("fu" in e for e in ex if "滾乙沸" in e)
+    assert ["qiafugun"] in ex and not any("掐" in x for e in ex for x in e)        # spelled only in ASCII
+    assert "<txs>fu</txs>" not in out and "<text>掐</text>" not in out
+
+
 def test_rows_from_the_builder_are_checked():
     secs = {"2a": usage("2a")}
     assert glossary.with_rows(secs, {"2a": [{"glyph": " lg_gou ", "meaning": ""}]})["2a"]["rows"] == [{"glyph": "lg_gou"}]

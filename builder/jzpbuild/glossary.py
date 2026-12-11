@@ -664,9 +664,12 @@ def _own_example(e: Entry, sa: str, sz: str, usage: tuple[str, str] | None = Non
     """A vertical row's own example (the Builder's Input column): its Output, drawn from the ASCII
     (else the Chinese), its Input lines (Chinese, then ASCII), and those as plain text to type.
     {} is the glyph's spelling, marked red when the example has more in it than the glyph (:{}5),
-    not when it's the row on its own (:{})."""
+    not when it's the row on its own (:{}). A line whose glyph has no spelling in its language (a glyph spelled
+    only in Chinese) is left out, not written with the glyph missing: {}fu would be fu, another word (as
+    rowTemplate in the Builder)."""
     ta, tz = usage = usage or e.usage
     fill = _fill if marks_glyph(usage) else _unmarked
+    ta, tz = ("" if "{}" in ta and not sa else ta), ("" if "{}" in tz and not sz else tz)
     a = fill(ta, sa) if ta else ""
     z = fill(tz, sz) if tz else ""
     lines = [x for x in (z, a) if x]
