@@ -134,9 +134,12 @@
     }
     /* a cell's other spellings, when they run long (glossary.py marks them rest): folded under "N more" (the script) */
     td.folds:not(.open) > .rest { display: none !important; }
+    /* the Example cell's other lines (each 简体, 繁體 and ASCII spelling of it): its first Chinese and first ASCII line show, as in the Builder */
+    .ex-in.folds:not(.open) > .rest { display: none !important; }
+    .ex-in > .sp-more { margin: 2px auto 0; }
     .sp-more { display: block; border: 0; background: none; padding: 0; color: var(--link); font: inherit; font-size: 0.8rem; text-decoration: underline; cursor: pointer; }
     .sp-more::after { content: attr(data-more); }
-    td.folds.open > .sp-more::after { content: "Less"; }
+    td.folds.open > .sp-more::after, .ex-in.folds.open > .sp-more::after { content: "Less"; }
     /* the Example cell: a slip, what to type → the glyph, each half centred in its side, the arrow in the middle */
     .slip { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 10px; }
     .slip .ex-in, .slip .ex-out { justify-self: center; text-align: center; min-width: 0; }
@@ -3657,9 +3660,26 @@
         b.setAttribute('aria-label', rest.length + ' more spellings');
         td.insertBefore(b, td.querySelector(':scope > .py'));
       }
+      // an example's lines, one for each way to spell the glyph: the first in Chinese and the first in ASCII show
+      // (as the Builder's Input column), the rest fold under "N more"
+      function lines(div) {
+        if (div.querySelector(':scope > .sp-more')) return;
+        var cjk = /[\u3400-\u9fff\uf900-\ufaff]/, seen = {}, rest = 0;
+        Array.prototype.forEach.call(div.querySelectorAll(':scope > txs'), function (t) {
+          var k = cjk.test(t.textContent) ? 'zh' : 'ascii';
+          if (seen[k]) { t.classList.add('rest'); rest++; } else seen[k] = 1;
+        });
+        if (!rest) return;
+        div.classList.add('folds');
+        var b = div.appendChild(document.createElement('button'));
+        b.type = 'button'; b.className = 'sp-more';
+        b.setAttribute('aria-expanded', 'false'); b.setAttribute('data-more', rest + ' more');
+        b.setAttribute('aria-label', rest + ' more spellings');
+      }
       function all() {
         document.querySelectorAll('tr:not(.ghost) > td.meaning').forEach(fold);
         document.querySelectorAll('tr:not(.ghost) > td.zh, tr:not(.ghost) > td.ascii').forEach(spellings);
+        document.querySelectorAll('tr:not(.ghost) .ex-in').forEach(lines);
       }
       document.addEventListener('click', function (e) {
         var m = e.target.closest && e.target.closest('.sp-more');
@@ -3841,7 +3861,20 @@
           if (j.style.padding !== pad) j.style.padding = pad;
         }
       };
-      const queue = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; fit(); }); } };
+      const queue = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; fit(); mixed(); }); } };
+      // A word typed partly in ASCII, partly in Chinese ({{shang早}}): a browser shapes each script apart (a run of
+      // Latin, then one of Han), so the font sees two words, where HarfBuzz and the Builder see one (上 over 早).
+      // Written in 简体 (上撮乙: each glyph's main spelling) it is one run, drawn as the Builder draws it. Hidden until then.
+      const LATIN = /[A-Za-z]/, HAN = /[\u3400-\u9fff\uf900-\ufaff]/;
+      const mixed = () => {
+        for (const j of document.querySelectorAll(INLINE + ', .ex-out jzp')) {
+          const text = j.textContent;
+          if (j.dataset.mixed || j.children.length || !LATIN.test(text) || !HAN.test(text)) continue;
+          j.dataset.mixed = text; j.style.visibility = 'hidden';
+          load().then((f) => { const zh = rewrite(f, text, 1); if (zh && !LATIN.test(zh)) j.textContent = zh; })
+            .catch(() => {}).finally(() => { j.style.visibility = ''; });
+        }
+      };
       new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
       document.fonts.ready.then(queue);
       queue();
