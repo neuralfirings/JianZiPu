@@ -44,6 +44,46 @@ export function aboutOf(f: Pick<Feedback, 'kind' | 'glossary_row' | 'details' | 
   return '';
 }
 
+/** Who sent a message, as the From menu lists them: their email (lower case), else the name they gave, else nobody (''). */
+export function senderOf(f: Pick<Feedback, 'email' | 'name'>): string {
+  const email = (f.email ?? '').trim().toLowerCase();
+  return email || (f.name ?? '').trim();
+}
+
+/** Everyone who sent a message, most messages first (then by name): the From menu's choices. `label`: email, or name. */
+export function senders(list: Pick<Feedback, 'email' | 'name'>[]): { key: string; label: string; n: number }[] {
+  const by = new Map<string, { key: string; label: string; n: number }>();
+  for (const f of list) {
+    const key = senderOf(f);
+    if (!key) continue;
+    const s = by.get(key) ?? { key, label: (f.email ?? '').trim() || key, n: 0 };
+    s.n++;
+    by.set(key, s);
+  }
+  return [...by.values()].sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+}
+
+/** Where a message stands, in an update to the person who sent it (the inbox's own words are for admins). */
+export const STATUS_FOR_SENDER: Record<FeedbackStatus, string> = {
+  new: 'received', read: 'received', need_info: 'I need a little more from you', wip: 'in progress', ticket: 'in progress',
+  done: 'done', wont_do: "not something I'll change"
+};
+
+/** A mailto: link to write a sender an update on their messages: each one, oldest first, with what it was about and where
+ *  it stands. Null when they left no email. */
+export function updateMail(list: Pick<Feedback, 'created_at' | 'status' | 'kind' | 'glossary_row' | 'details' | 'upcoming_id' | 'message' | 'name' | 'email'>[]): string | null {
+  const to = list.find((f) => (f.email ?? '').trim())?.email?.trim();
+  if (!to) return null;
+  const name = list.find((f) => (f.name ?? '').trim())?.name?.trim();
+  const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const lines = [...list].sort((a, b) => a.created_at.localeCompare(b.created_at)).map((f) => {
+    const about = aboutOf(f) || f.message.trim().split('\n')[0].slice(0, 80);
+    return `- ${about} (${day(f.created_at)}): ${STATUS_FOR_SENDER[f.status] ?? f.status}`;
+  });
+  const body = [`Hi${name ? ' ' + name : ''},`, '', 'Thank you for your feedback on the JianZiPu font. An update on what you sent:', '', ...lines, '', ''].join('\n');
+  return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent('Your feedback on the JianZiPu font')}&body=${encodeURIComponent(body)}`;
+}
+
 /** A request's details other than its 中文 and pinyin (where it was seen…), as label/value pairs. */
 export function otherDetails(f: Pick<Feedback, 'details'>): [string, string][] {
   return Object.entries(f.details ?? {})

@@ -9,7 +9,7 @@
   import * as I from '$lib/icons';
   import { hosted } from '$lib/hosted.svelte';
   import { day, hhmm, pilot } from '$lib/pilot.svelte';
-  import { aboutOf, allFeedback, KIND_LABEL, OPEN, otherDetails, pictureBlobs, shortId, STATUSES, STATUS_LABEL, STATUS_PILL, updateFeedback, type Feedback, type FeedbackKind, type FeedbackStatus } from '$lib/feedback';
+  import { aboutOf, allFeedback, KIND_LABEL, OPEN, otherDetails, pictureBlobs, senderOf, senders, shortId, STATUSES, STATUS_LABEL, STATUS_PILL, updateFeedback, updateMail, type Feedback, type FeedbackKind, type FeedbackStatus } from '$lib/feedback';
   import { allUpcoming, createUpcoming, drawingBlob, stageLabel, type UpcomingRow } from '$lib/upcoming';
   import { alreadyComing, draftRow, isDraftId, publishedDrafts, type PageDraft } from '$lib/glossaryDrafts';
   import { app } from '$lib/state.svelte';
@@ -43,11 +43,21 @@
     const t = q.trim().replace(/^#/, '').toLowerCase();
     return !t || f.id.startsWith(t) || [f.message, f.name, f.email, aboutOf(f), f.note].some((x) => (x ?? '').toLowerCase().includes(t));
   };
-  let shown = $derived((list ?? []).filter((f) => byStatus(f, show) && byKind(f, kind) && byComing(f, coming) && byText(f)));
-  /** How many each choice would show, given the other menu's choice (the Show counts are for the chosen kind). */
-  const nStatus = (v: typeof show) => (list ?? []).filter((f) => byStatus(f, v) && byKind(f, kind) && byComing(f, coming)).length;
-  const nKind = (v: typeof kind) => (list ?? []).filter((f) => byStatus(f, show) && byKind(f, v) && byComing(f, coming)).length;
-  const nComing = (v: typeof coming) => (list ?? []).filter((f) => byStatus(f, show) && byKind(f, kind) && byComing(f, v)).length;
+  /** From: one sender's messages (their email, else their name: senderOf), to see what they sent and write them an update. */
+  let from = $state('all');
+  const byFrom = (f: Feedback, v: string) => v === 'all' || senderOf(f) === v;
+  let shown = $derived((list ?? []).filter((f) => byStatus(f, show) && byKind(f, kind) && byComing(f, coming) && byFrom(f, from) && byText(f)));
+  /** How many each choice would show, given the other menus' choices (the Show counts are for the chosen kind). */
+  const nStatus = (v: typeof show) => (list ?? []).filter((f) => byStatus(f, v) && byKind(f, kind) && byComing(f, coming) && byFrom(f, from)).length;
+  const nKind = (v: typeof kind) => (list ?? []).filter((f) => byStatus(f, show) && byKind(f, v) && byComing(f, coming) && byFrom(f, from)).length;
+  const nComing = (v: typeof coming) => (list ?? []).filter((f) => byStatus(f, show) && byKind(f, kind) && byComing(f, v) && byFrom(f, from)).length;
+  /** The From menu: everyone, counted with the other menus' choices; the chosen one stays listed even when they show none. */
+  let fromChoices = $derived.by(() => {
+    const all = senders(list ?? []), n = new Map(senders((list ?? []).filter((f) => byStatus(f, show) && byKind(f, kind) && byComing(f, coming))).map((x) => [x.key, x.n]));
+    return all.map((x) => ({ ...x, n: n.get(x.key) ?? 0 })).filter((x) => x.n || x.key === from);
+  });
+  /** Write the chosen sender an update on the messages listed (all of theirs, unless the other menus narrow it). */
+  let mail = $derived(from === 'all' ? null : updateMail(shown));
   /** The statuses to offer: the menu's, and an old one (ticket) while any message still has it. */
   let showable = $derived([...STATUSES, ...[...new Set((list ?? []).map((f) => f.status))].filter((s) => !STATUSES.includes(s))]);
   let current = $derived(list?.find((f) => f.id === openId) ?? null);
@@ -202,6 +212,13 @@
       <option value="undrafted">Undrafted ({nComing('undrafted')})</option>
     </select>
   </label>
+  <label class="muted small">From
+    <select id="fb-from" bind:value={from}>
+      <option value="all">Anyone ({nComing(coming)})</option>
+      {#each fromChoices as x (x.key)}<option value={x.key}>{x.label} ({x.n})</option>{/each}
+    </select>
+  </label>
+  {#if mail}<a class="mailbtn" id="fb-mail" href={mail} data-tip="Opens your email app with a message to them, listing these {shown.length} and where each stands">Email them an update</a>{/if}
   <label class="muted small">Find <input id="fb-find" type="search" placeholder="#a1b2c3d4, or words" bind:value={q} /></label>
   <span class="spacer"></span>
   <button class="quiet sm" onclick={() => { list = null; upcoming = null; drafts = null; }} data-tip="Load the messages again" aria-label="Reload"><I.Refresh /></button>
@@ -212,7 +229,7 @@
 {#if list === null}
   <p class="muted">Loading feedback…</p>
 {:else if !shown.length}
-  <p class="muted">{q.trim() ? `Nothing matches "${q.trim()}" here.${show !== 'all' || kind !== 'all' ? ' Try Show: All and All kinds.' : ''}` : show === 'open' ? 'Nothing open: no message is New, Read or Need info.' : 'None.'}</p>
+  <p class="muted">{q.trim() ? `Nothing matches "${q.trim()}" here.${show !== 'all' || kind !== 'all' || from !== 'all' ? ' Try Show: All, All kinds and From: Anyone.' : ''}` : from !== 'all' ? 'Nothing from them with these choices: try Show: All.' : show === 'open' ? 'Nothing open: no message is New, Read or Need info.' : 'None.'}</p>
 {:else}
   <div class="inbox">
     <ul class="msgs" aria-label="Messages">
@@ -412,4 +429,8 @@
   .row { display: flex; gap: var(--space-4); align-items: center; }
   .link { border: 0; background: none; color: var(--link); padding: 0; height: auto; font-weight: 400; }
   @media (max-width: 759.98px) { .inbox { grid-template-columns: 1fr; } }
+  /* Email them an update: a link (mailto:) that looks like a small button */
+  .mailbtn { display: inline-flex; align-items: center; height: var(--control-sm); padding: 0 var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-md);
+    background: var(--bg-field); color: inherit; font-weight: 600; font-size: var(--t-small); text-decoration: none; white-space: nowrap; }
+  .mailbtn:hover { background: var(--bg-hover); }
 </style>

@@ -249,8 +249,12 @@ Review has two more tabs for admins, online and local:
   glossary (a duplicate request); **Unlink** takes the link off. A linked
   character shows as the font page will. Each message
   shows a short id (`#a1b2c3d4`, **Copy** for a "dup of feedback …" note), and
-  **Find** looks one up by it or by its words. The admins' email for each
-  message opens it here.
+  **Find** looks one up by it or by its words. **From** lists everyone who
+  wrote (by email, else the name they gave) with how many messages: pick one to
+  see all they sent, and **Email them an update** opens your email app with a
+  message to them listing those, oldest first, and where each stands in plain
+  words (*in progress*, *done*), to edit before you send. The admins' email
+  for each message opens it here.
 - **Glossary drafts**: every row of `upcoming`, by stage, each shown as the
   font page will show it: in its section's table (read from `/site/`), between
   the rows around it.
