@@ -163,7 +163,7 @@
                 {@const zh = zhOfMessage(f)}
                 {@const py = pinyinOfMessage(f)}
                 {@const src = sourceOf(f)}
-                <div class="info">
+                <div class="infobox">
                   {#if zh || py}<span>{#if zh}<span class="cjk">{zh}</span>{/if}{#if py}{zh ? ' ' : ''}({py}){/if}</span>{/if}
                   {#if f.pictures.length}
                     <span class="thumbs">
@@ -254,7 +254,7 @@
   .fbt tr.busy td { opacity: 0.7; }
   .fbt tr.picked td { background: var(--sel-bg); }
   .fbt .pick { width: 1%; cursor: default; padding-right: 0; }
-  .info { width: 24rem; display: flex; flex-direction: column; gap: var(--space-2); }
+  .infobox { width: 24rem; display: flex; flex-direction: column; gap: var(--space-2); }
   .mono { font-family: var(--font-mono); }
   .nowrap { white-space: nowrap; }
   .cjk { font-family: var(--font-cjk); font-size: var(--t-body); }
