@@ -71,8 +71,8 @@ the tester's guide. In short:
    or by a request you tried) is marked **Changed in your Builder too**, with
    before, the request's version and yours side by side (for a word type, **Show
    JSON changes** compares yours with the request's); **Conflicts** lists them.
-   Keep or Skip it as usual: **Add kept changes** asks which version wins when
-   the release takes it. "Your Builder" is your files plus any unsaved changes,
+   Keep or Skip it as usual: the Release screen's **Copy them in** asks which
+   version wins when the release takes it. "Your Builder" is your files plus any unsaved changes,
    so undo tried requests first: while a request's own changes are in your
    Builder, nothing in it shows as a clash.
 4. **Try it** (optional). **Try in Build & test**, beside Save decisions, brings
@@ -160,7 +160,7 @@ your reply either way. There's no "needs changes" status.
 changes. Keeping one (and saving) takes Withdraw away; the database enforces it
 too.
 
-To try kept changes together, use the Release screen's **Add kept changes** on
+To try kept changes together, use the Release screen's **Copy them in** on
 a release branch ([releasing.md](releasing.md)). Or open the tester's current
 draft (below) and **Apply** it, then look in Build & test's **Test the design**
 without saving.

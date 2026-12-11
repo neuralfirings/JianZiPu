@@ -26,12 +26,14 @@
   import SvgText from './SvgText.svelte';
   import WordTester from './WordTester.svelte';
 
-  let { bundle, mode, name, onapplied, doneLabel, onexport, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
+  let { bundle, mode, name, onapplied, doneLabel, sides, onexport, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
     bundle: Bundle; mode: 'owner' | 'import' | 'mine' | 'sent' | 'decide'; name: string;
     onapplied?: (r: { count: number; message: string }) => void;
     /** owner: what the button says when nothing is kept (every conflict picked as your Builder has it); with
-     *  it, that button hands back count 0 instead of staying off (Release's Add kept changes goes on). */
+     *  it, that button hands back count 0 instead of staying off (Release's Copy them in goes on). */
     doneLabel?: string;
+    /** owner: what a conflict's two buttons say (default: Use <name>'s / Keep your Builder's). */
+    sides?: { theirs: string; mine: string };
     onexport?: () => void;
     /** mine: open Send Change Request straight away (Continue from Your Change Requests). */
     send?: boolean;
@@ -73,7 +75,7 @@
   const who = $derived(mode === 'owner' ? `${name}'s` : mode === 'mine' || mode === 'sent' ? 'Your' : 'The draft’s');
   /** decide: the request's changes your Builder has changed too since the request was sent (main, or a
    *  request you tried), compared three ways (before, the request's, your Builder now). Keep / Skip
-   *  stay as they are; Add kept changes asks which wins when the release takes them. */
+   *  stay as they are; the Release screen's Copy them in asks which wins when the release takes them. */
   let clashes = $derived.by(() => {
     if (mode !== 'decide' || !app.design) return new Map<string, Item>();
     const now = diffBundle(bundle, { design: app.design, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout });
@@ -383,8 +385,8 @@
             <div class="pickrow">
               <span class="muted">{picks[it.id] === undefined ? 'pick one to apply' : ''}</span>
               <span class="spacer"></span>
-              <button class:on={picks[it.id] === true} onclick={() => pick(it, true)}>Use {mode === 'owner' ? `${name}'s` : 'the draft’s'}</button>
-              <button class:on={picks[it.id] === false} onclick={() => pick(it, false)}>Keep yours</button>
+              <button class:on={picks[it.id] === true} onclick={() => pick(it, true)}>{sides?.theirs ?? `Use ${mode === 'owner' ? `${name}'s` : 'the draft’s'}`}</button>
+              <button class:on={picks[it.id] === false} onclick={() => pick(it, false)}>{sides?.mine ?? "Keep your Builder's"}</button>
             </div>
           {/if}
         </div>

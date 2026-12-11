@@ -24,7 +24,7 @@
   let notes = $state('');
   let notesFor: string | null = null;
   /** A request whose kept changes clash with what's already in: picked in Review's view. */
-  let resolving = $state<{ r: ChangeRequest; bundle: ChangeRequest['bundle'] } | null>(null);
+  let resolving = $state<{ r: ChangeRequest; bundle: ChangeRequest['bundle']; count: number } | null>(null);
   /** Requests that are in: they showed all in, or you picked through their clashes. A change that differs
    *  from theirs after that is your adjustment (Check and adjust), not one still to add. Kept in this
    *  browser per release, so a reload or a restarted Builder remembers. */
@@ -98,24 +98,26 @@
   }
 
   /** Bring every kept change in, request by request (oldest first); stop at the first that clashes. */
-  function addKept() {
+  function addKept(copied = 0) {
     for (const r of waiting) {
       // (a request in before: what you changed here since stays, only what went back comes in again)
       const todo = missing(r, app.mainSvgs, cur()).filter((i) => !settled.includes(r.id) || !i.conflict);
       if (!todo.length) continue;
       if (todo.some((i) => i.conflict)) {
-        resolving = { r, bundle: snapshot(r.bundle, app.mainSvgs, keptIds(r)).bundle };
+        resolving = { r, bundle: snapshot(r.bundle, app.mainSvgs, keptIds(r)).bundle, count: todo.filter((i) => i.conflict).length };
         return;
       }
       const m = applyMerge(todo, Object.fromEntries(todo.map((i) => [i.id, true])), cur());
       app.applyChanges(`From ${r.author_name}: ${r.title}`, m);
+      copied += m.applied.length;
     }
-    pilot.say(`The kept changes are in, as unsaved changes. Look them over, then Save.`, { undo: true });
+    if (copied) pilot.say(`The changes you kept are copied in, as unsaved changes. Look them over, then Save.`, { undo: true });
+    else pilot.say(`Every change you kept is in this release's files. Nothing new to save.`);
   }
-  function resolved() {
+  function resolved(r: { count: number }) {
     if (resolving && !settled.includes(resolving.r.id)) { settled = [...settled, resolving.r.id]; if (rel) saveIn(rel, settled); }
     resolving = null;
-    addKept();
+    addKept(r.count);
   }
 
   let publishing = $state(false);
@@ -224,7 +226,8 @@
       </li>
 
       <li class:off={!onRelease}>
-        <h3>Bring in the kept changes</h3>
+        <h3>Add the changes you kept in Review</h3>
+        <p class="muted">In Review you chose Keep or Skip for each change in a Change Request. Every change you kept goes into this release: this step copies them into the release's files, as unsaved changes. Nothing reaches git until you Save.</p>
         {#if !admin}
           <p class="muted">Needs the admin sign-in.</p>
         {:else if requests === null}
@@ -234,18 +237,23 @@
         {:else}
           <ul class="reqs">
             {#each taking as r (r.id)}
-              {@const left = waiting.includes(r) ? (lefts[r.id] ?? []).length : 0}
+              {@const left = waiting.includes(r) ? (lefts[r.id] ?? []) : []}
+              {@const toCopy = left.filter((i) => !i.conflict).length}
+              {@const since = left.filter((i) => i.conflict).length}
               {@const mine = adjusted(r)}
               <li><RequestStatusPill status={r.status} release={r.release} /> <b>{r.title}</b> <span class="muted">· {r.author_name} · {keptIds(r).length} of {r.item_ids.length} kept · sent {day(r.created_at)}</span>
-                {#if left}<span class="pill draft"><I.Draft size={14} />{left} not in yet</span>{:else}<span class="pill saved"><I.Check size={14} />in</span>{#if mine}<span class="muted small" data-tip="Changed here after it came in (Check and adjust). It stays as you made it.">{mine} adjusted here</span>{/if}{/if}</li>
+                {#if left.length}
+                  {#if toCopy}<span class="pill draft"><I.Draft size={14} />{toCopy} to copy in</span>{/if}
+                  {#if since}<span class="pill info" data-tip="Changed here after the request was sent (by you, or by an earlier request): Copy them in asks which version to keep."><I.Info size={14} />{since} changed here since: pick</span>{/if}
+                {:else}<span class="pill saved"><I.Check size={14} />In this release</span>{#if mine}<span class="muted small" data-tip="You changed these after the request came in. They stay as you saved them.">{mine} changed by you since</span>{/if}{/if}</li>
             {/each}
           </ul>
           {#if resolving}
-            <div class="banner draft"><span class="ic"><I.Warn /></span><span>Some of "{resolving.r.title}" changes things already changed here. Pick for each, then Apply (or Done, when you keep what's here for all of them).</span></div>
-            <ReviewView bundle={resolving.bundle} mode="owner" name={resolving.r.author_name ?? 'the tester'} onapplied={resolved} doneLabel="Done: keep what's here" />
+            <div class="banner draft"><span class="ic"><I.Warn /></span><span>"{resolving.r.title}" and your Builder differ on {resolving.count} change{resolving.count === 1 ? '' : 's'}: they were changed here after the request was sent (by you, or by an earlier request). For each, pick the request's version or your Builder's.</span></div>
+            <ReviewView bundle={resolving.bundle} mode="owner" name={resolving.r.author_name ?? 'the tester'} onapplied={resolved} sides={{ theirs: "Use the request's", mine: "Keep your Builder's" }} doneLabel="Done: keep your Builder's" />
           {:else}
-            <div class="row"><button class="primary" onclick={addKept} disabled={!onRelease || !waiting.length}>Add kept changes</button>
-              {#if !waiting.length}<span class="muted small">All kept changes are in.</span>{/if}</div>
+            <div class="row"><button class="primary" onclick={() => addKept()} disabled={!onRelease || !waiting.length}>{waiting.some((r) => lefts[r.id]?.some((i) => !i.conflict)) || !waiting.length ? 'Copy them in' : 'Pick versions…'}</button>
+              {#if !waiting.length}<span class="muted small">Every change you kept is in this release's files.</span>{/if}</div>
           {/if}
         {/if}
       </li>
@@ -269,7 +277,7 @@
         </label>
         <div class="row">
           <button class="primary" onclick={buildCandidate} disabled={!onRelease || running || !admin || !!waiting.length}>Build candidate</button>
-          {#if waiting.length}<span class="muted small">Bring in the kept changes first.</span>{/if}
+          {#if waiting.length}<span class="muted small">Copy in the changes you kept first.</span>{/if}
         </div>
         {#if g?.candidates.length}{@const last = g.candidates[g.candidates.length - 1].replace(/^v/, '')}
           <p class="small">The last candidate's glossary page, with its new glyphs marked: <a href={candidateUrl ?? candidatePage(last)} target="_blank" rel="noopener">{candidateUrl ?? candidatePage(last)}</a>. Send it to people who should try the candidate.</p>{/if}
