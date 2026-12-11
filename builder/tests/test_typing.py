@@ -117,6 +117,15 @@ def test_digit_spellings_get_their_own_lookup_defined_before_the_numbers():
     assert "lookup l2j_digit_liga;" in text
 
 
+def test_a_spelling_a_digit_spelling_could_cut_into_runs_with_it():
+    # banfu2: 半扶 then string 2 (left to right, the longest spelling first), not 半 then fu2
+    rs = [row("md_banfu", latin="banfu", latin_alt="bf"), row("md_ban", latin="ban"), row("fu2_md", latin="fu2"),
+          row("md_banfux", latin="banfux"), row("lg_gou", latin="k gou")]
+    entries = features.digit_entries(rs)
+    assert [k for k, _ in entries] == ["banfux", "banfu", "fu2", "bf"]          # (bf: then u2 is u, string 2)
+    assert "lun" not in dict(entries) and "gou" not in dict(entries)
+
+
 def test_no_digit_lookup_without_digit_spellings():
     rows = [row("lg_gou", latin="k", areas={"right"})]
     assert features.gen_l2j_digit_liga(rows) == []
@@ -311,6 +320,12 @@ def test_a_right_hand_stroke_takes_up_to_three_strings(shipped):
     assert [g for g, _, _ in shipped("s7U432")] == ["md_ming", "md_7", "lg_li", "md_4", "md_3", "md_2"]
 
 
+def test_a_digit_spelling_doesnt_cut_into_the_spelling_before_it(shipped):
+    names = lambda text: [g for g, _, _ in shipped(text)]
+    assert names("banfu4") == ["blank_colon", "md_banfu", "md_4"]                 # not 半 + fu4
+    assert names("fu4") == ["blank_colon", "md_fu"]
+
+
 def test_two_colons_start_a_2_by_2_word(shipped):
     for text in ("::cong[zaizuo", "::cong,[,zai,zuo", "：：从【再作"):
         laid = shipped(text)
@@ -418,15 +433,19 @@ def test_unsaved_spelling_previews_without_a_build(built_font):
 
 
 def test_a_character_the_font_lacks_is_reported_not_compiled(built_font, monkeypatch, tmp_path):
-    monkeypatch.setattr(tp.config, "SOURCE_FONT", tmp_path / "none.ttf")   # no base font to copy 往 from
+    from fontTools.ttLib import TTFont
+    monkeypatch.setattr(tp.config, "SOURCE_FONT", tmp_path / "none.ttf")   # no base font to copy it from
+    # a character the built font hasn't got (a release can bring any of them in as a spelling)
+    cmap = TTFont(built_font)["cmap"].getBestCmap()
+    ch = next(c for c in "往兮乎耶哉矣焉淼焱" if ord(c) not in cmap)
     recs = csv_records()
     for r in recs:
         if r["glyph_name"] == "md_tang":
-            r["simplified"] = "往"
+            r["simplified"] = ch
     p = tp.FONTS.get(built_font, tp.rows_from(recs, DESIGN), DESIGN)
-    assert p.missing_chars.get("md_tang") == ["往"]
-    s = tp.shape(p, ["往"])[0]
-    assert s["glyphs"] == [".notdef"] and s["texts"] == ["往"]
+    assert p.missing_chars.get("md_tang") == [ch]
+    s = tp.shape(p, [ch])[0]
+    assert s["glyphs"] == [".notdef"] and s["texts"] == [ch]
 
 
 def test_a_glyph_missing_from_the_build_is_left_out(built_font):

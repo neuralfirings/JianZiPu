@@ -14,7 +14,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from jzpbuild import config, glossary, typing_preview  # noqa: E402
+from jzpbuild import config, features, glossary, typing_preview  # noqa: E402
 from jzpbuild.glossary import GlossaryError  # noqa: E402
 
 FIELDS = glossary.FIELDS
@@ -780,7 +780,9 @@ def test_the_page_converter_writes_text_in_each_script_and_back():
         buf.add_str(text)
         buf.guess_segment_properties()
         hb.shape(font, buf, {"liga": True})
-        return [font.glyph_to_string(g.codepoint) for g in buf.glyph_infos if font.glyph_to_string(g.codepoint) != "blank_colon"]
+        # (a word typed in Latin gets a zero-width mark in front, one in Chinese none: the same glyphs otherwise)
+        return [font.glyph_to_string(g.codepoint) for g in buf.glyph_infos
+                if font.glyph_to_string(g.codepoint) not in ("blank_colon", features.WORD_MARK)]
 
     page = config.SITE_INDEX.read_text(encoding="utf-8")
     examples = re.findall(r"fillIn\(this, \"([^\"]+)\"\)", page)
