@@ -65,6 +65,7 @@
   /** mine: the request holding an item, and whether the draft changed it since. */
   const heldBy = (it: Item) => st?.held[it.id];
   const since = (it: Item) => ahead.has(it.id) && !!heldBy(it);
+  const undoFontTip = 'Back the way the font has it, in your draft only: the request keeps what you sent. That makes a change on top of it, to send like any other.';
   /** Where a held change is now, for its badge: "Sent Dec 10", "Kept", "In the 3.400 candidate", "Released in 3.400". */
   function heldWhere(r: ChangeRequest, id: string): string {
     if (r.status === 'in_candidate') return r.release ? `In the ${r.release} candidate` : 'In a release candidate';
@@ -135,9 +136,16 @@
   let keeping = $derived(items.filter((i) => picks[i.id] === true));
   /** Your changes: the ones the font has now (released, or made the same way in the font). They
    *  fold away at the bottom until the font's updates are brought into the draft. */
-  let inFont = $derived(mode === 'mine' && app.mainDesign
-    ? inTheFont(items, bundle, { design: app.mainDesign, typing: app.mainTyping, svgs: app.mainSvgs, glossary: app.mainGlossary, glossaryLayout: app.mainLayout }) : new Set<string>());
+  // a change since a request (even back to the font's, undoing what was sent) isn't done: it's to send, on top of that request
+  let inFont = $derived.by(() => {
+    if (mode !== 'mine' || !app.mainDesign) return new Set<string>();
+    const s = inTheFont(items, bundle, { design: app.mainDesign, typing: app.mainTyping, svgs: app.mainSvgs, glossary: app.mainGlossary, glossaryLayout: app.mainLayout });
+    for (const i of items) if (since(i)) s.delete(i.id);
+    return s;
+  });
   let done = $derived(items.filter((i) => inFont.has(i.id)));
+  /** Sections folded away (Glyphs, Spellings, Design, Glossary). */
+  let folded = $state<Record<string, boolean>>({});
   let released = $derived(mode === 'mine' ? releasedItems(app.requests) : {});
   let doneOpen = $state(false);
   /** mine: Show, which changes to list: each Change Request's (as sent), and Current draft (changes in no request, and
@@ -249,17 +257,20 @@
   const nameOf = (it: Item) => (it.kind === 'design' ? it.label : it.kind === 'glossary' || it.kind === 'glossary-row' ? glossaryWhat(it) : it.kind === 'glossary-footer' ? 'Footnotes' : it.key);
   /** A new glyph that spellings or areas still use: its id while "undo all of it?" is showing. */
   let asking = $state<string | null>(null);
+  /** What "Undo all of it" undoes: the item and where it goes back to (a glyph step's Undo passes its own). */
+  let askingUndo: { it: Item; to?: 'font' | 'sent' } | null = null;
   function usesText(g: string) {
     const u = usesOfGlyph(g, app.design!, app.typing);
     return [...(u.spellings ? ['its spellings'] : []), ...u.areas.map((a) => `the area ${app.areaLabel(a)}`)].join(' and ');
   }
   /** Your changes: put one item back the way the draft started (one undo step). */
-  function undoItem(it: Item) {
+  /** `to`: where it goes back to, for the message (default: as sent for a change since, else the font's). */
+  function undoItem(it: Item, to?: 'font' | 'sent') {
     if (!app.design) return;
     let these = [it];
     const newGlyph = it.kind === 'glyph' && it.status === 'added';
     if (newGlyph) {
-      if (usesText(it.key) && asking !== it.id) { asking = it.id; return; }
+      if (usesText(it.key) && asking !== it.id) { asking = it.id; askingUndo = { it, to }; return; }
       const sp = items.find((i) => i.id === `spelling:${it.key}`);
       if (sp) these = [it, sp];
     }
@@ -267,7 +278,12 @@
     const m = revertItems(these, { design: app.design, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout });
     if (newGlyph) for (const a of Object.values(m.design.areas)) a.glyphs = a.glyphs.filter((g) => g !== it.key);
     app.applyChanges(`Undo: ${nameOf(it)}`, m);
-    pilot.say(`${nameOf(it)} is back the way ${since(it) ? 'you sent it' : 'the font has it'}.`, { undo: true });
+    pilot.say(`${nameOf(it)} is back the way ${(to ?? (since(it) ? 'sent' : 'font')) === 'sent' ? 'you sent it' : 'the font has it'}.`, { undo: true });
+  }
+  /** A glyph step's Undo: the draft's glyph back to that step's Before (the font's, or as sent). */
+  function undoStep(v: Item, before: string | undefined, to: 'font' | 'sent') {
+    if (v.kind !== 'glyph') return;
+    undoItem({ ...v, base: before, status: before === undefined ? 'added' : 'changed' }, to);
   }
   function undoRule(it: DesignItem, r: RuleChange) {
     const base = it.base as Layout;
@@ -372,7 +388,11 @@
 
   {#each sections as sec}
     {#if sec.items.length}
-      <h3>{sec.title} <span class="muted">{sec.items.length}</span></h3>
+      <h3><button class="link fold" aria-expanded={!folded[sec.title]} onclick={() => (folded = { ...folded, [sec.title]: !folded[sec.title] })}>
+        {#if folded[sec.title]}<I.Folded size={14} />{:else}<I.Unfolded size={14} />{/if}
+        {sec.title} <span class="muted">{sec.items.length}</span>
+      </button></h3>
+      {#if !folded[sec.title]}
       {#each sec.items as it (it.id)}
         {@const v = view(it)}
         <div class="item" class:skip={picks[it.id] === false && !readOnly} class:conflict={it.conflict && !readOnly}>
@@ -395,7 +415,9 @@
               {#if r && !glyphSteps(it)}
                 {#if since(it)}{@render sincePill(r)}{:else}{@render heldPill(r, it.id)}{/if}
               {/if}
-              <button class="sm" onclick={() => undoItem(it)} data-tip={r && since(it) ? 'Back the way you sent it' : r ? 'Back the way the font has it: a change on top of your request, to send like any other' : undefined}><I.Undo size={14} /> Undo this change</button>
+              {#if !glyphSteps(it)}
+                <button class="sm" onclick={() => undoItem(it)} data-tip={r && since(it) ? 'Back the way you sent it' : r ? undoFontTip : undefined}><I.Undo size={14} /> Undo this change</button>
+              {/if}
             {/if}
             {#if !readOnly && !it.conflict}
               <div class="seg">
@@ -409,8 +431,8 @@
               <span class="ic"><I.Warn /></span>
               <span>{it.key} is still used by {usesText(it.key)}. Undoing the glyph takes those out too.</span>
               <span class="spacer"></span>
-              <button class="sm" onclick={() => (asking = null)}>Cancel</button>
-              <button class="sm danger" onclick={() => undoItem(it)}>Undo all of it</button>
+              <button class="sm" onclick={() => { asking = null; askingUndo = null; }}>Cancel</button>
+              <button class="sm danger" onclick={() => (askingUndo ? undoItem(askingUndo.it, askingUndo.to) : undoItem(it))}>Undo all of it</button>
             </div>
           {/if}
 
@@ -432,8 +454,10 @@
                         <SvgText text={svgOf(st.after)} tone="after" label="After" />
                         {#if st.before && st.after}<SvgText text={svgOf(st.after)} ghost={svgOf(st.before)} label="Before / After" />{/if}
                       </div>
-                      {#if st.req}<span class="steptitle">{@render heldPill(st.req, v.id)}</span>
-                      {:else if st.draft && heldBy(v)}<span class="steptitle">{@render sincePill(heldBy(v)!)}</span>{/if}
+                      {#if st.req}<span class="steptitle">{@render heldPill(st.req, v.id)}
+                        <button class="sm" onclick={() => undoStep(v, st.before, 'font')} data-tip={undoFontTip}><I.Undo size={14} /> Undo</button></span>
+                      {:else if st.draft && heldBy(v)}<span class="steptitle">{@render sincePill(heldBy(v)!)}
+                        <button class="sm" onclick={() => undoStep(v, st.before, 'sent')} data-tip="Back the way you sent it"><I.Undo size={14} /> Undo</button></span>{/if}
                     </div>
                   {/each}
                 </div>
@@ -512,7 +536,7 @@
             </div>
           {/if}
         </div>
-      {/each}
+      {/each}{/if}
     {/if}
   {/each}
 
@@ -604,7 +628,7 @@
   .step { display: flex; flex-direction: column; gap: var(--space-2); }
   /* wrap-reverse: on a narrow screen the badge goes above the glyphs; with it, flex-end is the top */
   .step.badged { flex-direction: row; flex-wrap: wrap-reverse; justify-content: space-between; align-items: flex-end; gap: var(--space-4); }
-  .steptitle { font-weight: 600; display: flex; min-width: 0; }
+  .steptitle { font-weight: 600; display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
   .steptitle .pill { max-width: 100%; }
   .cells { border-collapse: collapse; font-size: var(--t-small); }
   .cells th, .cells td { border-bottom: 1px solid var(--hairline); padding: var(--space-2) var(--space-4); text-align: left; }
