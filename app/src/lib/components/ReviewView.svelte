@@ -67,6 +67,31 @@
   const since = (it: Item) => ahead.has(it.id) && !!heldBy(it);
   /** sent, decide: the request a change was made on top of. */
   const onTop = (it: Item) => (mode === 'sent' || mode === 'decide' ? bundle.manifest.onTop?.[it.id] : undefined);
+  /** A glyph changed in more than one step (a Change Request, then the draft or a later request): each version
+   *  from the font's on, so each step shows as an overlay on the one before ("Cong (diff)", "Current draft (diff)").
+   *  Null when there's only the one step: Before, After and their overlay show it. */
+  function chainOf(it: Item): { label: string; svg: string | undefined }[] | null {
+    if (it.kind !== 'glyph') return null;
+    const key = it.key, id = it.id;
+    const versionIn = (b: Bundle) => (b.manifest.svgs.deleted.includes(key) ? undefined : b.svgs[key] ?? startSvgs(b, app.mainSvgs)[key]);
+    let steps: { label: string; svg: string | undefined }[];
+    if (mode === 'mine') {
+      if (!heldBy(it)) return null;
+      const reqs = app.requests.filter((r) => r.status !== 'withdrawn' && r.status !== 'declined' && r.item_ids.includes(id) && r.decisions[id] !== 'skip')
+        .sort((a, b) => a.created_at.localeCompare(b.created_at));
+      steps = [{ label: 'Before', svg: startSvgs(bundle, app.mainSvgs)[key] },
+        ...reqs.map((r) => ({ label: `${r.title} (diff)`, svg: versionIn(r.bundle) })),
+        { label: 'Current draft (diff)', svg: it.theirs }];
+    } else {
+      const t = onTop(it);
+      if (!t) return null;
+      steps = [{ label: 'Before', svg: app.mainSvgs[key] }, { label: `${t.title} (diff)`, svg: startSvgs(bundle, app.mainSvgs)[key] },
+        { label: `${name} (diff)`, svg: it.theirs }];
+    }
+    const same = (a?: string, b?: string) => (a ?? '').replace(/\s+$/, '') === (b ?? '').replace(/\s+$/, '');
+    const out = steps.filter((s, i) => i === 0 || !same(s.svg, steps[i - 1].svg));
+    return out.length > 2 ? out : null;
+  }
   // true = take the draft's, false = keep what the Builder has, undefined = conflict not picked yet
   let picks = $state<Record<string, boolean | undefined>>({});
   let seeded = '';
@@ -323,6 +348,12 @@
                 <SvgText text={svgOf(v.base)} tone="before" label="Before{m.base.date ? ` (${day(m.base.date)})` : ''}" />
                 <SvgText text={svgOf(v.theirs)} tone="after" label={mode === 'decide' ? 'The request' : `${who} draft`} />
                 <SvgText text={svgOf(v.current)} label="Your Builder now" />
+              {:else if chainOf(v)}
+                {@const chain = chainOf(v)!}
+                {#each chain as s, i (i)}
+                  {#if i === 0}<SvgText text={svgOf(s.svg)} tone="before" label={s.label} />
+                  {:else}<SvgText text={svgOf(s.svg)} ghost={svgOf(chain[i - 1].svg)} label={s.label} />{/if}
+                {/each}
               {:else}
                 <SvgText text={svgOf(v.base ?? v.current)} tone="before" label="Before" />
                 <SvgText text={svgOf(v.theirs)} tone="after" label="After" />
