@@ -52,7 +52,12 @@ describe('ReviewView', () => {
     const keys = () => [...document.querySelectorAll('.ihead .key')].map((k) => k.textContent);
     expect(keys()).toEqual(['md_a', 'md_b', 'md_c']);
     // md_b, sent then changed again: a row for each step
-    expect([...document.querySelectorAll('.steptitle')].map((t) => t.textContent)).toEqual(['Sent Dec 10 · Foo', 'Current draft']);
+    expect([...document.querySelectorAll('.steptitle')].map((t) => t.textContent)).toEqual(['Sent Dec 10 · Foo', 'Changed since “Foo”']);
+    const pills = () => [...document.querySelectorAll('.item')].map((it) => [...it.querySelectorAll('.ihead .pill')].map((p) => p.textContent));
+    expect(pills()).toEqual([['Sent Dec 10 · Foo'], [], []]);       // md_b's badges are on its rows
+    app.requests = [{ ...r, status: 'in_candidate', release: '3.400', decisions: { 'glyph:md_a': 'keep', 'glyph:md_b': 'keep' } }]; flushSync();
+    expect(pills()[0]).toEqual(['In the 3.400 candidate · Foo']);
+    app.requests = [r]; flushSync();
     (document.querySelector('#mine-show') as HTMLButtonElement).click(); flushSync();
     const boxes = () => [...document.querySelectorAll<HTMLInputElement>('.showmenu input')];
     expect([...document.querySelectorAll('.showmenu label')].map((l) => l.textContent?.replace(/\s+/g, ' ').trim()))

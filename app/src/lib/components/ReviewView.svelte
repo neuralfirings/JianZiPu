@@ -18,7 +18,7 @@
   import { applyMerge, companions, diffBundle, glossarySection, glossaryWhat, itemName, gapText, hunks, lineDiff, pretty, revertItems, revertRule, ruleChanges, usesOfGlyph, type DesignItem, type Item, type RuleChange } from '$lib/merge';
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
-  import { inTheFont, releasedItems, stacked, startSvgs, tryWords } from '$lib/requests';
+  import { inTheFont, releasedItems, stacked, startSvgs, tryWords, type ChangeRequest } from '$lib/requests';
   import { goto } from '$app/navigation';
   import { day, fontName, fontOf, hhmm, pilot } from '$lib/pilot.svelte';
   import * as T from '$lib/typing';
@@ -65,21 +65,28 @@
   /** mine: the request holding an item, and whether the draft changed it since. */
   const heldBy = (it: Item) => st?.held[it.id];
   const since = (it: Item) => ahead.has(it.id) && !!heldBy(it);
+  /** Where a held change is now, for its badge: "Sent Dec 10", "Kept", "In the 3.400 candidate", "Released in 3.400". */
+  function heldWhere(r: ChangeRequest, id: string): string {
+    if (r.status === 'in_candidate') return r.release ? `In the ${r.release} candidate` : 'In a release candidate';
+    if (r.status === 'released') return r.release ? `Released in ${r.release}` : 'In the glossary';
+    if (r.status === 'in_review') return r.decisions[id] === 'keep' ? 'Kept' : 'In review';
+    return `Sent ${day(r.created_at)}`;
+  }
   /** sent, decide: the request a change was made on top of. */
   const onTop = (it: Item) => (mode === 'sent' || mode === 'decide' ? bundle.manifest.onTop?.[it.id] : undefined);
   /** A glyph changed in more than one step (sent in a Change Request, then changed again, or a request on top of
    *  another): a row per step, each with its own Before / After / overlay. Null for a change made in one step. */
-  function glyphSteps(it: Item): { title: string; before: string | undefined; after: string | undefined }[] | null {
+  function glyphSteps(it: Item): { title: string; req?: ChangeRequest; draft?: boolean; before: string | undefined; after: string | undefined }[] | null {
     if (it.kind !== 'glyph') return null;
     const key = it.key, id = it.id;
     const versionIn = (b: Bundle) => (b.manifest.svgs.deleted.includes(key) ? undefined : b.svgs[key] ?? startSvgs(b, app.mainSvgs)[key]);
-    let vs: { title: string; svg: string | undefined }[];
+    let vs: { title: string; req?: ChangeRequest; draft?: boolean; svg: string | undefined }[];
     if (mode === 'mine') {
       if (!heldBy(it)) return null;
       const reqs = app.requests.filter((r) => r.status !== 'withdrawn' && r.status !== 'declined' && r.item_ids.includes(id) && r.decisions[id] !== 'skip')
         .sort((a, b) => a.created_at.localeCompare(b.created_at));
-      vs = [{ title: '', svg: startSvgs(bundle, app.mainSvgs)[key] }, ...reqs.map((r) => ({ title: `Sent ${day(r.created_at)} · ${r.title}`, svg: versionIn(r.bundle) })),
-        { title: 'Current draft', svg: it.theirs }];
+      vs = [{ title: '', svg: startSvgs(bundle, app.mainSvgs)[key] }, ...reqs.map((r) => ({ title: r.title, req: r, svg: versionIn(r.bundle) })),
+        { title: 'Current draft', draft: true, svg: it.theirs }];
     } else {
       const t = onTop(it);
       if (!t) return null;
@@ -88,7 +95,7 @@
     const same = (a?: string, b?: string) => (a ?? '').replace(/\s+$/, '') === (b ?? '').replace(/\s+$/, '');
     const kept = vs.filter((v, i) => i === 0 || !same(v.svg, vs[i - 1].svg));
     if (kept.length <= 2) return null;
-    return kept.slice(1).map((v, i) => ({ title: v.title, before: kept[i].svg, after: v.svg }));
+    return kept.slice(1).map((v, i) => ({ title: v.title, req: v.req, draft: v.draft, before: kept[i].svg, after: v.svg }));
   }
   // true = take the draft's, false = keep what the Builder has, undefined = conflict not picked yet
   let picks = $state<Record<string, boolean | undefined>>({});
@@ -294,6 +301,13 @@
   const m = $derived(bundle.manifest);
 </script>
 
+{#snippet heldPill(r: ChangeRequest, id: string)}
+  <a class="pill info" href="/requests#{r.id}" data-tip="In your Change Request “{r.title}”: {heldWhere(r, id)}. Your draft can go on changing it; the request keeps what you sent."><I.Send size={14} /><span class="t">{heldWhere(r, id)} · {r.title}</span></a>
+{/snippet}
+{#snippet sincePill(r: ChangeRequest)}
+  <a class="pill draft" href="/requests#{r.id}" data-tip="Changed since you sent it in “{r.title}”: Before is what you sent. Send it in a new Change Request, on top of that one."><I.Unsaved size={14} /><span class="t">Changed since “{r.title}”</span></a>
+{/snippet}
+
 {#if sending}<SendRequestDialog items={sendable} onTop={onTopTitles} onclose={() => (sending = false)} />{/if}
 
 <div class="review">
@@ -377,10 +391,9 @@
             {/if}
             {#if mode === 'mine'}
               {@const r = heldBy(it)}
-              {#if r && since(it)}
-                <a class="pill draft" href="/requests#{r.id}" data-tip="Changed since you sent it in “{r.title}”: Before is what you sent. Send it in a new Change Request, on top of that one."><I.Unsaved size={14} /><span class="t">Changed since “{r.title}”</span></a>
-              {:else if r}
-                <a class="pill info" href="/requests#{r.id}" data-tip="In your Change Request “{r.title}”"><I.Send size={14} /><span class="t">Sent {day(r.created_at)} · {r.title}</span></a>
+              <!-- a glyph shown a row per step carries its badges on the rows -->
+              {#if r && !glyphSteps(it)}
+                {#if since(it)}{@render sincePill(r)}{:else}{@render heldPill(r, it.id)}{/if}
               {/if}
               <button class="sm" onclick={() => undoItem(it)} data-tip={r && since(it) ? 'Back the way you sent it' : r ? 'Back the way the font has it: a change on top of your request, to send like any other' : undefined}><I.Undo size={14} /> Undo this change</button>
             {/if}
@@ -411,7 +424,9 @@
                 <div class="steps">
                   {#each glyphSteps(v)! as st, i (i)}
                     <div class="step">
-                      <span class="muted small steptitle">{st.title}</span>
+                      {#if st.req}<span class="steptitle">{@render heldPill(st.req, v.id)}</span>
+                      {:else if st.draft && heldBy(v)}<span class="steptitle">{@render sincePill(heldBy(v)!)}</span>
+                      {:else}<span class="muted small steptitle">{st.title}</span>{/if}
                       <div class="views">
                         <SvgText text={svgOf(st.before)} tone="before" label="Before" />
                         <SvgText text={svgOf(st.after)} tone="after" label="After" />
@@ -585,7 +600,8 @@
   .views { display: flex; gap: var(--space-5); flex-wrap: wrap; }
   .steps { display: flex; flex-direction: column; gap: var(--space-4); }
   .step { display: flex; flex-direction: column; gap: var(--space-2); }
-  .steptitle { font-weight: 600; }
+  .steptitle { font-weight: 600; display: flex; min-width: 0; }
+  .steptitle .pill { max-width: 100%; }
   .cells { border-collapse: collapse; font-size: var(--t-small); }
   .cells th, .cells td { border-bottom: 1px solid var(--hairline); padding: var(--space-2) var(--space-4); text-align: left; }
   .cells thead th { font-weight: 600; border-bottom-color: var(--border-strong); }
