@@ -14,7 +14,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from jzpbuild import release  # noqa: E402
+from jzpbuild import release, snapshot  # noqa: E402
 from jzpbuild.release import ReleaseError  # noqa: E402
 
 
@@ -272,6 +272,50 @@ def test_a_tag_must_match_the_version_in_its_files_and_brings_its_notes(repo):
         release.tag_notes("v3.300", repo=repo)
     with pytest.raises(ReleaseError, match="isn't a release tag"):
         release.tag_notes("v3.2", repo=repo)
+
+
+def test_a_candidate_freezes_the_released_versions_page_from_main_and_the_release_links_its_own(repo):
+    page = ('<html><head><title>x</title></head><body>'
+            "<script>window.FEEDBACK_URL = 'https://abc.supabase.co/functions/v1/feedback';</script>"
+            "<!-- glossary all: x --><tr id=\"1\"></tr><!-- /glossary all --></body></html>")
+    (repo / "site" / "index.html").write_text(page)
+    (repo / "site" / "version.json").write_text(json.dumps({"version": "3.100", "date": "2026-10-19", "notes_url": "https://x/v3.100"}))
+    (repo / "site" / "_redirects").write_text("/old /new 301\n")
+    sh(repo, "add", "-A")
+    sh(repo, "commit", "-m", "the page")
+    sh(repo, "push", "origin", "main")
+    release.start("3.200", repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": 2}\n')
+    asked = []
+    published = {"font": "3.100", "html": '<tr id="r85k5b"></tr>'}
+    candidate(repo, frozen=lambda p, v: asked.append(v) or published)
+    assert asked == ["3.100"]
+    out = repo / "site" / "v3.100"                                        # 3.100 frozen as main has it
+    assert '<tr id="r85k5b">' in (out / "index.html").read_text() and "window.FEEDBACK_URL = ''" in (out / "index.html").read_text()
+    assert (out / "JianZiPu.ttf").read_bytes() == b"old font"             # 3.100's font, not the one just built
+    assert json.loads((out / "version.json").read_text())["version"] == "3.100"
+    assert not (repo / "site" / "v3.200").exists()                       # 3.200 is the live page until 3.300
+    assert (repo / "site" / "_redirects").read_text().splitlines()[0] == "/old /new 301"
+    assert "/v3.200 / 302" in (repo / "site" / "_redirects").read_text()
+    assert not release.dirty_files(repo)                                  # committed with the candidate
+    assert release.scope(["site/v3.100/index.html", "site/v3.100/JianZiPu.ttf", "site/_redirects"], "release/3.200") == []
+    assert release.scope(["site/v3.100/index.html"], "fix/page") == []
+    assert "This version's page, with its glossary: https://jianzipufont.com/v3.200" in release.tag_notes("v3.200", repo=repo)
+    assert "jianzipufont.com/v3.200" not in release.tag_notes("v3.200-rc.1", repo=repo)
+    # a second candidate freezes 3.100 again (a glossary fix published meanwhile is in it) and keeps one redirect
+    published["html"] = '<tr id="r85k5b" class="fixed"></tr>'
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": 3}\n')
+    candidate(repo, frozen=lambda p, v: published)
+    assert 'class="fixed"' in (out / "index.html").read_text()
+    assert (repo / "site" / "_redirects").read_text().count("/v3.200 / 302") == 1
+
+
+def test_the_newest_versions_address_forwards_to_the_live_page_until_its_frozen(tmp_path):
+    (tmp_path / "site").mkdir()
+    f = snapshot.redirect_current("4.000", tmp_path)
+    assert f.read_text().endswith("/v4.000 / 302\n/v4.000/ / 302\n")
+    snapshot.redirect_current("4.100", tmp_path)
+    assert "/v4.000" not in f.read_text() and f.read_text().count("/v4.100") == 2
 
 
 PYTEST_OUTPUT = """........F.......

@@ -28,7 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Iterable
 
-from . import config
+from . import config, snapshot
 
 REPO = config.BUILDER_DIR.parent
 PREFIX = "release/"
@@ -41,7 +41,7 @@ SHARED_PATHS = ("CHANGELOG.md",)
 # repository's copy of the glossary, which a candidate takes from the published one (the glossary is kept
 # online, apart from the font, so the copy is no font file: a code branch may change it too)
 GOLDEN = "builder/tests/JianZiPu.ttf"           # the shaping test's golden font
-RELEASE_EXTRA = (GOLDEN, "site/glossary.json")
+RELEASE_EXTRA = (GOLDEN, "site/glossary.json", "site/_redirects")
 # the font page, whose glossary tables a release regenerates from site/glossary.json and components.csv (glossary.py):
 # allowed on a release branch when nothing else in it changed
 GLOSSARY_PAGE = "site/index.html"
@@ -78,7 +78,9 @@ def scope(files: list[str], branch: str, glossary_only: bool | Iterable[str] = F
     changes are only their generated glossary tables, which a release may make (True: the font page)."""
     ok = {GLOSSARY_PAGE} if glossary_only is True else set(glossary_only or ())
     if branch.startswith(PREFIX):
-        return [f for f in files if not _under(f, FONT_PATHS + SHARED_PATHS + RELEASE_EXTRA) and f not in ok]
+        # the version before's own page (site/v3.100/, snapshot.py), frozen by each candidate, goes with the release
+        return [f for f in files if not _under(f, FONT_PATHS + SHARED_PATHS + RELEASE_EXTRA) and f not in ok
+                and not snapshot.is_version_page(f)]
     return [f for f in files if _under(f, FONT_PATHS)]
 
 
@@ -318,7 +320,8 @@ def run_tests(log: Log = print):
 
 def candidate(notes: str, message: str = "", repo: Path = REPO, log: Log = print, push: bool = True,
               build: Callable[[Path, str, Log], None] = build_release_font, tests: Callable[[Log], None] = run_tests,
-              today: str | None = None, glossary: Callable[[Path, Log], bool] = pull_glossary) -> dict:
+              today: str | None = None, glossary: Callable[[Path, Log], bool] = pull_glossary,
+              frozen: Callable[[str, str], dict | None] = snapshot.published_for) -> dict:
     """Commit the design on the release branch, build the font into site/, run the tests, write the
     version and the changelog, and tag the next release candidate. The page file's glossary is the one
     published from the Builder (`glossary` fetches it), written with this release's spellings.
@@ -353,10 +356,23 @@ def candidate(notes: str, message: str = "", repo: Path = REPO, log: Log = print
         {"version": version, "date": date, "notes_url": f"https://github.com/{slug}/releases/tag/v{version}"}, indent=2) + "\n")
     cl = repo / "CHANGELOG.md"
     cl.write_text(changelog_with(cl.read_text() if cl.exists() else "# Changelog\n", version, notes, date))
+    # the released version is frozen now, as main has it (its page, its font, the glossary last published for it):
+    # jianzipufont.com/v<that version> from the day this release is out; this one's address shows the live page
+    git("fetch", "origin", "main", repo=repo, check=False)      # main as it is now: the page visitors see
+    prev = snapshot.released_version(repo, "origin/main")
+    main_page = snapshot.read_file(repo, GLOSSARY_PAGE, "origin/main")
+    if prev and prev != version and main_page is not None:
+        try:
+            snapshot.write(prev, repo=repo, ref="origin/main", published=frozen(main_page.decode("utf-8"), prev))
+        except snapshot.SnapshotError as e:
+            raise ReleaseError(f"{prev}'s page can't be frozen: {e}") from e
+        log(f"froze {prev}'s page: {snapshot.url(prev)}")
+    if (repo / "site").is_dir():
+        snapshot.redirect_current(version, repo)
     n = len(rc_tags(version, repo)) + 1
     tag = f"v{version}-rc.{n}"
     git("add", "--", "builder/VERSION", "site/JianZiPu.ttf", "site/version.json", "CHANGELOG.md",
-        *[p for p in PAGES if (repo / p).exists()], repo=repo)
+        *[p for p in (*PAGES, snapshot.REDIRECTS, *([snapshot.folder(prev)] if prev else [])) if (repo / p).exists()], repo=repo)
     git("commit", "-m", f"{tag}: JianZiPu {version}, release candidate {n}", repo=repo)
     git("tag", "-a", tag, "-m", f"JianZiPu {version}, release candidate {n}", repo=repo)
     log(f"tagged {tag}")
@@ -424,7 +440,9 @@ def tag_notes(tag: str, repo: Path = REPO) -> str:
     cl = repo / "CHANGELOG.md"
     body = changelog_section(cl.read_text(), version) if cl.exists() else ""
     pre = "This is a release candidate: a test version of the next font. " if m.group(2) else ""
-    return f"{pre}{body}\n\nDownload JianZiPu.ttf below, or from https://jianzipufont.com.".strip() + "\n"
+    # a release links its own page: the live page while it's the newest, frozen when the next one is out
+    page = f"\n\nThis version's page, with its glossary: {snapshot.url(version)}" if not m.group(2) else ""
+    return f"{pre}{body}{page}\n\nDownload JianZiPu.ttf below, or from https://jianzipufont.com.".strip() + "\n"
 
 
 def main(argv=None) -> int:
