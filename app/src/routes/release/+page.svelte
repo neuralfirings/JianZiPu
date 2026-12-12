@@ -274,7 +274,7 @@
 
       <li class:off={!onRelease}>
         <h3>Build the candidate</h3>
-        <p class="muted">Runs the builder tests, commits the design, builds the font into <code>site/JianZiPu.ttf</code>, writes version {rel}, adds this entry to <code>CHANGELOG.md</code>, and tags <code>v{rel}-rc.{(g?.candidates.length ?? 0) + 1}</code>. GitHub publishes it as a pre-release, and the requests' authors get an email.</p>
+        <p class="muted">Runs the builder tests, commits the design, builds the font into <code>site/JianZiPu.ttf</code>, writes version {rel}, adds this entry to <code>CHANGELOG.md</code>, freezes the released version's page (<code>site/v…/</code>, as main has it; jianzipufont.com/v{rel} shows the live page until the next release), and tags <code>v{rel}-rc.{(g?.candidates.length ?? 0) + 1}</code>. GitHub publishes it as a pre-release, and the requests' authors get an email.</p>
         {#if app.glossaryDirect && app.glossaryVersion && app.glossaryVersion.id !== app.glossaryPublished?.id}
           <div class="banner draft"><span class="ic"><I.Warn /></span>
             <span><b>The saved glossary isn't published.</b> A candidate writes the font page's file from the published glossary{app.glossaryPublished ? ` (version ${app.glossaryPublished.id}; yours is ${app.glossaryVersion.id})` : ' (nothing is published yet, so it keeps the one in the repository)'}. Publish first if this release's new glyphs have rows that aren't published: the tests ask for a row for every glyph with a spelling.</span>

@@ -160,7 +160,9 @@ and the GitHub release notes. Use the Keep a Changelog headings: `### Added`,
    built font stay, so fix what the log names, **Save**, and **Build
    candidate** again.
 6. Writes `site/version.json` and the `CHANGELOG.md` entry (and empties
-   `## [Unreleased]`: its lines are in the entry now), then commits them
+   `## [Unreleased]`: its lines are in the entry now), freezes the released
+   version's page, `site/v3.200/`, as main has it (see
+   [Version pages](#version-pages)), then commits them
    as "v3.300-rc.1: JianZiPu 3.300, release candidate 1".
 7. Tags `v3.300-rc.1`, and pushes the branch and the tag.
 8. Marks the requests as In a release candidate, which emails their authors.
@@ -270,6 +272,47 @@ After that:
   ([Characters on their way](#characters-on-their-way)).
 
 You can delete the `release/3.300` branch on GitHub. The tags keep its history.
+
+## Version pages
+
+Each version has a page of its own, frozen as it was: https://jianzipufont.com/v3.301,
+https://jianzipufont.com/v4.000 and so on. Its release notes on GitHub link it
+("This version's page, with its glossary"). It is a folder in `site/`
+(`v3.301/index.html`, `JianZiPu.ttf`, `version.json`) written by
+`builder/jzpbuild/snapshot.py`:
+
+- The font page as visitors last saw it for that version, with the glossary
+  last published for that version's font written into its tables: nothing
+  later changes it, and it has no drafts and no Coming next.
+- Its own copy of that version's font: the examples are drawn in it and
+  Download gives it.
+- No feedback form and no sign-up: the page talks to nothing (the snapshot
+  empties `window.FEEDBACK_URL` and `window.EO_FORM_ID`, which the page already
+  works without).
+- A line at the top says which version it is, with links to the current page
+  and the release notes, and the page asks search engines to list the current
+  page instead.
+
+**When:** a version is frozen when the next one comes out. Each **Build
+candidate** for 3.300 freezes 3.200 from main (still 3.200's page, font and
+published glossary at that point), so a glossary fix you publish while 3.200
+is current is in it if a candidate comes after. It goes live when the release
+merges. Until then the newest version's address forwards to the live page
+(`site/_redirects`, which each candidate points at its own version), so the
+release notes' link works from the day it's out. `scope` lets a release branch
+carry both.
+
+To freeze one by hand:
+
+```bash
+cd builder && python3 -m jzpbuild.snapshot 3.301
+```
+
+It reads `site/version.json`, `site/JianZiPu.ttf` and `site/index.html`, which
+must be that version's (the released version on main), and the published
+glossary when it's for that font. `--ref origin/main` reads main's files, as
+Build candidate does; `--no-published` keeps the page file's own tables.
+3.301's page was made this way, the day before 4.000's next candidate.
 
 ## Versions
 
