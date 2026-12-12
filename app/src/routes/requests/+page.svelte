@@ -50,7 +50,7 @@
     try {
       const ok = await withdraw(hosted.client!, r.id);
       await app.refreshRequests();
-      pilot.say(ok ? `Withdrew "${r.title}". Its changes are unlocked in your draft.` : `"${r.title}" can't be withdrawn any more: the maintainer has kept some of its changes.`);
+      pilot.say(ok ? `Withdrew "${r.title}". Its changes are your draft's again, to send another time.` : `"${r.title}" can't be withdrawn any more: the maintainer has kept some of its changes.`);
     } catch (e) {
       err = (e as Error).message;
     }
@@ -66,7 +66,7 @@
   {#if !hosted.isHosted}
     <p class="muted">Testers send Change Requests from the online Builder. On your own computer, the requests you receive are on <a href="/review">Review</a>.</p>
   {:else}
-    <p class="muted">Each request is a set of changes from your draft that you sent for the font. While it's being looked at, its changes are locked in your draft. You get an email when its status changes.</p>
+    <p class="muted">Each request is a set of changes from your draft that you sent for the font. You can go on changing things after you send it: a later change goes in a new request, on top of this one, and shows only what changed since. You get an email when its status changes.</p>
     {#if err}<div class="banner danger" role="alert"><span class="ic"><I.Problem /></span><span>{err}</span></div>{/if}
     {#if app.requestDraft}
       {@const d = app.requestDraft}
@@ -113,7 +113,7 @@
       <span class="spacer"></span>
       {#if canWithdraw(r)}
         {#if asking === r.id}
-          <span class="muted small">Withdraw it? Its changes unlock in your draft.</span>
+          <span class="muted small">Withdraw it? Its changes stay in your draft, to send again.</span>
           <button class="sm" onclick={() => (asking = null)}>Keep it</button>
           <button class="sm danger" onclick={() => takeBack(r)}>Withdraw</button>
         {:else}

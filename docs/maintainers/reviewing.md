@@ -28,9 +28,12 @@ the tester's guide. In short:
 - Before a request goes, the Builder saves the draft, checks the spellings
   don't clash, and builds a font from just those changes. A request that
   arrives has built at least once.
-- Sent changes are **locked** in their draft. They can see them but not edit or
-  undo them. Everything else in the draft stays editable, and a change you skip
-  unlocks as soon as you save your decisions.
+- Nothing is locked once sent: changes **stack**, like commits on a pull
+  request. A tester can change a sent change again; their next request then
+  carries only what changed since, marked **On top of "<the earlier title>"**,
+  with Before being the earlier request's version. Changes of a withdrawn or
+  declined request, and the ones you skip, are the draft's own again. A glyph
+  a request still open adds keeps its name until that request is done.
 - Your Change Requests (`/requests`) shows each request's status, your reply,
   and what was sent. They can **Withdraw** a request until you keep one of its
   changes.
@@ -106,7 +109,7 @@ the tester's guide. In short:
      Request: *title*". They aren't public yet: **Review and publish…** (Glyphs › Glossary) does that.
    - A request whose kept changes were all glossary ones is finished: its status
      is **In the glossary** (stored as `released`, with no font version), its
-     author gets that email, and its changes unlock in their draft.
+     author gets that email.
 
 Saving decisions doesn't change the font or your files. The kept font changes
 wait for the next release candidate. Until then, you can open the request again
@@ -115,11 +118,10 @@ already: switching it to Skip later doesn't take it out, so edit the glossary
 (or bring an older version back with **History…**) to undo it.
 
 **Sending changes back** (a missing definition, say): write what's needed in the
-reply, **Skip** those changes, then **Save decisions**. Every skipped change
-unlocks in the tester's draft as soon as you save, so they can fix it and send
-it in a new request; the kept ones stay locked and go on to the release. Skip
-all and the request becomes Declined, everything unlocks, and the tester gets
-your reply either way. There's no "needs changes" status.
+reply, **Skip** those changes, then **Save decisions**. The tester fixes them
+and sends them in a new request; the kept ones go on to the release. A fix to a
+change you kept comes as a change **On top of** this request. Skip all and the
+request becomes Declined, and the tester gets your reply either way. There's no "needs changes" status.
 
 **Withdraw**: a tester can withdraw a request until you keep one of its
 changes. Keeping one (and saving) takes Withdraw away; the database enforces it
@@ -272,9 +274,8 @@ the page, and writes the same rows.
 | In the glossary | Its kept changes were all glossary ones, saved in the glossary (stored as Released, with no version) | you, Save decisions |
 
 A request can be partly kept. The tester sees, for example, "3 of 5 changes in
-v3.300". Its skipped changes unlock in their draft as soon as you save your
-decisions (a declined or withdrawn request unlocks everything), so they can
-keep working on them; the kept ones stay locked until the release. If you open
+v3.300". The tester can keep working on any of it meanwhile: a later change
+comes in a new request, on top of this one. If you open
 the request again and switch a skipped change to Keep, the request's own copy
 of it is what goes into the font, not the tester's later edits.
 
@@ -315,5 +316,5 @@ get an email. In the online Builder:
   release), and this moves it to the new one: the released changes leave
   Your changes, and anything still unsent stays.
 
-Released changes aren't locked. They're the font's now, and a tester can change
-them again in a new Change Request.
+A tester can change released changes again, like any part of the font, in a
+new Change Request.

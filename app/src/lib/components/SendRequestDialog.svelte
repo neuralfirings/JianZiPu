@@ -2,7 +2,8 @@
   // Send Change Request (Your changes, hosted): pick which of the draft's changes go, say what
   // you changed and why, and how you'd like to be credited. Before it goes: the draft is saved,
   // the chosen spellings mustn't clash, and a font built from just those changes must build.
-  // Once sent, those changes are locked in the draft until the request is withdrawn or declined.
+  // Nothing is locked once sent: a change made after it is a new change on top of it (requests.ts stacked), for a
+  // later request, which carries only what changed since (stackedSnapshot).
   // Save as draft keeps the form (ticks, title, notes, credit) with the tester's draft in Supabase,
   // to finish later, here or on another computer; it opens again from where it was.
   import * as I from '$lib/icons';
@@ -10,14 +11,12 @@
   import { hosted } from '$lib/hosted.svelte';
   import { companions, glyphOf, itemName, type Item } from '$lib/merge';
   import { pilot } from '$lib/pilot.svelte';
-  import { buildInputs, myCredit, sendRequest, setCredit, snapshot, startingTicks, type Lock } from '$lib/requests';
+  import { buildInputs, myCredit, sendRequest, setCredit, stackedSnapshot, startingTicks } from '$lib/requests';
   import { app } from '$lib/state.svelte';
   import * as T from '$lib/typing';
 
-  // `waiting`: changes that need a new glyph another of your requests holds (lib/requests.ts waitingOn):
-  // listed, but they can't be ticked until that request is decided
-  let { items, waiting = {}, onclose }: { items: Item[]; waiting?: Record<string, { glyph: string; lock: Lock }>; onclose: () => void } = $props();
-  const ready = $derived(items.filter((i) => !waiting[i.id]));
+  // `onTop`: the changes made after they were sent, with the request each follows
+  let { items, onTop = {}, onclose }: { items: Item[]; onTop?: Record<string, string>; onclose: () => void } = $props();
 
   // everything ticked to start with, or where a saved draft request left off (the list doesn't
   // change while the dialog is open)
@@ -39,7 +38,7 @@
   });
 
   const nameOf = itemName;
-  let picked = $derived(ready.filter((i) => chosen[i.id]));
+  let picked = $derived(items.filter((i) => chosen[i.id]));
   /** A new glyph, its spellings and its place in an area go together (Review keeps them together too). */
   function toggle(it: Item, v: boolean) {
     const next = { ...chosen, [it.id]: v };
@@ -49,7 +48,7 @@
     chosen = next;
   }
   /** Tick or untick every change (a new glyph and its spellings stay together either way). */
-  const setAll = (v: boolean) => (chosen = Object.fromEntries(items.map((i) => [i.id, v && !waiting[i.id]])));
+  const setAll = (v: boolean) => (chosen = Object.fromEntries(items.map((i) => [i.id, v])));
 
   /** Build a font from the chosen changes only; resolves with the failure, or null. */
   async function buildCheck(inputs: ReturnType<typeof buildInputs>): Promise<string | null> {
@@ -89,7 +88,7 @@
     step = 'checking';
     try {
       if (app.dirty && !(await app.save())) { problem = "Your draft couldn't be saved first. Try again in a moment."; return; }
-      const { bundle, itemIds } = snapshot(app.bundle(), app.mainSvgs, picked.map((i) => i.id));
+      const { bundle, itemIds } = stackedSnapshot(app.bundle(), app.requests, app.mainSvgs, picked.map((i) => i.id), { glossary: !app.glossaryDirect });
       const clash = T.issues(bundle.typing, app.known);
       if (clash.length) { problem = `${clash.length} spelling problem${clash.length === 1 ? '' : 's'} in the chosen changes. Fix them in Glyphs → List view, or leave those spellings out.`; return; }
       const failed = await buildCheck(buildInputs(bundle, app.mainSvgs));
@@ -99,7 +98,7 @@
       const r = await sendRequest(c, { title, notes, credit, bundle, itemIds });
       app.requestSent(r);
       if (app.requestDraft) await app.keepRequestDraft(null).catch(() => {});
-      pilot.say(`Sent "${r.title}". Its changes are locked in your draft while it's reviewed.`);
+      pilot.say(`Sent "${r.title}". Keep working as you like: what you change from now on goes in a new request, on top of this one.`);
       onclose();
     } catch (e) {
       problem = (e as Error).message;
@@ -114,21 +113,20 @@
     onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && step === 'form' && onclose()}>
     <h3 id="send-h">Send a Change Request</h3>
     {#if app.requestDraft}<p class="muted small">Your draft from {new Date(app.requestDraft.saved_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Changes you made since are ticked.</p>{/if}
-    <p class="muted">The font's maintainer reviews it and keeps or skips each change. Once it's sent, these changes are locked in your draft: you can read them, but not edit or undo them, unless you withdraw the request or it's declined.</p>
+    <p class="muted">The font's maintainer reviews it and keeps or skips each change. You can go on changing things after it's sent: a later change goes in a new request, on top of this one, and shows only what changed since.</p>
 
     <fieldset>
-      <legend>Changes to send <span class="muted">{picked.length} of {ready.length}</span></legend>
+      <legend>Changes to send <span class="muted">{picked.length} of {items.length}</span></legend>
       <div class="all">
-        <button class="quiet sm" onclick={() => setAll(true)} disabled={step !== 'form' || picked.length === ready.length}>Select all</button>
+        <button class="quiet sm" onclick={() => setAll(true)} disabled={step !== 'form' || picked.length === items.length}>Select all</button>
         <button class="quiet sm" onclick={() => setAll(false)} disabled={step !== 'form' || !picked.length}>Clear all</button>
       </div>
       <ul class="pick">
         {#each items as it (it.id)}
-          {@const w = waiting[it.id]}
-          <li><label class:waits={w}><input type="checkbox" checked={!w && chosen[it.id]} disabled={!!w} onchange={(e) => toggle(it, (e.target as HTMLInputElement).checked)} />
+          <li><label><input type="checkbox" checked={chosen[it.id]} onchange={(e) => toggle(it, (e.target as HTMLInputElement).checked)} />
             <span class="mono">{nameOf(it)}</span> <span class="tag {it.status}">{it.status}</span>
-            {#if it.kind === 'design'}<span class="muted small">{it.summary.join(' · ')}</span>{/if}</label>
-            {#if w}<p class="muted small waitnote">Waits for your Change Request "{w.lock.title}": it uses the new glyph <span class="mono">{w.glyph}</span>, which that request holds. Send it once that request is kept, or withdraw that request and send both together.</p>{/if}</li>
+            {#if it.kind === 'design'}<span class="muted small">{it.summary.join(' · ')}</span>{/if}
+            {#if onTop[it.id]}<span class="muted small">on top of “{onTop[it.id]}”</span>{/if}</label></li>
         {/each}
       </ul>
     </fieldset>
@@ -167,8 +165,6 @@
   legend { padding: 0 var(--space-2); font-weight: 600; }
   .all { display: flex; gap: var(--space-2); margin: 0 0 var(--space-3) calc(-1 * var(--space-3)); }
   .pick { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); max-height: 220px; overflow: auto; }
-  .pick label.waits { color: var(--ink-muted); }
-  .waitnote { margin: var(--space-1) 0 0 var(--space-6); }
   .pick label { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
   .mono { font-family: var(--font-mono); font-size: var(--t-small); }
   .small { font-size: var(--t-small); }

@@ -11,7 +11,7 @@ import { deleteDraft, DraftConflict, draftStamp, loadDraft, loadRequestDraft, sa
 import { hosted } from './hosted.svelte';
 import { applyMerge, fontUpdateItems, glossaryItems, unitOf, type Item } from './merge';
 import { day, fontOf, pilot } from './pilot.svelte';
-import { allRequests, keptGlossary, lockedItems, myRequests, type ChangeRequest, type Lock, type RequestDraft } from './requests';
+import { allRequests, keptGlossary, myRequests, openRequestOf, stacked, type ChangeRequest, type RequestDraft } from './requests';
 import { isNetworkError } from './net';
 import { renameIn, renameProblem, type RenameImpact } from './rename';
 import { drawDrafts, jzpWords, piecesGlyphs, planDrafts, type PageDraft, type Undrawn } from './glossaryDrafts';
@@ -130,76 +130,18 @@ class DesignState {
   saveRefused = $state<string | null>(null);
   /** Someone saved the draft elsewhere after it was loaded here: their timestamp. */
   savedElsewhere = $state<string | null>(null);
-  /** The tester's Change Requests (hosted); their sent changes are locked in the draft. */
+  /** The tester's Change Requests (hosted); an edit after one was sent is a change on top of it (requests.ts stacked). */
   requests = $state<ChangeRequest[]>([]);
   /** A Change Request written but not sent yet (hosted), kept with the draft. */
   requestDraft = $state<RequestDraft | null>(null);
 
-  /** Draft items (merge.ts ids) a Change Request holds, so they can't be edited or undone. */
-  get locks(): Record<string, Lock> {
-    return lockedItems(this.requests);
+  /** The draft on top of the tester's Change Requests (requests.ts stacked): what Send offers is what changed since. */
+  stacked(): ReturnType<typeof stacked> {
+    return stacked(this.bundle(), this.requests, this.mainSvgs, { glossary: !this.glossaryDirect });
   }
-  lockOf(id: string): Lock | undefined {
-    return this.locks[id];
-  }
-  /** What a locked item is called in a message ("Word type Standard word"). */
-  lockName(id: string): string {
-    const [kind, ...rest] = id.split(':'), name = rest.slice(1).join(':');
-    if (kind === 'glyph') return `The glyph ${rest.join(':')}`;
-    if (kind === 'spelling') return `The spellings of ${rest.join(':')}`;
-    if (kind === 'glossary') return `The glossary section ${this.glossarySections.find((s) => s.id === rest.join(':'))?.title ?? rest.join(':')}`;
-    if (kind === 'glossary-titles') return "The glossary's section titles";
-    if (kind === 'glossary-footer') return "The glossary's footnotes";
-    if (kind === 'glossary-row') return `The glossary row ${rest.slice(2).join(':')} in ${this.glossarySections.find((s) => s.id === rest[0])?.title ?? rest[0]}`;
-    if (rest[0] === 'area') return `The area ${this.areaLabel(name)}`;
-    if (rest[0] === 'member') return `${rest.slice(2).join(':')} in the area ${this.areaLabel(rest[1])}`;
-    if (rest[0] === 'layout') return `The word type ${this.design?.layouts.find((l) => l.name === name)?.label ?? name}`;
-    return { center: 'The page center', glyph_weight: 'The stroke weight', test_sets: 'The sample word sets' }[rest[0]] ?? 'That';
-  }
-  lockMessage(id: string): string {
-    const l = this.locks[id];
-    return l ? `${this.lockName(id)} is in your Change Request "${l.title}", sent ${day(l.sent)}, so it can't be changed here.` : '';
-  }
-  /** The first locked item an edit would change (hosted), or null. */
-  lockedBy(next: Partial<Changes>): string | null {
-    if (!this.design) return null;
-    const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-    for (const id of Object.keys(this.locks)) {
-      const [kind, ...rest] = id.split(':'), key = rest.join(':');
-      // an admin's glossary is the one online, not their draft: a row they once sent in a Change Request of their
-      // own doesn't lock it (the request keeps its own copy)
-      if (kind.startsWith('glossary') && this.glossaryDirect) continue;
-      if (kind === 'design' && next.design && !same(unitOf(this.design, key), unitOf(next.design, key))) return id;
-      // a new area went out whole, its members with it
-      if (kind === 'design' && next.design && key.startsWith('area:') && this.draftBase && !this.draftBase.design.areas[key.slice(5)]
-        && !same(this.design.areas[key.slice(5)], next.design.areas[key.slice(5)])) return id;
-      if (kind === 'spelling' && next.typing && !same(T.get(this.typing, key), T.get(next.typing, key))) return id;
-      if (kind === 'glossary') {
-        // a subtitle the draft added went out whole, its rows with it; one that was there went out as
-        // its settings and the order of its rows (each row it added or took out is an item of its own)
-        const whole = !!this.draftBase?.glossaryLayout && !this.draftBase.glossaryLayout.sections[key];
-        const order = (rs?: GRow[]) => (rs ?? []).map(rowKey);
-        const kept = (a: string[], b: string[]) => a.filter((k) => b.includes(k));
-        const rows = next.glossary && (whole ? !same(this.glossary[key] ?? [], next.glossary[key] ?? [])
-          : !same(kept(order(this.glossary[key]), order(next.glossary[key])), kept(order(next.glossary[key]), order(this.glossary[key]))));
-        if (rows || (next.glossaryLayout && !same(this.glossaryLayout.sections[key], next.glossaryLayout.sections[key]))) return id;
-      }
-      if (kind === 'glossary-row' && next.glossary) {
-        const [sec, ...r] = rest, row = r.join(':'), find = (rs?: GRow[]) => (rs ?? []).find((x) => rowKey(x) === row);
-        if (!same(find(this.glossary[sec]), find(next.glossary[sec]))) return id;
-      }
-      if (kind === 'glossary-titles' && next.glossaryLayout && !same(this.glossaryLayout.groups, next.glossaryLayout.groups)) return id;
-      if (kind === 'glossary-footer' && next.glossaryLayout && (this.glossaryLayout.footer ?? '') !== (next.glossaryLayout.footer ?? '')) return id;
-      if (kind === 'glyph' && ((next.svgWrites && key in next.svgWrites && next.svgWrites[key] !== this.svgs[key]) || next.svgDeletes?.includes(key))) return id;
-    }
-    return null;
-  }
-  /** A Change Request went out: it holds its changes from now on, and the undo history starts
-   *  again here (undoing past the send would change what was sent). */
+  /** A Change Request went out. The draft stays editable: an edit from now on is a change on top of it. */
   requestSent(r: ChangeRequest) {
     this.requests = [r, ...this.requests.filter((x) => x.id !== r.id)];
-    this.undoStack = [];
-    this.redoStack = [];
   }
   /** Keep the Change Request being written (null: drop it), with the draft in Supabase. */
   async keepRequestDraft(d: RequestDraft | null) {
@@ -213,13 +155,6 @@ class DesignState {
     const c = hosted.client, uid = hosted.user?.id;
     if (c && uid) this.requests = await myRequests(c, uid);
   }
-  /** Refuse an edit that would change a locked item, saying why. */
-  private refuses(next: Partial<Changes>): boolean {
-    const id = this.lockedBy(next);
-    if (id) pilot.say(this.lockMessage(id));
-    return !!id;
-  }
-
   get designDirty() {
     return this.design !== null && JSON.stringify(this.design) !== this.savedJson;
   }
@@ -744,7 +679,7 @@ class DesignState {
     const next = clone(this.design);
     fn(next);
     const after = JSON.stringify(next);
-    if (after === before || this.refuses({ design: next })) return;
+    if (after === before) return;
     this.undoStack = [...this.undoStack.slice(-199), { label, json: before, typing: JSON.stringify(this.typing), svgs: JSON.stringify(this.pendingSvgs) }];
     this.redoStack = [];
     this.design = next;
@@ -760,7 +695,7 @@ class DesignState {
     const next: T.Typing = JSON.parse(before);
     fn(next);
     for (const [g, sp] of Object.entries(next)) if (T.isEmpty(sp)) delete next[g];
-    if (JSON.stringify(next) === before || this.refuses({ typing: next })) return;
+    if (JSON.stringify(next) === before) return;
     this.undoStack = [...this.undoStack.slice(-199), { label, json: JSON.stringify(this.design), typing: before, svgs: JSON.stringify(this.pendingSvgs) }];
     this.redoStack = [];
     this.typing = next;
@@ -782,8 +717,6 @@ class DesignState {
    *  Set reference font, the hosted glyph editor). Glyph files wait for Save like the rest. */
   applyChanges(label: string, c: Partial<Changes> & { draftBase?: DraftBase }) {
     if (!this.design) return;
-    // Set reference font (draftBase) brings in the font, which may change what a request holds
-    if (!c.draftBase && this.refuses(c)) return;
     this.undoStack = [...this.undoStack.slice(-199), this.snapshot(label, !!c.draftBase)];
     this.redoStack = [];
     if (c.draftBase) this.draftBase = clone(c.draftBase);
@@ -813,7 +746,9 @@ class DesignState {
    *  added: renaming one the font has would read as one glyph deleted and another added. */
   renameRefusal(from: string, to?: string): string | null {
     if (hosted.isHosted && from in this.mainSvgs) return "Online you can rename only glyphs your draft added. The font's own glyphs are renamed on the Builder on your own computer.";
-    for (const id of [`glyph:${from}`, `spelling:${from}`]) if (this.lockOf(id)) return this.lockMessage(id);
+    // a glyph a request still open adds keeps its name: renamed, the request would hold a glyph the draft hasn't got
+    const r = openRequestOf(this.requests, `glyph:${from}`);
+    if (r) return `${from} is in your Change Request "${r.title}", sent ${day(r.created_at)}, so its name stays until that request is released or declined (or you withdraw it).`;
     if (to === undefined) return null;
     return renameProblem(from, to, new Set([...this.known, ...Object.keys(this.typing), ...Object.keys(this.svgs)]));
   }

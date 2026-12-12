@@ -98,8 +98,10 @@ side. Pick one (**Use the request's** or **Keep your Builder's**), then
 Builder's for every change shown, there is nothing to apply: the button says
 **Done: keep your Builder's**, and it carries on the same way.
 
-Only kept changes come in. Skipped ones are back in the tester's draft (they
-unlock as soon as you save your decisions).
+Only kept changes come in. Skipped ones stay in the tester's draft, to send
+again. A request on top of an earlier one (**On top of** in Review) is
+compared with that one's version. Requests come in oldest first, so the earlier
+one is in by then; if you skipped it, the change shows as a conflict here.
 
 **Seeing a clash before this step.** You don't have to wait for Copy them in
 to find one. In Review, with your Builder on main and nothing tried (Undo or
