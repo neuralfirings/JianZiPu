@@ -139,6 +139,7 @@ class Row:
     meaning: str = ""           # the row's definition as HTML (meaning_html); a section with any gets a Definition column
     glyphs: tuple[str, ...] = ()  # the glyph(s) the row is for
     typed: list[str] = field(default_factory=list)  # the Input cell: what to type for the Output, one HTML line each
+    id: str = ""                # its row's id (r7kq2m): the page's anchor for it, which a reorder leaves alone
 
 
 @dataclass
@@ -149,6 +150,7 @@ class Entry:
     meaning: str = ""
     usage: tuple[str, str] | None = None   # its own example word as [ASCII, 中文] templates (a usage section)
     custom: dict | None = None  # a custom row: every cell written by hand (clean_custom), its glyphs what it stands for
+    id: str = ""                # its id (ROW_ID), given by the Builder when the glossary is saved
 
     @property
     def glyph(self) -> str:
@@ -359,8 +361,14 @@ def markdown(text: str, ids=None) -> str:
     return "\n".join(out)
 
 
+# A row's id: r and 5 of these (no 0/o, 1/l/i to misread), given once by the Builder (newRowId in lib/glossary.ts) and
+# kept through edits and reorders: the page's anchor for the row (#r7kq2m), so a link to it still finds it.
+ROW_ID_CHARS = "23456789abcdefghjkmnpqrstuvwxyz"
+ROW_ID = re.compile(rf"^r[{ROW_ID_CHARS}]{{5}}$")
+
+
 def clean_row(x) -> dict:
-    """A row as site/glossary.json keeps it, or ValueError saying what's wrong with it."""
+    """A row as site/glossary.json keeps it, or ValueError saying what's wrong with it. An id that isn't one is left out."""
     if not isinstance(x, dict):
         raise ValueError("a glossary row is an object")
     meaning = str(x.get("meaning") or "").strip()
@@ -392,7 +400,9 @@ def clean_row(x) -> dict:
     typed = str(x.get("typed") or "").strip()
     if len(typed) > MAX_USAGE:
         raise ValueError(f"an entry longer than {MAX_USAGE} characters")
-    return {**out, **({"meaning": meaning} if meaning else {}), **({"usage": usage} if usage and any(usage) else {}),
+    rid = x.get("id")
+    return {**({"id": rid} if isinstance(rid, str) and ROW_ID.match(rid) else {}),
+            **out, **({"meaning": meaning} if meaning else {}), **({"usage": usage} if usage and any(usage) else {}),
             **({"typed": typed} if typed else {})}
 
 
@@ -539,9 +549,9 @@ def entries(sid: str, sec: dict, rows: dict[str, dict] | None = None) -> list[En
         r = clean_row(r)
         if "word" in r:
             out.append(Entry(tuple(r["glyphs"]), r["word"], r.get("meaning", ""), tuple(r["usage"]) if "usage" in r else None,
-                             r.get("custom")))
+                             r.get("custom"), r.get("id", "")))
         else:
-            out.append(Entry((r["glyph"],), "", r.get("meaning", ""), tuple(r["usage"]) if "usage" in r else None))
+            out.append(Entry((r["glyph"],), "", r.get("meaning", ""), tuple(r["usage"]) if "usage" in r else None, id=r.get("id", "")))
     return out
 
 
@@ -664,9 +674,12 @@ def _own_example(e: Entry, sa: str, sz: str, usage: tuple[str, str] | None = Non
     """A vertical row's own example (the Builder's Input column): its Output, drawn from the ASCII
     (else the Chinese), its Input lines (Chinese, then ASCII), and those as plain text to type.
     {} is the glyph's spelling, marked red when the example has more in it than the glyph (:{}5),
-    not when it's the row on its own (:{})."""
+    not when it's the row on its own (:{}). A line whose glyph has no spelling in its language (a glyph spelled
+    only in Chinese) is left out, not written with the glyph missing: {}fu would be fu, another word (as
+    rowTemplate in the Builder)."""
     ta, tz = usage = usage or e.usage
     fill = _fill if marks_glyph(usage) else _unmarked
+    ta, tz = ("" if "{}" in ta and not sa else ta), ("" if "{}" in tz and not sz else tz)
     a = fill(ta, sa) if ta else ""
     z = fill(tz, sz) if tz else ""
     lines = [x for x in (z, a) if x]
@@ -753,26 +766,34 @@ def section_rows(sid: str, sec: dict, rows: dict[str, dict]) -> list[Row]:
     ex = default_example(sec)
     out: list[Row] = []
     numbers: list[dict] = []
+    first_number = ""           # the id of a run of numbers' first row: the one page row they make goes by it
+
+    def add(row: Row, rid: str) -> None:
+        row.id = rid
+        out.append(row)
     # a row with a glyph the font hasn't got waits for it (waiting()): the page shows it once a release has it
-    for e in [e for e in entries(sid, sec) if all(g in rows for g in e.glyphs)] + [None]:
+    have = in_font(rows)
+    for e in [e for e in entries(sid, sec) if not lacking(e, rows, have)] + [None]:
         if e is not None and e.custom is not None:      # written by hand: nothing generated
             if numbers:
-                out.append(_number_row(numbers))
+                add(_number_row(numbers), first_number)
                 numbers = []
-            out.append(_custom_row(e))
+            add(_custom_row(e), e.id)
             continue
         if ex is None and e is not None and not e.word and not e.meaning and not e.usage and _is_number(rows[e.glyph]):
+            if not numbers:
+                first_number = e.id
             numbers.append(rows[e.glyph])
             continue
         if numbers:
-            out.append(_number_row(numbers))
+            add(_number_row(numbers), first_number)
             numbers = []
         if e is None:
             break
         if ex is not None and not e.word:
-            out.append(_usage_row(ex, e.glyph, rows[e.glyph], e.meaning, e.usage))
+            add(_usage_row(ex, e.glyph, rows[e.glyph], e.meaning, e.usage), e.id)
         else:                   # a vertical section's row, or a word anywhere: typed on its own after a colon
-            out.append(_vertical_row(rows, e))
+            add(_vertical_row(rows, e), e.id)
     return out
 
 
@@ -791,9 +812,12 @@ def table_html(sid: str, sec: dict, rows: dict[str, dict], start: int = 1) -> st
     lines += ([f'      <th width="{widths[3]}%">Definition</th>'] if meaning else [])
     lines += ["    </tr>", "  </thead>"]
     for n, r in enumerate(body, start):
-        rid = str(n)                  # by position: a row added above renumbers the ones below it
+        # its id (r7kq2m), which a reorder leaves alone; a row saved before rows had ids goes by its number. The number
+        # shows, and stays an anchor too, so an older link (#34) still lands on the row now 34th
+        rid = r.id or str(n)
+        num = f' id="{n}"' if r.id else ""
         # data-g: the row's glyphs, so a release candidate's page can mark the rows whose glyphs are new in it
-        lines += [f'  <tr id="{rid}" data-g="{_esc(" ".join(r.glyphs))}">', f'    <td class="gid"><a href="#{rid}">{rid}</a></td>',
+        lines += [f'  <tr id="{rid}" data-g="{_esc(" ".join(r.glyphs))}">', f'    <td class="gid"><a href="#{rid}"{num}>{n}</a></td>',
                   f'    <td class="{_zh_class(r)}">{_zh_cell(r)}</td>', f'    <td class="ascii">{r.ascii}</td>',
                   f'    <td class="ex">{_example_cell(r)}</td>',
                   *([f'    <td class="meaning">{r.meaning}</td>'] if meaning else []), "  </tr>"]
@@ -826,25 +850,60 @@ def _example_cell(r: Row) -> str:
             f'{INDENT}      </div>\n{INDENT}    ')
 
 
+def in_font(rows: dict[str, dict]) -> set[str]:
+    """The glyphs components.csv gives the font: its rows, and each vertical form a row links to, which may
+    have no row of its own (bo1la4_md, typed with its partner's spellings after a colon)."""
+    return set(rows) | {r["vert_variant"] for r in rows.values() if r.get("vert_variant")}
+
+
+def lacking(e: "Entry", rows: dict[str, dict], have: set[str] | None = None) -> list[str]:
+    """The glyphs of a row that the font hasn't got. A custom row is written by hand, so a vertical form
+    with no row of its own counts (in_font); any other row is spelled from its glyphs' rows."""
+    have = in_font(rows) if have is None else have
+    return [g for g in e.glyphs if g not in (have if e.custom is not None else rows)]
+
+
 def waiting(rows: dict[str, dict], sections: dict[str, dict]) -> list[dict]:
     """The rows the page leaves out because a glyph of theirs isn't in the font (components.csv) yet:
     {section, name, glyphs: the ones it lacks}. The glossary is kept apart from the font (the Builder's
     Glyphs > Glossary saves it online), so a row can be there before its glyph is released; a glyph
     renamed or deleted in the font leaves its row here too."""
-    out = []
+    out, have = [], in_font(rows)
     for sid, sec in sections.items():
         if is_hidden(sec):
             continue
         for e in entries(sid, sec):
-            if lacks := [g for g in e.glyphs if g not in rows]:
+            if lacks := lacking(e, rows, have):
                 out.append({"section": sid, "name": e.word or e.glyph, "glyphs": lacks})
     return out
 
 
-def missing(rows: dict[str, dict], sections: dict[str, dict]) -> list[str]:
-    """Problems that leave a glyph out of the glossary, or a row the page can't show."""
-    problems = []
+def _shown(rows: dict[str, dict], sections: dict[str, dict]) -> set[str]:
+    """The glyphs some row of the glossary shows (a vertical form by its partner's row)."""
     shown: set[str] = set()
+    for sid, sec in sections.items():
+        for e in entries(sid, sec):
+            for g in e.glyphs:
+                if g in rows:
+                    shown.add(g)
+                    if default_example(sec) is None and not e.word and _partner(rows, g):
+                        shown.add(rows[g]["vert_variant"])
+    return shown
+
+
+def unlisted(rows: dict[str, dict], sections: dict[str, dict]) -> list[str]:
+    """Glyphs with spellings that no row shows: a note, not a problem. A glyph can be typed and not be in the
+    glossary (a shorthand only some people use); the Builder lists them in Glyphs > Glossary's Not in the
+    glossary, to add one there when it should be."""
+    shown = _shown(rows, sections)
+    return [f"{g} ({first(r, 'simplified') or spellings(r)[0]}) has spellings but no row in the glossary, so the page "
+            f"doesn't list it. Fine for a shorthand; to list it, add it to a section in Glyphs > Glossary."
+            for g, r in rows.items() if has_spelling(r) and g not in shown]
+
+
+def missing(rows: dict[str, dict], sections: dict[str, dict]) -> list[str]:
+    """Rows the page can't show as they are (the glyphs no row shows are unlisted(), a note)."""
+    problems = []
     for sid, sec in sections.items():
         seen: set[str] = set()
         for e in entries(sid, sec):
@@ -854,16 +913,6 @@ def missing(rows: dict[str, dict], sections: dict[str, dict]) -> list[str]:
             seen.add(key)
             if e.word and len(e.glyphs) < 2 and e.custom is None:
                 problems.append(f"glossary {sid}: the word {e.word} is one glyph; give the glyph its own row instead.")
-            for g in e.glyphs:
-                if g not in rows:
-                    continue                      # waits for its glyph (waiting())
-                shown.add(g)
-                if default_example(sec) is None and not e.word and _partner(rows, g):
-                    shown.add(rows[g]["vert_variant"])
-    for g, r in rows.items():
-        if has_spelling(r) and g not in shown:
-            problems.append(f"{g} ({first(r, 'simplified') or spellings(r)[0]}) has spellings but no row in the glossary: "
-                            f"add it to a section in Glyphs > Glossary (one switched off leaves it out on purpose).")
     return problems
 
 
@@ -1250,6 +1299,7 @@ def _check(rows, design, font, svg, sections, groups, footer="") -> dict:
     order = [sid for sid in section_order(sections, groups) if not is_hidden(sections[sid])]
     try:
         out["problems"] = missing(rows, sections) + missing_layout(sections, groups) + missing_notes(sections, groups, footer)
+        out["unlisted"] = unlisted(rows, sections)          # a note: typed, not in the glossary
         out["waiting"] = waiting(rows, sections)
         render(page, rows, sections, groups, footer=footer)   # the same errors a release would stop on
         count = 0
@@ -1343,6 +1393,8 @@ def main(argv=None) -> int:
         return 1
     for p in problems:
         print(f"error: {p}", file=sys.stderr)
+    for n in unlisted(rows, effective(sections, groups)):
+        print(f"note: {n}")
     for w in waiting(rows, effective(sections, groups)):
         print(f"waiting: {w['name']} ({w['section']}) is left off the page until the font has {', '.join(w['glyphs'])}")
     stale = [p for p in pages if news[p] != texts[p]]

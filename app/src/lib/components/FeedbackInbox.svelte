@@ -1,137 +1,149 @@
 <script lang="ts">
-  // Review › Feedback (admin): the font page's feedback as an inbox. Messages on the left, newest
-  // first; the one you open on the right with its pictures (from the private bucket), its sender and
-  // details, and your status, ticket link and note. Opening a new message marks it Read. Its coming
-  // character (feedback.upcoming_id) shows as the font page will; link it to one, make a new one, or unlink.
-  // A coming character is either a row of the upcoming table (u12: Glossary drafts) or a draft of the published
-  // glossary (g-…: a glossary row whose glyph isn't released yet, drawn at Review and publish); both are listed.
+  // Review › Feedback (admin): the font page's feedback, as an Inbox or a Table (View). Inbox: messages on the left,
+  // newest first; the one you open on the right with its pictures (from the private bucket), its sender and details,
+  // and what you fill in: its glossary row (feedback.glossary_id: the row's id, r7kq2m), an example drawn in the font
+  // chosen (Examples in), comments for the update email, its status, ticket link and your note. Opening a new message
+  // marks it Read. Table (FeedbackTable.svelte): the same messages a row each, the columns you choose, filled in in place.
+  // From + Email them an update writes one person an HTML email on their messages (FeedbackMail.svelte).
   // Find looks for a message by its id (#a1b2c3d4, for "dup of …" notes) or its words.
   import * as I from '$lib/icons';
   import { hosted } from '$lib/hosted.svelte';
   import { day, hhmm, pilot } from '$lib/pilot.svelte';
-  import { aboutOf, allFeedback, KIND_LABEL, OPEN, otherDetails, pictureBlobs, shortId, STATUSES, STATUS_LABEL, STATUS_PILL, updateFeedback, type Feedback, type FeedbackKind, type FeedbackStatus } from '$lib/feedback';
-  import { allUpcoming, createUpcoming, drawingBlob, stageLabel, type UpcomingRow } from '$lib/upcoming';
-  import { alreadyComing, draftRow, isDraftId, publishedDrafts, type PageDraft } from '$lib/glossaryDrafts';
+  import { aboutOf, allFeedback, hasTableColumns, KIND_LABEL, OPEN, otherDetails, pictureBlobs, senderOf, senders, shortId, STATUSES, STATUS_LABEL, STATUS_PILL, updateFeedback, type Feedback, type FeedbackKind, type FeedbackPatch, type FeedbackStatus } from '$lib/feedback';
+  import { fontChoices, loadFont, nextFontOf, STABLE, type FontChoice } from '$lib/feedbackFonts';
+  import { rowChoices, rowNamed, rowUrl } from '$lib/feedbackRows';
+  import { draftRow, isDraftId } from '$lib/glossaryDrafts';
   import { app } from '$lib/state.svelte';
-  import GlossaryPreview from './GlossaryPreview.svelte';
-  import SearchPick, { type Choice } from './SearchPick.svelte';
+  import FeedbackMail from './FeedbackMail.svelte';
+  import FeedbackTable from './FeedbackTable.svelte';
+  import SearchPick from './SearchPick.svelte';
 
   /** `focus`: a message to open (the admins' email links to it: ?tab=feedback&f=<id>). */
-  let { focus = null, onupcoming, oncount }: { focus?: string | null; onupcoming?: (id: string) => void; oncount?: (n: number) => void } = $props();
+  let { focus = null, oncount }: { focus?: string | null; oncount?: (n: number) => void } = $props();
 
   let list = $state<Feedback[] | null>(null);
   let err = $state<string | null>(null);
-  let show = $state<'open' | FeedbackStatus | 'all'>('open');
+  /** Show: the statuses ticked (any number), or all of them. Open (New, Read, Need info) to start with. */
+  let show = $state<FeedbackStatus[] | 'all'>([...OPEN]);
   let kind = $state<'all' | FeedbackKind>('all');
   let openId = $state<string | null>(null);
-  const byStatus = (f: Feedback, v: typeof show) => v === 'all' || (v === 'open' ? OPEN.includes(f.status) : f.status === v);
+  /** Inbox or Table, as you last left it. */
+  const VIEW_KEY = 'jzp.feedback.view';
+  let view = $state<'inbox' | 'table'>((() => { try { return localStorage.getItem(VIEW_KEY) === 'table' ? 'table' : 'inbox'; } catch { return 'inbox'; } })());
+  $effect(() => { try { localStorage.setItem(VIEW_KEY, view); } catch { /* this visit only */ } });
+  const byStatus = (f: Feedback, v: typeof show) => v === 'all' || v.includes(f.status);
+  const same = (a: FeedbackStatus[], b: FeedbackStatus[]) => a.length === b.length && a.every((x) => b.includes(x));
+  /** The Show button's words: All, Open, the one status, two of them, or how many. */
+  let showLabel = $derived(show === 'all' ? 'All' : same(show, OPEN) ? 'Open' : !show.length ? 'None'
+    : show.length <= 2 ? show.map((x) => STATUS_LABEL[x]).join(', ') : `${show.length} statuses`);
+  /** Tick or untick a status (from All: every status but that one). */
+  function tickStatus(st: FeedbackStatus, on: boolean) {
+    const now = show === 'all' ? [...showable] : show;
+    const next = on ? [...new Set([...now, st])] : now.filter((x) => x !== st);
+    show = showable.every((x) => next.includes(x)) ? 'all' : next;
+  }
+  let showing = $state(false);
+  let showMenu = $state<HTMLDivElement | null>(null);
+  $effect(() => {
+    if (!showing) return;
+    const away = (e: PointerEvent) => { if (showMenu && !showMenu.contains(e.target as Node)) showing = false; };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') showing = false; };
+    document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  });
   const byKind = (f: Feedback, v: typeof kind) => v === 'all' || f.kind === v;
-  /** Coming character: drafted (linked to one with a drawing: a draft of the published glossary, or one from Glossary
-   *  drafts at Draft design, In a release candidate or released), or not (no link, or a Planned one, or one gone). */
-  let coming = $state<'all' | 'drafted' | 'undrafted'>('all');
-  const drafted = (f: Feedback) => {
-    const id = f.upcoming_id;
-    if (!id) return false;
-    if (isDraftId(id)) return true;
-    const u = upcoming?.find((x) => x.id === id);
-    return !!u && (u.stage !== 'planned' || (u.glyphs ?? []).length > 0);   // a Planned one a glyph draws (linked in Glyphs) counts
-  };
-  const byComing = (f: Feedback, v: typeof coming) => v === 'all' || (v === 'drafted') === drafted(f);
+  /** Glossary ID: linked to a row of the glossary, or not. */
+  let linkedTo = $state<'all' | 'linked' | 'unlinked'>('all');
+  const byLinked = (f: Feedback, v: typeof linkedTo) => v === 'all' || (v === 'linked') === !!f.glossary_id;
   /** Find: an id (with or without its #) or words from the message, its sender or what it's about. */
   let q = $state('');
   const byText = (f: Feedback) => {
     const t = q.trim().replace(/^#/, '').toLowerCase();
-    return !t || f.id.startsWith(t) || [f.message, f.name, f.email, aboutOf(f), f.note].some((x) => (x ?? '').toLowerCase().includes(t));
+    return !t || f.id.startsWith(t) || [f.message, f.name, f.email, aboutOf(f), f.note, f.comments, f.example, f.glossary_id].some((x) => (x ?? '').toLowerCase().includes(t));
   };
-  let shown = $derived((list ?? []).filter((f) => byStatus(f, show) && byKind(f, kind) && byComing(f, coming) && byText(f)));
-  /** How many each choice would show, given the other menu's choice (the Show counts are for the chosen kind). */
-  const nStatus = (v: typeof show) => (list ?? []).filter((f) => byStatus(f, v) && byKind(f, kind) && byComing(f, coming)).length;
-  const nKind = (v: typeof kind) => (list ?? []).filter((f) => byStatus(f, show) && byKind(f, v) && byComing(f, coming)).length;
-  const nComing = (v: typeof coming) => (list ?? []).filter((f) => byStatus(f, show) && byKind(f, kind) && byComing(f, v)).length;
+  /** From: one sender's messages (their email, else their name: senderOf), to see what they sent and write them an update. */
+  let from = $state('all');
+  const byFrom = (f: Feedback, v: string) => v === 'all' || senderOf(f) === v;
+  let shown = $derived((list ?? []).filter((f) => byStatus(f, show) && byKind(f, kind) && byLinked(f, linkedTo) && byFrom(f, from) && byText(f)));
+  /** How many each choice would show, given the other menus' choices (the Show counts are for the chosen kind). */
+  const nStatus = (v: typeof show) => (list ?? []).filter((f) => byStatus(f, v) && byKind(f, kind) && byLinked(f, linkedTo) && byFrom(f, from)).length;
+  const nKind = (v: typeof kind) => (list ?? []).filter((f) => byStatus(f, show) && byKind(f, v) && byLinked(f, linkedTo) && byFrom(f, from)).length;
+  const nLinked = (v: typeof linkedTo) => (list ?? []).filter((f) => byStatus(f, show) && byKind(f, kind) && byLinked(f, v) && byFrom(f, from)).length;
+  /** The From menu: everyone, counted with the other menus' choices; the chosen one stays listed even when they show none. */
+  let fromChoices = $derived.by(() => {
+    const all = senders(list ?? []), n = new Map(senders((list ?? []).filter((f) => byStatus(f, show) && byKind(f, kind) && byLinked(f, linkedTo))).map((x) => [x.key, x.n]));
+    return all.map((x) => ({ ...x, n: n.get(x.key) ?? 0 })).filter((x) => x.n || x.key === from);
+  });
+  /** Write the chosen sender an update on the messages listed (all of theirs, unless the other menus narrow it). */
+  let mailing = $state(false);
+  let canMail = $derived(from !== 'all' && shown.some((f) => (f.email ?? '').trim()));
+  // the Table's ticked rows (kept while the menus change; only the ones shown go in an email)
+  let picked = $state<string[]>([]);
+  let pickedShown = $derived(view === 'table' ? shown.filter((f) => picked.includes(f.id)) : []);
+  let mailList = $derived(pickedShown.length ? pickedShown : shown);
   /** The statuses to offer: the menu's, and an old one (ticket) while any message still has it. */
   let showable = $derived([...STATUSES, ...[...new Set((list ?? []).map((f) => f.status))].filter((s) => !STATUSES.includes(s))]);
   let current = $derived(list?.find((f) => f.id === openId) ?? null);
+  /** supabase/012 not run yet: no glossary ID, example or comments to fill in. */
+  let ready = $derived(hasTableColumns(list ?? []));
 
-  const ICON = { new: I.Info, read: I.Check, need_info: I.Help, wip: I.Draft, ticket: I.Link, done: I.Check, wont_do: I.Close };
+  const ICON = { new: I.Info, read: I.Check, need_info: I.Help, wip: I.Draft, ticket: I.Link, next: I.NextRelease, done: I.Check, wont_do: I.Close };
 
   $effect(() => { if (list === null && hosted.client) void load(); });
   $effect(() => { if (list) oncount?.(list.filter((f) => f.status === 'new').length); });
   async function load() {
     err = null;
     try { list = await allFeedback(hosted.client!); } catch (e) { err = (e as Error).message; list = []; }
-    try { upcoming = await allUpcoming(hosted.client!); } catch { upcoming = []; }
-    const url = hosted.config?.supabase_url;
-    drafts = url ? await publishedDrafts(url) : [];
+    try { fonts = await fontChoices(hosted.client, hosted.config?.supabase_url); } catch { fonts = [STABLE]; }
   }
 
-  // ---- the open message's coming character
-  let upcoming = $state<UpcomingRow[] | null>(null);
-  let linked = $derived(current?.upcoming_id ? upcoming?.find((u) => u.id === current!.upcoming_id) ?? null : null);
-  let linkable = $derived((upcoming ?? []).filter((u) => u.stage !== 'released'));
-  // the published glossary's drafts; one that is a coming character too shows on the page under that one's id,
-  // so it's linked through that one and not listed again
-  let drafts = $state<PageDraft[] | null>(null);
-  let linkableDrafts = $derived.by(() => {
-    const d = drafts ?? [], taken = alreadyComing(d, linkable);
-    return d.filter((x) => !taken.has(x.id));
-  });
-  /** The link menu: Glossary drafts' coming characters, then the published glossary's drafts. */
-  let linkChoices = $derived<Choice[]>([
-    ...linkable.map((u) => ({ value: u.id, label: `${u.zh || '(no 中文)'}${u.pinyin ? ` · ${u.pinyin}` : ''}`, note: `${u.id} · ${stageLabel(u)}`,
-      group: 'Coming characters (Glossary drafts)', search: `${u.id} ${u.ascii ?? ''} ${u.section ? sectionTitle(u.section) : ''}` })),
-    ...linkableDrafts.map((d) => ({ value: d.id, label: `${d.zh}${d.pinyin ? ` · ${d.pinyin}` : ''}`, note: sectionTitle(d.section),
-      group: 'Drafts of the published glossary', search: `${d.ascii ?? ''} ${d.glyphs.join(' ')} ${sectionTitle(d.section)}` }))
-  ]);
-  let linkedDraft = $derived(isDraftId(current?.upcoming_id) ? (drafts ?? []).find((d) => d.id === current!.upcoming_id) ?? null : null);
-  /** A linked glossary draft the page no longer has: its row, typed on the page now that its glyph is released. */
-  let draftNow = $derived(isDraftId(current?.upcoming_id) && drafts !== null && !linkedDraft ? draftRow(current!.upcoming_id!, app.glossary) : null);
-  const sectionTitle = (sid: string) => app.glossarySections.find((x) => x.id === sid)?.title || sid;
-  const draftPicture = (d: PageDraft) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg);
-  let linking = $state(false);
-  let pick = $state('');
-  let ghostPic = $state<string | null>(null);
-  let picFor = '';
+  // ---- the font the examples are drawn in
+  let fonts = $state<FontChoice[]>([STABLE]);
+  const FONT_KEY = 'jzp.feedback.font';
+  let fontKey = $state((() => { try { return localStorage.getItem(FONT_KEY) ?? 'stable'; } catch { return 'stable'; } })());
+  let font = $derived(fonts.find((f) => f.key === fontKey) ?? fonts[0]);
+  let family = $state<string | null>(null);
+  let fontErr = $state<string | null>(null);
   $effect(() => {
-    const u = linked, key = u ? `${u.id}:${u.drawing}:${u.updated_at}` : '';
-    if (key === picFor) return;
-    picFor = key;
-    if (ghostPic) URL.revokeObjectURL(ghostPic);
-    ghostPic = null;
-    if (u?.drawing) void drawingBlob(hosted.client!, u.drawing).then((url) => { if (picFor === key) ghostPic = url; else if (url) URL.revokeObjectURL(url); });
+    const f = font;
+    try { localStorage.setItem(FONT_KEY, f.key); } catch { /* this visit only */ }
+    family = null;
+    fontErr = null;
+    loadFont(f).then((fam) => { if (font === f) family = fam; }, (e) => { if (font === f) fontErr = (e as Error).message; });
   });
-  async function link(id: string | null) {
-    await save({ upcoming_id: id }, true);
-    linking = false;
-    const d = id && isDraftId(id) ? (drafts ?? []).find((x) => x.id === id) : null;
-    pilot.say(id ? `Linked to ${d ? `${d.zh.split(' · ')[0]}, a draft of the published glossary` : id}.` : 'Unlinked: no coming character.');
+  // a message In next release has its example drawn in the next release's font (nextFontOf: the newest candidate when
+  // Stable is chosen above)
+  let nextFont = $derived(nextFontOf(font, fonts));
+  let nextFamily = $state<string | null>(null);
+  $effect(() => {
+    const nf = nextFont;
+    nextFamily = null;
+    if (!((list ?? []).some((f) => f.status === 'next') || status === 'next')) return;
+    loadFont(nf).then((fam) => { if (nextFont === nf) nextFamily = fam; }, (e) => { if (nextFont === nf) fontErr = (e as Error).message; });
+  });
+
+  // ---- the glossary's rows, to link a message to
+  const sectionTitle = (sid: string) => app.glossarySections.find((x) => x.id === sid)?.title || sid;
+  let rows = $derived(rowChoices(app.glossary, app.typing, sectionTitle));
+
+  let givingIds = $state(false);
+  async function giveIds() {
+    givingIds = true;
+    try { if (await app.giveRowIds()) pilot.say('Every glossary row has its id now.'); } finally { givingIds = false; }
   }
-  /** Add as a coming character: the panel's choices. */
-  let adding = $state(false);
-  let addSection = $state('');
-  const detail = (f: Feedback, k: string) => { const d = f.details ?? {}; return typeof d[k] === 'string' ? (d[k] as string).trim() : ''; };
-  /** The character a message names: a request's 中文, else a glossary row's. */
-  const newZh = (f: Feedback) => detail(f, 'zh') || (f.kind === 'row' ? (f.glossary_row ?? '').split(' · ')[1] ?? '' : '');
-  const newPinyin = (f: Feedback) => detail(f, 'pinyin');
-  /** A new coming character from this message: its 中文 and pinyin, the request's message as its definition, and
-   *  the section chosen (none: only in Glossary drafts until it has one). Linked to the message. */
-  async function newGhost() {
-    const f = current!, zh = newZh(f);
-    if (!zh) return;
-    try {
-      const u = await createUpcoming(hosted.client!, { zh, pinyin: newPinyin(f) || null, meaning: f.kind === 'request' ? f.message : null, feedback_id: f.id,
-        ...(addSection ? { section: addSection } : {}) });
-      upcoming = [...(upcoming ?? []), u];
-      await save({ upcoming_id: u.id }, true);
-      adding = false;
-      pilot.say(addSection ? `Added ${zh} as a coming character (${u.id}): the font page shows it as Planned in ${sectionTitle(addSection)} within a minute.`
-        : `Added ${zh} as a coming character (${u.id}). Give it a section in Glossary drafts to show it on the font page.`);
-    } catch (e) {
-      err = (e as Error).message;
-    }
-  }
-  const rowLabel = (r: import('$lib/glossary').GRow) => ('word' in r ? r.word : app.charOf(r.glyph) || r.glyph);
+
   async function copyId(id: string) {
     try { await navigator.clipboard.writeText(shortId(id)); pilot.say(`Copied #${shortId(id)}.`); } catch { /* the id is on screen to copy by hand */ }
+  }
+  /** Save a change to a message (the table's cells, the inbox's form) and show it. */
+  async function saveRow(id: string, patch: FeedbackPatch) {
+    try {
+      const row = await updateFeedback(hosted.client!, id, patch);
+      list = list!.map((f) => (f.id === row.id ? { ...f, ...row, kind: row.kind ?? f.kind, pictures: row.pictures ?? f.pictures } : f));
+    } catch (e) {
+      err = (e as Error).message;
+      throw e;
+    }
   }
   let focused = '';
   $effect(() => {
@@ -139,7 +151,8 @@
     const f = focus && list?.find((x) => x.id === focus || (focus.length >= 6 && x.id.startsWith(focus.replace(/^#/, ''))));
     if (!f || focused === f.id) return;
     focused = f.id;
-    if (!shown.includes(f)) { show = 'all'; kind = 'all'; coming = 'all'; }
+    if (!shown.includes(f)) { show = 'all'; kind = 'all'; linkedTo = 'all'; from = 'all'; q = ''; }
+    view = 'inbox';
     void open(f);
   });
 
@@ -147,34 +160,41 @@
   let status = $state<FeedbackStatus>('new');
   let ticket = $state('');
   let note = $state('');
+  let glossaryId = $state('');
+  let example = $state('');
+  let comments = $state('');
   let pics = $state<Record<string, string>>({});
   let picErr = $state<string | null>(null);
   let saving = $state(false);
-  let dirty = $derived(!!current && (status !== current.status || ticket.trim() !== (current.ticket ?? '') || note.trim() !== (current.note ?? '')));
+  let dirty = $derived(!!current && (status !== current.status || ticket.trim() !== (current.ticket ?? '') || note.trim() !== (current.note ?? '')
+    || glossaryId !== (current.glossary_id ?? '') || example.trim() !== (current.example ?? '') || comments.trim() !== (current.comments ?? '')));
+  let linkedRow = $derived(rowNamed(app.glossary, app.typing, glossaryId));
 
   async function open(f: Feedback) {
     openId = f.id;
-    linking = false;
-    adding = false;
-    pick = '';
     status = f.status === 'new' ? 'read' : f.status;
     ticket = f.ticket ?? '';
     note = f.note ?? '';
+    // a comment on a draft row of the page names the draft (g-…): its glossary row, to keep with Save
+    glossaryId = f.glossary_id ?? (isDraftId(f.upcoming_id) ? draftRow(f.upcoming_id!, app.glossary)?.row.id ?? '' : '');
+    example = f.example ?? '';
+    comments = f.comments ?? '';
     for (const u of Object.values(pics)) URL.revokeObjectURL(u);
     pics = {};
     picErr = null;
     if (f.pictures.length) pictureBlobs(hosted.client!, f.pictures).then((u) => { if (openId === f.id) pics = u; else for (const x of Object.values(u)) URL.revokeObjectURL(x); }, (e) => (picErr = (e as Error).message));
     if (f.status === 'new') await save({ status: 'read' }, true);
   }
-  async function save(patch: Parameters<typeof updateFeedback>[2] = { status, ticket: ticket.trim() || null, note: note.trim() || null }, quiet = false) {
+  const form = (): FeedbackPatch => ({ status, ticket: ticket.trim() || null, note: note.trim() || null,
+    ...(ready ? { glossary_id: glossaryId || null, example: example.trim() || null, comments: comments.trim() || null } : {}) });
+  async function save(patch: FeedbackPatch = form(), quiet = false) {
     if (!current) return;
     saving = true;
     try {
-      const row = await updateFeedback(hosted.client!, current.id, patch);
-      list = list!.map((f) => (f.id === row.id ? { ...f, ...row, kind: row.kind ?? f.kind, pictures: row.pictures ?? f.pictures } : f));
+      await saveRow(current.id, patch);
       if (!quiet) pilot.say('Saved.');
-    } catch (e) {
-      err = (e as Error).message;
+    } catch {
+      /* err says why */
     } finally {
       saving = false;
     }
@@ -182,37 +202,72 @@
 </script>
 
 <div class="bar">
-  <label class="muted small">Show
-    <select id="fb-show" bind:value={show}>
-      <option value="open">Open: New, Read, Need info ({nStatus('open')})</option>
-      {#each showable as s}<option value={s}>{STATUS_LABEL[s]} ({nStatus(s)})</option>{/each}
-      <option value="all">All ({nStatus('all')})</option>
-    </select>
-  </label>
+  <span class="views" role="group" aria-label="View">
+    <button class="chip sm" aria-pressed={view === 'inbox'} onclick={() => (view = 'inbox')}>Inbox</button>
+    <button class="chip sm" aria-pressed={view === 'table'} onclick={() => (view = 'table')}>Table</button>
+  </span>
+  <div class="showpick muted small" bind:this={showMenu}>Show
+    <button id="fb-show" class="sm face" onclick={() => (showing = !showing)} aria-haspopup="true" aria-expanded={showing}>
+      {showLabel} ({nStatus(show)}) <I.Dropdown size={14} /></button>
+    {#if showing}
+      <div class="float showmenu" role="group" aria-label="Statuses to show">
+        <div class="quick">
+          <button class="chip sm" aria-pressed={show !== 'all' && same(show, OPEN)} onclick={() => (show = [...OPEN])}>Open: New, Read, Need info ({nStatus([...OPEN])})</button>
+          <button class="chip sm" aria-pressed={show === 'all'} onclick={() => (show = 'all')}>All ({nStatus('all')})</button>
+        </div>
+        {#each showable as st (st)}
+          <label><input type="checkbox" checked={show === 'all' || show.includes(st)} onchange={(e) => tickStatus(st, e.currentTarget.checked)} />
+            {STATUS_LABEL[st]} <span class="muted">({nStatus([st])})</span></label>
+        {/each}
+      </div>
+    {/if}
+  </div>
   <label class="muted small">Kind
     <select id="fb-kind" bind:value={kind}>
       <option value="all">All kinds ({nKind('all')})</option>
       {#each Object.entries(KIND_LABEL) as [k, label]}<option value={k}>{label} ({nKind(k as FeedbackKind)})</option>{/each}
     </select>
   </label>
-  <label class="muted small">Coming character
-    <select id="fb-coming" bind:value={coming}>
-      <option value="all">Any ({nComing('all')})</option>
-      <option value="drafted">Drafted ({nComing('drafted')})</option>
-      <option value="undrafted">Undrafted ({nComing('undrafted')})</option>
+  <label class="muted small">Glossary ID
+    <select id="fb-linked" bind:value={linkedTo}>
+      <option value="all">Any ({nLinked('all')})</option>
+      <option value="linked">Linked to a row ({nLinked('linked')})</option>
+      <option value="unlinked">Not linked ({nLinked('unlinked')})</option>
     </select>
   </label>
+  <label class="muted small">From
+    <select id="fb-from" bind:value={from}>
+      <option value="all">Anyone ({nLinked(linkedTo)})</option>
+      {#each fromChoices as x (x.key)}<option value={x.key}>{x.label} ({x.n})</option>{/each}
+    </select>
+  </label>
+  {#if pickedShown.length}<button class="sm" id="fb-mail" onclick={() => (mailing = true)} data-tip="An email on the rows ticked in the table: where each stands, its example drawn, its glossary row and your comments"><I.Mail size={14} /> Email the {pickedShown.length} selected…</button>
+  {:else if canMail}<button class="sm" id="fb-mail" onclick={() => (mailing = true)} data-tip="An email to them on these {shown.length}: where each stands, its example drawn, its glossary row and your comments"><I.Mail size={14} /> Email them an update…</button>{/if}
   <label class="muted small">Find <input id="fb-find" type="search" placeholder="#a1b2c3d4, or words" bind:value={q} /></label>
+  <label class="muted small">Examples in
+    <select id="fb-font" bind:value={fontKey}>
+      {#each fonts as f (f.key)}<option value={f.key}>{f.label}</option>{/each}
+    </select>
+  </label>
   <span class="spacer"></span>
-  <button class="quiet sm" onclick={() => { list = null; upcoming = null; drafts = null; }} data-tip="Load the messages again" aria-label="Reload"><I.Refresh /></button>
+  <button class="quiet sm" onclick={() => { list = null; }} data-tip="Load the messages again" aria-label="Reload"><I.Refresh /></button>
 </div>
+{#if fontErr}<div class="banner danger"><span class="ic"><I.Problem /></span><span>{fontErr}</span></div>{/if}
+{#if list && !ready}<div class="banner info"><span class="ic"><I.Info /></span><span>Glossary ID, Example and Comments need three new columns in Supabase: run <code>supabase/012_feedback_table.sql</code> in its SQL editor, then reload.</span></div>{/if}
+{#if mailing}<FeedbackMail list={mailList} picked={pickedShown.length > 0} {font} {nextFont} {family} onclose={() => (mailing = false)} />{/if}
 
+{#if app.rowsWithoutId}
+  <div class="banner info"><span class="ic"><I.Info /></span><span>{app.rowsWithoutId} glossary {app.rowsWithoutId === 1 ? 'row has' : 'rows have'} no id yet, so Glossary ID can't list {app.rowsWithoutId === 1 ? 'it' : 'them'}: a row gets its id when the glossary is saved.{app.dirty ? ' Save or undo your other changes first.' : ''}</span>
+    <button class="sm" onclick={giveIds} disabled={givingIds || app.dirty || app.saving}>{givingIds ? 'Saving…' : 'Give every row an id'}</button></div>
+{/if}
 {#if err}<div class="banner danger"><span class="ic"><I.Problem /></span><span>{err}</span></div>{/if}
 
 {#if list === null}
   <p class="muted">Loading feedback…</p>
 {:else if !shown.length}
-  <p class="muted">{q.trim() ? `Nothing matches "${q.trim()}" here.${show !== 'all' || kind !== 'all' ? ' Try Show: All and All kinds.' : ''}` : show === 'open' ? 'Nothing open: no message is New, Read or Need info.' : 'None.'}</p>
+  <p class="muted">{q.trim() ? `Nothing matches "${q.trim()}" here.${show !== 'all' || kind !== 'all' || from !== 'all' ? ' Try Show: All, All kinds and From: Anyone.' : ''}` : from !== 'all' ? 'Nothing from them with these choices: try Show: All.' : show !== 'all' && same(show, OPEN) ? 'Nothing open: no message is New, Read or Need info.' : show !== 'all' && !show.length ? 'No status ticked in Show.' : 'None.'}</p>
+{:else if view === 'table'}
+  <FeedbackTable list={shown} bind:picked {rows} {family} {nextFamily} page={font.page} onsave={saveRow} onopen={(id) => { const f = list!.find((x) => x.id === id); view = 'inbox'; if (f) void open(f); }} />
 {:else}
   <div class="inbox">
     <ul class="msgs" aria-label="Messages">
@@ -273,73 +328,38 @@
           {#if picErr}<p class="muted small">Couldn't load the pictures: {picErr}</p>{/if}
         {/if}
 
-        <section class="ghost" aria-label="Coming character">
+        <section class="ghost" aria-label="Glossary">
           <div class="ghead">
-            <h4>Coming character</h4>
-            {#if linked}
-              <span class="muted small">{linked.id} · {stageLabel(linked)}</span>
-              <span class="spacer"></span>
-              <button class="sm" onclick={() => onupcoming?.(linked!.id)}><I.EditRow size={14} /> Edit in Glossary drafts</button>
-              <button class="sm" onclick={() => { linking = !linking; adding = false; pick = ''; }}>Change…</button>
-              <button class="sm" onclick={() => link(null)}>Unlink</button>
-            {:else if linkedDraft}
-              <span class="muted small">{linkedDraft.zh.split(' · ')[0]} · a draft of the published glossary, in {sectionTitle(linkedDraft.section)}</span>
-              <span class="spacer"></span>
-              <a class="btnlink sm" href="/glyphs?view=glossary"><I.EditRow size={14} /> Edit in Glyphs › Glossary</a>
-              <button class="sm" onclick={() => { linking = !linking; adding = false; pick = ''; }}>Change…</button>
-              <button class="sm" onclick={() => link(null)}>Unlink</button>
-            {:else if current.upcoming_id}
-              <span class="muted small">{upcoming === null || drafts === null ? `${current.upcoming_id} · loading…`
-                : draftNow ? `${rowLabel(draftNow.row)} is in the font now: its glossary row in ${sectionTitle(draftNow.section)} is on the page`
-                : isDraftId(current.upcoming_id) ? `${current.upcoming_id} isn't on the font page any more: its glossary row was removed, or the glossary hasn't been published since`
-                : `${current.upcoming_id} isn't in Glossary drafts any more`}</span>
-              <span class="spacer"></span>
-              <button class="sm" onclick={() => { linking = !linking; adding = false; pick = ''; }}>Change…</button>
-              <button class="sm" onclick={() => link(null)}>Unlink</button>
-            {:else}
-              <span class="muted small">None linked</span>
-              <span class="spacer"></span>
-              <button class="sm" onclick={() => { adding = !adding; linking = false; addSection = ''; }} aria-expanded={adding}><I.Plus size={14} /> Add as a coming character…</button>
-              <button class="sm" onclick={() => { linking = !linking; adding = false; pick = ''; }}>Link to one…</button>
-            {/if}
+            <h4>Glossary</h4>
+            <span class="muted small">The row it's about or became; its example and your comments go in the update email.</span>
           </div>
-          {#if linking}
+          {#if ready}
             <div class="linkrow">
-              <SearchPick id="fb-link" bind:value={pick} choices={linkChoices} label="Coming character to link" placeholder="Choose a coming character…" search="Search by 中文, pinyin, spelling or section" autoopen />
-              <button onclick={() => link(pick)} disabled={!pick || pick === current.upcoming_id}>Link</button>
-              <button class="quiet" onclick={() => (linking = false)}>Cancel</button>
+              <SearchPick id="fb-link" bind:value={glossaryId} choices={rows} label="Glossary row" placeholder="Choose its row…" search="Search by 中文, pinyin, spelling, id or section" />
+              {#if glossaryId}
+                <span class="muted small"><code>{glossaryId}</code>{linkedRow ? ` · in ${sectionTitle(linkedRow.section)}` : ' · not in the glossary (removed?)'}</span>
+                {#if linkedRow}<a class="btnlink sm" href={rowUrl(font.page, glossaryId)} target="_blank" rel="noopener"><I.Opens size={14} /> On the font page</a>{/if}
+                <button class="quiet sm" onclick={() => (glossaryId = '')}>Clear</button>
+              {/if}
             </div>
-            <p class="muted small">Link a request to the character it asks for when the page shows it as coming already: one from Glossary drafts, or a draft of the published glossary (a glossary row whose glyph isn't released yet). Use this for a second request for the same character.</p>
+            <p class="muted small">A row gets its id when the glossary is saved: one added since isn't listed yet. Working on a new character? Add its row in Glyphs › Glossary (a <code>*</code> for its glyph until it's drawn), save, then choose it here.</p>
+            <label class="small">Example <span class="muted">(what to type, in ASCII, 中文 or both: k3 勾三)</span>
+              <input id="fb-example" class="mono" bind:value={example} placeholder="k3 勾三" />
+            </label>
+            {#if example.trim()}
+              {@const exFont = status === 'next' ? nextFont : font}
+              {@const exFam = status === 'next' ? nextFamily : family}
+              <span class="ex-out" style:font-family={exFam ? `"${exFam}"` : undefined} aria-label="The example in {exFont.label}">{exFam ? example.trim() : `Loading ${exFont.label}…`}</span>
+            {/if}
+            <label class="small">Comments <span class="muted">(for the update email)</span>
+              <textarea id="fb-comments" rows="3" bind:value={comments}></textarea>
+            </label>
           {/if}
-          {#if adding && !current.upcoming_id}
-            {@const zh = newZh(current)}
-            <div class="adding">
-              <p><strong>Add {zh || 'this character'} as a coming character</strong>: a character on its way into the font, made from this message (its 中文{newPinyin(current) ? ', pinyin' : ''}{current.kind === 'request' ? ' and, as its definition, the message' : ''}), marked <em>Planned</em>. Nothing changes in the font, and the message keeps its status. Where it shows:</p>
-              <ul>
-                <li><strong>Review › Glossary drafts</strong>, at once: edit its words, its section and its place there, or delete it.</li>
-                <li><strong>On jianzipufont.com</strong>, once it has a section: a faded row marked <em>Planned</em> in that section, under <em>Coming next</em>, where visitors can comment on it. Comments arrive here, linked to it.</li>
-                <li><strong>In the Builder's Glyphs › Glossary</strong>, once it has a section: a faded row testers can start their glyph from (<strong>Use for my glyph…</strong>), and <strong>Send Change Request</strong> suggests it when a tester's new glyph has its spelling.</li>
-              </ul>
-              <div class="linkrow">
-                <label>Section
-                  <select id="fb-add-section" bind:value={addSection}>
-                    <option value="">None yet: not on the page</option>
-                    {#each app.glossarySections as sec (sec.id)}<option value={sec.id}>{sec.title || sec.id}</option>{/each}
-                  </select>
-                </label>
-                <button class="primary" onclick={newGhost} disabled={!zh}>Add {zh}</button>
-                <button class="quiet" onclick={() => (adding = false)}>Cancel</button>
-              </div>
-              {#if !zh}<p class="muted small">This message names no character: link it to one instead, or add one in Glossary drafts.</p>{/if}
-            </div>
-          {/if}
-          {#if linkedDraft}
-            <GlossaryPreview g={{ zh: linkedDraft.zh, pinyin: linkedDraft.pinyin, ascii: linkedDraft.ascii, meaning: linkedDraft.meaning, section: linkedDraft.section,
-              after: linkedDraft.after, stage: 'draft', note: null, version: null, example: linkedDraft.example }} drawing={draftPicture(linkedDraft)} />
-          {:else if linked && linked.stage !== 'released'}
-            <GlossaryPreview g={linked} drawing={ghostPic} />
-          {:else if linked}
-            <p class="muted small">In the font{linked.version ? ` since ${linked.version}` : ''}: the page shows its own row now.</p>
+          {#if current.upcoming_id && isDraftId(current.upcoming_id)}
+            <p class="muted small">A comment on the draft of a glossary row on the page (<code>{current.upcoming_id}</code>){!current.glossary_id && glossaryId ? ': its row is chosen above, and Save keeps it' : ''}.</p>
+          {:else if current.upcoming_id}
+            <p class="muted small">An old link to a coming character: <code>{current.upcoming_id}</code>. Coming characters are retired: link it to its glossary row above.
+              <button class="link" onclick={() => save({ upcoming_id: null })}>Remove the old link</button></p>
           {/if}
         </section>
 
@@ -369,10 +389,14 @@
 {/if}
 
 <style>
-  .adding { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-panel); display: flex; flex-direction: column; gap: var(--space-2); }
-  .adding p, .adding ul { margin: 0; }
-  .adding ul { padding-left: var(--space-5); }
-  .adding label { display: inline-flex; align-items: center; gap: var(--space-2); }
+  .views { display: inline-flex; gap: var(--space-1); }
+  .showpick { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); }
+  .showpick .face { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 400; color: var(--ink); }
+  .showmenu { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; min-width: 16rem; padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); color: var(--ink); }
+  .showmenu .quick { display: flex; flex-wrap: wrap; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--border); }
+  .showmenu label { display: flex; align-items: center; gap: var(--space-2); }
+  .ex-out { font-size: 2.5rem; line-height: 1.2; }
+  .ghost label { display: flex; flex-direction: column; gap: var(--space-2); }
   .bar { display: flex; gap: var(--space-5); align-items: center; flex-wrap: wrap; }
   .spacer { flex: 1; }
   .inbox { display: grid; grid-template-columns: minmax(280px, 400px) 1fr; gap: var(--space-6); align-items: start; }
@@ -405,11 +429,14 @@
   .ghead { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
   .ghead h4 { margin: 0; font-size: var(--t-panel); }
   .linkrow { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
-  .linkrow select { max-width: 420px; }
   .ghost p { margin: 0; }
   .ticket { display: flex; gap: var(--space-3); align-items: center; }
   .ticket input { flex: 1; }
   .row { display: flex; gap: var(--space-4); align-items: center; }
   .link { border: 0; background: none; color: var(--link); padding: 0; height: auto; font-weight: 400; }
   @media (max-width: 759.98px) { .inbox { grid-template-columns: 1fr; } }
+  /* On the font page: a link that looks like a small button */
+  .btnlink { display: inline-flex; gap: var(--space-2); align-items: center; height: var(--control-sm); padding: 0 var(--space-4); border: 1px solid var(--border-strong); border-radius: var(--radius-md);
+    background: var(--bg-field); color: inherit; font-weight: 600; font-size: var(--t-small); text-decoration: none; white-space: nowrap; }
+  .btnlink:hover { background: var(--bg-hover); }
 </style>

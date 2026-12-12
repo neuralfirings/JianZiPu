@@ -9,7 +9,7 @@
 import type { Area, Design, Layout, Relationship } from './api';
 import type { Bundle, SvgMap } from './bundle';
 import * as T from './typing';
-import { changedSections, rowKey, rowName, type GlossaryLayout, type GRow, type GlossaryRows, type Group, type SectionMeta } from './glossary';
+import { changedSections, rowKey, rowName, sansId, type GlossaryLayout, type GRow, type GlossaryRows, type Group, type SectionMeta } from './glossary';
 
 export type Status = 'added' | 'changed' | 'deleted';
 type Base = { id: string; status: Status; conflict: boolean };
@@ -87,6 +87,9 @@ export function glossaryItems(bundle: Bundle, cur: Pick<Current, 'glossary' | 'g
   const curRows = cur.glossary ?? baseRows, curLay = cur.glossary === undefined && cur.glossaryLayout === undefined ? baseLay : cur.glossaryLayout;
   const metaOf = (l: GlossaryLayout | undefined, k: string) => l?.sections[k];
   const differ = (a: unknown, b: unknown) => JSON.stringify(a ?? null) !== JSON.stringify(b ?? null);
+  // rows by what they say, their ids aside: a draft from before rows had ids, or one whose row was made anew, isn't a change
+  const plain = (x: GRow | GRow[] | undefined) => (Array.isArray(x) ? x.map((r) => sansId(r)) : sansId(x));
+  const rowDiffer = (a: GRow | GRow[] | undefined, b: GRow | GRow[] | undefined) => differ(plain(a), plain(b));
   const ids = new Set([...changedSections(baseRows, rows), ...(lay ? Object.keys({ ...baseLay!.sections, ...lay.sections }).filter((k) => differ(metaOf(baseLay, k), metaOf(lay, k))) : [])]);
   const keys = (rs: GRow[]) => rs.map(rowKey);
   const byKey = (rs: GRow[]) => new Map(rs.map((r) => [rowKey(r), r] as const));
@@ -100,10 +103,10 @@ export function glossaryItems(bundle: Bundle, cur: Pick<Current, 'glossary' | 'g
     const inFont = curLay ? !!curLay.sections[k] : k in curRows;
     if (fresh || gone || !inFont) {
       // a subtitle that comes or goes (here or in the font since): one item, its rows with it
-      if (!differ(t, c) && (!meta || !differ(meta.theirs, meta.current))) continue;
+      if (!rowDiffer(t, c) && (!meta || !differ(meta.theirs, meta.current))) continue;
       out.push({ id: `glossary:${k}`, kind: 'glossary', key: k, status: fresh ? 'added' : gone ? 'deleted' : 'changed',
         base: b, theirs: t, current: c, ...(meta ? { meta } : {}), whole: true, order: false,
-        conflict: differ(c, b) || (!!meta && curLay !== undefined && differ(meta.current, meta.base)) });
+        conflict: rowDiffer(c, b) || (!!meta && curLay !== undefined && differ(meta.current, meta.base)) });
       continue;
     }
     const title = meta?.theirs?.title || meta?.base?.title || '';
@@ -111,10 +114,10 @@ export function glossaryItems(bundle: Bundle, cur: Pick<Current, 'glossary' | 'g
     const bm = byKey(b), tm = byKey(t), cm = byKey(c);
     for (const r of [...keys(t), ...keys(b).filter((x) => !tm.has(x))]) {
       const br = bm.get(r), tr = tm.get(r), cr = cm.get(r);
-      if (!differ(br, tr) || !differ(tr, cr)) continue;
+      if (!rowDiffer(br, tr) || !rowDiffer(tr, cr)) continue;
       out.push({ id: `glossary-row:${k}:${r}`, kind: 'glossary-row', key: `${k}:${r}`, section: k, row: r, title,
         status: !br ? 'added' : !tr ? 'deleted' : 'changed', base: br, theirs: tr, current: cr,
-        baseOrder: keys(b), theirsOrder: keys(t), conflict: differ(cr, br) });
+        baseOrder: keys(b), theirsOrder: keys(t), conflict: rowDiffer(cr, br) });
     }
     // the subtitle itself: its settings, and the order of the rows both sides keep
     const metaChanged = !!meta && differ(meta.base, meta.theirs) && differ(meta.theirs, meta.current);
@@ -400,7 +403,7 @@ export function applyMerge(items: Item[], keep: Record<string, boolean>, cur: Cu
     } else if (it.kind === 'glossary-row') {
       const sec = (glossary[it.section] ??= []), at = keysOf(sec).indexOf(it.row);
       if (!it.theirs) { if (at >= 0) sec.splice(at, 1); }
-      else if (at >= 0) sec[at] = copy(it.theirs);
+      else if (at >= 0) sec[at] = withIdOf(sec[at], copy(it.theirs));    // the row keeps its id
       else placeRow(sec, copy(it.theirs), it.theirsOrder);
     } else if (it.kind === 'glossary-titles') layout.groups = copy(it.theirs);
     else if (it.kind === 'glossary-footer') { if (it.theirs) layout.footer = it.theirs; else delete layout.footer; }
@@ -419,6 +422,11 @@ export function applyMerge(items: Item[], keep: Record<string, boolean>, cur: Cu
   for (const it of orders) if (glossary[it.key]) glossary[it.key] = reorder(glossary[it.key], it.theirs);
   return { design, typing, svgWrites, svgDeletes, ...(cur.glossary !== undefined ? { glossary } : {}),
     ...(cur.glossaryLayout !== undefined ? { glossaryLayout: layout } : {}), applied };
+}
+
+/** `row` with `was`'s id (a kept change to a row is the same row: its link on the font page stays). */
+function withIdOf(was: GRow | undefined, row: GRow): GRow {
+  return was?.id ? ({ id: was.id, ...sansId(row) } as GRow) : row;
 }
 
 function setUnit(d: Design, u: DesignUnit, v: unknown) {

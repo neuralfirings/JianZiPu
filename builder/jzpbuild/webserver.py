@@ -815,12 +815,13 @@ def glossary_render(body: dict) -> dict:
         out = glossary.fragment(rows, sections, groups, glossary.site_vertical_only(released[2], rows) if released else None, footer)
         problems = (glossary.missing(rows, glossary.effective(sections, groups)) + glossary.missing_layout(sections, groups)
                     + glossary.missing_notes(sections, groups, footer))
+        unlisted = glossary.unlisted(rows, glossary.effective(sections, groups))   # a note: typed, not listed
     except (ValueError, glossary.GlossaryError) as e:
         return {"ok": False, "error": str(e)}
     finally:
         if released and released[2]:
             released[2].unlink(missing_ok=True)
-    return {"ok": True, **out, "problems": problems, "font": released[1] if released else config.FONT_VERSION,
+    return {"ok": True, **out, "problems": problems, "unlisted": unlisted, "font": released[1] if released else config.FONT_VERSION,
             "new": [] if released else _new_glyphs(rows)}
 
 
@@ -848,6 +849,27 @@ def _released_files():
     except Exception:  # noqa: BLE001 — the font beside the page then
         font = None
     return rows, version, font
+
+
+def released_payload() -> dict:
+    """What the font page's font has when it isn't the files here: on a release branch, the released font's
+    spellings and glyph names (origin/main's), so that Publish glossary draws the words only the next font
+    types. `release: false` anywhere else (the files here are the released ones)."""
+    released = _released_files()
+    if not released:
+        return {"ok": True, "release": False}
+    rows, version, font = released
+    glyphs = None
+    try:
+        if font:
+            from fontTools.ttLib import TTFont
+            glyphs = sorted(TTFont(font).getGlyphOrder())
+    except Exception:  # noqa: BLE001 — no font: the spellings alone tell
+        glyphs = None
+    finally:
+        if font:
+            font.unlink(missing_ok=True)
+    return {"ok": True, "release": True, "version": version, "rows": list(rows.values()), "glyphs": glyphs}
 
 
 def _new_glyphs(rows: dict) -> list[str]:
@@ -1132,6 +1154,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._font_bytes(p.font_bytes)
             if path == "/api/glossary/font":            # hosted: main's, nobody's own
                 return self._font(glossary_font(MAIN if SETTINGS.hosted else "local"))
+            if path == "/api/released":                # a release branch: the font the page serves
+                return self._json(released_payload())
             if path == "/api/release/status":
                 if SETTINGS.hosted:
                     return self._json({"ok": False, "error": "Releases are made from the Builder on your own computer."}, 403)

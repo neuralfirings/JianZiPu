@@ -16,7 +16,7 @@
   import { applyMerge, companions, diffBundle, glossarySection, glossaryWhat, itemName, gapText, hunks, lineDiff, pretty, revertItems, revertRule, ruleChanges, usesOfGlyph, type DesignItem, type Item, type RuleChange } from '$lib/merge';
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
-  import { canWithdraw, inTheFont, releasedItems, startSvgs, tryWords } from '$lib/requests';
+  import { canWithdraw, inTheFont, releasedItems, startSvgs, tryWords, waitingOn } from '$lib/requests';
   import { goto } from '$app/navigation';
   import { day, fontName, fontOf, hhmm, pilot } from '$lib/pilot.svelte';
   import * as T from '$lib/typing';
@@ -26,9 +26,14 @@
   import SvgText from './SvgText.svelte';
   import WordTester from './WordTester.svelte';
 
-  let { bundle, mode, name, onapplied, onexport, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
+  let { bundle, mode, name, onapplied, doneLabel, sides, onexport, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
     bundle: Bundle; mode: 'owner' | 'import' | 'mine' | 'sent' | 'decide'; name: string;
     onapplied?: (r: { count: number; message: string }) => void;
+    /** owner: what the button says when nothing is kept (every conflict picked as your Builder has it); with
+     *  it, that button hands back count 0 instead of staying off (Release's Copy them in goes on). */
+    doneLabel?: string;
+    /** owner: what a conflict's two buttons say (default: Use <name>'s / Keep your Builder's). */
+    sides?: { theirs: string; mine: string };
     onexport?: () => void;
     /** mine: open Send Change Request straight away (Continue from Your Change Requests). */
     send?: boolean;
@@ -70,7 +75,7 @@
   const who = $derived(mode === 'owner' ? `${name}'s` : mode === 'mine' || mode === 'sent' ? 'Your' : 'The draft’s');
   /** decide: the request's changes your Builder has changed too since the request was sent (main, or a
    *  request you tried), compared three ways (before, the request's, your Builder now). Keep / Skip
-   *  stay as they are; Add kept changes asks which wins when the release takes them. */
+   *  stay as they are; the Release screen's Copy them in asks which wins when the release takes them. */
   let clashes = $derived.by(() => {
     if (mode !== 'decide' || !app.design) return new Map<string, Item>();
     const now = diffBundle(bundle, { design: app.design, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout });
@@ -120,7 +125,11 @@
   }
 
   function apply() {
-    if (unpicked.length || !keeping.length) return;
+    if (unpicked.length) return;
+    if (!keeping.length) {
+      if (doneLabel) onapplied?.({ count: 0, message: '' });            // nothing to bring in: what's here stays
+      return;
+    }
     const keep = Object.fromEntries(items.map((i) => [i.id, picks[i.id] === true]));
     const m = applyMerge(items, keep, current);
     const label = mode === 'owner' ? `From ${name}: ${m.applied.length} change${m.applied.length === 1 ? '' : 's'}` : `Import ${name}: ${m.applied.length} change${m.applied.length === 1 ? '' : 's'}`;
@@ -158,8 +167,17 @@
     return `Locked: this change is in your Change Request "${l.title}", sent ${day(l.sent)}. ${how}`;
   };
   let sendable = $derived(mode === 'mine' ? items.filter((i) => !app.lockOf(i.id) && !inFont.has(i.id)) : []);
+  /** Ready changes that need a new glyph a sent request holds: shown in the dialog, but they wait for it. */
+  let waiting = $derived(mode === 'mine' ? waitingOn(items, sendable, app.locks) : {});
+  let canSend = $derived(sendable.some((i) => !waiting[i.id]));
   let sending = $state(false);
-  $effect(() => { if (send && mode === 'mine') sending = true; });
+  /** Open Send Change Request with the requests as they are now: one kept, skipped or withdrawn
+   *  elsewhere (Review, another tab) changes which changes are locked. */
+  async function openSend() {
+    await app.refreshRequests().catch(() => {});
+    sending = true;
+  }
+  $effect(() => { if (send && mode === 'mine') void openSend(); });
   const nameOf = (it: Item) => (it.kind === 'design' ? it.label : it.kind === 'glossary' || it.kind === 'glossary-row' ? glossaryWhat(it) : it.kind === 'glossary-footer' ? 'Footnotes' : it.key);
   /** A new glyph that spellings or areas still use: its id while "undo all of it?" is showing. */
   let asking = $state<string | null>(null);
@@ -208,7 +226,7 @@
   const m = $derived(bundle.manifest);
 </script>
 
-{#if sending}<SendRequestDialog items={sendable} onclose={() => (sending = false)} />{/if}
+{#if sending}<SendRequestDialog items={sendable} {waiting} onclose={() => (sending = false)} />{/if}
 
 <div class="review">
   {#if mode !== 'sent'}
@@ -227,8 +245,8 @@
       {#if mode === 'mine'}<a class="btnlink" href="/requests">Your Change Requests</a>{/if}
       {#if onexport}<button onclick={onexport}>Export…</button>{/if}
       {#if mode === 'mine' && !phone.on}
-        <button class="primary" onclick={() => (sending = true)} disabled={!sendable.length}
-          title={sendable.length ? '' : items.length > done.length ? 'Every change is already in a Change Request' : 'No changes to send yet'}><I.Send size={14} /> Send Change Request…</button>
+        <button class="primary" onclick={openSend} disabled={!canSend}
+          title={canSend ? '' : sendable.length ? 'What is left needs a new glyph that is in one of your Change Requests' : items.length > done.length ? 'Every change is already in a Change Request' : 'No changes to send yet'}><I.Send size={14} /> Send Change Request…</button>
       {/if}
     {:else}
       <div class="seg" role="tablist">
@@ -367,8 +385,8 @@
             <div class="pickrow">
               <span class="muted">{picks[it.id] === undefined ? 'pick one to apply' : ''}</span>
               <span class="spacer"></span>
-              <button class:on={picks[it.id] === true} onclick={() => pick(it, true)}>Use {mode === 'owner' ? `${name}'s` : 'the draft’s'}</button>
-              <button class:on={picks[it.id] === false} onclick={() => pick(it, false)}>Keep yours</button>
+              <button class:on={picks[it.id] === true} onclick={() => pick(it, true)}>{sides?.theirs ?? `Use ${mode === 'owner' ? `${name}'s` : 'the draft’s'}`}</button>
+              <button class:on={picks[it.id] === false} onclick={() => pick(it, false)}>{sides?.mine ?? "Keep your Builder's"}</button>
             </div>
           {/if}
         </div>
@@ -419,15 +437,15 @@
     <div class="applybar">
       <span>{sendable.length} ready to send{#if sent} · {sent} sent{/if}</span>
       <span class="spacer"></span>
-      <button class="primary" onclick={() => (sending = true)} disabled={!sendable.length}><I.Send size={14} /> Send Change Request…</button>
+      <button class="primary" onclick={openSend} disabled={!canSend}><I.Send size={14} /> Send Change Request…</button>
     </div>
   {:else if !readOnly && items.length}
     <div class="applybar">
       <span>Keeping {keeping.length} of {items.length}{#if unpicked.length} · <b class="warn">{unpicked.length} conflict{unpicked.length === 1 ? '' : 's'} to pick</b>{/if}</span>
       <span class="muted small">{mode === 'owner' ? 'Applied changes become unsaved changes in your Builder. Nothing is written until you Save.' : 'Applied changes go into your draft as unsaved changes.'}</span>
       <span class="spacer"></span>
-      <button class="primary" onclick={apply} disabled={!!unpicked.length || !keeping.length}
-        title={unpicked.length ? `Pick ${unpicked.length} conflict${unpicked.length === 1 ? '' : 's'} first` : ''}>Apply {keeping.length} change{keeping.length === 1 ? '' : 's'}</button>
+      <button class="primary" onclick={apply} disabled={!!unpicked.length || (!keeping.length && !doneLabel)}
+        title={unpicked.length ? `Pick ${unpicked.length} conflict${unpicked.length === 1 ? '' : 's'} first` : ''}>{!keeping.length && doneLabel ? doneLabel : `Apply ${keeping.length} change${keeping.length === 1 ? '' : 's'}`}</button>
     </div>
   {/if}
 </div>

@@ -26,6 +26,23 @@ export function missing(r: ChangeRequest, fontSvgs: SvgMap, cur: Current): Item[
   return diffBundle(bundle, cur);
 }
 
+/** Whether a request still has kept changes to bring in, given what `missing` found. Once a request is
+ *  in (`wasIn`: it showed all in, or you picked through its clashes), a change that differs from both the
+ *  request and its start is yours, made here since (Check and adjust: a spelling added, a gap moved): it
+ *  stays as you made it. A change back as it started (Discard, Undo) still has to come in. */
+export function stillToAdd(left: Item[], wasIn: boolean): boolean {
+  return wasIn ? left.some((i) => !i.conflict) : left.length > 0;
+}
+
+/** The requests that are in for a release, kept in this browser so a reload remembers them. */
+export const inKey = (version: string) => `jzp-release-in-${version}`;
+export function loadIn(version: string): string[] {
+  try { const v = JSON.parse(localStorage.getItem(inKey(version)) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+export function saveIn(version: string, ids: string[]) {
+  try { localStorage.setItem(inKey(version), JSON.stringify(ids)); } catch { /* storage off: remembered until reload */ }
+}
+
 /** A changelog entry's lines by their `### ` heading, in order ('' for lines before any heading). */
 function sections(md: string): Map<string, string[]> {
   const out = new Map<string, string[]>();

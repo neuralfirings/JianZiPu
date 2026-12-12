@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Design } from './api';
 import { makeBundle } from './bundle';
-import { buildInputs, tryWords, canWithdraw, draftItems, inTheFont, lockedItems, releasedItems, snapshot, startingTicks, upgradeItems, type ChangeRequest } from './requests';
+import { buildInputs, tryWords, canWithdraw, draftItems, inTheFont, lockedItems, releasedItems, snapshot, startingTicks, upgradeItems, waitingOn, type ChangeRequest } from './requests';
 import * as T from './typing';
 
 const design = (): Design => ({
@@ -50,6 +50,18 @@ describe('locks', () => {
     expect(lockedItems([r])).toEqual({});
     expect(Object.keys(releasedItems([r]))).toEqual(['design:area:hui']);
     expect(releasedItems([r])['design:area:hui'].release).toBe('3.200');
+  });
+  it('a change that needs a new glyph another request holds waits for that request', () => {
+    const items = draftItems(draft(), font);
+    const ids = items.map((i) => i.id);
+    expect(ids).toContain('glyph:md_new');
+    const locks = lockedItems([req({ item_ids: ['glyph:md_new'], title: 'New glyph' })]);
+    const ready = items.filter((i) => !locks[i.id]);
+    const w = waitingOn(items, ready, locks);
+    // its spellings and its place in the hui area can't go without it; other changes can
+    expect(Object.keys(w).sort()).toEqual(['design:member:hui:md_new', 'spelling:md_new']);
+    expect(w['spelling:md_new']).toEqual({ glyph: 'md_new', lock: { id: 'r1', title: 'New glyph', sent: '2026-10-20T10:00:00Z' } });
+    expect(waitingOn(items, items, {})).toEqual({});           // the glyph not sent: everything goes together
   });
   it('names the request that holds a change', () => {
     expect(lockedItems([req({ item_ids: ['spelling:md_7'] })])['spelling:md_7']).toEqual({ id: 'r1', title: 'Hui spacing', sent: '2026-10-20T10:00:00Z' });

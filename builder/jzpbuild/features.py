@@ -323,12 +323,28 @@ def gen_l2j_liga(rows: list[GlyphRow]) -> list[str]:
 
 
 def digit_entries(rows: list[GlyphRow]) -> list[tuple[str, str]]:
-    """Latin spellings that contain a digit (zhi4, xi4, fu4), longest first.
+    """Latin spellings that contain a digit (zhi4, xi4, fu4), longest first, and the spellings they could
+    cut into.
 
     The number lookups (s2j_*) run before latin input and would read the digit
     as a string or position number (xi4 -> 息 + string 4), so these spellings
-    get their own lookup that runs ahead of the number lookups."""
-    out = [(k, g) for k, g in latin_entries(rows).items() if any(c.isdigit() for c in k)]
+    get their own lookup that runs ahead of the number lookups. A letters-only spelling that ends where a
+    digit spelling begins (banfu, before fu2 in banfu2) runs there too: typing goes left to right, the
+    longest spelling first, so banfu2 is 半扶 + string 2, not 半 + fu2. So does every spelling with one of
+    those in it, at its start (banfuX) or further in (zhezhusheng, with zhu): this lookup runs over the whole
+    word before the others, so it would take the zhu out of zhezhusheng first, leaving z + 合 + 注 + 声."""
+    entries = latin_entries(rows)
+    digits = {k for k in entries if any(c.isdigit() for c in k)}
+    heads = {k[:next(i for i, c in enumerate(k) if c.isdigit())] for k in digits}
+    words = [k for k in entries if k not in digits and len(k) > 1]
+    # a spelling whose end is the start of a digit spelling: their letters overlap
+    cut = {k for k in words for h in heads for i in range(1, len(h) + 1) if len(k) > i and k.endswith(h[:i])}
+    # and every spelling with one of these in it, until none is left out (a spelling found here can be in another)
+    early = digits | cut
+    while more := {k for k in words if k not in early and any(len(k) > len(c) and c in k for c in early)}:
+        early |= more
+    cut = early - digits
+    out = [(k, entries[k]) for k in digits | cut]
     out.sort(key=lambda kg: (-len(kg[0]), kg[0]))
     return out
 

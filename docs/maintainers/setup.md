@@ -43,9 +43,11 @@ where the settings live. Secrets never go in this repository.
    | `005_request_drafts.sql` | unsent Change Requests saved with a draft |
    | `006_feedback.sql` | the font page's feedback (`feedback` table with a status, private `feedback` bucket) |
    | `007_feedback_kind.sql` | each message's `kind`: a glossary row, the page, or Contact me |
-   | `008_feedback_requests.sql` | two more kinds, `request` (Request a character) and `comment` (on a coming character), with `upcoming_id` and `details` |
-   | `011_feedback_wip.sql` | WIP becomes only a status: drops 009's trigger that made a coming character when a request was set to WIP (Review › Feedback's **Add as a coming character…** does that now) |
-   | `009_upcoming.sql` | coming characters (the glossary's ghost rows): the `upcoming` table, statuses `wip` and `done`, the trigger that makes a row when a request is set to `wip`, the public `upcoming` bucket |
+   | `008_feedback_requests.sql` | two more kinds, `request` (Request a character) and `comment` (on a draft row of the page; on old rows, a coming character), with `upcoming_id` and `details` |
+   | `011_feedback_wip.sql` | WIP becomes only a status: drops 009's trigger that made a coming character when a request was set to WIP |
+   | `012_feedback_table.sql` | Review › Feedback's Table view: a message's glossary row (`glossary_id`, replacing the link to a coming character), its `example` and the `comments` for the update email |
+   | `013_feedback_next.sql` | the status `next` (In next release), and PNG pictures in the public `glossary` bucket (`mail/`, the update email's examples) |
+   | `009_upcoming.sql` | the retired coming characters (the font page's old ghost rows): the `upcoming` table, statuses `wip` and `done`, the public `upcoming` bucket. and a trigger that 011 drops. Still run it, for the statuses; the Builder no longer writes the table or the bucket, which hold only old data |
    | `010_glossary.sql` | the glossary, kept apart from the font: the `glossary_versions` table (every save a version; admins write, signed-in people read) and the public `glossary` bucket the font page loads the published glossary from |
 
 2. **Auth**, following the comments at the top of `001_setup.sql`:
@@ -132,7 +134,9 @@ pictures attached. `supabase/functions/feedback/README.md` has the full steps.
 In short:
 
 1. Run `supabase/006_feedback.sql`, `supabase/007_feedback_kind.sql`,
-   `supabase/008_feedback_requests.sql` and `supabase/009_upcoming.sql`.
+   `supabase/008_feedback_requests.sql`, `supabase/009_upcoming.sql`,
+   `supabase/011_feedback_wip.sql`, `supabase/012_feedback_table.sql` and
+   `supabase/013_feedback_next.sql`.
 2. Deploy with `supabase functions deploy feedback --no-verify-jwt`. It uses the
    Change Request emails' `RESEND_API_KEY` and `MAIL_FROM`; optionally set
    `FEEDBACK_SALT` to a long random string.
@@ -145,8 +149,9 @@ with `kind` = `contact`.
 
 Answer a message by replying to its email. Its **Open it in Review** button
 opens it in the Builder's Review › Feedback (signed in as an admin, online or
-on your computer), with its pictures: set its status there (New, Read, Need
-info, WIP, Done, Won't do), a ticket link and your own note.
+on your computer), with its pictures: link it to its glossary row there, and
+set its status (New, Read, Need info, WIP, Done, Won't do), a ticket link and
+your own note.
 
 ### Spam check (Cloudflare Turnstile)
 
@@ -169,24 +174,25 @@ steps:
    secret `TURNSTILE_REQUIRED` = `1`: a message without a passing check is
    refused from then on.
 
-### Coming characters (the glossary's ghost rows)
+### Characters on their way (the glossary's draft rows)
 
 A visitor's **Request a character** arrives in Review › Feedback as a
-**Character request**. Set it to **WIP** when you take it on (only a
-status). To show it on the font page, press **Add as a coming character…**
-under **Coming character** in the message: it's made from the request, marked
-Planned, with the section you pick. Then **Edit** it in Review › Glossary
-drafts: check its words (the definition is the visitor's) and type **After**
-(the 中文 of the row it follows; empty for the section's end). The preview shows
-it as the page will, and the font page shows it as **Planned** within a minute.
-A second request for the same character: **Link to one…** it to the one the
-first request made. Feedback that isn't a request (a glossary row) can get one
-the same way.
+**Character request**. Set it to **WIP** when you take it on (only a status).
+The character is then a glossary row: in Glyphs › Glossary, add its row (a
+custom row, with a `*` for its glyph until it's drawn) and **Save**, which gives
+it an id (`r7kq2m`). Back in the message, choose that row under **Glossary**,
+write its **Example** and any **Comments**, and **Save**. Once the glossary is
+published, the page shows the row as written, with the `*`. A second request for
+the same character links to the same row.
 
-From there the Builder moves it on: Review's **Publish draft to glossary** shows a
-tester's drawing (**Draft design**), a release candidate makes it **In release**,
-and publishing the release takes it off the list. Set the request to **Done**
-then (Review › Feedback), and write to the person who asked.
+Once its glyph is drawn and kept, **Publish glossary** shows the row on the font
+page as a faded **Draft (not live yet)** row, and the release brings the real
+one. Then set the request to **Done** and write to the person who asked with
+**Email them an update…** ([releasing.md](releasing.md#characters-on-their-way)).
+
+The old coming characters (009's `upcoming` table and bucket) are retired: the
+Builder no longer writes them, and only the live `site/index.html` still shows
+what's left, until it's replaced after the next release.
 
 ## GitHub
 

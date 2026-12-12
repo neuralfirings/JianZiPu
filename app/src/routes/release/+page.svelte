@@ -7,13 +7,12 @@
   import { onMount } from 'svelte';
   import { api, type ReleaseStatus } from '$lib/api';
   import { hosted } from '$lib/hosted.svelte';
-  import { applyMerge } from '$lib/merge';
+  import { applyMerge, type Item } from '$lib/merge';
   import { day, pilot } from '$lib/pilot.svelte';
-  import { commitMessage, forRelease, missing, nextVersion, releaseNotes } from '$lib/release';
+  import { commitMessage, forRelease, loadIn, missing, nextVersion, releaseNotes, saveIn, stillToAdd } from '$lib/release';
   import { allRequests, keptIds, setStatus, snapshot, type ChangeRequest } from '$lib/requests';
   import { app } from '$lib/state.svelte';
-  import { toCandidate, toReleased } from '$lib/upcoming';
-  import { candidatePage, publishCandidate } from '$lib/glossaryStore';
+  import { candidatePage, offerCandidate, previewPage, publishCandidate } from '$lib/glossaryStore';
   import ReviewView from '$lib/components/ReviewView.svelte';
   import RequestStatusPill from '$lib/components/RequestStatus.svelte';
 
@@ -24,8 +23,10 @@
   let notes = $state('');
   let notesFor: string | null = null;
   /** A request whose kept changes clash with what's already in: picked in Review's view. */
-  let resolving = $state<{ r: ChangeRequest; bundle: ChangeRequest['bundle'] } | null>(null);
-  /** Requests whose clashes you picked through by hand: in, whatever you picked. */
+  let resolving = $state<{ r: ChangeRequest; bundle: ChangeRequest['bundle']; count: number } | null>(null);
+  /** Requests that are in: they showed all in, or you picked through their clashes. A change that differs
+   *  from theirs after that is your adjustment (Check and adjust), not one still to add. Kept in this
+   *  browser per release, so a reload or a restarted Builder remembers. */
   let settled = $state<string[]>([]);
 
   const g = $derived(st?.git);
@@ -36,7 +37,18 @@
   const admin = $derived(!!hosted.user && hosted.isAdmin);
   let taking = $derived(requests && rel ? forRelease(requests, rel) : []);
   const cur = () => ({ design: app.design!, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout });
-  let waiting = $derived(app.design ? taking.filter((r) => !settled.includes(r.id) && missing(r, app.mainSvgs, cur()).length) : []);
+  /** Each request's kept changes not in the Builder (as `missing` finds them). */
+  let lefts = $derived(app.design ? Object.fromEntries(taking.map((r) => [r.id, missing(r, app.mainSvgs, cur())])) : {} as Record<string, Item[]>);
+  let waiting = $derived(taking.filter((r) => lefts[r.id] && stillToAdd(lefts[r.id], settled.includes(r.id))));
+  /** Changes you made here to a request's after it came in (they stay as you made them). */
+  const adjusted = (r: ChangeRequest) => (settled.includes(r.id) ? (lefts[r.id] ?? []).filter((i) => i.conflict).length : 0);
+  $effect(() => { if (rel) settled = loadIn(rel); });
+  // a request all in is remembered as in
+  $effect(() => {
+    if (!rel) return;
+    const now = taking.filter((r) => lefts[r.id] && !lefts[r.id].length && !settled.includes(r.id)).map((r) => r.id);
+    if (now.length) { settled = [...settled, ...now]; saveIn(rel, settled); }
+  });
 
   async function refresh() {
     try {
@@ -63,6 +75,26 @@
 
   /** The page of the candidate just built (the font site with ?rc=…). */
   let candidateUrl = $state<string | null>(null);
+  /** The candidate the preview page offers, once put there from this screen. */
+  let offered = $state<string | null>(null);
+  let offering = $state(false);
+
+  /** The candidate's font (site/JianZiPu.ttf on the release branch) on the preview page, jianzipufont.com/vnext. */
+  async function offer(tag: string) {
+    const font = await fetch('/site/JianZiPu.ttf', { cache: 'no-store' });
+    if (!font.ok) throw new Error(`the candidate's font wasn't found (${font.status})`);
+    await offerCandidate(hosted.client!, tag, await font.blob(), g?.repo);
+    offered = tag;
+  }
+
+  async function offerLast(tag: string) {
+    offering = true; err = null;
+    try {
+      await offer(tag);
+      pilot.say(`${tag} is on ${previewPage()} now, to try and download.`);
+    } catch (e) { err = `${tag} wasn't put on the preview page: ${(e as Error).message}`; }
+    offering = false;
+  }
 
   /** Run one step on the server, then follow its log until it's done. */
   async function step(s: 'start' | 'candidate' | 'publish', body: Parameters<typeof api.release>[1] = {}) {
@@ -85,23 +117,26 @@
   }
 
   /** Bring every kept change in, request by request (oldest first); stop at the first that clashes. */
-  function addKept() {
+  function addKept(copied = 0) {
     for (const r of waiting) {
-      const todo = missing(r, app.mainSvgs, cur());
+      // (a request in before: what you changed here since stays, only what went back comes in again)
+      const todo = missing(r, app.mainSvgs, cur()).filter((i) => !settled.includes(r.id) || !i.conflict);
       if (!todo.length) continue;
       if (todo.some((i) => i.conflict)) {
-        resolving = { r, bundle: snapshot(r.bundle, app.mainSvgs, keptIds(r)).bundle };
+        resolving = { r, bundle: snapshot(r.bundle, app.mainSvgs, keptIds(r)).bundle, count: todo.filter((i) => i.conflict).length };
         return;
       }
       const m = applyMerge(todo, Object.fromEntries(todo.map((i) => [i.id, true])), cur());
       app.applyChanges(`From ${r.author_name}: ${r.title}`, m);
+      copied += m.applied.length;
     }
-    pilot.say(`The kept changes are in, as unsaved changes. Look them over, then Save.`, { undo: true });
+    if (copied) pilot.say(`The changes you kept are copied in, as unsaved changes. Look them over, then Save.`, { undo: true });
+    else pilot.say(`Every change you kept is in this release's files. Nothing new to save.`);
   }
-  function resolved() {
-    if (resolving) settled = [...settled, resolving.r.id];
+  function resolved(r: { count: number }) {
+    if (resolving && !settled.includes(resolving.r.id)) { settled = [...settled, resolving.r.id]; if (rel) saveIn(rel, settled); }
     resolving = null;
-    addKept();
+    addKept(r.count);
   }
 
   let publishing = $state(false);
@@ -127,27 +162,22 @@
       await setStatus(hosted.client!, taking.filter((r) => r.status !== 'in_candidate').map((r) => r.id), 'in_candidate', rel);
       requests = null;
     } catch (e) { err = `Tagged ${res.tag}, but the requests weren't updated: ${(e as Error).message}`; }
-    // the font page's draft rows this candidate holds: In release, with its test font
-    let moved = '';
-    try {
-      const rows = await toCandidate(hosted.client!, new Set(Object.keys(app.svgs)), (res.tag ?? rel).replace(/^v/, ''));
-      if (rows.length) moved = ` On the font page, ${rows.map((r) => r.zh.split(' · ')[0]).join(', ')} ${rows.length === 1 ? 'is' : 'are'} In release ${rel} now.`;
-    } catch (e) { err = `Tagged ${res.tag}, but the font page's coming characters weren't moved on: ${(e as Error).message}`; }
+    // the preview page (jianzipufont.com/vnext) draws with the candidate's font and offers it for download;
     // the candidate's own glossary page: the saved glossary written with the candidate's spellings, drawn in its font
     let pageNote = '';
+    const tag = (res.tag ?? rel).replace(/^v/, '');
     try {
-      const tag = (res.tag ?? rel).replace(/^v/, '');
+      await offer(tag);
+      pageNote = ` Testers can try and download it at ${previewPage()}.`;
       if (app.glossaryDirect && app.glossaryVersion) {
         const r = await api.glossaryRender(app.glossary, app.glossaryLayout, true);
         if (!r.ok) throw new Error(r.error ?? "the glossary couldn't be written");
-        const font = await fetch('/site/JianZiPu.ttf', { cache: 'no-store' });
-        if (!font.ok) throw new Error(`the candidate's font wasn't found (${font.status})`);
-        await publishCandidate(hosted.client!, tag, { rows: app.glossary, layout: app.glossaryLayout }, r, await font.blob(), app.glossaryVersion.id);
+        await publishCandidate(hosted.client!, tag, { rows: app.glossary, layout: app.glossaryLayout }, r, app.glossaryVersion.id);
         candidateUrl = candidatePage(tag);
-        pageNote = ` Its glossary page is up: ${candidateUrl}`;
+        pageNote += ` Its glossary page is up: ${candidateUrl}`;
       }
-    } catch (e) { err = `Tagged ${res.tag}, but its glossary page wasn't put up: ${(e as Error).message}`; }
-    pilot.say(`Built and tagged ${res.tag}. GitHub publishes it as a pre-release; open the pull request next.${moved}${pageNote}`);
+    } catch (e) { err = `Tagged ${res.tag}, but its pages weren't put up: ${(e as Error).message}`; }
+    pilot.say(`Built and tagged ${res.tag}. GitHub publishes it as a pre-release; open the pull request next.${pageNote}`);
   }
 
   async function publish() {
@@ -158,18 +188,12 @@
       await setStatus(hosted.client!, ids, 'released', res.version);
       requests = null;
     } catch (e) { err = `Released ${res.tag}, but the requests weren't updated: ${(e as Error).message}`; }
-    // its coming characters are ordinary rows now: off the font page's Coming next
-    let gone = '';
-    try {
-      const rows = await toReleased(hosted.client!, new Set(Object.keys(app.svgs)), res.version ?? rel);
-      if (rows.length) gone = ` ${rows.map((r) => r.zh.split(' · ')[0]).join(', ')} left Coming next: set their requests to done in Supabase and write to the people who asked.`;
-    } catch (e) { err = `Released ${res.tag}, but the font page's coming characters weren't moved on: ${(e as Error).message}`; }
     // the published glossary was written for the last font: write the same version again for this one
     let again = '';
     try {
       if (app.glossaryDirect && (await app.republishGlossary())) again = ' The published glossary was written again for the new font.';
     } catch (e) { err = `Released ${res.tag}, but the glossary wasn't published again for it (Glyphs › Glossary › Review and publish does it): ${(e as Error).message}`; }
-    pilot.say(`Released ${res.tag}. GitHub publishes it with the font attached, and the site updates from main.${gone}${again}`);
+    pilot.say(`Released ${res.tag}. GitHub publishes it with the font attached, and the site updates from main.${again}`);
   }
 </script>
 
@@ -210,7 +234,8 @@
       </li>
 
       <li class:off={!onRelease}>
-        <h3>Bring in the kept changes</h3>
+        <h3>Add the changes you kept in Review</h3>
+        <p class="muted">In Review you chose Keep or Skip for each change in a Change Request. Every change you kept goes into this release: this step copies them into the release's files, as unsaved changes. Nothing reaches git until you Save.</p>
         {#if !admin}
           <p class="muted">Needs the admin sign-in.</p>
         {:else if requests === null}
@@ -220,17 +245,23 @@
         {:else}
           <ul class="reqs">
             {#each taking as r (r.id)}
-              {@const left = app.design && !settled.includes(r.id) ? missing(r, app.mainSvgs, cur()).length : 0}
+              {@const left = waiting.includes(r) ? (lefts[r.id] ?? []) : []}
+              {@const toCopy = left.filter((i) => !i.conflict).length}
+              {@const since = left.filter((i) => i.conflict).length}
+              {@const mine = adjusted(r)}
               <li><RequestStatusPill status={r.status} release={r.release} /> <b>{r.title}</b> <span class="muted">· {r.author_name} · {keptIds(r).length} of {r.item_ids.length} kept · sent {day(r.created_at)}</span>
-                {#if left}<span class="pill draft"><I.Draft size={14} />{left} not in yet</span>{:else}<span class="pill saved"><I.Check size={14} />in</span>{/if}</li>
+                {#if left.length}
+                  {#if toCopy}<span class="pill draft"><I.Draft size={14} />{toCopy} to copy in</span>{/if}
+                  {#if since}<span class="pill info" data-tip="Changed here after the request was sent (by you, or by an earlier request): Copy them in asks which version to keep."><I.Info size={14} />{since} changed here since: pick</span>{/if}
+                {:else}<span class="pill saved"><I.Check size={14} />In this release</span>{#if mine}<span class="muted small" data-tip="You changed these after the request came in. They stay as you saved them.">{mine} changed by you since</span>{/if}{/if}</li>
             {/each}
           </ul>
           {#if resolving}
-            <div class="banner draft"><span class="ic"><I.Warn /></span><span>Some of "{resolving.r.title}" changes things already changed here. Pick for each, then Apply.</span></div>
-            <ReviewView bundle={resolving.bundle} mode="owner" name={resolving.r.author_name ?? 'the tester'} onapplied={resolved} />
+            <div class="banner draft"><span class="ic"><I.Warn /></span><span>"{resolving.r.title}" and your Builder differ on {resolving.count} change{resolving.count === 1 ? '' : 's'}: they were changed here after the request was sent (by you, or by an earlier request). For each, pick the request's version or your Builder's.</span></div>
+            <ReviewView bundle={resolving.bundle} mode="owner" name={resolving.r.author_name ?? 'the tester'} onapplied={resolved} sides={{ theirs: "Use the request's", mine: "Keep your Builder's" }} doneLabel="Done: keep your Builder's" />
           {:else}
-            <div class="row"><button class="primary" onclick={addKept} disabled={!onRelease || !waiting.length}>Add kept changes</button>
-              {#if !waiting.length}<span class="muted small">All kept changes are in.</span>{/if}</div>
+            <div class="row"><button class="primary" onclick={() => addKept()} disabled={!onRelease || !waiting.length}>{waiting.some((r) => lefts[r.id]?.some((i) => !i.conflict)) || !waiting.length ? 'Copy them in' : 'Pick versions…'}</button>
+              {#if !waiting.length}<span class="muted small">Every change you kept is in this release's files.</span>{/if}</div>
           {/if}
         {/if}
       </li>
@@ -243,7 +274,7 @@
 
       <li class:off={!onRelease}>
         <h3>Build the candidate</h3>
-        <p class="muted">Runs the builder tests, commits the design, builds the font into <code>site/JianZiPu.ttf</code>, writes version {rel}, adds this entry to <code>CHANGELOG.md</code>, and tags <code>v{rel}-rc.{(g?.candidates.length ?? 0) + 1}</code>. GitHub publishes it as a pre-release, and the requests' authors get an email.</p>
+        <p class="muted">Runs the builder tests, commits the design, builds the font into <code>site/JianZiPu.ttf</code>, writes version {rel}, adds this entry to <code>CHANGELOG.md</code>, freezes the released version's page (<code>site/v…/</code>, as main has it; jianzipufont.com/v{rel} shows the live page until the next release), and tags <code>v{rel}-rc.{(g?.candidates.length ?? 0) + 1}</code>. GitHub publishes it as a pre-release, and the requests' authors get an email.</p>
         {#if app.glossaryDirect && app.glossaryVersion && app.glossaryVersion.id !== app.glossaryPublished?.id}
           <div class="banner draft"><span class="ic"><I.Warn /></span>
             <span><b>The saved glossary isn't published.</b> A candidate writes the font page's file from the published glossary{app.glossaryPublished ? ` (version ${app.glossaryPublished.id}; yours is ${app.glossaryVersion.id})` : ' (nothing is published yet, so it keeps the one in the repository)'}. Publish first if this release's new glyphs have rows that aren't published: the tests ask for a row for every glyph with a spelling.</span>
@@ -254,10 +285,12 @@
         </label>
         <div class="row">
           <button class="primary" onclick={buildCandidate} disabled={!onRelease || running || !admin || !!waiting.length}>Build candidate</button>
-          {#if waiting.length}<span class="muted small">Bring in the kept changes first.</span>{/if}
+          {#if waiting.length}<span class="muted small">Copy in the changes you kept first.</span>{/if}
         </div>
         {#if g?.candidates.length}{@const last = g.candidates[g.candidates.length - 1].replace(/^v/, '')}
-          <p class="small">The last candidate's glossary page, with its new glyphs marked: <a href={candidateUrl ?? candidatePage(last)} target="_blank" rel="noopener">{candidateUrl ?? candidatePage(last)}</a>. Send it to people who should try the candidate.</p>{/if}
+          <p class="small">The last candidate's glossary page, with its new glyphs marked: <a href={candidateUrl ?? candidatePage(last)} target="_blank" rel="noopener">{candidateUrl ?? candidatePage(last)}</a>. Send it to people who should try the candidate.</p>
+          <p class="small">The preview page, <a href={previewPage()} target="_blank" rel="noopener">{previewPage()}</a>, draws with the newest candidate's font and its Download gives that font{offered === last ? `: ${last} is there now` : ''}. Each candidate is put there when it's built.
+            {#if offered !== last}<button class="sm" onclick={() => offerLast(last)} disabled={running || offering || !admin || !onRelease}>{offering ? 'Putting it there…' : `Put ${last} there`}</button>{/if}</p>{/if}
         {#if g?.candidates.length}<p class="small">Candidates so far: {g.candidates.join(', ')}{#if g.repo} · <a href={`https://github.com/${g.repo}/compare/main...${g.branch}?expand=1`} target="_blank" rel="noopener">Open the pull request <I.Opens size={14} /></a>{/if}</p>{/if}
       </li>
 

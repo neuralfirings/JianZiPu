@@ -14,7 +14,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from jzpbuild import config, glossary, typing_preview  # noqa: E402
+from jzpbuild import config, features, glossary, typing_preview  # noqa: E402
 from jzpbuild.glossary import GlossaryError  # noqa: E402
 
 FIELDS = glossary.FIELDS
@@ -58,7 +58,8 @@ def test_the_page_is_up_to_date():
     assert glossary.render(text) == text, "run `cd builder && python3 -m jzpbuild.glossary` and commit site/index.html"
 
 
-def test_every_glyph_with_a_spelling_has_a_row():
+def test_the_shipped_glossary_has_no_rows_it_cant_show():
+    # (a glyph with spellings and no row is a note, unlisted(): a shorthand can be typed and not listed)
     assert glossary.missing(glossary.load_rows(), glossary.load_sections()) == []
 
 
@@ -121,6 +122,22 @@ def test_rows_show_every_spelling_and_an_id():
     assert ["泛音名九挑六", "fanyins9u6", "fys9u6"] in ex and ["绰名九挑六", "綽名九挑六", "/s9u6"] in ex
 
 
+def test_a_row_with_an_id_is_anchored_by_it_and_its_number_stays_an_anchor_too():
+    r = rows("mod_fanyin,,,fanyin,fy,泛音,泛音,fànyīn", "mod_chuo,,/,,,绰,綽,chuò")
+    sec = {"1c": usage("1c", {"id": "r7kq2m", **g("mod_fanyin")}, g("mod_chuo"), template=("{}s9u6", "{}名九挑六"))}
+    out = glossary.render(page("1c"), r, sec)
+    assert '<tr id="r7kq2m" data-g=' in out and '<a href="#r7kq2m" id="1">1</a>' in out   # a link to #1 still finds it
+    assert '<tr id="2" data-g=' in out and '<a href="#2">2</a>' in out                     # a row without one yet: its number
+
+
+def test_a_row_keeps_its_id_and_one_that_isnt_an_id_is_dropped():
+    assert glossary.clean_row({"glyph": "lg_gou", "id": "r7kq2m"}) == {"id": "r7kq2m", "glyph": "lg_gou"}
+    assert list(glossary.clean_row({"glyph": "lg_gou", "id": "r7kq2m"}))[0] == "id"          # first in the file
+    for bad in ("r0kq2m", "r7kq2", "bad!", 7):
+        assert "id" not in glossary.clean_row({"glyph": "lg_gou", "id": bad})
+    assert glossary.ROW_ID_CHARS == "23456789abcdefghjkmnpqrstuvwxyz"                        # as glossary.ts
+
+
 def test_spellings_are_escaped():
     r = rows("mod_ji,,>,,,急,,jí")
     out = glossary.render(page("1b"), r, {"1b": usage("1b", g("mod_ji"), template=("s9{}k3", "名九{}勾三"))})
@@ -142,11 +159,13 @@ def test_vertical_rows_words_partners_and_numbers_in_the_files_order():
     assert out.index('<td class="ascii">:qi</td>') < out.index(":1..:2")
 
 
-def test_missing_names_glyphs_with_no_row_and_rows_that_cant_be_shown():
+def test_missing_names_rows_that_cant_be_shown_and_unlisted_the_glyphs_with_no_row():
     r = rows("lg_gou,,,k,,勾,,gōu", "lg_tiao,,,u,,挑,,tiāo")
     sec = {"2a": usage("2a", g("lg_tiao"), g("lg_tiao"), g("lg_gone"), w("挑挑", "lg_tiao", "lg_tiao"))}
     problems = glossary.missing(r, sec)
-    assert any(p.startswith("lg_gou") and "no row" in p and "Glyphs > Glossary" in p for p in problems)
+    assert not any("lg_gou" in p for p in problems)                  # typed, not listed: a note, not a problem
+    notes = glossary.unlisted(r, sec)
+    assert len(notes) == 1 and notes[0].startswith("lg_gou") and "no row" in notes[0] and "Glyphs > Glossary" in notes[0]
     assert any("lg_tiao is in the section twice" in p for p in problems)
     assert not any("lg_gone" in p for p in problems)                 # not in the font yet: it waits (below)
     assert not any("挑挑" in p for p in problems)                     # a word fits an example-word section too
@@ -203,6 +222,19 @@ def test_a_vertical_row_can_have_an_example_of_its_own():
     assert "<r>" not in alone.split("<table")[1]
     ex = [e for _, e in glossary.examples(out, r, sec)]
     assert [":vxi7", ":大息七"] in ex and [":05", ":散五"] in ex and [":daxi", ":大息"] not in ex
+
+
+def test_a_glyph_spelled_in_one_language_shows_its_example_in_that_one():
+    # 滾乙 is spelled only in Chinese: its example {}沸 / {}fu is written in Chinese alone, not as "fu",
+    # which would be 沸 without it (the Builder's rowTemplate leaves that line out the same way)
+    r = rows("gun3_b_md,,,,,滾乙,,gǔn", "md_fu2,,,fu,,沸,,fèi", "fu2gun3_md,,,fugun,,,,fú gǔn")
+    sec = {"2c": vertical("2c", {"glyph": "gun3_b_md", "usage": ["{}fu", "{}沸"]},
+                          {"glyph": "fu2gun3_md", "usage": ["qia{}", "掐{}"]})}
+    out = glossary.render(page("2c"), r, sec)
+    ex = [e for _, e in glossary.examples(out, r, sec)]
+    assert ["滾乙沸"] in ex and not any("fu" in e for e in ex if "滾乙沸" in e)
+    assert ["qiafugun"] in ex and not any("掐" in x for e in ex for x in e)        # spelled only in ASCII
+    assert "<txs>fu</txs>" not in out and "<text>掐</text>" not in out
 
 
 def test_rows_from_the_builder_are_checked():
@@ -357,9 +389,10 @@ def test_the_check_reports_what_a_release_would_stop_on():
     assert not out["ok"] and "needs an ASCII and a Chinese spelling" in out["error"]
 
 
-def test_the_check_reports_a_new_glyph_with_no_row():
+def test_the_check_notes_a_new_glyph_with_no_row():
     out = glossary.check(glossary.records(shipped(md_foo={"latin": "mz", "simplified": "淼焱"})))
-    assert out["ok"] and any(p.startswith("md_foo") and "no row in the glossary" in p for p in out["problems"])
+    assert out["ok"] and any(p.startswith("md_foo") and "no row in the glossary" in p for p in out["unlisted"])
+    assert not any(p.startswith("md_foo") for p in out["problems"])           # a note: a release goes on
 
 
 def test_http_check_locally_and_online(monkeypatch):
@@ -405,8 +438,8 @@ def test_http_check_locally_and_online(monkeypatch):
         new = NEW
         layout, rows_ = test_layout([g("md_foo")])
         assert post({"rows": shipped(), "glossary": {"9z": []}}, "tok-a")[1]["ok"] is False
-        status, res = post({"rows": shipped(md_foo=new)}, "tok-a")       # no row for it yet: reported
-        assert any(p.startswith("md_foo") for p in res["problems"])
+        status, res = post({"rows": shipped(md_foo=new)}, "tok-a")       # no row for it yet: a note
+        assert any(p.startswith("md_foo") for p in res["unlisted"])
         status, res = post({"rows": shipped(md_foo=new), "layout": layout, "glossary": rows_}, "tok-a")
         assert status == 200 and res["ok"] and res["not_built"] == ["md_foo"]
         assert any('<td class="ascii">mz</td>' in t["html"] for t in res["tables"])
@@ -424,9 +457,9 @@ def test_http_check_locally_and_online(monkeypatch):
 def test_a_hidden_section_has_no_table_and_leaves_its_glyphs_out_on_purpose():
     sec = {"2a": usage("2a", g("lg_gou"), template=("0{}5", "散{}五")), "99": {"title": "99: Hidden in Glossary", "kind": "hidden", "rows": [g("md_tc")]}}
     r = rows("lg_gou,,,k,,勾,,gōu", "md_tc,,,tc,,,,", "md_left,,,lf,,左,,zuǒ")
-    probs = glossary.missing(r, sec)
-    assert not any("md_tc" in p for p in probs)                  # hidden on purpose: no complaint
-    assert any("md_left" in p and "switched off" in p for p in probs)   # in no section: reported, says how
+    notes = glossary.unlisted(r, sec)
+    assert not any("md_tc" in p for p in notes)                  # hidden on purpose: not even a note
+    assert any("md_left" in p for p in notes) and glossary.missing(r, sec) == []   # in no section: a note
     out = glossary.render(page("2a"), r, sec)                     # no marker for 99, and none needed
     assert "tc" not in out and glossary.section_rows("99", sec["99"], r) == []
     assert [sorted(ex) for _, ex in glossary.examples(out, r, sec)] == [sorted(["0k5", "散勾五"])]
@@ -480,7 +513,7 @@ def test_the_shipped_glossary_has_its_words():
     secs = glossary.load_sections()
     words = [e for sid, sec in secs.items() for e in glossary.entries(sid, sec) if e.word]
     rows_ = glossary.load_rows()
-    assert words and all(e.glyphs and set(e.glyphs) <= set(rows_) for e in words)
+    assert words and all(e.glyphs and not glossary.lacking(e, rows_) for e in words)
     assert not (config.INPUTS_DIR / "words.csv").exists()
 
 
@@ -647,19 +680,25 @@ def _app_shape():
     doc = glossary.load_file()
     rows_by = {sid: sec.get("rows", []) for sid, sec in doc["sections"].items()}
     layout = {"groups": doc["groups"], "sections": {sid: {k: v for k, v in sec.items() if k != "rows"} for sid, sec in doc["sections"].items()}}
+    if doc.get("footer"):               # the foot of the page, with the footnotes its definitions link to
+        layout["footer"] = doc["footer"]
     return rows_by, layout
 
 
 def test_publish_renders_the_glossary_the_page_has():
     from jzpbuild import webserver
     rows_by, layout = _app_shape()
-    res = webserver.glossary_render({"glossary": rows_by, "layout": layout})
+    # as a candidate writes the page (the files here): on main the same as the live page, and on a release
+    # branch the live page's glossary is written with the released font's spellings, where this release's rows wait
+    res = webserver.glossary_render({"glossary": rows_by, "layout": layout, "for": "candidate"})
     assert res["ok"] and res["font"] == config.FONT_VERSION and res["waiting"] == [] and res["problems"] == []
     page = config.SITE_INDEX.read_text(encoding="utf-8")
     assert res["html"] in page and res["nav"] in page          # the page file's tables are this glossary's
-    # a row for a glyph the font hasn't got yet is held back, and said
+    # a row for a glyph the font hasn't got yet is held back, and said (the files here: on a release branch the
+    # live page's would hold back this release's rows too)
     sid = next(iter(rows_by))
-    res = webserver.glossary_render({"glossary": {**rows_by, sid: [*rows_by[sid], {"glyph": "md_not_yet", "meaning": "soon"}]}, "layout": layout})
+    res = webserver.glossary_render({"glossary": {**rows_by, sid: [*rows_by[sid], {"glyph": "md_not_yet", "meaning": "soon"}]},
+                                     "layout": layout, "for": "candidate"})
     assert res["ok"] and res["waiting"] == [{"section": sid, "name": "md_not_yet", "glyphs": ["md_not_yet"]}]
     assert "md_not_yet" not in res["html"] and "soon" not in res["html"]
     assert webserver.glossary_render({"glossary": "nope", "layout": layout})["ok"] is False
@@ -695,6 +734,27 @@ def test_on_a_release_branch_the_live_glossary_is_written_with_the_released_spel
     cand = webserver.glossary_render({"glossary": rows_by, "layout": layout, "for": "candidate"})
     assert cand["ok"] and cand["font"] == config.FONT_VERSION and cand["waiting"] == []
     assert 'data-g="lg_gou"' in cand["html"]                                          # the candidate's page has them
+
+
+def test_on_a_release_branch_publish_is_told_what_the_released_font_has(monkeypatch, tmp_path):
+    from fontTools.fontBuilder import FontBuilder
+    from fontTools.ttLib.tables._g_l_y_f import Glyph
+    from jzpbuild import webserver
+    monkeypatch.setattr(webserver, "_released_files", lambda: None)                  # main: the files here are it
+    assert webserver.released_payload() == {"ok": True, "release": False}
+    fb = FontBuilder(1000, isTTF=True)
+    fb.setupGlyphOrder([".notdef", "md_ming"])
+    fb.setupGlyf({".notdef": Glyph(), "md_ming": Glyph()})
+    fb.setupHorizontalMetrics({".notdef": (500, 0), "md_ming": (500, 0)})
+    fb.setupHorizontalHeader()
+    fb.setupPost()
+    font = tmp_path / "released.ttf"
+    fb.save(str(font))
+    released = {"md_ming": {"glyph_name": "md_ming", "latin": "s"}}
+    monkeypatch.setattr(webserver, "_released_files", lambda: (released, "3.301", font))
+    res = webserver.released_payload()
+    assert res == {"ok": True, "release": True, "version": "3.301", "rows": [released["md_ming"]], "glyphs": [".notdef", "md_ming"]}
+    assert not font.exists()                                                          # its temporary copy, removed
 
 
 def test_a_row_that_cant_be_kept_is_named_with_its_subtitle():
@@ -755,7 +815,9 @@ def test_the_page_converter_writes_text_in_each_script_and_back():
         buf.add_str(text)
         buf.guess_segment_properties()
         hb.shape(font, buf, {"liga": True})
-        return [font.glyph_to_string(g.codepoint) for g in buf.glyph_infos if font.glyph_to_string(g.codepoint) != "blank_colon"]
+        # (a word typed in Latin gets a zero-width mark in front, one in Chinese none: the same glyphs otherwise)
+        return [font.glyph_to_string(g.codepoint) for g in buf.glyph_infos
+                if font.glyph_to_string(g.codepoint) not in ("blank_colon", features.WORD_MARK)]
 
     page = config.SITE_INDEX.read_text(encoding="utf-8")
     examples = re.findall(r"fillIn\(this, \"([^\"]+)\"\)", page)
@@ -893,18 +955,22 @@ def test_text_points_to_a_footnote_and_one_that_isnt_there_stays_as_typed():
 def test_the_footer_is_published_saved_and_pulled_with_the_glossary(tmp_path, monkeypatch):
     from jzpbuild import webserver
     rows_by, layout = _app_shape()
-    res = webserver.glossary_render({"glossary": rows_by, "layout": {**layout, "footer": "[^1]: A source"}})
-    assert res["ok"] and '<li id="fn-1">A source</li>' in res["footer"] and res["problems"] == []
-    assert webserver.glossary_render({"glossary": rows_by, "layout": layout})["footer"] == ""
+    # the shipped glossary's own footnotes (its definitions link to them) and one more
+    bare = {k: v for k, v in layout.items() if k != "footer"}
+    foot = (layout["footer"] + "\n" if layout.get("footer") else "") + "[^zz9]: A source"
+    notes = lambda res: [p for p in res["problems"] if "footnote" in p]
+    res = webserver.glossary_render({"glossary": rows_by, "layout": {**bare, "footer": foot}})
+    assert res["ok"] and '<li id="fn-zz9">A source</li>' in res["footer"] and notes(res) == []
+    assert webserver.glossary_render({"glossary": rows_by, "layout": bare})["footer"] == ""
     sid = next(iter(rows_by))
-    bad = {**rows_by, sid: [{**rows_by[sid][0], "meaning": "x[^2]"}, *rows_by[sid][1:]]}
-    assert any("[^2]" in p for p in webserver.glossary_render({"glossary": bad, "layout": layout})["problems"])
+    bad = {**rows_by, sid: [{**rows_by[sid][0], "meaning": "x[^zz8]"}, *rows_by[sid][1:]]}
+    assert any("[^zz8]" in p for p in webserver.glossary_render({"glossary": bad, "layout": layout})["problems"])
     # pull: the published footer goes into the repository's copy, and one taken away goes from it
     f = tmp_path / "glossary.json"
     f.write_text(config.GLOSSARY_SECTIONS.read_text(encoding="utf-8"), encoding="utf-8")
-    monkeypatch.setattr(glossary, "fetch_published", lambda url=None: {"id": 9, "rows": rows_by, "layout": {**layout, "footer": "[^1]: A source"}})
-    assert glossary.pull(f) is True and glossary.load_footer(f) == "[^1]: A source"
-    monkeypatch.setattr(glossary, "fetch_published", lambda url=None: {"id": 10, "rows": rows_by, "layout": layout})
+    monkeypatch.setattr(glossary, "fetch_published", lambda url=None: {"id": 9, "rows": rows_by, "layout": {**bare, "footer": "[^zz9]: A source"}})
+    assert glossary.pull(f) is True and glossary.load_footer(f) == "[^zz9]: A source"
+    monkeypatch.setattr(glossary, "fetch_published", lambda url=None: {"id": 10, "rows": rows_by, "layout": bare})
     assert glossary.pull(f) is True and glossary.load_footer(f) == ""
     # the local Builder's Save writes it into site/glossary.json
     monkeypatch.setattr(config, "GLOSSARY_SECTIONS", f)

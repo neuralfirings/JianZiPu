@@ -3,7 +3,7 @@
 // Only admins write. Publish glossary puts one version where the font page loads it from: a file in
 // the public `glossary` bucket with its rows, its titles and its HTML as the page shows it.
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { cleanLayout, cleanRows, glyphsOfRow, rowName, type GlossaryLayout, type GlossaryRows } from './glossary';
+import { cleanLayout, cleanRows, glyphsOfRow, rowName, sansId, type GlossaryLayout, type GlossaryRows } from './glossary';
 
 export const TABLE = 'glossary_versions';
 export const BUCKET = 'glossary';
@@ -21,7 +21,7 @@ export type StoredGlossary = GlossaryVersion & GlossaryDoc;
 export type Waiting = { section: string; name: string; glyphs: string[] };
 /** What the server makes of a glossary with its font files (POST /api/glossary/render). `font`: the font
  *  version those files make; `fresh` (a release branch): the glyphs it has that main's font doesn't. */
-export type Rendered = { ok: boolean; error?: string; html: string; nav: string; footer?: string; rows: number; waiting: Waiting[]; problems: string[]; font: string; new?: string[] };
+export type Rendered = { ok: boolean; error?: string; html: string; nav: string; footer?: string; rows: number; waiting: Waiting[]; problems: string[]; unlisted?: string[]; font: string; new?: string[] };
 /** What the font page loads (published.json, or rc/<version>.json for a release candidate). */
 export type PublishedFile = GlossaryDoc & {
   id: number | null; published_at: string; font: string; html: string; nav: string; count: number;
@@ -124,16 +124,58 @@ export async function publish(c: SupabaseClient, uid: string | null, doc: Glossa
   return file.published_at;
 }
 
-/** A release candidate's page: the glossary written with the candidate's spellings, and its font. */
-export async function publishCandidate(c: SupabaseClient, version: string, doc: GlossaryDoc, r: Rendered, font: Blob, id: number | null) {
-  const safe = version.replace(/[^0-9A-Za-z.-]/g, '');
-  await put(c, `rc/${safe}.ttf`, font, 'font/ttf');
+/** A release candidate's page: the glossary written with the candidate's spellings, drawn in its font
+ *  (`rc/<version>.ttf`, put up first by `offerCandidate`). */
+export async function publishCandidate(c: SupabaseClient, version: string, doc: GlossaryDoc, r: Rendered, id: number | null) {
+  const safe = safeTag(version);
   const file = publishedFile(doc, r, id, new Date(), { version: safe, ttf: `rc/${safe}.ttf` });
   await put(c, `rc/${safe}.json`, new Blob([JSON.stringify(file)], { type: 'application/json' }), 'application/json');
 }
 
 /** The address a candidate's page has on the font site. */
 export const candidatePage = (version: string, site = 'https://jianzipufont.com') => `${site}/?rc=${encodeURIComponent(version)}#glossary`;
+
+/** The preview page (site/vnext.html): it draws with the newest candidate's font and offers it for download. */
+export const previewPage = (site = 'https://jianzipufont.com') => `${site}/vnext`;
+
+/** Where the preview page reads which candidate to offer. */
+export const LATEST_FILE = 'rc/latest.json';
+
+/** What `rc/latest.json` holds: the newest candidate, its font in the bucket and its GitHub pre-release. */
+export type CandidateFile = { version: string; tag: string; ttf: string; date: string; notes_url: string };
+
+const safeTag = (tag: string) => tag.replace(/^v/, '').replace(/[^0-9A-Za-z.-]/g, '');
+
+export function candidateFile(tag: string, repo = 'neuralfirings/JianZiPu', now = new Date()): CandidateFile {
+  const safe = safeTag(tag);
+  return { version: safe.replace(/-rc\.\d+$/, ''), tag: safe, ttf: `rc/${safe}.ttf`, date: now.toISOString(), notes_url: `https://github.com/${repo}/releases/tag/v${safe}` };
+}
+
+/** The candidate the preview page offers now (`rc/latest.json`), or null. */
+export async function offeredCandidate(supabaseUrl: string, f: typeof fetch = fetch): Promise<CandidateFile | null> {
+  try {
+    const r = await f(`${supabaseUrl.replace(/\/$/, '')}/storage/v1/object/public/${BUCKET}/${LATEST_FILE}`, { cache: 'no-store' });
+    if (!r.ok) return null;
+    const j = await r.json() as CandidateFile;
+    return j && typeof j.tag === 'string' && typeof j.ttf === 'string' ? j : null;
+  } catch { return null; }
+}
+
+/** The candidate whose glossary page a Publish on this release branch writes again: the branch's last candidate,
+ *  when it's the one the preview page offers (its page is written with this branch's spellings, as Build candidate does). */
+export function candidateToRefresh(candidates: string[] | undefined, offered: CandidateFile | null): string | null {
+  const last = candidates?.length ? safeTag(candidates[candidates.length - 1]) : null;
+  return last && offered && offered.tag === last ? last : null;
+}
+
+/** Put a candidate's font in the public bucket and make it the one the preview page offers. The page
+ *  goes back to its own font once the released version catches up with this one. */
+export async function offerCandidate(c: SupabaseClient, tag: string, font: Blob, repo?: string | null): Promise<CandidateFile> {
+  const f = candidateFile(tag, repo || undefined);
+  await put(c, f.ttf, font, 'font/ttf');
+  await put(c, LATEST_FILE, new Blob([JSON.stringify(f)], { type: 'application/json' }), 'application/json');
+  return f;
+}
 
 /** "引 (1c) waits for yin3_md" lines, for the Publish dialog. */
 export function waitingLines(w: Waiting[], title: (sid: string) => string): string[] {
@@ -147,7 +189,8 @@ export function changeNote(a: GlossaryDoc, b: GlossaryDoc): string {
   for (const sid of new Set([...Object.keys(a.rows), ...Object.keys(b.rows)])) {
     const x = a.rows[sid] ?? [], y = b.rows[sid] ?? [];
     const key = (r: (typeof x)[number]) => `${rowName(r)}|${glyphsOfRow(r).join('+')}`;
-    const xm = new Map(x.map((r) => [key(r), JSON.stringify(r)])), ym = new Map(y.map((r) => [key(r), JSON.stringify(r)]));
+    // what each row says, its id aside (a row given its id at this save isn't an edit)
+    const xm = new Map(x.map((r) => [key(r), JSON.stringify(sansId(r))])), ym = new Map(y.map((r) => [key(r), JSON.stringify(sansId(r))]));
     let n = 0;
     for (const [k, v] of ym) { if (!xm.has(k)) { added++; n++; } else if (xm.get(k) !== v) { edited++; n++; } }
     for (const k of xm.keys()) if (!ym.has(k)) { removed++; n++; }

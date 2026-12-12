@@ -15,9 +15,9 @@ import { allRequests, keptGlossary, lockedItems, myRequests, type ChangeRequest,
 import { isNetworkError } from './net';
 import { renameIn, renameProblem, type RenameImpact } from './rename';
 import { drawDrafts, jzpWords, piecesGlyphs, planDrafts, type PageDraft, type Undrawn } from './glossaryDrafts';
-import { exampleSvg, fitToInk } from './upcoming';
+import { exampleSvg, fitToInk } from './exampleSvg';
 import { changeNote, GlossaryConflict, loadGlossary, loadVersion, publish as publishGlossaryFile, publishedVersion, saveGlossary, type GlossaryDoc, type GlossaryVersion, type Rendered, type Waiting } from './glossaryStore';
-import { changedLayout, changedSections, cleanLayout, cleanRows, emptyLayout, renameInRows, rowKey, sectionList, type GlossaryLayout, type GlossaryRows, type GRow, type Section } from './glossary';
+import { changedLayout, changedSections, cleanLayout, cleanRows, emptyLayout, isRowId, renameInRows, rowKey, sectionList, withIds, type GlossaryLayout, type GlossaryRows, type GRow, type Section } from './glossary';
 import * as T from './typing';
 import { spellingIndex, spellingTable, typeHint } from './spellOut';
 import { verticalOnlyGlyphs } from './vertical';
@@ -226,6 +226,20 @@ class DesignState {
   get typingDirty() {
     return JSON.stringify(this.typing) !== this.savedTypingJson;
   }
+  /** Glossary rows with no id yet (a row gets one when the glossary is saved): Review › Feedback can't link to them. */
+  get rowsWithoutId() {
+    return Object.values(this.glossary).flat().filter((r) => !isRowId(r.id)).length;
+  }
+  /** Give every glossary row its id and save the glossary (an admin's: a new version online), when nothing else is
+   *  unsaved. */
+  async giveRowIds(): Promise<boolean> {
+    if (this.dirty || !this.rowsWithoutId) return false;
+    this.glossary = withIds(this.glossary, JSON.parse(this.savedGlossaryJson));
+    if (this.glossaryDirect) this.glossaryNote = 'Gave every row its id';   // the version's note in History (the local file has none)
+    const ok = await this.save();
+    if (!ok) this.glossaryNote = null;
+    return ok;
+  }
   get glossaryDirty() {
     return JSON.stringify(this.glossary) !== this.savedGlossaryJson || JSON.stringify(this.glossaryLayout) !== this.savedLayoutJson;
   }
@@ -393,8 +407,9 @@ class DesignState {
   private async saveGlossaryOnline(force: boolean): Promise<boolean> {
     const c = hosted.client;
     if (!c) return false;
-    const doc: GlossaryDoc = { rows: this.glossary, layout: this.glossaryLayout };
     const before: GlossaryDoc = { rows: JSON.parse(this.savedGlossaryJson), layout: JSON.parse(this.savedLayoutJson) };
+    this.glossary = withIds(this.glossary, before.rows);      // every row with its id, the ones it had kept
+    const doc: GlossaryDoc = { rows: this.glossary, layout: this.glossaryLayout };
     try {
       let expected = this.glossaryVersion?.id ?? null;
       if (force) expected = (await loadGlossary(c))?.id ?? null;
@@ -500,14 +515,17 @@ class DesignState {
     const kept = (w: string) => { const c = this.wordCache.get(w); return !!c && Object.entries(c.drew).every(([g, v]) => this.svgs[g] === v); };
     const want = [...new Set(words)].filter((w) => !kept(w));
     if (want.length) {
+      // the page's font: on a release branch, the released one (origin/main's), not the next font's files here
+      const rel = await this.releasedFont();
       const [res, font] = await Promise.all([
         api.words(this.design, want, this.typedWith),                     // the spellings here, and the drawings the server hasn't got
-        api.words(this.mainDesign ?? this.design, want, { rows: T.toRecords(this.mainTyping), svgs: {} })   // as the font's own spellings type it
+        api.words(this.mainDesign ?? this.design, want, { rows: rel?.rows ?? T.toRecords(this.mainTyping), svgs: {} })   // as the font's own spellings type it
       ]);
       if (res.ok === false || font.ok === false) throw new Error("the glossary's words couldn't be laid out");
+      const fontHas = (g: string) => (rel?.glyphs ? rel.glyphs.has(g) : g in this.mainSvgs);
       want.forEach((w, i) => {
         const pieces = res.words[i]?.pieces ?? [], used = piecesGlyphs(pieces, this.control).filter((g) => g in this.svgs);
-        const draft = used.some((g) => !(g in this.mainSvgs))            // a glyph drawn here, not on the server
+        const draft = used.some((g) => !fontHas(g))                      // a glyph drawn here, not in the page's font
           || (res.words[i]?.glyphs ?? []).join(' ') !== (font.words[i]?.glyphs ?? []).join(' ');   // or a spelling the font hasn't got
         const svg = draft ? exampleSvg(pieces, this.svgs, [], this.control) : null;
         this.wordCache.set(w, { svg: svg ? fitToInk(svg) : null, drew: Object.fromEntries(used.map((g) => [g, this.svgs[g]])) });
@@ -516,6 +534,18 @@ class DesignState {
     return Object.fromEntries(words.flatMap((w) => { const svg = this.wordCache.get(w)?.svg; return svg ? [[w, svg]] : []; }));
   }
   private wordCache = new Map<string, { svg: string | null; drew: Record<string, string> }>();
+  /** On a release branch (the local Builder): the released font's spellings and glyph names, which the font page
+   *  types with; null elsewhere, where the server's files are the released ones. Asked each time: Start release
+   *  changes the branch while the Builder is open. */
+  private async releasedFont(): Promise<{ rows: Record<string, string>[]; glyphs: Set<string> | null } | null> {
+    if (hosted.isHosted) return null;
+    try {
+      const r = await api.released();
+      return r.ok && r.release && r.rows ? { rows: r.rows, glyphs: r.glyphs ? new Set(r.glyphs) : null } : null;
+    } catch {
+      return null;
+    }
+  }
   private wordStamp = '';
   /** How to type each {{u}} word, for its tooltip: its main 简体 spelling, then its main ASCII one ("打圆 · dayuan"),
    *  from the spellings here. Kept until the spellings change. */
@@ -1014,6 +1044,7 @@ class DesignState {
         this.csvOrder = [...this.csvOrder, ...Object.keys(this.typing).filter((g) => !this.csvOrder.includes(g))];
       }
       if (this.glossaryDirty && !this.glossaryDirect) {
+        this.glossary = withIds(this.glossary, JSON.parse(this.savedGlossaryJson));   // every row with its id
         const r = await api.saveGlossary(this.glossary, force ? '' : this.glossaryHash, this.glossaryLayout);
         if (!r.ok) {
           if (r.conflict) { this.conflictFile = 'site/glossary.json'; this.conflict = r.error ?? 'conflict'; return false; }

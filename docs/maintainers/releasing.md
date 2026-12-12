@@ -13,20 +13,24 @@ one looks like.
 
 1. On Review, online or on your computer, decide on the Change Requests (see [reviewing.md](reviewing.md)):
    try each one first with **Try in Build & test** (Test the design, then
-   Undo), and, if you like, put new glyphs on the font page as drafts for
-   comments with **Publish draft to glossary**.
+   Undo). Kept glossary rows go into the glossary at once; if you like, put
+   them on the font page as drafts for comments with **Review and publish…**
+   in Glyphs › Glossary.
 2. Release → **Start release** `3.300`.
-3. **Add kept changes**, check them in Layouts and Build & test, then **Save**.
+3. **Copy them in** (the changes you kept in Review), check them in Layouts and
+   Build & test, then **Save**.
 4. **Publish glossary** if the release's new glyphs have glossary rows you
    haven't published (the Release screen says so), then **Build candidate**. This
    tags `v3.300-rc.1`, GitHub publishes a pre-release, and the candidate gets a
-   glossary page of its own to send to people who should try it.
+   glossary page of its own. https://jianzipufont.com/vnext now draws with its
+   font and its Download gives it: send that to people who should try it.
 5. Open the pull request, test the candidate, and build `rc.2` and so on if
    something needs fixing.
 6. Merge the pull request with **Create a merge commit**, not squash or rebase.
 7. Release → **Publish**. This tags `v3.300` and GitHub publishes the release.
 8. In Review › Feedback, set the visitors' requests for characters this release
-   added to **Done**, and write to the people who asked ([Coming characters](#coming-characters)).
+   added to **Done**, and write to the people who asked with **Email them an
+   update…** ([Characters on their way](#characters-on-their-way)).
 
 ## Before you start
 
@@ -48,9 +52,10 @@ one looks like.
   out.
 - Your copy must be clean, with no uncommitted changes. Commit or stash them
   first.
-- Supabase needs `supabase/009_upcoming.sql` run for the font page's coming
-  characters (the candidate and Publish steps move them on), and the `notify`
-  function with its webhook for the testers' emails ([setup.md](setup.md)).
+- Supabase needs `supabase/012_feedback_table.sql` and
+  `supabase/013_feedback_next.sql` run for Review › Feedback's glossary links,
+  the In next release status and update emails, and the `notify` function with its webhook
+  for the testers' emails ([setup.md](setup.md)).
 
 ## Step by step
 
@@ -72,20 +77,31 @@ A release branch holds **only font files**:
 
 Builder code goes to main on its own branch (see [Scope rules](#scope-rules)).
 
-### 2. Bring in the kept changes
+### 2. Add the changes you kept in Review
 
-**Add kept changes** applies every kept change from the requests that are In
-review, oldest request first, as unsaved changes. When a kept change clashes,
-because main or an earlier request changed the same thing since the tester's
-draft started, the screen opens that request with the change marked
-**Conflict**: before, the request's version and what the release branch has now,
-side by side. Pick which one wins (**Use <tester>'s** or **Keep yours**), then
-it carries on with the next request.
+In Review you chose Keep or Skip for each change in a Change Request. Every
+kept change goes into the release. **Copy them in** copies them from the
+requests that are In review into the release's files, oldest request first, as
+unsaved changes; nothing reaches git until you **Save**. Each request's row
+says where it stands:
+
+- **In this release**: your Builder has every change you kept from it.
+- **N to copy in**: changes still to copy.
+- **N changed here since: pick**: changes your Builder has changed since the
+  request was sent (main, or an earlier request). The button then says **Pick
+  versions…**.
+
+For changes changed here since, the screen opens that request with each marked
+**Conflict**: before, the request's version and your Builder's now, side by
+side. Pick one (**Use the request's** or **Keep your Builder's**), then
+**Apply**, and it carries on with the next request. When you keep your
+Builder's for every change shown, there is nothing to apply: the button says
+**Done: keep your Builder's**, and it carries on the same way.
 
 Only kept changes come in. Skipped ones are back in the tester's draft (they
 unlock as soon as you save your decisions).
 
-**Seeing a clash before this step.** You don't have to wait for Add kept changes
+**Seeing a clash before this step.** You don't have to wait for Copy them in
 to find one. In Review, with your Builder on main and nothing tried (Undo or
 Discard first), a request's page marks each such change **Changed in your
 Builder too**, and its **Conflicts** button lists them; for a word type, **Show
@@ -103,7 +119,10 @@ you want). A warning under a word says, when you hover over or tap it, which
 glyph isn't drawn and why: usually a new glyph in no area (add it in Layouts ›
 Area Properties) or one the word type's spacing rules don't name. Glyphs ›
 Glossary shows the same for a row. Fix anything you like here: you are the last
-reviewer. Then **Save**, which writes `builder/inputs/`. Glossary changes
+reviewer, and that includes a request's own changes (a spelling added to its new
+glyph, a gap moved). Once a request is in, a change you make to it here shows as
+**N changed by you since** beside its **In this release**, and stays as you
+saved it: there's nothing to copy in again. Then **Save**, which writes `builder/inputs/`. Glossary changes
 you make here are saved into the glossary online, as on any other branch: the
 glossary isn't a font file ([The glossary](#the-glossary)).
 
@@ -122,31 +141,32 @@ and the GitHub release notes. Use the Keep a Changelog headings: `### Added`,
 1. Checks the branch carries only font files.
 2. Copies the **published** glossary from Supabase into `site/glossary.json`
    (the repository's copy), then rewrites the glossary tables on the font page
-   (`site/index.html`) from it and `components.csv`
-   (`python3 -m jzpbuild.glossary --pull`), so the page file has the published
-   glossary with this release's spellings: rows that waited for the release's
-   new glyphs are in it now. With no network, or nothing published yet, the file
-   stays as it is and the log says so. See [The glossary](#the-glossary).
-3. Runs the builder tests (`cd builder && python3 -m pytest tests`). If they
-   fail, it stops and the log shows which test failed and why; see
-   [Troubleshooting](#troubleshooting).
-4. Commits `builder/inputs/` and the page as "3.300: changes from N Change Requests".
-5. Writes `builder/VERSION` and builds the font into `site/JianZiPu.ttf`, with
-   name ID 5 "Version 3.300; git-<that commit>" and `head.fontRevision` 3.3.
+   (`site/index.html`, and `site/vnext.html` when there is one) from it and
+   `components.csv` (`python3 -m jzpbuild.glossary --pull`), so the page files
+   have the published glossary with this release's spellings: rows that waited
+   for the release's new glyphs are in it now. With no network, or nothing
+   published yet, the files stay as they are and the log says so. See
+   [The glossary](#the-glossary).
+3. Commits `builder/inputs/` and the pages as "3.300: changes from N Change Requests".
+4. Writes `builder/VERSION` and builds the font into `site/JianZiPu.ttf`, with
+   name ID 5 "Version 3.300; git-<that commit>" and `head.fontRevision` 3.3,
+   then rewrites the glossary tables once more with the new font.
+5. Runs the builder tests (`cd builder && python3 -m pytest tests`) on that
+   font: the tests that type the page's examples need the font that goes with
+   this release's spellings, not the last release's. They run without the
+   Supabase settings in `builder/.env`, so they never read or write the live
+   glossary. If they fail, it stops there and the log shows which test failed
+   and why ([Troubleshooting](#troubleshooting)); the design commit and the
+   built font stay, so fix what the log names, **Save**, and **Build
+   candidate** again.
 6. Writes `site/version.json` and the `CHANGELOG.md` entry (and empties
-   `## [Unreleased]`: its lines are in the entry now), then commits them
+   `## [Unreleased]`: its lines are in the entry now), freezes the released
+   version's page, `site/v3.200/`, as main has it (see
+   [Version pages](#version-pages)), then commits them
    as "v3.300-rc.1: JianZiPu 3.300, release candidate 1".
 7. Tags `v3.300-rc.1`, and pushes the branch and the tag.
 8. Marks the requests as In a release candidate, which emails their authors.
-9. On the font page, the draft rows whose glyphs are all in the candidate
-   turn to **In release 3.300**, with **Download the test font** linking this
-   candidate's font (their rows in the `upcoming` table go to stage `test`, with
-   the candidate's tag in `version`). Only rows you published as drafts
-   (Review's **Publish draft to glossary**) move; a kept glyph you never
-   published has no row, and shows only once released. A character drawn with
-   two glyphs moves when both are in. A **Planned** row (added from a request, not
-   drawn yet) has no glyphs and stays as it is.
-10. Puts up the candidate's own glossary page,
+9. Puts up the candidate's own glossary page,
    `https://jianzipufont.com/?rc=3.300-rc.1#glossary` (the Release screen links
    it): the saved glossary written with the candidate's spellings, drawn with
    the candidate's font, the rows whose glyphs are new in it marked **new** and
@@ -154,6 +174,22 @@ and the GitHub release notes. Use the Keep a Changelog headings: `### Added`,
    (`rc/3.300-rc.1.json` and `.ttf`). Each candidate gets its own; send the
    address to people who should try the candidate. The page shows the glossary
    as saved, published or not, so look it over before you send it.
+10. Puts the candidate on the preview page, https://jianzipufont.com/vnext:
+   `rc/latest.json` in the same bucket names the newest candidate, and
+   `vnext.html` reads it. While that candidate is newer than the released font
+   (`site/version.json`), the page draws with its font and glossary, its
+   Download gives `JianZiPu-3.300-rc.1.ttf` straight away (no sign-up form: the
+   form's email links to the released font), and its version line says
+   "Release candidate 3.300-rc.1" with a link to the pre-release. Once the
+   release is published the page goes back to `JianZiPu-vnext.ttf`. The page
+   shows the candidate's glossary page (`rc/<tag>.json`), so a later **Publish
+   glossary** reaches it only when it's done in the local Builder on the release
+   branch whose last candidate the page offers: Publish then writes that file
+   again with the branch's spellings. A glyph added since the candidate isn't in
+   its font, so its row shows properly only from the next candidate. A candidate
+   built before this step existed: **Put 3.300-rc.1 there** on the Release
+   screen (on the release branch, whose `site/JianZiPu.ttf` is that candidate's
+   font).
 
 So every candidate is **two commits**: the design, then the built font. The
 font records the hash of the design commit it was built from, and that hash
@@ -214,18 +250,13 @@ Go back to the Release screen while still on `release/3.300`, and choose
 2. Tags main as `v3.300` and pushes the tag. The workflow then publishes the
    GitHub release as **latest**, with the font attached.
 3. Marks the requests Released, which emails their authors.
-4. Takes the release's coming characters off the font page's Coming next
-   (stage `released`): the glossary has their real rows now, with no badge, once
-   jianzipufont.com redeploys from main (a minute or so). The page also hides a
-   ghost by itself once its character is in that page's glossary, so the two
-   never show at once. Set the visitors' requests for them to `done` in Supabase
-   and write to the people who asked.
-5. Switches your copy back to `main` and pulls.
-6. Writes the published glossary again for the new font. The live page uses a
+4. Switches your copy back to `main` and pulls.
+5. Writes the published glossary again for the new font. The live page uses a
    published glossary only when it was written for the font it serves, so until
    this step the page shows the tables in its file (which the candidate wrote
-   from the same glossary). If it fails, **Review and publish…** in Glyphs ›
-   Glossary does the same.
+   from the same glossary). Rows that waited as drafts for this release's
+   glyphs are real rows from then on. If it fails, **Review and publish…** in
+   Glyphs › Glossary does the same.
 
 After that:
 
@@ -236,8 +267,52 @@ After that:
 - In the hosted Builder (redeployed at the merge), testers see "JianZiPu
   3.300 is out" and choose **Set reference font to 3.300 (latest)…**, which
   drops their released changes out of Your changes.
+- In Review › Feedback, set the requests for the characters this release added
+  to **Done**, and write to the people who asked with **Email them an update…**
+  ([Characters on their way](#characters-on-their-way)).
 
 You can delete the `release/3.300` branch on GitHub. The tags keep its history.
+
+## Version pages
+
+Each version has a page of its own, frozen as it was: https://jianzipufont.com/v3.301,
+https://jianzipufont.com/v4.000 and so on. Its release notes on GitHub link it
+("This version's page, with its glossary"). It is a folder in `site/`
+(`v3.301/index.html`, `JianZiPu.ttf`, `version.json`) written by
+`builder/jzpbuild/snapshot.py`:
+
+- The font page as visitors last saw it for that version, with the glossary
+  last published for that version's font written into its tables: nothing
+  later changes it, and it has no drafts and no Coming next.
+- Its own copy of that version's font: the examples are drawn in it and
+  Download gives it.
+- No feedback form and no sign-up: the page talks to nothing (the snapshot
+  empties `window.FEEDBACK_URL` and `window.EO_FORM_ID`, which the page already
+  works without).
+- A line at the top says which version it is, with links to the current page
+  and the release notes, and the page asks search engines to list the current
+  page instead.
+
+**When:** a version is frozen when the next one comes out. Each **Build
+candidate** for 3.300 freezes 3.200 from main (still 3.200's page, font and
+published glossary at that point), so a glossary fix you publish while 3.200
+is current is in it if a candidate comes after. It goes live when the release
+merges. Until then the newest version's address forwards to the live page
+(`site/_redirects`, which each candidate points at its own version), so the
+release notes' link works from the day it's out. `scope` lets a release branch
+carry both.
+
+To freeze one by hand:
+
+```bash
+cd builder && python3 -m jzpbuild.snapshot 3.301
+```
+
+It reads `site/version.json`, `site/JianZiPu.ttf` and `site/index.html`, which
+must be that version's (the released version on main), and the published
+glossary when it's for that font. `--ref origin/main` reads main's files, as
+Build candidate does; `--no-published` keeps the page file's own tables.
+3.301's page was made this way, the day before 4.000's next candidate.
 
 ## Versions
 
@@ -330,6 +405,12 @@ their spellings are the font's:
   together (`{"word": "带起", "glyphs": ["md_dai", "md_qi"]}`), with an optional
   `"meaning"` for the Definition column (a section gets that column once one of
   its rows has one).
+- Each row has an `"id"` (`r` and 5 of `23456789abcdefghjkmnpqrstuvwxyz`,
+  `r7kq2m`), given by the Builder the first time the glossary is saved with the
+  row and kept when it moves or changes (`withIds` in `app/src/lib/glossary.ts`;
+  `clean_row` in `glossary.py` keeps it). The page anchors a row by it
+  (`<tr id="r7kq2m">`), with its number as a second anchor (`#60`, which changes
+  when a row above it moves). Feedback can link a message to a row by it.
 - A section can have a default example, `"usage": [ASCII, 中文]`, with `{}`
   where the row's glyph goes (the Builder's "Default example" under a
   subtitle). Without one, each row is typed on its own after a colon where the
@@ -393,69 +474,86 @@ their spellings are the font's:
   by position, so a row added anywhere renumbers the rows after it.
 
 `builder/tests/test_glossary.py` fails when the page's tables are out of date,
-when a glyph with a spelling has no row, or when an example anywhere on the
-page (the lessons too) doesn't type what it shows. A new glyph in a release
-needs a row in the **published** glossary before the candidate's tests pass:
-keep its row in Review, then **Publish glossary** (the Release screen offers it
-when the saved glossary isn't the published one). The row waits, off the live
-page, until the release.
+when a row can't be shown, or when an example anywhere on the page (the lessons
+too) doesn't type what it shows. A glyph with spellings and no row is only a
+note: a shorthand can be typed without being listed. Check the glossary and
+Publish glossary list them, and the glossary command prints them as `note:`
+lines. To list a new glyph, its row goes in the **published** glossary: keep
+its row in Review, then **Publish glossary** (the Release screen offers it when
+the saved glossary isn't the published one). The row waits, off the live page,
+until the release.
 
 ## The next release's page (vnext)
 
 When the font page needs to change with a release (new rules it explains, examples only the next
 font draws right), the new page waits in `site/vnext.html` and `site/index.html` stays as it is.
-`vnext.html` draws its examples with `site/JianZiPu-vnext.ttf`, a font built from main
+`vnext.html` draws its examples with the newest release candidate's font while there is one
+newer than the released font, and its Download gives that font (step 10 of Build candidate).
+Otherwise it uses `site/JianZiPu-vnext.ttf`, a font built from main
 (`cd builder && python3 -m jzpbuild -o ../site/JianZiPu-vnext.ttf`; rebuild it when the font's
-inputs change), while its Download buttons still give the released font. It is kept out of search
+inputs change), and its Download buttons give the released font. It is the page for the next
+major version, so its heading says so (v4). It is kept out of search
 results (`noindex`, and `X-Robots-Tag` in `site/_headers`). `python3 -m jzpbuild.glossary` updates
 the glossary tables in both pages, and `tests/test_glossary.py` checks both.
 
 After the release is published, open a pull request that moves `vnext.html` into `index.html`:
-copy it over, point its `@font-face` and the SVG/PNG download's `fetch` back at `./JianZiPu.ttf`,
+copy it over, put back the `@font-face` for `./JianZiPu.ttf` (vnext's is in a `<noscript>`, its
+script picks the font: take out that script's font part, `JZP_FONT`/`JZP_OFFER`, and the
+candidate branch of the Download script), point the SVG/PNG download's `fetch` back at `./JianZiPu.ttf`,
 take out the `noindex` meta, the `.vnext-note` paragraph and its CSS and the `<title>` change, and
 delete `vnext.html`, `JianZiPu-vnext.ttf` and their lines in `_headers`.
 
-## Coming characters
+## Characters on their way
 
 The font page's glossary shows characters on their way into the font as faded
-"ghost" rows, each with a badge for its stage, so guqin experts can see what's
-coming and comment before a release. They live in Supabase, not in the
-repository: the `upcoming` table (one row each) and the public `upcoming`
-bucket (their drawings), from `supabase/009_upcoming.sql`. The page reads them
-through the feedback function's `GET`, which gives only what the page shows.
+**Draft (not live yet)** rows under Coming next, so guqin experts can see
+what's coming and comment before a release. They're glossary rows like any
+other: a row whose glyph isn't in the released font waits, and **Publish
+glossary** draws it (`drafts.json` beside `published.json` in the public
+`glossary` bucket; [reviewing.md](reviewing.md), "The glossary").
 
 | Stage | How it gets there | The font page shows |
 | --- | --- | --- |
 | a request | A visitor presses **Request a character** (中文, pinyin, meaning, where seen, photo, email). You get an email; it's in Review › Feedback as a **Character request**. | nothing |
-| **Planned** | In Review › Feedback, under **Coming character**, you press **Add as a coming character…**. It's added to Review › Glossary drafts, filled from the request; there you **Edit** it: pick its **Section**, type **After** (the 中文 of the row above; empty for the end) and check the definition. The preview shows it as the page will. | a faded row, "not drawn yet", once it has a section |
-| **Draft design** | A tester draws it and tags the glyph with it when sending the Change Request. In Review, **Publish draft to glossary** (any new glyph with a glossary row, tagged or not). | the example word as the font will set it, and its input lines |
-| **In release 3.300** | **Build candidate** moves every draft whose glyphs are all in it. | the same, with **Download the test font** |
-| released | **Publish** takes it off. | the real row, no badge |
+| a glossary row | In Glyphs › Glossary, add its row: a custom row (+ Add an entry's Advanced) with a `*` for its glyph until it's drawn. **Save** gives it its id (`r7kq2m`). | once the glossary is published, the row as you wrote it, its Output the `*` (a custom row names no glyph, so it doesn't wait for one) |
+| a draft | A tester draws the glyph and sends it with its row in a Change Request; you keep it in Review (or draw it yourself and put the glyph in the row). **Review and publish…** › **Publish glossary**. | a faded **Draft (not live yet)** row with its example as the font will set it; visitors can comment |
+| in a candidate | **Build candidate** puts the glyph in the candidate's font: its glossary page (`?rc=3.300-rc.1`) and `/vnext` draw the row with it. | the same draft on jianzipufont.com |
+| released | **Publish** writes the published glossary for the new font. | the real row |
 
-What you do by hand, all in Review (online or on your computer):
+What you do by hand, all in Review › Feedback (online or on your computer):
 
-- Take a request on (**WIP** in Feedback, only a status), add it as a coming
-  character (**Add as a coming character…**), and place its row (**Section**
-  and **After**). A duplicate request: **Link to one…** the first one's coming
-  character.
-- Reply to people from your inbox: the request's email replies to them.
-- After a release, set those requests to **Done** in Feedback, and write to the
-  people who asked. **Show: Done** lists them, each with its email.
+- Take a request on (**WIP**, only a status). Under **Glossary**, choose its
+  row (a menu with a search box), write its **Example** (what to type, such as
+  `k3 勾三`) and any **Comments** for the person, then **Save**. A row added
+  since the glossary was last saved has no id yet: save the glossary first. A
+  duplicate request: choose the same row. **Glossary ID: Not linked** lists the
+  messages still without one.
+- A comment on a draft row of the page (kind `comment`, its `upcoming_id` the
+  draft's `g-…` id) comes with its row already chosen: **Save** keeps it.
+- After a release, set those requests to **Done**, pick the person in **From**,
+  and use **Email them an update…** (below). **Show: Done** lists them.
+- The Table view shows the same messages a row each, to fill in Glossary ID,
+  Example and Comments for many at once.
 
-Comments on a ghost arrive by email and in Review › Feedback as **Coming
-character**, with a link to its card in Glossary drafts; they're never shown on
-the page.
+**Email them an update…** (with one person chosen in From) previews an email on
+the messages the menus show, oldest first: what they sent, where it stands in
+plain words, its example drawn in the font **Examples in** picks (Stable, a
+release candidate, or the next release), a link to its glossary row
+(**Glossary links go to** jianzipufont.com or `/vnext`), and your comments.
+**Copy email** puts the example pictures in the public `glossary` bucket
+(`mail/`, named by the picture's hash) and copies the email; **Open your email
+app** starts a message with their address and the subject: paste, read it over
+and send.
 
-**Editing or removing a ghost.** In Review › Glossary drafts, **Edit** changes
-its words, section, place, stage, version or public note, with a preview of the
-page as you type; the page shows it within a minute of **Save**. **Delete…**
-takes it off the page for good, its drawing too. That's safe: nothing else
-depends on it (a comment keeps its `upcoming_id`, pointing nowhere), and a
-request for it keeps its own status.
-
-**Duplicates.** Publishing a glyph again updates the row it's already in, from
-the same request or another. Rows made twice before that fix (Nov 18) can be
-deleted: keep the newer one.
+**The old coming characters.** A request used to become a "coming
+character": a row of the `upcoming` table with its drawing in the public
+`upcoming` bucket (`supabase/009_upcoming.sql`), shown as a ghost marked
+Planned, Draft design or In release. The Builder no longer writes them, and
+`site/vnext.html` no longer shows them; the live `site/index.html` still reads
+what's left (the feedback function's `GET`) until it's replaced after the next
+release. A message linked to one (`u12`) says so in the Inbox: choose its
+glossary row, then **Remove the old link**. `supabase/012_feedback_table.sql`
+moved links that were already glossary row ids into `glossary_id`.
 
 ## Doing it from the command line
 
@@ -487,11 +585,32 @@ shows the golden's glyph and numbers against the new build's.
 - If the difference is a mistake, fix it and build again.
 - If it's intended, the golden can be replaced on the release branch.
   `builder/tests/JianZiPu.ttf` is allowed there. Do this only when every listed
-  difference is intended, because the golden is what the test protects.
+  difference is intended, because the golden is what the test protects. The
+  golden is built with the classic positioning, the way the test builds:
+
+  ```bash
+  cd builder && python3 -m jzpbuild --classic_pos -o tests/JianZiPu.ttf --fea-out ""
+  ```
+
+  Then **Build candidate** again: it commits the golden with the design.
 
 For example, 3.200 first failed because the chord divider `|` had become 1000
 units wide where v3.1 had 500. Setting **Width of |** in Area Properties back
 to 500 fixed it.
+
+**"The builder tests failed" in `test_glossary.py`.** These come from the
+release's spellings and the published glossary, not from code:
+
+- A row the page can't show (a glyph twice in a section, a word of one glyph)
+  fails `test_the_shipped_glossary_has_no_rows_it_cant_show`. Fix it in Glyphs ›
+  Glossary, Save, and **Publish glossary** (the candidate takes the published
+  one). A glyph with spellings and no row doesn't fail anything.
+- A test that says an example types differently in ASCII and in Chinese names
+  the example and both glyph lists: one of the spellings it uses changed. Fix
+  the spelling in Glyphs › List view or the example in Glyphs › Glossary.
+
+Then **Save** and **Build candidate** again: it goes on from the design commit
+and the font it built.
 
 **Build candidate is greyed out.** It is greyed out in any of these cases:
 
@@ -558,16 +677,12 @@ Database Webhooks, on `change_requests`), the secrets, and Resend's logs; see
 [setup.md](setup.md), "Change Request emails". An email goes only when a
 status changes, and none is sent for changes made before the webhook existed.
 
-**A ghost row doesn't show on the font page.** In order:
+**A draft row doesn't show on the font page.** In order:
 
-- Its `section` is empty, or its `stage` is `released`.
-- The feedback function is older than 009's: opening
-  `https://<project>.supabase.co/functions/v1/feedback` should show
-  `{"ghosts":[…]}`. If it says "This form only takes messages…", redeploy it
-  (`deno bundle supabase/functions/feedback/index.ts -o feedback-index.ts`).
-- The page thinks the character is released: a ghost drawn in a Change Request
-  hides once any glossary row has its ASCII spelling, a Planned one once its
-  section has a row with its 中文.
+- The glossary with its row isn't published: **Review and publish…** in Glyphs ›
+  Glossary says so, and lists it as **new**.
+- Your Builder can't draw its glyph (a glyph renamed or deleted): the box lists the row and leaves it off the page.
+- Its subtitle or section title is hidden (the eye switch).
 
 **A draft's example shows the word in pieces, or a glyph missing.** The new
 glyph fits no word type with the glyphs around it: it's in no area, or the
@@ -584,7 +699,8 @@ tester's draft, then sent again.
 | What each version changed | `CHANGELOG.md` |
 | The released font (built, committed by each candidate) | `site/JianZiPu.ttf`, plus `site/version.json` for the website |
 | The glossary on the font page | Supabase `glossary_versions` and the public `glossary` bucket (`supabase/010_glossary.sql`), edited and published in the Builder (`app/src/lib/glossaryStore.ts`); the page loads the published one (the script after its glossary). `site/glossary.json` is the repository's copy, and `builder/jzpbuild/glossary.py` writes the tables from it with the spellings in `components.csv` |
-| Coming characters (the glossary's ghost rows) | Supabase `upcoming` table and bucket (`supabase/009_upcoming.sql`), listed by `supabase/functions/feedback/` (`GET`), written by `app/src/lib/upcoming.ts` |
+| Characters on their way (the page's draft rows) | glossary rows whose glyph isn't released, drawn by **Publish glossary** into `drafts.json` in the public `glossary` bucket (`app/src/lib/glossaryDrafts.ts`) |
+| The font page's feedback and its links to glossary rows | Supabase `feedback` table (`supabase/006`–`008`, `011`, `012`), Review › Feedback (`app/src/lib/feedback.ts`); the retired coming characters' `upcoming` table and bucket (`supabase/009_upcoming.sql`) hold only old data |
 | Downloads of every version | [GitHub Releases](https://github.com/neuralfirings/JianZiPu/releases) |
 | The release steps | `builder/jzpbuild/release.py`, the screen `app/src/routes/release/` |
 | The tag workflow and the scope check | `.github/workflows/release.yml`, `.github/workflows/scope.yml` |

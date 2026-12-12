@@ -34,17 +34,21 @@
   <link href="https://fonts.googleapis.com/css2?family=Averia+Serif+Libre:ital,wght@0,300;0,400;0,700;1,300;1,400;1,700&family=Eczar:wght@400..800&family=Inter:ital,opsz,wght@0,14..32,100..900;1,14..32,100..900&family=LXGW+WenKai+TC:wght@300;400;700&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Noto+Music&family=Noto+Sans+SC:wght@400;700&family=Noto+Sans+TC:wght@400;700&family=Roboto+Mono:ital,wght@0,100..700;1,100..700&family=Yuji+Mai&display=swap" rel="stylesheet">  
   
   <script>document.documentElement.classList.add('fonts-loading');</script>
-  <style>
-    /* until the JianZiPu font is in, notation would show as its raw spellings: keep it hidden, not the whole page */
-    .fonts-loading jzp, .fonts-loading .jzp, .fonts-loading .jzp-entry { visibility: hidden; }
+  <noscript><style>
     @font-face {
       font-family: 'JianZiPu';
-      src: url('./JianZiPu-vnext.ttf');   /* vnext.html: the next release's font, built from main (site/index.html has the released one) */
+      src: url('./JianZiPu-vnext.ttf');
       font-weight: 400;
       font-style: normal;
       font-display: swap; /* avoids invisible text in Safari */
       font-feature-settings: "kern", "liga"; /* required on Firefox */
     }
+  </style></noscript>
+  <style>
+    /* until the JianZiPu font is in, notation would show as its raw spellings: keep it hidden, not the whole page */
+    .fonts-loading jzp, .fonts-loading .jzp, .fonts-loading .jzp-entry { visibility: hidden; }
+    /* vnext.html: the font is picked by the script after the glossary's (below): the newest release
+       candidate's, or site/JianZiPu-vnext.ttf, built from main. Without JavaScript, the latter. */
     /* The scroll: rice paper, calligraphy ink and one seal red (the JZP design system's tokens, the same names as the Builder's app.css) */
     :root {
       --bg-app: #f3f1ed; --bg-panel: #f7f5f1; --bg-field: #fcfbf9; --bg-sunken: #e3ded8; --bg-hover: #e8e3dd;
@@ -130,9 +134,12 @@
     }
     /* a cell's other spellings, when they run long (glossary.py marks them rest): folded under "N more" (the script) */
     td.folds:not(.open) > .rest { display: none !important; }
+    /* the Example cell's other lines (each 简体, 繁體 and ASCII spelling of it): its first Chinese and first ASCII line show, as in the Builder */
+    .ex-in.folds:not(.open) > .rest { display: none !important; }
+    .ex-in > .sp-more { margin: 2px auto 0; }
     .sp-more { display: block; border: 0; background: none; padding: 0; color: var(--link); font: inherit; font-size: 0.8rem; text-decoration: underline; cursor: pointer; }
     .sp-more::after { content: attr(data-more); }
-    td.folds.open > .sp-more::after { content: "Less"; }
+    td.folds.open > .sp-more::after, .ex-in.folds.open > .sp-more::after { content: "Less"; }
     /* the Example cell: a slip, what to type → the glyph, each half centred in its side, the arrow in the middle */
     .slip { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; column-gap: 10px; }
     .slip .ex-in, .slip .ex-out { justify-self: center; text-align: center; min-width: 0; }
@@ -491,6 +498,8 @@
        Hovering or focusing it shows how to type it (.jzp-tip) */
     :is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp { background: var(--well); border: 1px solid var(--hairline); border-radius: 8px; cursor: help; }
     :is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp.drawn { background: var(--gh-draft-bg); border-color: rgba(138, 90, 18, 0.25); }
+    /* vnext offering a release candidate: a word new in it, in the font, edged in the green of the rows' "new" badge */
+    :is(td.meaning, .glossary-desc, .glossary-subdesc, .glossary-notes, .gh-def) jzp.new { border-color: var(--gh-test); }
     .jzp-draft { cursor: help; }
     .jzp-tip { position: fixed; z-index: 1090; max-width: 20rem; padding: 2px 8px; border-radius: 4px; background: var(--bg-bar); color: var(--on-bar);
       font-size: 0.85rem; line-height: 1.5; pointer-events: none; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2); }
@@ -522,7 +531,6 @@
     /* in the sticky bar: beside Download, quieter than it */
     /* a release candidate's page (?rc=3.400-rc.2): the note under the title, and the rows whose glyphs are new in it */
     .rc-note { border: 1px solid var(--gh-test); background: var(--gh-test-bg); border-radius: 6px; padding: 10px 14px; margin: 0 0 14px; }
-    tr.rc-new > td { background-color: var(--gh-test-bg); box-shadow: none; }
     tr.rc-new > td.gid::after { content: 'new'; display: block; width: max-content; margin-top: 4px; font-size: 0.7rem; font-weight: 600; line-height: 1; color: var(--gh-test); border: 1px solid currentColor; border-radius: 999px; padding: 3px 7px; }
     /* Coming next: characters on their way into the font ("ghost" rows, from the feedback function's
        list), each faded in its section with a badge for its stage, and the note above the search */
@@ -561,7 +569,18 @@
     .bar-feedback:hover, .bar-feedback:focus-visible { text-decoration-thickness: 2px; }
     .bar-feedback .fb-ic { width: 16px; height: 16px; }
     .bar-feedback .t-short { display: none; }
+    /* the glossary's search in the bar, kept in step with the one above the glossary (script after the glossary's);
+       a phone has no room for it: a magnifier that takes you to that one */
+    .bar-search { position: relative; display: inline-flex; align-items: center; margin-left: 22px; vertical-align: baseline; }
+    .bar-search svg { position: absolute; left: 8px; width: 15px; height: 15px; color: var(--ink-muted); pointer-events: none; }
+    .bar-search input { width: 220px; height: 30px; padding: 0 8px 0 29px; border: 1px solid transparent; border-radius: 4px; background: var(--on-bar); color: var(--ink); font: inherit; font-size: 0.9rem; }
+    .bar-search input:focus { outline: 2px solid var(--on-bar-muted); outline-offset: 1px; }
+    .bar-search-go { display: none; }
     @media (max-width: 759.98px) {
+      .bar-search { display: none; }
+      .bar-search-go { display: inline-grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--on-bar); cursor: pointer; }
+      .bar-search-go svg { width: 20px; height: 20px; }
+      .fb-ready .download-bar .bar-search-go { order: 1; }
       /* each entry's ID and button sit in its top-right corner, at the same place in every entry */
       .fb-ready .table > tbody > tr, .fb-ready .table > tr { --gid-room: calc(1.75rem + 40px); }
       .fb-ready .table td:nth-child(1) { top: 20px; right: 54px; }
@@ -682,9 +701,49 @@
         });
       };
       var files = base + '/storage/v1/object/public/glossary/';
-      window.JZP_GLOSSARY = !base ? Promise.resolve(null) : Promise.all([
-        get(files + (rc ? 'rc/' + encodeURIComponent(rc) + '.json' : 'published.json')), rc ? null : get('./version.json')
-      ]).then(function (got) { return { file: got[0], font: got[1] && got[1].version, rc: rc, files: files }; });
+      // vnext: the font this page draws with, and offers for download. The newest release candidate's
+      // (rc/latest.json, put there by the Builder's Build candidate) while it is newer than the released
+      // font; otherwise ./JianZiPu-vnext.ttf, built from main. ?rc=… draws with that candidate's font.
+      var VNEXT = new URL('./JianZiPu-vnext.ttf', location.href).href;
+      var newer = function (a, b) {        // "4.000" after "3.301"
+        var x = String(a || '').split('.'), y = String(b || '').split('.');
+        return (+x[0] || 0) !== (+y[0] || 0) ? (+x[0] || 0) > (+y[0] || 0) : (+x[1] || 0) > (+y[1] || 0);
+      };
+      var useFont = function (url) {
+        var face = function (u) {
+          if (!window.FontFace || !document.fonts) {
+            var css = document.createElement('style');
+            css.textContent = "@font-face { font-family: 'JianZiPu'; src: url('" + u + "'); font-weight: 400; font-style: normal; font-display: swap; font-feature-settings: 'kern', 'liga'; }";
+            document.head.appendChild(css);
+            return Promise.resolve(u);
+          }
+          var f;
+          try { f = new FontFace('JianZiPu', 'url(' + JSON.stringify(u) + ')', { weight: '400', style: 'normal', display: 'swap', featureSettings: '"kern", "liga"' }); }
+          catch (e) { f = new FontFace('JianZiPu', 'url(' + JSON.stringify(u) + ')', { weight: '400', style: 'normal', display: 'swap' }); }
+          document.fonts.add(f);
+          return f.load().then(function () { return u; }, function () { document.fonts.delete(f); return null; });
+        };
+        return face(url).then(function (u) { return u || (url === VNEXT ? null : face(VNEXT)); });
+      };
+      var got = !base ? Promise.resolve([null, null, null]) : Promise.all([
+        get(files + (rc ? 'rc/' + encodeURIComponent(rc) + '.json' : 'published.json')), get('./version.json'), rc ? null : get(files + 'rc/latest.json')
+      ]);
+      window.JZP_FONT = got.then(function (g) {
+        var latest = g[2], released = g[1] && g[1].version;
+        var offer = latest && latest.tag && latest.ttf && newer(latest.version, released) ? latest : null;
+        var url = rc ? files + 'rc/' + encodeURIComponent(rc) + '.ttf' : offer ? files + offer.ttf + '?v=' + encodeURIComponent(offer.date || '') : VNEXT;
+        useFont(url);              // loads on its own: fonts.ready waits for it before the notation shows
+        window.JZP_OFFER = offer;
+        return { url: url, offer: offer };
+      });
+      // the glossary: a candidate's (written with its spellings) while the page offers it, else the published one
+      window.JZP_GLOSSARY = !base ? Promise.resolve(null) : Promise.all([got, window.JZP_FONT]).then(function (all) {
+        var g = all[0], offer = all[1].offer;
+        return (offer ? get(files + 'rc/' + encodeURIComponent(offer.tag) + '.json') : Promise.resolve(null)).then(function (own) {
+          if (own && own.html) return { file: own, offer: offer, files: files, fontSet: true };
+          return { file: g[0], font: rc ? null : g[1] && g[1].version, rc: rc, files: files, fontSet: true };
+        });
+      });
     })();
   </script>
 </head>
@@ -695,10 +754,10 @@
     <div class="container" style="margin-top: 0px; margin-bottom: 0px; padding-top: 20px; padding-bottom: 20px">
       <div class="title-row">
         <span class="seal" aria-hidden="true">减字谱</span>
-        <h1>JianZiPu Font (v3)</h1>
+        <h1>JianZiPu Font (v4)</h1>
         <small class="v2-link"><a href="https://guqintabs.com/jianzipu/v2/index.html">looking for v2?</a></small>
       </div>
-      <p class="vnext-note">A preview of the next release: the examples on this page use the font that release will have. Download gets the released font. <a href="./">The page for the released font</a></p>
+      <p class="vnext-note" id="vnext-note">A preview of the next release: the examples on this page use the font that release will have. Download gets the released font. <a href="./">The page for the released font</a></p>
       
       <p>The JianZiPu font system is designed for rendering traditional Chinese guqin notation 减字谱 or JianZiPu. The font supports Chinese characters and ASCII input.</p>
 
@@ -752,6 +811,8 @@
       Download<span class="download-name"> JianZiPu Font</span>
     </a>
     <button type="button" class="bar-feedback fb-on" data-fb-site hidden><span class="t-long">Give Feedback</span><span class="t-short">Feedback</span><svg class="fb-ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.45455 19L2 22.5V4C2 3.44772 2.44772 3 3 3H21C21.5523 3 22 3.44772 22 4V18C22 18.5523 21.5523 19 21 19H6.45455ZM4 18.3851L5.76282 17H20V5H4V18.3851ZM11 13H13V15H11V13ZM11 7H13V12H11V7Z"/></svg></button>
+    <span class="bar-search" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="bar-search" type="search" autocomplete="off" spellcheck="false" aria-label="Search the glossary" placeholder="Search the glossary" /></span>
+    <button type="button" class="bar-search-go" aria-label="Search the glossary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></button>
     <small class="font-version" id="font-version"></small>
   </div>
   <div class="container">
@@ -2611,7 +2672,7 @@
           note.append(el('strong', null, 'No release candidate ' + g.rc + ' here.'), ' This is the released glossary. ');
         } else {
           put('all', f.html); put('nav', f.nav); put('footer', f.footer);
-          if (f.ttf) {                // the candidate's font, in place of the released one
+          if (f.ttf && !g.fontSet) {  // the candidate's font, in place of the released one (vnext: put in already)
             var css = el('style');
             css.textContent = "@font-face { font-family: 'JianZiPu'; src: url('" + g.files + f.ttf + "?v=" + encodeURIComponent(f.published_at || '') + "'); font-weight: 400; font-style: normal; font-display: swap; font-feature-settings: 'kern', 'liga'; }";
             document.head.appendChild(css);
@@ -2640,6 +2701,15 @@
         if (!g) return;
         if (g.rc) return candidate(g);
         var f = g.file;
+        if (g.offer) {                // vnext offering a candidate: its glossary, its new rows marked
+          put('all', f.html); put('nav', f.nav); put('footer', f.footer);
+          var fresh = {};
+          (f.fresh || []).forEach(function (n) { fresh[n] = 1; });
+          Array.prototype.forEach.call(document.querySelectorAll('tr[data-g]'), function (tr) {
+            if (tr.getAttribute('data-g').split(' ').some(function (n) { return fresh[n]; })) tr.classList.add('rc-new');
+          });
+          return;
+        }
         // only a glossary written for the font this page serves (a release changes spellings and what the font can type)
         if (f && f.html && g.font && f.font === g.font) { put('all', f.html); put('nav', f.nav); put('footer', f.footer); }
       }
@@ -2974,7 +3044,7 @@
         $('fb-done').innerHTML = '<div class="fb-done" role="status">'
           + '<div class="fb-tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6 9 17l-5-5"/></svg></div>'
           + '<h2 id="fb-done-title" tabindex="-1">Sent. Thank you.</h2>'
-          + '<p>' + (row ? 'Your note on ' + esc(zh || 'the row') + ' (row ' + esc(row.id) + ')' : kind === 'contact' ? 'Your message'
+          + '<p>' + (row ? 'Your note on ' + esc(zh || 'the row') + ' (row ' + esc(text(row, 'td.gid')) + ')' : kind === 'contact' ? 'Your message'
             : kind === 'request' ? 'Your request for ' + esc(asked) : kind === 'comment' ? 'Your comment on ' + esc(ghost.zh.split(' · ')[0]) : 'Your note')
           + (pictures ? (pictures === 1 ? ' and its picture' : ' and its ' + pictures + ' pictures') : '')
           + ' reached me.' + (kind === 'contact' || kind === 'comment' ? '' : kind === 'request' ? ' If I take it on, it shows in the glossary as planned.'
@@ -3022,9 +3092,9 @@
         });
       }
 
-      // ---- Coming next: characters on their way into the font, from the function's list (supabase/009's
-      // upcoming table, which you edit in Supabase and the Builder writes). Each is a faded "ghost" row in its
-      // section, after the row it names, until the glossary on this page has the character itself.
+      // ---- Coming next: characters on their way into the font, the published glossary's drafts (drafts.json: its rows
+      // whose glyph isn't in the font yet). Each is a faded "ghost" row in its section, after the row it names, until
+      // the glossary on this page has the character itself.
       var STAGE = {
         planned: function () { return 'Planned'; },
         draft: function () { return 'Draft (not live yet)'; },   // a drawing to comment on: not in the font you download yet
@@ -3080,6 +3150,11 @@
       // spelling typed by hand on a planned ghost is only a guess (引's yin is 吟's), so it doesn't count.
       function arrived(g, realRows) {
         var zh = g.zh.split(' · ')[0], fromRequest = g.ascii && g.glyphs && g.glyphs.length;
+        // every glyph it's drawn with is in the page's rows: the font has it (vnext offering a candidate: the
+        // published glossary's drafts that the candidate brings in, its rows matched by glyph, not by 中文)
+        var inPage = {};
+        realRows.forEach(function (tr) { (tr.getAttribute('data-g') || '').split(' ').forEach(function (n) { if (n) inPage[n] = 1; }); });
+        if (g.glyphs && g.glyphs.length && g.glyphs.every(function (n) { return inPage[n]; })) return true;
         return realRows.some(function (tr) {
           if (fromRequest && text(tr, 'td.ascii').split(/[\s,]+/).indexOf(g.ascii) >= 0) return true;
           return shortOf(tr) === zh && sectionOfTable(tr.closest('table')) === g.section;
@@ -3220,12 +3295,8 @@
         var target = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
         if (target && target.classList.contains('ghost')) target.scrollIntoView({ block: 'center' });
       }
-      // Two lists: the coming characters (the upcoming table: requests taken on, drafts published from a Change
-      // Request), and the published glossary's own drafts: its rows whose glyphs aren't in the font yet, each
-      // drawn by the Builder at Publish (drafts.json beside the published glossary). A character in both shows
-      // once, with the glossary's words and drawing (the glossary is where they're edited; the coming
-      // character's are a copy from when its draft was published) under the coming character's id, so its
-      // comments and links stay with it.
+      // The published glossary's drafts: its rows whose glyphs aren't in the font yet, each drawn by the Builder at
+      // Publish (drafts.json beside the published glossary).
       // {{u}} words in the definitions, descriptions and foot of the page with a glyph the font hasn't got yet:
       // drawn by the Builder at Publish (drafts.json's words: word → SVG), shown as that drawing on the draft tint, its tooltip saying it's a draft
       var draftWords = null, draftHints = null;
@@ -3235,13 +3306,15 @@
         document.querySelectorAll('td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp, .ex-out jzp').forEach(function (j) {
           var w = j.textContent.trim(), svg = Object.prototype.hasOwnProperty.call(draftWords, w) && draftWords[w];   // the page gives each word a space after it
           if (typeof svg !== 'string' || !svg) return;
+          var hint = draftHints && Object.prototype.hasOwnProperty.call(draftHints, w) && draftHints[w];
+          // vnext offering a release candidate: its font has the glyph, so the word stays in the font, its tooltip saying it's new
+          if (window.JZP_OFFER) { j.classList.add('new'); if (!j.dataset.hint) j.dataset.hint = typeof hint === 'string' && hint ? 'new: ' + hint : 'new'; return; }
           // in a jzp of its own, sized as the font would draw it: its viewBox is in font units, 1000 to the em
           var s = el('span', 'jzp-draft'), box = s.appendChild(el('jzp', 'drawn')), img = box.appendChild(el('img'));
           img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); img.alt = w;
           var vb = (/viewBox="([^"]+)"/.exec(svg) || [])[1], n = vb ? vb.split(/[\s,]+/).map(Number) : [];
           if (n.length === 4 && n.every(isFinite)) { img.style.height = Math.round(n[3]) / 1000 + 'em'; img.style.width = 'auto'; img.style.verticalAlign = Math.round(-(n[1] + n[3])) / 1000 + 'em'; }
           // its tooltip: a draft, and how to type it, from the Builder that drew it (the font can't tell: it hasn't got it)
-          var hint = draftHints && Object.prototype.hasOwnProperty.call(draftHints, w) && draftHints[w];
           s.dataset.hint = typeof hint === 'string' && hint ? 'draft: ' + hint : 'draft'; s.tabIndex = 0;
           j.replaceWith(s);
         });
@@ -3259,26 +3332,11 @@
           });
         });
       }).catch(function () { return []; });
-      var coming = fetch(FORM, { method: 'GET' })
-        .then(function (r) { return r.ok ? r.json() : { ghosts: [] }; })
-        .then(function (j) { return Array.isArray(j.ghosts) ? j.ghosts : []; })
-        .catch(function () { return []; });
-      Promise.all([coming, ownDrafts]).then(function (got) {
-        var mine = got[1].filter(function (d) { return d.zh; }), by = {}, rest = [];
-        var zh1 = function (g) { return g.zh.split(' · ')[0]; };
-        var same = function (g, d) { return zh1(g) === zh1(d) || (g.glyphs || []).some(function (n) { return d.glyphs.indexOf(n) >= 0; }); };
-        got[0].forEach(function (g) {
-          var d = mine.filter(function (x) { return same(g, x); })[0];
-          if (!d) rest.push(g);
-          else if (!by[d.id]) by[d.id] = g;     // two coming characters for one row: the first stands for it
-        });
-        // the glossary's drafts in the glossary's order (so rows that follow the same row keep their order), then the rest
-        placeGhosts(mine.map(function (d) {
-          var g = by[d.id];
-          if (!g) return d;
-          return { id: g.id, note: g.note, stage: g.stage === 'test' ? 'test' : 'draft', release: g.release, testFont: g.testFont,
-            zh: d.zh, pinyin: d.pinyin, ascii: d.ascii, meaning: d.meaning, section: d.section, after: d.after, glyphs: d.glyphs, example: d.example, drawing: d.drawing };
-        }).concat(rest));
+      // the glossary's drafts in the glossary's order (so rows that follow the same row keep their order). The coming
+      // characters of the upcoming table are retired: a character on its way is a row of the glossary (a * for its
+      // glyph until it's drawn), and a request names it by the row's id (Review › Feedback).
+      ownDrafts.then(function (mine) {
+        placeGhosts(mine.filter(function (d) { return d.zh; }));
         drawWords();       // the draft rows' definitions too
       });
 
@@ -3424,14 +3482,15 @@
     });
   </script>
   <script type="text/plain" data-late>
-    // The released version (site/version.json, written by each release): "Version 3.200 · Release notes · Older versions"
-    fetch('./version.json', { cache: 'no-cache' })
-      .then((r) => (r.ok ? r.json() : null))
+    // The released version (site/version.json, written by each release): "Version 3.200 · Release notes · Older versions".
+    // vnext, while it offers a release candidate: "Release candidate 4.000-rc.1, 11 Dec 2026 · Release notes · Older versions".
+    (window.JZP_OFFER ? Promise.resolve({ version: window.JZP_OFFER.tag, date: window.JZP_OFFER.date, notes_url: window.JZP_OFFER.notes_url, rc: true })
+      : fetch('./version.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)))
       .then((v) => {
         if (!v || !v.version) return;
         const link = (href, text) => Object.assign(document.createElement('a'), { href, textContent: text, target: '_blank', rel: 'noopener' });
         for (const el of [document.getElementById('font-version'), document.getElementById('font-version-top')]) {
-          el.append(`Version ${v.version}` + (v.date ? `, ${new Date(v.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}` : '') + ' · ');
+          el.append(`${v.rc ? 'Release candidate' : 'Version'} ${v.version}` + (v.date ? `, ${new Date(v.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}` : '') + ' · ');
           if (v.notes_url) { el.append(link(v.notes_url, 'Release notes'), ' · '); }
           el.append(link('https://github.com/neuralfirings/JianZiPu/releases', 'Older versions'));
         }
@@ -3595,9 +3654,26 @@
         b.setAttribute('aria-label', rest.length + ' more spellings');
         td.insertBefore(b, td.querySelector(':scope > .py'));
       }
+      // an example's lines, one for each way to spell the glyph: the first in Chinese and the first in ASCII show
+      // (as the Builder's Input column), the rest fold under "N more"
+      function lines(div) {
+        if (div.querySelector(':scope > .sp-more')) return;
+        var cjk = /[\u3400-\u9fff\uf900-\ufaff]/, seen = {}, rest = 0;
+        Array.prototype.forEach.call(div.querySelectorAll(':scope > txs'), function (t) {
+          var k = cjk.test(t.textContent) ? 'zh' : 'ascii';
+          if (seen[k]) { t.classList.add('rest'); rest++; } else seen[k] = 1;
+        });
+        if (!rest) return;
+        div.classList.add('folds');
+        var b = div.appendChild(document.createElement('button'));
+        b.type = 'button'; b.className = 'sp-more';
+        b.setAttribute('aria-expanded', 'false'); b.setAttribute('data-more', rest + ' more');
+        b.setAttribute('aria-label', rest + ' more spellings');
+      }
       function all() {
         document.querySelectorAll('tr:not(.ghost) > td.meaning').forEach(fold);
         document.querySelectorAll('tr:not(.ghost) > td.zh, tr:not(.ghost) > td.ascii').forEach(spellings);
+        document.querySelectorAll('tr:not(.ghost) .ex-in').forEach(lines);
       }
       document.addEventListener('click', function (e) {
         var m = e.target.closest && e.target.closest('.sp-more');
@@ -3631,7 +3707,7 @@
     let ready = null;
     const load = () => (ready ??= Promise.all([
       import(HB),
-      fetch(new URL('./JianZiPu-vnext.ttf', location.href)).then((r) => { if (!r.ok) throw new Error('font ' + r.status); return r.arrayBuffer(); }),
+      (window.JZP_FONT || Promise.resolve(null)).then((f) => fetch(f ? f.url : new URL('./JianZiPu-vnext.ttf', location.href))).then((r) => { if (!r.ok) throw new Error('font ' + r.status); return r.arrayBuffer(); }),
     ]).then(([hb, data]) => { const face = new hb.Face(new hb.Blob(data)); return { hb, upem: face.upem, font: new hb.Font(face) }; })
       .catch((e) => { ready = null; throw e; }));
 
@@ -3782,7 +3858,20 @@
           if (j.style.padding !== pad) j.style.padding = pad;
         }
       };
-      const queue = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; fit(); }); } };
+      const queue = () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; fit(); mixed(); }); } };
+      // A word typed partly in ASCII, partly in Chinese ({{shang早}}): a browser shapes each script apart (a run of
+      // Latin, then one of Han), so the font sees two words, where HarfBuzz and the Builder see one (上 over 早).
+      // Written in 简体 (上撮乙: each glyph's main spelling) it is one run, drawn as the Builder draws it. Hidden until then.
+      const LATIN = /[A-Za-z]/, HAN = /[\u3400-\u9fff\uf900-\ufaff]/;
+      const mixed = () => {
+        for (const j of document.querySelectorAll(INLINE + ', .ex-out jzp')) {
+          const text = j.textContent;
+          if (j.dataset.mixed || j.children.length || !LATIN.test(text) || !HAN.test(text)) continue;
+          j.dataset.mixed = text; j.style.visibility = 'hidden';
+          load().then((f) => { const zh = rewrite(f, text, 1); if (zh && !LATIN.test(zh)) j.textContent = zh; })
+            .catch(() => {}).finally(() => { j.style.visibility = ''; });
+        }
+      };
       new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
       document.fonts.ready.then(queue);
       queue();
@@ -3855,6 +3944,25 @@
       const link = document.getElementById('download-font');
       const dialog = document.getElementById('get-the-font');
       const id = (window.EO_FORM_ID || '').trim();
+      // vnext, while it offers a release candidate: Download gets the candidate's font straight away
+      // (the form's email links to the released font), and the note above says so
+      const rc = window.JZP_OFFER;
+      if (rc && link) {
+        const name = 'JianZiPu-' + rc.tag + '.ttf';
+        const files = (window.FEEDBACK_URL || '').replace(/\/functions\/.*$/, '') + '/storage/v1/object/public/glossary/';
+        const href = files + rc.ttf + '?download=' + encodeURIComponent(name);
+        for (const a of [link, document.querySelector('#signup-done .signup-download')]) if (a) { a.href = href; a.setAttribute('download', name); }
+        const label = link.querySelector('.download-name');
+        if (label) label.textContent = ' ' + rc.tag;
+        link.title = 'Download the release candidate, ' + name;
+        const note = document.getElementById('vnext-note');
+        if (note) {
+          const n = (rc.tag.match(/-rc\.(\d+)$/) || [])[1];
+          note.textContent = `A preview of version ${rc.version}: the examples on this page use its release candidate${n ? ' ' + n : ''} (${rc.tag}), and Download gets that font. It may still change before the release: tell us what you find with Give Feedback. `;
+          note.append(Object.assign(document.createElement('a'), { href: './', textContent: 'The page for the released font' }));
+        }
+        return;
+      }
       if (!link || !dialog || !id || typeof dialog.showModal !== 'function') return;
       let loaded = false;
       link.addEventListener('click', (e) => {
@@ -3947,6 +4055,20 @@
         }
       }
       input.addEventListener('input', run);
+      // the bar's search: the same search, from anywhere on the page. What it finds is the glossary, so a search
+      // started below or above it brings the glossary's top into view; the two boxes show the same words.
+      var bar = document.getElementById('bar-search'), go = document.querySelector('.bar-search-go');
+      var box = input.closest('.glossary-search');
+      var away = function () { var t = box.getBoundingClientRect().top; return t < 0 || t > innerHeight * 0.6; };
+      if (bar) {
+        bar.addEventListener('input', function () {
+          input.value = bar.value; run();
+          if (bar.value.trim() && away()) box.scrollIntoView();
+        });
+        bar.addEventListener('keydown', function (e) { if (e.key === 'Enter') box.scrollIntoView(); });
+        input.addEventListener('input', function () { bar.value = input.value; });
+      }
+      if (go) go.addEventListener('click', function () { box.scrollIntoView(); input.focus({ preventScroll: true }); });
     })();
   </script>
   <script type="text/plain" data-late>
