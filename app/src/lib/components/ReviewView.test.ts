@@ -1,10 +1,11 @@
-// A glyph changed in steps (a Change Request, then another on top of it) shows each step as an overlay on the one before.
+// Review's list of changes: a glyph's Before / After / overlay, and Your changes' Show menu.
 import { describe, it, expect, afterEach } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import ReviewView from './ReviewView.svelte';
 import { makeBundle } from '$lib/bundle';
 import { app } from '$lib/state.svelte';
 import type { Design } from '$lib/api';
+import { snapshot, type ChangeRequest } from '$lib/requests';
 
 afterEach(() => { document.body.innerHTML = ''; });
 
@@ -19,18 +20,44 @@ const request = (onTop: boolean) => {
 const captions = () => [...document.querySelectorAll('figcaption')].map((f) => f.textContent);
 
 describe('ReviewView', () => {
-  it('a change on top of an earlier request: the font, that request (diff), this one (diff)', () => {
+  it('a glyph: Before, After and their overlay, also on top of an earlier request (Before being its version)', () => {
     app.mainSvgs = { cong2_md: SVG('M0 0h5v5z') };
     const c = mount(ReviewView, { target: document.body, props: { bundle: request(true), mode: 'sent', name: 'Cong again' } });
     flushSync();
-    expect(captions()).toEqual(['Before', 'Cong char change (diff)', 'Cong again (diff)']);
+    expect(captions()).toEqual(['Before', 'After', 'Before / After']);
+    expect(document.querySelector('.ihead .pill')?.textContent).toContain('On top of “Cong char change”');
     unmount(c);
   });
-  it('a change made in one step: Before, After and their overlay', () => {
-    app.mainSvgs = { cong2_md: SVG('M1 1h10v10z') };
-    const c = mount(ReviewView, { target: document.body, props: { bundle: request(false), mode: 'sent', name: 'Cong' } });
+  it('Your changes: Show picks which requests\' changes, and the current draft\'s, are listed', () => {
+    const font = { md_a: SVG('M0 0h5v5z'), md_b: SVG('M0 0h6v6z'), md_c: SVG('M0 0h7v7z') };
+    app.mainSvgs = font;
+    const mk = (svgs: Record<string, string>) => makeBundle({ design, typing: {}, svgs: { ...font, ...svgs }, baseDesign: design, baseTyping: {},
+      baseSvgs: font, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+    const sentB = mk({ md_a: SVG('M1 1h5v5z'), md_b: SVG('M1 1h6v6z') });
+    const r = { id: 'r1', title: 'Foo', status: 'sent', decisions: {}, created_at: '2026-12-10T10:00:00Z',
+      ...(({ bundle, itemIds }) => ({ bundle, item_ids: itemIds }))(snapshot(sentB, font, ['glyph:md_a', 'glyph:md_b'])) } as unknown as ChangeRequest;
+    app.requests = [r];
+    // md_a as sent; md_b changed since; md_c in no request
+    const draft = mk({ md_a: SVG('M1 1h5v5z'), md_b: SVG('M2 2h6v6z'), md_c: SVG('M1 1h7v7z') });
+    const c = mount(ReviewView, { target: document.body, props: { bundle: draft, mode: 'mine', name: 'You' } });
     flushSync();
-    expect(captions()).toEqual(['Before', 'After', 'Before / After']);
+    const keys = () => [...document.querySelectorAll('.ihead .key')].map((k) => k.textContent);
+    expect(keys()).toEqual(['md_a', 'md_b', 'md_c']);
+    (document.querySelector('#mine-show') as HTMLButtonElement).click(); flushSync();
+    const boxes = () => [...document.querySelectorAll<HTMLInputElement>('.showmenu input')];
+    expect([...document.querySelectorAll('.showmenu label')].map((l) => l.textContent?.replace(/\s+/g, ' ').trim()))
+      .toEqual(['Foo (2)sent Dec 10', 'Current draft (2)not in a request yet, or changed since']);
+    boxes()[1].click(); flushSync();                 // Foo only: what it holds, md_b too (sent, then changed)
+    expect(keys()).toEqual(['md_a', 'md_b']);
+    boxes()[0].click(); boxes()[1].click(); flushSync();   // Current draft only
+    expect(keys()).toEqual(['md_b', 'md_c']);
+    const btn = (t: string) => [...document.querySelectorAll<HTMLButtonElement>('.showmenu button')].find((b) => b.textContent?.trim() === t)!;
+    btn('Clear all').click(); flushSync();
+    expect(keys()).toEqual([]);
+    expect(document.body.textContent).toContain('Nothing to show');
+    btn('Select all').click(); flushSync();
+    expect(keys()).toEqual(['md_a', 'md_b', 'md_c']);
+    app.requests = [];
     unmount(c);
   });
 });

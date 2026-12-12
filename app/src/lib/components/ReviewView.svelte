@@ -67,31 +67,6 @@
   const since = (it: Item) => ahead.has(it.id) && !!heldBy(it);
   /** sent, decide: the request a change was made on top of. */
   const onTop = (it: Item) => (mode === 'sent' || mode === 'decide' ? bundle.manifest.onTop?.[it.id] : undefined);
-  /** A glyph changed in more than one step (a Change Request, then the draft or a later request): each version
-   *  from the font's on, so each step shows as an overlay on the one before ("Cong (diff)", "Current draft (diff)").
-   *  Null when there's only the one step: Before, After and their overlay show it. */
-  function chainOf(it: Item): { label: string; svg: string | undefined }[] | null {
-    if (it.kind !== 'glyph') return null;
-    const key = it.key, id = it.id;
-    const versionIn = (b: Bundle) => (b.manifest.svgs.deleted.includes(key) ? undefined : b.svgs[key] ?? startSvgs(b, app.mainSvgs)[key]);
-    let steps: { label: string; svg: string | undefined }[];
-    if (mode === 'mine') {
-      if (!heldBy(it)) return null;
-      const reqs = app.requests.filter((r) => r.status !== 'withdrawn' && r.status !== 'declined' && r.item_ids.includes(id) && r.decisions[id] !== 'skip')
-        .sort((a, b) => a.created_at.localeCompare(b.created_at));
-      steps = [{ label: 'Before', svg: startSvgs(bundle, app.mainSvgs)[key] },
-        ...reqs.map((r) => ({ label: `${r.title} (diff)`, svg: versionIn(r.bundle) })),
-        { label: 'Current draft (diff)', svg: it.theirs }];
-    } else {
-      const t = onTop(it);
-      if (!t) return null;
-      steps = [{ label: 'Before', svg: app.mainSvgs[key] }, { label: `${t.title} (diff)`, svg: startSvgs(bundle, app.mainSvgs)[key] },
-        { label: `${name} (diff)`, svg: it.theirs }];
-    }
-    const same = (a?: string, b?: string) => (a ?? '').replace(/\s+$/, '') === (b ?? '').replace(/\s+$/, '');
-    const out = steps.filter((s, i) => i === 0 || !same(s.svg, steps[i - 1].svg));
-    return out.length > 2 ? out : null;
-  }
   // true = take the draft's, false = keep what the Builder has, undefined = conflict not picked yet
   let picks = $state<Record<string, boolean | undefined>>({});
   let seeded = '';
@@ -135,7 +110,40 @@
   let done = $derived(items.filter((i) => inFont.has(i.id)));
   let released = $derived(mode === 'mine' ? releasedItems(app.requests) : {});
   let doneOpen = $state(false);
-  let shown = $derived(items.filter((i) => !inFont.has(i.id) && (filter === 'all' || (filter === 'conflicts' ? conflicts.includes(i) : picks[i.id] === false))));
+  /** mine: Show, which changes to list: each Change Request's (as sent), and Current draft (changes in no request, and
+   *  ones changed since they were sent). `hide` holds the unticked ones, so a request sent meanwhile shows. */
+  const DRAFT = 'draft';
+  const groupsOf = (it: Item): string[] => {
+    const r = heldBy(it);
+    return r ? (since(it) ? [r.id, DRAFT] : [r.id]) : [DRAFT];
+  };
+  let hide = $state<string[]>([]);
+  let showing = $state(false);
+  let showMenu = $state<HTMLDivElement | null>(null);
+  $effect(() => {
+    if (!showing) return;
+    const away = (e: PointerEvent) => { if (showMenu && !showMenu.contains(e.target as Node)) showing = false; };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') showing = false; };
+    document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  });
+  /** The choices, oldest request first, each with how many changes it shows. */
+  let showChoices = $derived.by(() => {
+    if (mode !== 'mine') return [];
+    const open = items.filter((i) => !inFont.has(i.id));
+    const n = (k: string) => open.filter((i) => groupsOf(i).includes(k)).length;
+    const reqs = [...new Map(open.map((i) => heldBy(i)).filter((r) => !!r).map((r) => [r!.id, r!])).values()]
+      .sort((a, b) => a.created_at.localeCompare(b.created_at));
+    return [...reqs.map((r) => ({ key: r.id, label: r.title, sub: `sent ${day(r.created_at)}`, n: n(r.id) })),
+      { key: DRAFT, label: 'Current draft', sub: 'not in a request yet, or changed since', n: n(DRAFT) }];
+  });
+  const tickShow = (k: string, on: boolean) => (hide = on ? hide.filter((x) => x !== k) : [...hide, k]);
+  let showLabel = $derived.by(() => {
+    const on = showChoices.filter((c) => !hide.includes(c.key));
+    return on.length === showChoices.length ? 'All' : !on.length ? 'None' : on.length === 1 ? on[0].label : `${on.length} of ${showChoices.length}`;
+  });
+  const showsIt = (it: Item) => mode !== 'mine' || groupsOf(it).some((k) => !hide.includes(k));
+  let shown = $derived(items.filter((i) => !inFont.has(i.id) && showsIt(i) && (filter === 'all' || (filter === 'conflicts' ? conflicts.includes(i) : picks[i.id] === false))));
   let sections = $derived([
     { title: 'Glyphs', items: shown.filter((i) => i.kind === 'glyph') },
     { title: 'Spellings', items: shown.filter((i) => i.kind === 'spelling') },
@@ -247,6 +255,13 @@
   function designWith(it: Item) {
     return applyMerge([it], { [it.id]: true }, current).design;
   }
+  /** Sample words open: each item's design before and after, made once (a new object each time would redraw the words). */
+  let wordDesigns = $derived(new Map(items.filter((i): i is DesignItem => i.kind === 'design' && open[i.id + ':w'])
+    .map((i) => [i.id, { before: i.base ? beforeDesign(view(i) as DesignItem) : current.design, after: designWith(view(i)) }])));
+  /** The design as this item had it before ("before" sample words): for a change made after it was sent, as sent. */
+  function beforeDesign(it: DesignItem) {
+    return applyMerge([{ ...it, theirs: it.base }], { [it.id]: true }, current).design;
+  }
   const FIELD = T.LABEL as Record<string, string>;
   const svgOf = (t: string | undefined) => t ?? null;
   function diffLines(it: Item) {
@@ -272,6 +287,24 @@
     </div>
     <span class="spacer"></span>
     {#if readOnly}
+      {#if mode === 'mine' && showChoices.length > 1}
+        <div class="showpick muted small" bind:this={showMenu}>Show
+          <button id="mine-show" class="sm face" onclick={() => (showing = !showing)} aria-haspopup="true" aria-expanded={showing}>
+            <span class="t">{showLabel}</span> <I.Dropdown size={14} /></button>
+          {#if showing}
+            <div class="float showmenu" role="group" aria-label="Changes to show">
+              <div class="quick">
+                <button class="quiet sm" onclick={() => (hide = [])} disabled={!hide.length}>Select all</button>
+                <button class="quiet sm" onclick={() => (hide = showChoices.map((c) => c.key))} disabled={hide.length === showChoices.length}>Clear all</button>
+              </div>
+              {#each showChoices as c (c.key)}
+                <label><input type="checkbox" checked={!hide.includes(c.key)} onchange={(e) => tickShow(c.key, e.currentTarget.checked)} />
+                  <span>{c.label} <span class="muted">({c.n})</span><br /><span class="muted small">{c.sub}</span></span></label>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
       {#if mode === 'mine'}<a class="btnlink" href="/requests">Your Change Requests</a>{/if}
       {#if onexport}<button onclick={onexport}>Export…</button>{/if}
       {#if mode === 'mine' && !phone.on}
@@ -290,6 +323,9 @@
   </div>
   {/if}
 
+  {#if mode === 'mine' && showChoices.length > 1 && !shown.length && items.length > done.length}
+    <p class="empty">Nothing to show: tick a Change Request or Current draft in Show.</p>
+  {/if}
   {#if mode === 'mine' && items.length && items.length === done.length}
     <p class="empty">Nothing new: everything in your draft is in the font now.</p>
   {/if}
@@ -319,9 +355,9 @@
             {#if mode === 'mine'}
               {@const r = heldBy(it)}
               {#if r && since(it)}
-                <a class="pill draft" href="/requests#{r.id}" data-tip="Changed since you sent it in “{r.title}”: Before is what you sent. Send it in a new Change Request, on top of that one."><I.Unsaved size={14} />Changed since “{r.title}”</a>
+                <a class="pill draft" href="/requests#{r.id}" data-tip="Changed since you sent it in “{r.title}”: Before is what you sent. Send it in a new Change Request, on top of that one."><I.Unsaved size={14} /><span class="t">Changed since “{r.title}”</span></a>
               {:else if r}
-                <a class="pill info" href="/requests#{r.id}"><I.Send size={14} />Sent {day(r.created_at)} · {r.title}</a>
+                <a class="pill info" href="/requests#{r.id}" data-tip="In your Change Request “{r.title}”"><I.Send size={14} /><span class="t">Sent {day(r.created_at)} · {r.title}</span></a>
               {/if}
               <button class="sm" onclick={() => undoItem(it)} data-tip={r && since(it) ? 'Back the way you sent it' : r ? 'Back the way the font has it: a change on top of your request, to send like any other' : undefined}><I.Undo size={14} /> Undo this change</button>
             {/if}
@@ -348,12 +384,6 @@
                 <SvgText text={svgOf(v.base)} tone="before" label="Before{m.base.date ? ` (${day(m.base.date)})` : ''}" />
                 <SvgText text={svgOf(v.theirs)} tone="after" label={mode === 'decide' ? 'The request' : `${who} draft`} />
                 <SvgText text={svgOf(v.current)} label="Your Builder now" />
-              {:else if chainOf(v)}
-                {@const chain = chainOf(v)!}
-                {#each chain as s, i (i)}
-                  {#if i === 0}<SvgText text={svgOf(s.svg)} tone="before" label={s.label} />
-                  {:else}<SvgText text={svgOf(s.svg)} ghost={svgOf(chain[i - 1].svg)} label={s.label} />{/if}
-                {/each}
               {:else}
                 <SvgText text={svgOf(v.base ?? v.current)} tone="before" label="Before" />
                 <SvgText text={svgOf(v.theirs)} tone="after" label="After" />
@@ -411,10 +441,8 @@
               </ul>
             {/if}
             {#if open[v.id + ':w']}
-              <div class="words">
-                <div><span class="muted">before</span><WordTester design={current.design} size={40} /></div>
-                <div><span class="muted">after</span><WordTester design={designWith(v)} size={40} /></div>
-              </div>
+              {@const ds = wordDesigns.get(v.id)}
+              {#if ds}<WordTester before={ds.before} design={ds.after} size={40} />{/if}
             {/if}
             {#if open[v.id]}
               <pre class="diff">{#each diffLines(v) as l}<span class="op{l.op === '+' ? 'add' : l.op === '-' ? 'del' : l.op === '…' ? 'gap' : ''}">{l.op === '…' ? `  … ${l.text}` : `${l.op} ${l.text}`}
@@ -493,6 +521,13 @@
 
 <style>
   .review { display: flex; flex-direction: column; gap: var(--space-5); max-width: 980px; }
+  .ihead .pill { max-width: 100%; min-width: 0; }
+  .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .showpick { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); align-self: center; }
+  .showpick .face { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 400; color: var(--ink); max-width: 18rem; }
+  .showmenu { position: absolute; z-index: 30; top: calc(100% + 4px); right: 0; min-width: 18rem; max-width: 28rem; padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); color: var(--ink); }
+  .showmenu .quick { display: flex; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--border); }
+  .showmenu label { display: flex; align-items: flex-start; gap: var(--space-2); }
   .head { display: flex; align-items: flex-start; gap: var(--space-4); flex-wrap: wrap; }
   h2 { margin: 0; }
   h3 { margin: var(--space-5) 0 0; }
@@ -520,14 +555,11 @@
   .cells tr.cf td { background: var(--status-danger-bg); }
   .more { display: flex; gap: var(--space-5); flex-wrap: wrap; }
   .link { border: 0; background: none; color: var(--link); padding: 0; height: auto; }
-  .words { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); }
-  .words > div { min-width: 0; }
   .diff { margin: 0; max-height: 320px; overflow: auto; font-family: var(--font-mono); font-size: var(--t-caption); background: var(--bg-sunken); border-radius: var(--radius-sm); padding: var(--space-4); }
   .opadd { color: var(--status-saved); }
   .opdel { color: var(--status-danger); }
   .opgap { color: var(--ink-muted); }
   .btnlink { align-self: center; }
-  button[aria-disabled='true'], button[aria-disabled='true']:hover { color: var(--ink-faint); border-color: var(--border); background: transparent; cursor: not-allowed; }
   a.pill { text-decoration: none; }
   .rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--t-small); }
   .rules li { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline); }
