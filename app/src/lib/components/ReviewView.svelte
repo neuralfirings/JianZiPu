@@ -423,15 +423,17 @@
               {:else if glyphSteps(v)}
                 <div class="steps">
                   {#each glyphSteps(v)! as st, i (i)}
-                    <div class="step">
-                      {#if st.req}<span class="steptitle">{@render heldPill(st.req, v.id)}</span>
-                      {:else if st.draft && heldBy(v)}<span class="steptitle">{@render sincePill(heldBy(v)!)}</span>
-                      {:else}<span class="muted small steptitle">{st.title}</span>{/if}
+                    <!-- Your changes: the step's badge on the right, level with its glyphs; elsewhere its title above them -->
+                    {@const badge = st.req || (st.draft && heldBy(v))}
+                    <div class="step" class:badged={badge}>
+                      {#if !badge}<span class="muted small steptitle">{st.title}</span>{/if}
                       <div class="views">
                         <SvgText text={svgOf(st.before)} tone="before" label="Before" />
                         <SvgText text={svgOf(st.after)} tone="after" label="After" />
                         {#if st.before && st.after}<SvgText text={svgOf(st.after)} ghost={svgOf(st.before)} label="Before / After" />{/if}
                       </div>
+                      {#if st.req}<span class="steptitle">{@render heldPill(st.req, v.id)}</span>
+                      {:else if st.draft && heldBy(v)}<span class="steptitle">{@render sincePill(heldBy(v)!)}</span>{/if}
                     </div>
                   {/each}
                 </div>
@@ -598,8 +600,10 @@
   .tag.added { color: var(--status-saved); border-color: currentColor; }
   .tag.deleted { color: var(--status-danger); border-color: currentColor; }
   .views { display: flex; gap: var(--space-5); flex-wrap: wrap; }
-  .steps { display: flex; flex-direction: column; gap: var(--space-4); }
+  .steps { display: flex; flex-direction: column; gap: var(--space-4); flex: 1 1 100%; min-width: 0; }
   .step { display: flex; flex-direction: column; gap: var(--space-2); }
+  /* wrap-reverse: on a narrow screen the badge goes above the glyphs; with it, flex-end is the top */
+  .step.badged { flex-direction: row; flex-wrap: wrap-reverse; justify-content: space-between; align-items: flex-end; gap: var(--space-4); }
   .steptitle { font-weight: 600; display: flex; min-width: 0; }
   .steptitle .pill { max-width: 100%; }
   .cells { border-collapse: collapse; font-size: var(--t-small); }
