@@ -52,7 +52,8 @@ describe('ReviewView', () => {
     const keys = () => [...document.querySelectorAll('.ihead .key')].map((k) => k.textContent);
     expect(keys()).toEqual(['md_a', 'md_b', 'md_c']);
     // md_b, sent then changed again: a row for each step
-    expect([...document.querySelectorAll('.steptitle')].map((t) => t.textContent)).toEqual(['Sent Dec 10 · Foo', 'Changed since “Foo”']);
+    expect([...document.querySelectorAll('.steptitle .pill')].map((t) => t.textContent)).toEqual(['Sent Dec 10 · Foo', 'Changed since “Foo”']);
+    expect([...document.querySelectorAll('.steptitle button')].map((t) => t.textContent?.trim())).toEqual(['Undo', 'Undo']);
     const pills = () => [...document.querySelectorAll('.item')].map((it) => [...it.querySelectorAll('.ihead .pill')].map((p) => p.textContent));
     expect(pills()).toEqual([['Sent Dec 10 · Foo'], [], []]);       // md_b's badges are on its rows
     app.requests = [{ ...r, status: 'in_candidate', release: '3.400', decisions: { 'glyph:md_a': 'keep', 'glyph:md_b': 'keep' } }]; flushSync();
