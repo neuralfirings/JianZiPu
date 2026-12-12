@@ -20,11 +20,19 @@ const request = (onTop: boolean) => {
 const captions = () => [...document.querySelectorAll('figcaption')].map((f) => f.textContent);
 
 describe('ReviewView', () => {
-  it('a glyph: Before, After and their overlay, also on top of an earlier request (Before being its version)', () => {
+  it('a glyph changed in one step: Before, After and their overlay', () => {
+    app.mainSvgs = { cong2_md: SVG('M1 1h10v10z') };
+    const c = mount(ReviewView, { target: document.body, props: { bundle: request(false), mode: 'sent', name: 'Cong' } });
+    flushSync();
+    expect(captions()).toEqual(['Before', 'After', 'Before / After']);
+    unmount(c);
+  });
+  it('a glyph on top of an earlier request: a row per step, each with Before, After and their overlay', () => {
     app.mainSvgs = { cong2_md: SVG('M0 0h5v5z') };
     const c = mount(ReviewView, { target: document.body, props: { bundle: request(true), mode: 'sent', name: 'Cong again' } });
     flushSync();
-    expect(captions()).toEqual(['Before', 'After', 'Before / After']);
+    expect([...document.querySelectorAll('.steptitle')].map((t) => t.textContent)).toEqual(['Cong char change', 'This request']);
+    expect(captions()).toEqual(['Before', 'After', 'Before / After', 'Before', 'After', 'Before / After']);
     expect(document.querySelector('.ihead .pill')?.textContent).toContain('On top of “Cong char change”');
     unmount(c);
   });
@@ -43,6 +51,8 @@ describe('ReviewView', () => {
     flushSync();
     const keys = () => [...document.querySelectorAll('.ihead .key')].map((k) => k.textContent);
     expect(keys()).toEqual(['md_a', 'md_b', 'md_c']);
+    // md_b, sent then changed again: a row for each step
+    expect([...document.querySelectorAll('.steptitle')].map((t) => t.textContent)).toEqual(['Sent Dec 10 · Foo', 'Current draft']);
     (document.querySelector('#mine-show') as HTMLButtonElement).click(); flushSync();
     const boxes = () => [...document.querySelectorAll<HTMLInputElement>('.showmenu input')];
     expect([...document.querySelectorAll('.showmenu label')].map((l) => l.textContent?.replace(/\s+/g, ' ').trim()))

@@ -67,6 +67,29 @@
   const since = (it: Item) => ahead.has(it.id) && !!heldBy(it);
   /** sent, decide: the request a change was made on top of. */
   const onTop = (it: Item) => (mode === 'sent' || mode === 'decide' ? bundle.manifest.onTop?.[it.id] : undefined);
+  /** A glyph changed in more than one step (sent in a Change Request, then changed again, or a request on top of
+   *  another): a row per step, each with its own Before / After / overlay. Null for a change made in one step. */
+  function glyphSteps(it: Item): { title: string; before: string | undefined; after: string | undefined }[] | null {
+    if (it.kind !== 'glyph') return null;
+    const key = it.key, id = it.id;
+    const versionIn = (b: Bundle) => (b.manifest.svgs.deleted.includes(key) ? undefined : b.svgs[key] ?? startSvgs(b, app.mainSvgs)[key]);
+    let vs: { title: string; svg: string | undefined }[];
+    if (mode === 'mine') {
+      if (!heldBy(it)) return null;
+      const reqs = app.requests.filter((r) => r.status !== 'withdrawn' && r.status !== 'declined' && r.item_ids.includes(id) && r.decisions[id] !== 'skip')
+        .sort((a, b) => a.created_at.localeCompare(b.created_at));
+      vs = [{ title: '', svg: startSvgs(bundle, app.mainSvgs)[key] }, ...reqs.map((r) => ({ title: `Sent ${day(r.created_at)} · ${r.title}`, svg: versionIn(r.bundle) })),
+        { title: 'Current draft', svg: it.theirs }];
+    } else {
+      const t = onTop(it);
+      if (!t) return null;
+      vs = [{ title: '', svg: app.mainSvgs[key] }, { title: t.title, svg: startSvgs(bundle, app.mainSvgs)[key] }, { title: 'This request', svg: it.theirs }];
+    }
+    const same = (a?: string, b?: string) => (a ?? '').replace(/\s+$/, '') === (b ?? '').replace(/\s+$/, '');
+    const kept = vs.filter((v, i) => i === 0 || !same(v.svg, vs[i - 1].svg));
+    if (kept.length <= 2) return null;
+    return kept.slice(1).map((v, i) => ({ title: v.title, before: kept[i].svg, after: v.svg }));
+  }
   // true = take the draft's, false = keep what the Builder has, undefined = conflict not picked yet
   let picks = $state<Record<string, boolean | undefined>>({});
   let seeded = '';
@@ -384,6 +407,19 @@
                 <SvgText text={svgOf(v.base)} tone="before" label="Before{m.base.date ? ` (${day(m.base.date)})` : ''}" />
                 <SvgText text={svgOf(v.theirs)} tone="after" label={mode === 'decide' ? 'The request' : `${who} draft`} />
                 <SvgText text={svgOf(v.current)} label="Your Builder now" />
+              {:else if glyphSteps(v)}
+                <div class="steps">
+                  {#each glyphSteps(v)! as st, i (i)}
+                    <div class="step">
+                      <span class="muted small steptitle">{st.title}</span>
+                      <div class="views">
+                        <SvgText text={svgOf(st.before)} tone="before" label="Before" />
+                        <SvgText text={svgOf(st.after)} tone="after" label="After" />
+                        {#if st.before && st.after}<SvgText text={svgOf(st.after)} ghost={svgOf(st.before)} label="Before / After" />{/if}
+                      </div>
+                    </div>
+                  {/each}
+                </div>
               {:else}
                 <SvgText text={svgOf(v.base ?? v.current)} tone="before" label="Before" />
                 <SvgText text={svgOf(v.theirs)} tone="after" label="After" />
@@ -547,6 +583,9 @@
   .tag.added { color: var(--status-saved); border-color: currentColor; }
   .tag.deleted { color: var(--status-danger); border-color: currentColor; }
   .views { display: flex; gap: var(--space-5); flex-wrap: wrap; }
+  .steps { display: flex; flex-direction: column; gap: var(--space-4); }
+  .step { display: flex; flex-direction: column; gap: var(--space-2); }
+  .steptitle { font-weight: 600; }
   .cells { border-collapse: collapse; font-size: var(--t-small); }
   .cells th, .cells td { border-bottom: 1px solid var(--hairline); padding: var(--space-2) var(--space-4); text-align: left; }
   .cells thead th { font-weight: 600; border-bottom-color: var(--border-strong); }
