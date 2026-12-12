@@ -3,7 +3,9 @@
   //   owner  — Nancy reviewing a tester's draft or .zip: Keep / Skip, pick conflicts, Apply
   //   import — a tester opening a .zip into their own draft: the same, into their draft
   //   mine   — a tester's "Your changes" (against what the draft started from): Undo this change
-  //            puts one item, or one spacing rule, back the way the draft started
+  //            puts one item, or one spacing rule, back the way the draft started (or, for a change
+  //            made after it was sent, the way it was sent); what changed since each Change Request
+  //            is what Send offers (requests.ts stacked)
   //   sent   — a Change Request as it was sent (read-only, against what it started from)
   //   decide — an admin's review of a Change Request: Keep / Skip each change, saved on the
   //            request (nothing is applied; kept changes go into a release candidate later)
@@ -16,7 +18,7 @@
   import { applyMerge, companions, diffBundle, glossarySection, glossaryWhat, itemName, gapText, hunks, lineDiff, pretty, revertItems, revertRule, ruleChanges, usesOfGlyph, type DesignItem, type Item, type RuleChange } from '$lib/merge';
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
-  import { canWithdraw, inTheFont, releasedItems, startSvgs, tryWords, waitingOn } from '$lib/requests';
+  import { inTheFont, releasedItems, stacked, startSvgs, tryWords } from '$lib/requests';
   import { goto } from '$app/navigation';
   import { day, fontName, fontOf, hhmm, pilot } from '$lib/pilot.svelte';
   import * as T from '$lib/typing';
@@ -50,7 +52,21 @@
     if (mode !== 'mine' && mode !== 'sent' && mode !== 'decide') return { design: app.design!, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout };
     return { design: bundle.base.design, typing: bundle.base.typing, svgs: startSvgs(bundle, app.mainSvgs), glossary: bundle.base.glossary ?? app.mainGlossary, glossaryLayout: bundle.base.glossaryLayout ?? app.mainLayout };
   });
-  let items = $derived(diffBundle(bundle, current));
+  /** mine: the draft on top of the tester's Change Requests; `ahead` is what changed since each (what Send offers). */
+  let st = $derived(mode === 'mine' ? stacked(bundle, app.requests, app.mainSvgs, { glossary: !app.glossaryDirect }) : null);
+  let ahead = $derived(st ? new Map(diffBundle(st.bundle, st.base).map((i) => [i.id, i])) : new Map<string, Item>());
+  /** Every change against where the draft started; in mine, one changed since it was sent shows what changed since. */
+  let items = $derived.by(() => {
+    const all = diffBundle(bundle, current);
+    if (!st) return all;
+    const ids = new Set(all.map((i) => i.id));
+    return [...all.map((i) => ahead.get(i.id) ?? i), ...[...ahead.values()].filter((i) => !ids.has(i.id))];
+  });
+  /** mine: the request holding an item, and whether the draft changed it since. */
+  const heldBy = (it: Item) => st?.held[it.id];
+  const since = (it: Item) => ahead.has(it.id) && !!heldBy(it);
+  /** sent, decide: the request a change was made on top of. */
+  const onTop = (it: Item) => (mode === 'sent' || mode === 'decide' ? bundle.manifest.onTop?.[it.id] : undefined);
   // true = take the draft's, false = keep what the Builder has, undefined = conflict not picked yet
   let picks = $state<Record<string, boolean | undefined>>({});
   let seeded = '';
@@ -155,24 +171,13 @@
     void goto(`/test?view=words&words=${encodeURIComponent(tryWords(bundle).join(' '))}`);
   }
 
-  /** Your changes: items a sent Change Request holds can't be undone (or sent again). */
-  const lockOf = (it: Item) => (mode === 'mine' ? app.lockOf(it.id) : undefined);
-  /** Why Undo is off for a sent change (the button's tooltip). A disabled button gets no hover,
-   *  so a locked one stays enabled but marked aria-disabled and does nothing. */
-  const lockTip = (it: Item) => {
-    const l = lockOf(it);
-    if (!l) return '';
-    const r = app.requests.find((x) => x.id === l.id);
-    const how = r && canWithdraw(r) ? 'Withdraw the request to undo it.' : 'It was kept for the font, so it stays as sent.';
-    return `Locked: this change is in your Change Request "${l.title}", sent ${day(l.sent)}. ${how}`;
-  };
-  let sendable = $derived(mode === 'mine' ? items.filter((i) => !app.lockOf(i.id) && !inFont.has(i.id)) : []);
-  /** Ready changes that need a new glyph a sent request holds: shown in the dialog, but they wait for it. */
-  let waiting = $derived(mode === 'mine' ? waitingOn(items, sendable, app.locks) : {});
-  let canSend = $derived(sendable.some((i) => !waiting[i.id]));
+  /** Your changes: what changed since each Change Request (all of it, for a change in none), and not in the font yet. */
+  let sendable = $derived(mode === 'mine' ? items.filter((i) => ahead.has(i.id) && !inFont.has(i.id)) : []);
+  let canSend = $derived(sendable.length > 0);
+  let onTopTitles = $derived(Object.fromEntries(sendable.filter((i) => heldBy(i)).map((i) => [i.id, heldBy(i)!.title])));
   let sending = $state(false);
   /** Open Send Change Request with the requests as they are now: one kept, skipped or withdrawn
-   *  elsewhere (Review, another tab) changes which changes are locked. */
+   *  elsewhere (Review, another tab) changes what the draft's changes are on top of. */
   async function openSend() {
     await app.refreshRequests().catch(() => {});
     sending = true;
@@ -199,7 +204,7 @@
     const m = revertItems(these, { design: app.design, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout });
     if (newGlyph) for (const a of Object.values(m.design.areas)) a.glyphs = a.glyphs.filter((g) => g !== it.key);
     app.applyChanges(`Undo: ${nameOf(it)}`, m);
-    pilot.say(`${nameOf(it)} is back the way the font has it.`, { undo: true });
+    pilot.say(`${nameOf(it)} is back the way ${since(it) ? 'you sent it' : 'the font has it'}.`, { undo: true });
   }
   function undoRule(it: DesignItem, r: RuleChange) {
     const base = it.base as Layout;
@@ -207,7 +212,7 @@
       const i = d.layouts.findIndex((l) => l.name === it.unit.name);
       if (i >= 0) d.layouts[i] = revertRule(d.layouts[i], base, r.key);
     });
-    pilot.say(`That spacing rule of ${it.label.replace(/^Word type · /, '')} is back the way the font has it.`, { undo: true });
+    pilot.say(`That spacing rule of ${it.label.replace(/^Word type · /, '')} is back the way ${since(it) ? 'you sent it' : 'the font has it'}.`, { undo: true });
   }
   /** The spacing rules a changed word type differs in. */
   const rulesOf = (it: Item) => (it.kind === 'design' && it.unit.type === 'layout' && it.status === 'changed'
@@ -226,7 +231,7 @@
   const m = $derived(bundle.manifest);
 </script>
 
-{#if sending}<SendRequestDialog items={sendable} {waiting} onclose={() => (sending = false)} />{/if}
+{#if sending}<SendRequestDialog items={sendable} onTop={onTopTitles} onclose={() => (sending = false)} />{/if}
 
 <div class="review">
   {#if mode !== 'sent'}
@@ -246,7 +251,7 @@
       {#if onexport}<button onclick={onexport}>Export…</button>{/if}
       {#if mode === 'mine' && !phone.on}
         <button class="primary" onclick={openSend} disabled={!canSend}
-          title={canSend ? '' : sendable.length ? 'What is left needs a new glyph that is in one of your Change Requests' : items.length > done.length ? 'Every change is already in a Change Request' : 'No changes to send yet'}><I.Send size={14} /> Send Change Request…</button>
+          title={canSend ? '' : items.length > done.length ? 'Every change is already in a Change Request. Change one again and what changed since can be sent.' : 'No changes to send yet'}><I.Send size={14} /> Send Change Request…</button>
       {/if}
     {:else}
       <div class="seg" role="tablist">
@@ -282,12 +287,18 @@
             {#if it.kind === 'glossary-row'}<span class="muted sum">in {glossarySection(it)}</span>{/if}
             <span class="spacer"></span>
             {#if it.kind === 'design' && (it.unit.type === 'area' || it.unit.type === 'member') && !readOnly}<a href="/layouts?area={it.unit.name}{it.unit.glyph ? `&g=${it.unit.glyph}` : ''}">Open in Layouts</a>{/if}
-            {#if lockOf(it)}
-              {@const l = lockOf(it)!}
-              <a class="pill info" href="/requests#{l.id}"><I.Lock size={14} />Sent {day(l.sent)} · {l.title}</a>
-              <button class="sm" aria-disabled="true" data-tip={lockTip(it)}><I.Undo size={14} /> Undo this change</button>
-            {:else if mode === 'mine'}
-              <button class="sm" onclick={() => undoItem(it)}><I.Undo size={14} /> Undo this change</button>
+            {#if onTop(it)}
+              {@const t = onTop(it)!}
+              <a class="pill info" href={mode === 'decide' ? `/review?request=${t.id}` : `/requests#${t.id}`} data-tip="Made after the request “{t.title}” was sent: Before is that request's version.">On top of “{t.title}”</a>
+            {/if}
+            {#if mode === 'mine'}
+              {@const r = heldBy(it)}
+              {#if r && since(it)}
+                <a class="pill draft" href="/requests#{r.id}" data-tip="Changed since you sent it in “{r.title}”: Before is what you sent. Send it in a new Change Request, on top of that one."><I.Unsaved size={14} />Changed since “{r.title}”</a>
+              {:else if r}
+                <a class="pill info" href="/requests#{r.id}"><I.Send size={14} />Sent {day(r.created_at)} · {r.title}</a>
+              {/if}
+              <button class="sm" onclick={() => undoItem(it)} data-tip={r && since(it) ? 'Back the way you sent it' : r ? 'Back the way the font has it: a change on top of your request, to send like any other' : undefined}><I.Undo size={14} /> Undo this change</button>
             {/if}
             {#if !readOnly && !it.conflict}
               <div class="seg">
@@ -363,8 +374,7 @@
                     <span>{r.label}</span>
                     {#if r.status === 'changed' && r.base}<span class="muted">was {gapText(r.base)}</span>{/if}
                     <span class="spacer"></span>
-                    {#if mode === 'mine' && lockOf(v)}<button class="sm" aria-disabled="true" data-tip={lockTip(v)}><I.Undo size={14} /> Undo</button>
-                    {:else if mode === 'mine'}<button class="sm" onclick={() => undoRule(v, r)}><I.Undo size={14} /> Undo</button>{/if}
+                    {#if mode === 'mine'}<button class="sm" onclick={() => undoRule(v, r)}><I.Undo size={14} /> Undo</button>{/if}
                   </li>
                 {/each}
               </ul>
@@ -433,7 +443,7 @@
     </div>
   {:else if mode === 'mine' && phone.on && items.length}
     <!-- a phone: Send stays in reach at the bottom while the list scrolls -->
-    {@const sent = items.filter((i) => app.lockOf(i.id)).length}
+    {@const sent = items.filter((i) => heldBy(i) && !since(i)).length}
     <div class="applybar">
       <span>{sendable.length} ready to send{#if sent} · {sent} sent{/if}</span>
       <span class="spacer"></span>

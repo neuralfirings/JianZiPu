@@ -1,12 +1,12 @@
 // Change Requests (supabase/004_change_requests.sql): a tester sends chosen changes from their
 // draft, with a title, notes and how they'd like to be credited; an admin keeps or skips each
-// change and replies; kept changes go into a release candidate, then a release. A sent change is
-// locked in the tester's draft until the request is withdrawn or declined; a change the admin skips
-// unlocks as soon as the decisions are saved; a released change is the font's.
+// change and replies; kept changes go into a release candidate, then a release. Nothing is locked: like
+// commits on a pull request, a change edited after it was sent is a new change on top of the sent one
+// (stackOf, rebase), sent in a later request that shows only what changed since.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { BuildInputs } from './api';
-import { diffSvgs, fromStored, makeBundle, toJson, type Bundle, type SvgMap } from './bundle';
-import { applyMerge, designItems, diffBundle, glossaryItems, glyphOf, type Current, type Item } from './merge';
+import { applySvgs, diffSvgs, fromStored, makeBundle, toJson, type Bundle, type SvgMap } from './bundle';
+import { applyMerge, designItems, diffBundle, glossaryItems, type Current, type Item } from './merge';
 import * as T from './typing';
 import { glyphsOfRow, rowExampleMarked, type GlossaryLayout, type GlossaryRows } from './glossary';
 import { verticalOnlyGlyphs } from './vertical';
@@ -50,33 +50,74 @@ export function startingTicks(ids: string[], d: RequestDraft | null): Record<str
   return Object.fromEntries(ids.map((id) => [id, !d || d.chosen.includes(id) || !d.seen.includes(id)]));
 }
 
-export type Lock = { id: string; title: string; sent: string };
-/** The draft items a tester's requests hold: every change of a request not decided on yet (Sent),
- *  and the changes not skipped of one decided on (In review, In a release candidate): a skipped
- *  change is the tester's again as soon as the decisions are saved, to fix and send anew. Released,
- *  withdrawn and declined hold nothing: a released change is the font's now, and stays the tester's
- *  to change like any other part. */
-export function lockedItems(reqs: ChangeRequest[]): Record<string, Lock> {
-  const out: Record<string, Lock> = {};
+/** Where a tester's later edits start from: what their draft started from, with every change their Change
+ *  Requests hold on top (each in the order sent: a later request on the same thing wins), and which request
+ *  holds each item. A request holds its changes while it's Sent, and the ones not skipped once decided on,
+ *  released ones included (the draft may not have brought that release in yet); withdrawn and declined hold
+ *  nothing. A held change the font has changed since another way is left out: the font's version stands. */
+export type Stack = { base: Current; held: Record<string, ChangeRequest> };
+export function stackOf(draft: Bundle, reqs: ChangeRequest[], fontSvgs: SvgMap, opts: { glossary?: boolean } = {}): Stack {
+  let base: Current = { design: draft.base.design, typing: draft.base.typing, svgs: startSvgs(draft, fontSvgs),
+    ...(draft.glossary ? { glossary: draft.base.glossary ?? draft.glossary } : {}),
+    ...(draft.glossaryLayout ? { glossaryLayout: draft.base.glossaryLayout ?? draft.glossaryLayout } : {}) };
+  const held: Record<string, ChangeRequest> = {};
   for (const r of [...reqs].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
-    const ids = r.status === 'sent' ? r.item_ids
-      : r.status === 'in_review' || r.status === 'in_candidate' ? r.item_ids.filter((id) => r.decisions[id] !== 'skip') : [];
-    for (const id of ids) out[id] ??= { id: r.id, title: r.title, sent: r.created_at };
+    if (r.status === 'withdrawn' || r.status === 'declined') continue;
+    // an admin's glossary is the one online, not their draft's: their own requests' rows don't stack on it
+    const ids = r.item_ids.filter((id) => r.decisions[id] !== 'skip' && (opts.glossary !== false || !isGlossaryId(id)));
+    if (!ids.length) continue;
+    const its = diffBundle(snapshot(r.bundle, fontSvgs, ids).bundle, base);
+    const moved = new Set(its.filter((i) => i.conflict).map((i) => i.id));
+    const m = applyMerge(its, Object.fromEntries(its.map((i) => [i.id, !i.conflict])), base);
+    const svgs = { ...base.svgs, ...m.svgWrites };
+    for (const n of m.svgDeletes) delete svgs[n];
+    base = { design: m.design, typing: m.typing, svgs,
+      ...(base.glossary || m.applied.some((i) => isGlossaryId(i.id)) ? { glossary: m.glossary, glossaryLayout: m.glossaryLayout } : {}) };
+    for (const id of ids) if (!moved.has(id)) held[id] = r;
   }
+  return { base, held };
+}
+
+/** The draft as it is, on a new base (`onto`, e.g. a Stack's): its changes are then what it changed since. A
+ *  glyph an earlier request added and the draft has as it was sent is part of the new base, kept with it
+ *  (the font hasn't got it), so the bundle still builds and shows it. */
+export function rebase(draft: Bundle, onto: Current, fontSvgs: SvgMap): Bundle {
+  const b = makeBundle({
+    design: draft.design, typing: draft.typing, svgs: applySvgs(startSvgs(draft, fontSvgs), draft),
+    baseDesign: onto.design, baseTyping: onto.typing, baseSvgs: onto.svgs, base: draft.manifest.base, author: draft.manifest.author,
+    glossary: draft.glossary, baseGlossary: draft.glossary ? onto.glossary ?? draft.base.glossary : undefined,
+    glossaryLayout: draft.glossaryLayout, baseGlossaryLayout: draft.glossaryLayout ? onto.glossaryLayout ?? draft.base.glossaryLayout : undefined,
+    note: draft.manifest.note
+  });
+  b.manifest.updated = draft.manifest.updated;
+  keepNewBaseSvgs(b, onto.svgs, fontSvgs);
+  return b;
+}
+/** Keep in `b.base.svgs` the glyphs its base has that the font hasn't (makeBundle keeps only the ones it changes). */
+function keepNewBaseSvgs(b: Bundle, baseSvgs: SvgMap, fontSvgs: SvgMap) {
+  for (const [n, t] of Object.entries(baseSvgs))
+    if (!(n in fontSvgs) && !(n in b.base.svgs) && !b.manifest.svgs.added.includes(n)) b.base.svgs[n] = t;
+}
+
+/** A draft on top of its requests: the Stack, and the draft rebased onto it (its changes since, what Send offers). */
+export function stacked(draft: Bundle, reqs: ChangeRequest[], fontSvgs: SvgMap, opts: { glossary?: boolean } = {}): Stack & { bundle: Bundle } {
+  const st = stackOf(draft, reqs, fontSvgs, opts);
+  return { ...st, bundle: rebase(draft, st.base, fontSvgs) };
+}
+/** What Send carries: the chosen changes on top of the requests they follow, each of those named in the
+ *  bundle (`manifest.onTop`), so Review and Your Change Requests can say what a change was made on. */
+export function stackedSnapshot(draft: Bundle, reqs: ChangeRequest[], fontSvgs: SvgMap, chosen: string[], opts: { glossary?: boolean } = {}) {
+  const st = stacked(draft, reqs, fontSvgs, opts);
+  const out = snapshot(st.bundle, fontSvgs, chosen);
+  const on = Object.fromEntries(out.itemIds.filter((id) => st.held[id]).map((id) => [id, { id: st.held[id].id, title: st.held[id].title }]));
+  if (Object.keys(on).length) out.bundle.manifest.onTop = on;
   return out;
 }
 
-/** Changes ready to send that need a new glyph a sent Change Request holds (its spellings, its place in an
- *  area, its glossary row): sent without the glyph, the check build fails for want of it, so each waits for
- *  that request. `items` is every change in the draft, `ready` the ones not locked. Change id → the glyph
- *  and the request holding it. */
-export function waitingOn(items: Item[], ready: Item[], locks: Record<string, Lock>): Record<string, { glyph: string; lock: Lock }> {
-  const out: Record<string, { glyph: string; lock: Lock }> = {};
-  for (const it of ready) {
-    const g = glyphOf(items, it), lock = g ? locks[`glyph:${g}`] : undefined;
-    if (g && lock) out[it.id] = { glyph: g, lock };
-  }
-  return out;
+/** The request an item of a draft is in, of the ones still open (Sent, In review, In a release candidate). */
+export function openRequestOf(reqs: ChangeRequest[], id: string): ChangeRequest | undefined {
+  return reqs.filter((r) => !CLOSED.includes(r.status) && r.item_ids.includes(id) && r.decisions[id] !== 'skip')
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
 }
 
 /** The draft items a released request put in the font, with that request (the latest wins). */
@@ -129,12 +170,14 @@ export function snapshot(draft: Bundle, fontSvgs: SvgMap, chosen: string[]): { b
     baseSvgs: { ...fontSvgs, ...draft.base.svgs }, base: draft.manifest.base, author: draft.manifest.author,
     glossary: m.glossary, baseGlossary, glossaryLayout: m.glossaryLayout, baseGlossaryLayout: baseLayout
   });
+  keepNewBaseSvgs(bundle, start, fontSvgs);      // a request on top of another: the glyphs that one added
   return { bundle, itemIds: m.applied.map((i) => i.id) };
 }
 
 /** What a build of a request's changes needs (POST /api/build): the font plus only those changes. */
 export function buildInputs(b: Bundle, fontSvgs: SvgMap): BuildInputs {
-  const svgs: SvgMap = { ...fontSvgs, ...b.svgs };
+  // a request on top of another builds with the glyphs that one added (its base has them; the font hasn't)
+  const svgs: SvgMap = { ...fontSvgs, ...Object.fromEntries(Object.entries(b.base.svgs).filter(([n]) => !(n in fontSvgs))), ...b.svgs };
   for (const n of b.manifest.svgs.deleted) delete svgs[n];
   const d = diffSvgs(fontSvgs, svgs);
   return { design: b.design, rows: T.toRecords(b.typing), svgs: Object.fromEntries([...d.added, ...d.changed].map((n) => [n, svgs[n]])), deleted: d.deleted };

@@ -84,7 +84,7 @@
       await saveDecisions(hosted.client!, r, d, reply, onlyGlossary);
       const kept = keptNow.length;
       const glossNote = !gloss.length ? '' : !app.glossaryDirect ? '' : ` Its glossary ${gloss.length === 1 ? 'change is' : 'changes are'} saved in the glossary${brought ? '' : ' already'}: Review and publish (Glyphs › Glossary) puts ${gloss.length === 1 ? 'it' : 'them'} on the font page.`;
-      pilot.say(kept ? `Saved: keeping ${kept} of ${r.item_ids.length} from "${r.title}". ${r.author_name} gets an email.${onlyGlossary ? '' : ' Kept font changes go into the next release candidate.'}${glossNote}` : `Declined "${r.title}". ${r.author_name} gets an email, and its changes unlock in their draft.`);
+      pilot.say(kept ? `Saved: keeping ${kept} of ${r.item_ids.length} from "${r.title}". ${r.author_name} gets an email.${onlyGlossary ? '' : ' Kept font changes go into the next release candidate.'}${glossNote}` : `Declined "${r.title}". ${r.author_name} gets an email; its changes stay in their draft.`);
       current = null;
       requests = null;
       return true;

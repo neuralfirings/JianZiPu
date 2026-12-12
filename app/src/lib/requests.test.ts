@@ -1,10 +1,11 @@
 // @vitest-environment node
-// Change Requests: which draft changes a request holds (locks), and the snapshot a request
+// Change Requests: which draft changes a request holds (stacking), and the snapshot a request
 // carries (only the chosen changes, on the draft's own base).
 import { describe, expect, it } from 'vitest';
 import type { Design } from './api';
 import { makeBundle } from './bundle';
-import { buildInputs, tryWords, canWithdraw, draftItems, inTheFont, lockedItems, releasedItems, snapshot, startingTicks, upgradeItems, waitingOn, type ChangeRequest } from './requests';
+import { buildInputs, tryWords, canWithdraw, draftItems, inTheFont, openRequestOf, releasedItems, snapshot, stacked, stackedSnapshot, stackOf, startingTicks, upgradeItems, type ChangeRequest } from './requests';
+import { diffBundle } from './merge';
 import * as T from './typing';
 
 const design = (): Design => ({
@@ -34,37 +35,71 @@ const req = (o: Partial<ChangeRequest>): ChangeRequest => ({
   status: 'sent', decisions: {}, reply: '', release: null, created_at: '2026-10-20T10:00:00Z', updated_at: '', reviewed_at: null, released_at: null, ...o
 });
 
-describe('locks', () => {
-  it('an open request holds all its changes; later on only the kept ones; withdrawn and declined none', () => {
+describe('stacking', () => {
+  const sent = (ids: string[], o: Partial<ChangeRequest> = {}) => req({ item_ids: ids, bundle: snapshot(draft(), font, ids).bundle, ...o });
+  it('a sent change is the base for later edits: only what changed since is left to send', () => {
     const ids = ['design:area:hui', 'spelling:md_7'];
-    expect(Object.keys(lockedItems([req({ item_ids: ids })]))).toEqual(ids);
-    // decisions saved: a skipped change unlocks at once; kept ones (and any not decided) stay locked
-    expect(Object.keys(lockedItems([req({ item_ids: ids, status: 'in_review', decisions: { 'design:area:hui': 'skip' } })]))).toEqual(ids.filter((i) => i !== 'design:area:hui'));
-    expect(Object.keys(lockedItems([req({ item_ids: ids, status: 'in_review', decisions: Object.fromEntries(ids.map((i, k) => [i, k ? 'skip' : 'keep'])) })]))).toEqual([ids[0]]);
-    expect(Object.keys(lockedItems([req({ item_ids: ids, status: 'in_candidate', decisions: { 'design:area:hui': 'keep', 'spelling:md_7': 'skip' } })]))).toEqual(['design:area:hui']);
-    expect(lockedItems([req({ item_ids: ids, status: 'withdrawn' }), req({ id: 'r2', item_ids: ids, status: 'declined' })])).toEqual({});
+    const st = stacked(draft(), [sent(ids)], font);
+    expect(Object.keys(st.held).sort()).toEqual([...ids].sort());
+    const left = diffBundle(st.bundle, st.base).map((i) => i.id);
+    expect(left).not.toContain('design:area:hui');
+    expect(left).not.toContain('spelling:md_7');
+    expect(left).toContain('design:area:left');
+    // edited again: the change since, with Before as it was sent
+    const b = draft();
+    b.typing.md_7 = sp('qi7');
+    const again = stacked(b, [sent(ids)], font);
+    const it = diffBundle(again.bundle, again.base).find((i) => i.id === 'spelling:md_7')!;
+    expect(it.kind === 'spelling' && it.fields).toEqual([{ field: 'latin', base: 'qi', theirs: 'qi7', current: 'qi', conflict: false }]);
   });
-  it('a released change is the font\'s: it stays changeable, and says which release has it', () => {
+  it('skipped, withdrawn and declined changes hold nothing; kept and released ones do', () => {
+    const ids = ['design:area:hui', 'spelling:md_7'];
+    expect(Object.keys(stackOf(draft(), [sent(ids, { status: 'in_review', decisions: { 'design:area:hui': 'skip', 'spelling:md_7': 'keep' } })], font).held)).toEqual(['spelling:md_7']);
+    expect(stackOf(draft(), [sent(ids, { status: 'withdrawn' }), sent(ids, { id: 'r2', status: 'declined' })], font).held).toEqual({});
+    expect(Object.keys(stackOf(draft(), [sent(ids, { status: 'released', release: '3.200' })], font).held).sort()).toEqual([...ids].sort());
+  });
+  it('a later request on the same change is the one that holds it', () => {
+    const ids = ['spelling:md_7'];
+    const st = stackOf(draft(), [sent(ids, { id: 'r2', created_at: '2026-10-21T10:00:00Z' }), sent(ids)], font);
+    expect(st.held['spelling:md_7'].id).toBe('r2');
+  });
+  it('a held change the font has since changed another way is left out', () => {
+    const b = draft();
+    b.base.typing = { md_7: sp('7b') };      // the draft brought in a font that respelled md_7 (not as sent)
+    b.typing.md_7 = sp('7b');
+    const st = stackOf(b, [sent(['spelling:md_7'])], font);
+    expect(st.held).toEqual({});
+    expect(T.get(st.base.typing, 'md_7').latin).toBe('7b');
+  });
+  it('a request on top of one that added a glyph carries that glyph in its base, and builds with it', () => {
+    const first = sent(['glyph:md_new']);
+    const b = draft();
+    b.typing.md_new = sp('xin2');
+    const { bundle, itemIds } = stackedSnapshot(b, [first], font, ['spelling:md_new']);
+    expect(itemIds).toEqual(['spelling:md_new']);
+    expect(bundle.manifest.svgs).toEqual({ added: [], changed: [], deleted: [] });
+    expect(bundle.base.svgs.md_new).toBe(SVG('M3 3h9v9z'));
+    expect(buildInputs(bundle, font).svgs?.md_new).toBe(SVG('M3 3h9v9z'));
+    expect(bundle.manifest.onTop).toBeUndefined();          // md_new's spelling wasn't in that request
+    // a change on top of a sent one names it
+    const two = stackedSnapshot(b, [sent(['glyph:md_new', 'spelling:md_new'])], font, ['spelling:md_new']);
+    expect(two.bundle.manifest.onTop).toEqual({ 'spelling:md_new': { id: 'r1', title: 'Hui spacing' } });
+    // what Review sees in it: the spelling since, before as sent
+    const its = draftItems(two.bundle, font);
+    expect(its.map((i) => i.id)).toEqual(['spelling:md_new']);
+    expect(its[0].kind === 'spelling' && its[0].fields[0]).toMatchObject({ base: 'xin', theirs: 'xin2' });
+  });
+  it('names the open request a change is in', () => {
+    const r = sent(['spelling:md_7']);
+    expect(openRequestOf([r], 'spelling:md_7')?.id).toBe('r1');
+    expect(openRequestOf([{ ...r, status: 'released' }], 'spelling:md_7')).toBeUndefined();
+    expect(openRequestOf([{ ...r, status: 'in_review', decisions: { 'spelling:md_7': 'skip' } }], 'spelling:md_7')).toBeUndefined();
+  });
+  it('a released change says which release has it', () => {
     const ids = ['design:area:hui', 'spelling:md_7'];
     const r = req({ item_ids: ids, status: 'released', release: '3.200', decisions: { 'design:area:hui': 'keep', 'spelling:md_7': 'skip' } });
-    expect(lockedItems([r])).toEqual({});
     expect(Object.keys(releasedItems([r]))).toEqual(['design:area:hui']);
     expect(releasedItems([r])['design:area:hui'].release).toBe('3.200');
-  });
-  it('a change that needs a new glyph another request holds waits for that request', () => {
-    const items = draftItems(draft(), font);
-    const ids = items.map((i) => i.id);
-    expect(ids).toContain('glyph:md_new');
-    const locks = lockedItems([req({ item_ids: ['glyph:md_new'], title: 'New glyph' })]);
-    const ready = items.filter((i) => !locks[i.id]);
-    const w = waitingOn(items, ready, locks);
-    // its spellings and its place in the hui area can't go without it; other changes can
-    expect(Object.keys(w).sort()).toEqual(['design:member:hui:md_new', 'spelling:md_new']);
-    expect(w['spelling:md_new']).toEqual({ glyph: 'md_new', lock: { id: 'r1', title: 'New glyph', sent: '2026-10-20T10:00:00Z' } });
-    expect(waitingOn(items, items, {})).toEqual({});           // the glyph not sent: everything goes together
-  });
-  it('names the request that holds a change', () => {
-    expect(lockedItems([req({ item_ids: ['spelling:md_7'] })])['spelling:md_7']).toEqual({ id: 'r1', title: 'Hui spacing', sent: '2026-10-20T10:00:00Z' });
   });
   it('can be withdrawn until a change is kept', () => {
     expect(canWithdraw({ status: 'sent', decisions: {} })).toBe(true);
@@ -127,7 +162,8 @@ describe('snapshot', () => {
     expect(bundle.design.areas.hui).toEqual({ label: '徽', size: [350, 350], glyphs: ['md_7', 'md_new'] });
     // once that one is sent, the draft's other changes to the area are still its own to send
     const sent = req({ item_ids: itemIds, bundle });
-    const left = draftItems(b, font).map((i) => i.id).filter((id) => !lockedItems([sent])[id] && id.startsWith('design:'));
+    const st = stacked(b, [sent], font);
+    const left = diffBundle(st.bundle, st.base).map((i) => i.id).filter((id) => id.startsWith('design:'));
     expect(left).toEqual(['design:area:left', 'design:area:hui', 'design:member:hui:md_two']);
   });
   it('builds as the font plus those changes', () => {
@@ -148,7 +184,6 @@ describe('requests sent before an area\'s members were items of their own', () =
     const r2 = upgradeItems(req({ bundle: b, item_ids: ['design:area:hui'], decisions: { 'design:area:hui': 'keep' } }));
     expect(r2.item_ids).toEqual(['design:member:hui:md_new']);
     expect(r2.decisions).toEqual({ 'design:member:hui:md_new': 'keep' });
-    expect(Object.keys(lockedItems([r2]))).toEqual(['design:member:hui:md_new']);
     // one sent since lists its members itself, and is left as it is
     const now = req({ item_ids: ['design:area:hui'] });
     expect(upgradeItems(req({ ...now, bundle: snapshot(draft(), font, ['design:area:hui']).bundle }))).toMatchObject({ item_ids: ['design:area:hui'] });
