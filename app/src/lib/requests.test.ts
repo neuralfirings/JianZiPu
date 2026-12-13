@@ -4,8 +4,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Design } from './api';
 import { makeBundle } from './bundle';
-import { buildInputs, tryWords, canWithdraw, draftItems, inTheFont, openRequestOf, releasedItems, snapshot, stacked, stackedSnapshot, stackOf, startingTicks, throughEarlier, upgradeItems, type ChangeRequest } from './requests';
-import { diffBundle } from './merge';
+import { buildInputs, tryWords, canWithdraw, draftItems, inTheFont, openRequestOf, releasedItems, snapshot, stacked, stackedSnapshot, stackOf, startingTicks, rebase, throughEarlier, upgradeItems, type ChangeRequest } from './requests';
+import { applyMerge, diffBundle } from './merge';
 import * as T from './typing';
 
 const design = (): Design => ({
@@ -251,6 +251,30 @@ describe('a change on top of an earlier request takes that one’s change with i
     const s = its.find((i) => i.id === 'spelling:md_7')!;
     expect(s.conflict).toBe(false);
     expect(s.kind === 'spelling' && s.fields.map((x) => [x.field, x.base, x.theirs])).toEqual([['latin', '7', 'qi7'], ['simplified', '七', '柒']]);
+  });
+  it('only the changes the later request holds come along: CR1 A 5 → 8 and B 3 → 6 declined, CR2 A 8 → 7 kept: A 7, B 3', () => {
+    const B = (n: number) => SVG(`M0 0h1v${n}z`);
+    const fb = { ...f, md_b: B(3) };
+    const mk = (a: number, b: number, fromA: number, fromB: number) => makeBundle({ design: design(), typing: {}, svgs: { ...fb, md_7: A(a), md_b: B(b) }, baseDesign: design(), baseTyping: {},
+      baseSvgs: { ...fb, md_7: A(fromA), md_b: B(fromB) }, base: { commit: 'abc', design_hash: 'd0', csv_hash: 'c0' } });
+    const r1 = req({ id: 'r1', bundle: mk(8, 6, 5, 3), item_ids: ['glyph:md_7', 'glyph:md_b'], status: 'declined' });
+    // CR2 started from the builder's draft with CR1 in it (A 8, B 6) and changed only A
+    const b2 = snapshot(mk(7, 6, 8, 6), fb, ['glyph:md_7']).bundle;
+    b2.manifest.onTop = { 'glyph:md_7': { id: 'r1', title: 'CR1' } };
+    const r2 = req({ id: 'r2', bundle: b2, item_ids: ['glyph:md_7'], status: 'in_review', decisions: { 'glyph:md_7': 'keep' }, created_at: '2026-10-21T10:00:00Z' });
+    const now = { design: design(), typing: {}, svgs: fb };
+    const kept = snapshot(r2.bundle, fb, ['glyph:md_7']).bundle;
+    const its = throughEarlier(diffBundle(kept, now), kept, r2.bundle.manifest.onTop, [r1, r2], fb, now);
+    expect(its.map((i) => [i.id, i.conflict])).toEqual([['glyph:md_7', false]]);           // nothing about B
+    const m = applyMerge(its, { 'glyph:md_7': true }, now);
+    expect({ ...now.svgs, ...m.svgWrites }).toMatchObject({ md_7: A(7), md_b: B(3) });
+    // and CR2 builds with B as the font has it
+    expect(buildInputs(r2.bundle, fb).svgs.md_b).toBeUndefined();
+    // in the builder's draft B is still 6: CR1 declined holds nothing, so it's back in the current draft
+    const d = mk(7, 6, 5, 3);
+    const st = stackOf(d, [r1, r2], fb);
+    expect(Object.keys(st.held)).toEqual(['glyph:md_7']);
+    expect(diffBundle(rebase(d, st.base, fb), st.base).map((i) => i.id)).toEqual(['glyph:md_b']);
   });
   it('the builder’s stack: CR2 holds it, and the draft is 7 on top of it', () => {
     const r1 = cr('r1', five, eight, ['glyph:md_7'], { status: 'declined' });
