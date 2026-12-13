@@ -984,6 +984,12 @@
       <li><text>#泛起#名九挑六</text> → <jzp>#泛起#名九挑六</jzp> the same, typed in 中文.</li>
       <li>If a character doesn't show, or shows as an empty box, it has no width: in 中文, check that it starts with <text>#</text>.</li>
     </ul>
+    <p class="ty-rule" id="lyric-slurs"><strong>A slur under notation typed in 中文?</strong> Sibelius and Dorico draw a small slur under a lyric with more than one East Asian character, to show it is sung on one note, and a character typed in 中文 is several. Notation typed in ASCII never gets one. To turn the slurs off:</p>
+    <ul class="setup">
+      <li><strong>Sibelius:</strong> Appearance › House Style › Engraving Rules, on the Text page, untick <strong>Draw slurs between East Asian characters</strong>. <strong>Sibelius First</strong>, the free version, has no Engraving Rules: type in ASCII there.</li>
+      <li><strong>Dorico:</strong> Library › Engraving Options, on the Lyrics page, set <strong>Elision slurs for East Asian lyrics</strong> to <strong>Do not show</strong>. Or select the lyrics (Edit › Filter › Lyrics selects them all) and, in the Properties panel's Lyrics group, switch on <strong>Show East Asian elision slur</strong> and leave its box unticked. The Properties way works in <strong>Dorico SE</strong>, the free version, too.</li>
+      <li><strong>MuseScore</strong> draws no slur.</li>
+    </ul>
     <div class="sample">
       <a class="sample-pic" href="./samples/JianZiPu-Font-in-MuseScore.mscz" download><img src="./samples/musescore.png" width="720" height="380" alt="The start of the sample score: each example on a note, typed in ASCII on one note and in 中文 on the next, with what was typed under the notation." loading="lazy"></a>
       <div class="sample-body">
