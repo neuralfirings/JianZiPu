@@ -341,6 +341,13 @@ export async function setStatus(c: SupabaseClient, ids: string[], status: Reques
     ? 'Supabase doesn\'t know the status In Next yet: run supabase/014_next.sql.' : error.message);
 }
 
+/** Admin: put requests in a release (Start release, Add to this release), or take them out (null). */
+export async function setRelease(c: SupabaseClient, ids: string[], release: string | null) {
+  if (!ids.length) return;
+  const { error } = await c.from(TABLE).update({ release }).in('id', ids);
+  if (error) throw new Error(error.message);
+}
+
 export async function myCredit(c: SupabaseClient, uid: string): Promise<string> {
   const { data } = await c.from('profiles').select('credit').eq('id', uid).maybeSingle();
   return (data as { credit: string | null } | null)?.credit ?? '';

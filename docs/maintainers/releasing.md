@@ -19,9 +19,10 @@ one looks like.
 2. As often as you like: Release → **Switch to Next**, **Copy them in** (the
    changes you kept in Review), check them, **Save**, then **Add to Next**. The
    requests become **In Next** ([Next](#next)).
-3. Release → **Start release** `3.300`: it starts from Next. **Copy them in**
-   anything kept since your last Add to Next, check it in Layouts and Build &
-   test, then **Save**.
+3. Release → **Start release** `3.300`: it starts from Next, and the requests
+   In Next are in it. A request kept since stays held for the release after
+   (add it to Next); **Add to this release** only if it can't wait, then **Copy
+   them in**, check in Layouts and Build & test, and **Save**.
 4. **Publish glossary** if the release's new glyphs have glossary rows you
    haven't published (the Release screen says so), then **Build candidate**. This
    tags `v3.300-rc.1`, GitHub publishes a pre-release, and the candidate gets a
@@ -64,9 +65,31 @@ Next differs from main only in font files, like a release branch
 ([Scope rules](#scope-rules)). Code never goes into it directly, only by
 merging main, which Switch to Next does each time. **Start release** then
 branches from GitHub's `next` (from main while there is no Next) and merges
-main in as well, so a release holds everything in Next plus today's code.
-Requests kept after your last Add to Next can still go straight into the
-release in its step 2.
+main in as well, so a release holds everything in Next plus today's code,
+and the requests In Next then are the release's.
+
+### While a release is open
+
+Next is then "the open release + what's held for the one after":
+
+- **A request for the release after** (the usual case): add it to Next as
+  above. The release doesn't see it: its step 2 lists it under **Kept, not in
+  this release**, and it stays **In Next** when the release is published.
+- **An important fix that can't wait**: on the release branch, choose **Add to
+  this release** on it, then **Copy them in**. It reaches Next with the
+  candidate.
+- **A fix you make on the release branch** reaches Next on its own: every
+  **Build candidate** merges the release branch into `next` and pushes it, and
+  **Publish** merges main into it. This runs in a scratch copy, so your own
+  stays on its branch.
+
+If a candidate's fix and a request held in Next changed the same lines, the
+candidate is still built, Next is left as it was, and the screen says which
+files clashed ([When main and Next clash](#troubleshooting) has the fix by
+hand; merge the release branch instead of main).
+
+Moving between them: **Switch to Next** and **Switch to release 3.300** on the
+Release screen. Either needs your changes saved and committed first.
 
 The online Builder doesn't show Next yet: testers' drafts are still compared
 with the released font. That comes next (the line picker).
@@ -122,10 +145,14 @@ Builder code goes to main on its own branch (see [Scope rules](#scope-rules)).
 
 ### 2. Add the changes you kept in Review
 
-In Review you chose Keep or Skip for each change in a Change Request. Every
-kept change goes into the release. The ones In Next are in the release's files
-already. **Copy them in** copies the rest from the requests that are In review
-into the release's files, oldest request first, as
+In Review you chose Keep or Skip for each change in a Change Request. The
+release holds the requests that were In Next when it started (Start release
+records them, which is why it needs the admin sign-in); their changes are in its
+files already. Others you kept are listed under **Kept, not in this release**,
+held for the one after: **Add to this release** puts one in (**Add all** for
+every one, as when there's no Next), and **Leave out** takes a request you added
+back out before it's in. **Copy them in** copies the release's requests'
+changes into its files, oldest request first, as
 unsaved changes; nothing reaches git until you **Save**. Each request's row
 says where it stands:
 
@@ -615,6 +642,7 @@ python3 -m jzpbuild.release status                  # branch, version, tags, can
 python3 -m jzpbuild.release next-start              # switch to next, with main merged in
 python3 -m jzpbuild.release next-add --message "Next: hui spacing"   # commit, check it builds, push
 python3 -m jzpbuild.release start 3.300
+python3 -m jzpbuild.release switch release/3.300    # back to a release you started
 python3 -m jzpbuild.release candidate --notes notes.md --message "3.300: hui spacing"
 python3 -m jzpbuild.release publish                 # after the merge
 ```
@@ -627,7 +655,9 @@ the Release screen afterwards, or in Supabase (table `change_requests`, columns
 ## Troubleshooting
 
 **When main and Next clash ("main can't be merged into next: … changed on
-both").** Switch to Next and Start release merge main in first. That clashes
+both", or "Next wasn't brought up to date" after a candidate or Publish).**
+Switch to Next and Start release merge main in first; Build candidate merges
+the release branch into Next, and Publish merges main. That clashes
 only when both changed the same lines of a font file since they last met:
 usually a release adjusted a change after it left Next (in Check and adjust, or
 for a second candidate), and Next changed the same lines again since. Nothing
@@ -635,7 +665,7 @@ was merged. Merge by hand, keeping what Next should have, and push:
 
 ```bash
 git switch next && git pull
-git merge origin/main      # fix the files it names, then:
+git merge origin/main      # or origin/release/3.300 after a candidate; fix the files it names, then:
 git add builder/inputs && git commit && git push
 ```
 

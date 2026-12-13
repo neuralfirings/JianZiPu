@@ -6,13 +6,15 @@ command line does the same:
     python3 -m jzpbuild.release next-start                     # switch to `next`, with main's code merged in
     python3 -m jzpbuild.release next-add --message "Next: …"    # commit the design on `next` and push it
     python3 -m jzpbuild.release start 3.200                    # branch release/3.200 from origin/next (or main)
+    python3 -m jzpbuild.release switch release/3.200           # back to a release you started
     python3 -m jzpbuild.release candidate --notes notes.md     # commit, build, tag v3.200-rc.N, push
     python3 -m jzpbuild.release publish                        # after the release PR is merged: tag v3.200
     python3 -m jzpbuild.release scope --base origin/main --head HEAD --branch <name>   # CI check
     python3 -m jzpbuild.release notes v3.200-rc.1    # CI: check the tag matches the files, print its notes
 
 A release branch carries only font files (FONT_PATHS); Builder code goes to main on its own
-branches. `next` is the line the next release is made from: kept changes go there as soon as you
+branches. Each candidate is merged into `next`, and so is main after a release, so Next is always
+"the open release + what's held for the one after". `next` is the line the next release is made from: kept changes go there as soon as you
 choose (Add to Next), and it differs from main only in font files too; main's code comes into it
 only by merging main. `scope` checks both directions, here and in CI (.github/workflows/scope.yml). CHANGELOG.md
 is open to both: a code change that alters the built font adds a line under "## [Unreleased]", and
@@ -180,6 +182,7 @@ def status(repo: Path = REPO) -> dict:
     tags = git("tag", "--list", "v*", "--sort=-creatordate", repo=repo).split()[:8]
     out = {"branch": branch, "release": release, "version": version, "dirty": dirty_files(repo), "tags": tags,
            "candidates": rc_tags(release, repo) if release else [], "repo": None, "next": next_status(repo),
+           "open_releases": open_releases(repo),
            **queued_notes(release, repo)}
     try:
         out["repo"] = github_slug(repo)
@@ -265,6 +268,73 @@ def next_add(message: str = "", repo: Path = REPO, log: Log = print, push: bool 
         git("push", "-u", "origin", NEXT, repo=repo)
     return {"branch": NEXT, "commit": git("rev-parse", "--short", "HEAD", repo=repo),
             "date": git("log", "-1", "--format=%cI", repo=repo), "added": True}
+
+
+def merge_into_next(source: str, repo: Path = REPO, log: Log = print, push: bool = True) -> dict:
+    """Bring `source` (a release branch, or origin/main after a release) into `next`, so Next stays "the release
+    + what's held for the one after". Done in a scratch worktree: your own copy stays on its branch.
+    Returns {"merged": True, "commit"}, {"merged": False, "why": …} when there's no Next or it has it already,
+    or {"merged": False, "clash": [files]} when both changed the same lines (nothing is merged)."""
+    import tempfile
+    if current_branch(repo) == NEXT:
+        return {"merged": False, "why": "you're on next"}
+    if git("ls-remote", "--heads", "origin", NEXT, repo=repo, check=False):
+        git("fetch", "origin", f"+refs/heads/{NEXT}:refs/remotes/origin/{NEXT}", repo=repo)
+    local, remote = _ref(f"refs/heads/{NEXT}", repo), _ref(f"refs/remotes/origin/{NEXT}", repo)
+    if not (local or remote):
+        return {"merged": False, "why": "there's no Next yet"}
+    ancestor = lambda a, b: subprocess.run(["git", "merge-base", "--is-ancestor", a, b], cwd=repo).returncode == 0
+    if local and remote and not ancestor(remote, local):
+        if not ancestor(local, remote):
+            return {"merged": False, "why": "your next and GitHub's have gone different ways"}
+        local = None                           # GitHub's is ahead: start from it
+    base = local or remote
+    if ancestor(source, base):
+        return {"merged": False, "why": "Next has it already"}
+    with tempfile.TemporaryDirectory() as d:
+        tree = Path(d) / "next"
+        git("worktree", "add", "--detach", str(tree), base, repo=repo)
+        try:
+            r = subprocess.run(["git", "merge", "--no-edit", "-m", f"Merge {source.replace('origin/', '')} into {NEXT}", source],
+                               cwd=tree, capture_output=True, text=True)
+            if r.returncode != 0:
+                clash = git("diff", "--name-only", "--diff-filter=U", repo=tree, check=False).splitlines()
+                git("merge", "--abort", repo=tree, check=False)
+                log(f"Next wasn't brought up to date: {', '.join(clash) or (r.stderr or r.stdout).strip()} changed on both")
+                return {"merged": False, "clash": clash or [(r.stderr or r.stdout).strip()]}
+            head = git("rev-parse", "HEAD", repo=tree)
+        finally:
+            git("worktree", "remove", "--force", str(tree), repo=repo, check=False)
+    git("update-ref", f"refs/heads/{NEXT}", head, repo=repo)
+    if push:
+        git("push", "origin", f"{NEXT}:{NEXT}", repo=repo)
+    log(f"brought {source.replace('origin/', '')} into Next ({head[:7]})")
+    return {"merged": True, "commit": head[:7]}
+
+
+def open_releases(repo: Path = REPO) -> list[str]:
+    """Versions with a release branch here that aren't released yet, oldest first."""
+    out = []
+    for b in git("for-each-ref", "--format=%(refname:short)", f"refs/heads/{PREFIX}", repo=repo).split():
+        v = b[len(PREFIX):]
+        if VERSION_RE.fullmatch(v) and not git("tag", "--list", f"v{v}", repo=repo):
+            out.append(v)
+    return sorted(out, key=parse_version)
+
+
+def switch(branch: str, repo: Path = REPO, log: Log = print) -> dict:
+    """Go back to a release branch you started (the Release screen's Switch to release …)."""
+    if not (branch.startswith(PREFIX) and VERSION_RE.fullmatch(branch[len(PREFIX):])):
+        raise ReleaseError(f"{branch} isn't a release branch.")
+    if current_branch(repo) == branch:
+        return {"branch": branch}
+    if dirty_files(repo):
+        raise ReleaseError(f"Save or put aside your changes first: switching to {branch} needs a clean copy.")
+    if not _ref(f"refs/heads/{branch}", repo):
+        raise ReleaseError(f"There's no branch {branch} here.")
+    git("switch", branch, repo=repo)
+    log(f"switched to {branch}")
+    return {"branch": branch}
 
 
 def start(version: str, repo: Path = REPO, log: Log = print) -> dict:
@@ -496,7 +566,9 @@ def candidate(notes: str, message: str = "", repo: Path = REPO, log: Log = print
         log("pushing to GitHub ...")
         git("push", "-u", "origin", branch, repo=repo)
         git("push", "origin", tag, repo=repo)
-    return {"tag": tag, "version": version, "branch": branch,
+    # Next stays this candidate + what's held for the release after (a clash leaves Next as it was: say so)
+    nxt = merge_into_next(branch, repo, log, push)
+    return {"tag": tag, "version": version, "branch": branch, "next": nxt,
             "pr_url": f"https://github.com/{slug}/compare/main...{branch}?expand=1",
             "release_url": f"https://github.com/{slug}/releases/tag/{tag}"}
 
@@ -529,11 +601,12 @@ def publish(version: str | None = None, repo: Path = REPO, log: Log = print, pus
     if push:
         git("push", "origin", tag, repo=repo)
         log("pushed: GitHub publishes the release")
+    nxt = merge_into_next("origin/main", repo, log, push)
     if not dirty_files(repo):
         git("switch", "main", repo=repo)
         git("merge", "--ff-only", "origin/main", repo=repo, check=False)
     slug = github_slug(repo)
-    return {"tag": tag, "version": version, "release_url": f"https://github.com/{slug}/releases/tag/{tag}"}
+    return {"tag": tag, "version": version, "release_url": f"https://github.com/{slug}/releases/tag/{tag}", "next": nxt}
 
 
 def changelog_section(text: str, version: str) -> str:
@@ -566,6 +639,8 @@ def main(argv=None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status")
     sub.add_parser("next-start")
+    p = sub.add_parser("switch")
+    p.add_argument("branch", help="release/<version>")
     p = sub.add_parser("next-add")
     p.add_argument("--message", type=str, default="", help='commit message, "Next: <request titles>"')
     p.add_argument("--no-push", action="store_true")
@@ -590,6 +665,8 @@ def main(argv=None) -> int:
             print(json.dumps(status(), indent=2))
         elif args.cmd == "next-start":
             print(json.dumps(next_start(), indent=2))
+        elif args.cmd == "switch":
+            print(json.dumps(switch(args.branch), indent=2))
         elif args.cmd == "next-add":
             print(json.dumps(next_add(args.message, push=not args.no_push), indent=2))
         elif args.cmd == "start":

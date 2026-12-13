@@ -211,7 +211,8 @@ def test_a_release_from_start_to_publish(repo):
     sh(repo, "push", "origin", "main")
     sh(repo, "switch", "release/3.200")
     p = release.publish(repo=repo, log=lambda _: None)
-    assert p == {"tag": "v3.200", "version": "3.200", "release_url": "https://github.com/neuralfirings/JianZiPu/releases/tag/v3.200"}
+    assert p == {"tag": "v3.200", "version": "3.200", "release_url": "https://github.com/neuralfirings/JianZiPu/releases/tag/v3.200",
+                 "next": {"merged": False, "why": "there's no Next yet"}}
     assert sh(repo, "rev-list", "-n", "1", "v3.200") == sh(repo, "rev-parse", "origin/main")
     assert release.current_branch(repo) == "main"
     with pytest.raises(ReleaseError, match="already released"):
@@ -515,3 +516,63 @@ def test_a_switch_to_next_or_a_release_that_clashes_with_main_merges_nothing(rep
 def test_a_release_with_no_next_starts_from_main(repo):
     release.start("3.200", repo=repo, log=lambda _: None)
     assert sh(repo, "rev-parse", "HEAD") == sh(repo, "rev-parse", "origin/main")
+
+
+def test_next_stays_the_open_release_plus_what_is_held_for_the_one_after(repo):
+    # CR1 in Next, then release 3.200 starts from it
+    release.next_start(repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "cr1"}\n')
+    release.next_add("Next: CR1", repo=repo, log=lambda _: None, build=no_build)
+    release.start("3.200", repo=repo, log=lambda _: None)
+    assert release.status(repo)["open_releases"] == ["3.200"]
+    # CR6 comes in, held for the release after: into Next, not the candidate
+    release.next_start(repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "cr6.txt").write_text("held\n")
+    release.next_add("Next: CR6", repo=repo, log=lambda _: None, build=no_build)
+    assert release.switch("release/3.200", repo=repo, log=lambda _: None) == {"branch": "release/3.200"}
+    assert not (repo / "builder" / "inputs" / "cr6.txt").exists()
+    # a fix on the candidate reaches Next when it's built
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "cr1 fixed"}\n')
+    r = candidate(repo)
+    assert r["next"]["merged"] and release.current_branch(repo) == "release/3.200"
+    nxt = lambda f: sh(repo, "show", f"origin/next:builder/inputs/{f}")
+    assert nxt("design.json") == '{"v": "cr1 fixed"}' and nxt("cr6.txt") == "held"
+    assert sh(repo, "rev-parse", "next") == sh(repo, "rev-parse", "origin/next")
+    assert release.scope(sh(repo, "diff", "--name-only", "origin/main...origin/next").splitlines(), "next") == []
+    # published: main into Next again (code that landed on main meanwhile comes too)
+    sh(repo, "push", "origin", "release/3.200:main")
+    sh(repo, "switch", "main")
+    sh(repo, "merge", "--ff-only", "origin/main")
+    queue(repo, "auto colon")
+    sh(repo, "switch", "release/3.200")
+    p = release.publish(repo=repo, log=lambda _: None)
+    assert p["next"]["merged"]
+    assert sh(repo, "show", "origin/next:builder/jzpbuild/x.py") == "x = 'auto colon'" and nxt("cr6.txt") == "held"
+    assert release.status(repo)["open_releases"] == []
+    # the release after starts from Next, with CR6 in it
+    release.start("3.300", repo=repo, log=lambda _: None)
+    assert (repo / "builder" / "inputs" / "cr6.txt").read_text() == "held\n"
+
+
+def test_a_candidate_whose_fix_clashes_with_next_is_still_built_and_leaves_next_as_it_was(repo):
+    release.next_start(repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "cr1"}\n')
+    release.next_add("Next: CR1", repo=repo, log=lambda _: None, build=no_build)
+    release.start("3.200", repo=repo, log=lambda _: None)
+    release.next_start(repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "cr6"}\n')
+    release.next_add("Next: CR6", repo=repo, log=lambda _: None, build=no_build)
+    before = sh(repo, "rev-parse", "origin/next")
+    release.switch("release/3.200", repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "cr1 fixed"}\n')
+    r = candidate(repo)
+    assert r["tag"] == "v3.200-rc.1" and r["next"] == {"merged": False, "clash": ["builder/inputs/design.json"]}
+    assert sh(repo, "rev-parse", "origin/next") == before == sh(repo, "rev-parse", "next")
+    assert not release.dirty_files(repo) and len(sh(repo, "worktree", "list").splitlines()) == 1     # the scratch one is gone
+
+
+def test_switch_goes_only_to_a_release_branch(repo):
+    with pytest.raises(ReleaseError, match="isn't a release branch"):
+        release.switch("main", repo=repo, log=lambda _: None)
+    with pytest.raises(ReleaseError, match="no branch"):
+        release.switch("release/3.900", repo=repo, log=lambda _: None)

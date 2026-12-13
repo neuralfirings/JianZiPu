@@ -65,8 +65,10 @@ API (all JSON):
   POST /api/release/next-start     local only: {} -> switch to the branch next, with main merged in
   POST /api/release/next-add       local only: {message} -> commit the saved design on next once it builds, push
   POST /api/release/start          local only: {version} -> branch release/<version> from origin/next (or main)
-  POST /api/release/candidate      local only: {notes, message} -> commit, build into site/, tag vX-rc.N, push
-  POST /api/release/publish        local only: {} -> after the release PR is merged, tag vX on main
+  POST /api/release/switch         local only: {branch} -> back to a release branch you started
+  POST /api/release/candidate      local only: {notes, message} -> commit, build into site/, tag vX-rc.N, push,
+                                   then merge the release branch into next
+  POST /api/release/publish        local only: {} -> after the release PR is merged, tag vX on main, merge main into next
 """
 
 from __future__ import annotations
@@ -1206,12 +1208,13 @@ class Handler(SimpleHTTPRequestHandler):
             if owner is None:
                 return self._json({"ok": False, "error": "Sign in first.", "auth": True}, 401)
             body = self._body()
-            if path in ("/api/release/next-start", "/api/release/next-add", "/api/release/start",
+            if path in ("/api/release/next-start", "/api/release/next-add", "/api/release/switch", "/api/release/start",
                         "/api/release/candidate", "/api/release/publish"):
                 action = path.rsplit("/", 1)[1]
                 steps = {
                     "next-start": lambda log: release.next_start(log=log),
                     "next-add": lambda log: release.next_add(str(body.get("message", "")), log=log),
+                    "switch": lambda log: release.switch(str(body.get("branch", "")), log=log),
                     "start": lambda log: release.start(str(body.get("version", "")), log=log),
                     "candidate": lambda log: release.candidate(str(body.get("notes", "")), str(body.get("message", "")), log=log),
                     "publish": lambda log: release.publish(log=log),

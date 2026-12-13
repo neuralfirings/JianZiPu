@@ -272,7 +272,7 @@ the page, and writes the same rows.
 | --- | --- | --- |
 | Sent | Waiting for review | the tester, by sending |
 | In review | Decisions saved; kept changes wait for the next release | you, Save decisions |
-| In Next | Its kept changes are in Next, the line the next release is made from | Add to Next ([releasing.md](releasing.md#next)) |
+| In Next | Its kept changes are in Next, the line the next release is made from. It goes into the next release started (one already open holds it for the release after) | Add to Next ([releasing.md](releasing.md#next)) |
 | Declined | Every change skipped | you, Save decisions |
 | Withdrawn | Taken back by the tester | the tester, until a change is kept |
 | In a release candidate | Its kept changes are in `v<version>-rc.N` | Build candidate |

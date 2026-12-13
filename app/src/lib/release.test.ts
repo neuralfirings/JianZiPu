@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Design } from './api';
 import { makeBundle } from './bundle';
-import { commitMessage, forNext, forRelease, missing, nextMessage, nextVersion, releaseNotes, stillToAdd, unreleasedLines } from './release';
+import { commitMessage, forNext, forRelease, heldBack, inNextNow, missing, nextMessage, nextVersion, releaseNotes, stillToAdd, unreleasedLines } from './release';
 import type { ChangeRequest } from './requests';
 import { applyMerge } from './merge';
 
@@ -31,18 +31,24 @@ describe('release candidate', () => {
     expect(nextVersion('3.900')).toBe('4.000');
     expect(nextVersion(null)).toBe('3.200');
   });
-  it('takes reviewed requests with kept changes, and those already in this candidate', () => {
-    const rs = [req({ id: 'a', created_at: '2026-10-21' }), req({ id: 'b', created_at: '2026-10-19' }),
-      req({ id: 'c', decisions: { 'design:area:hui': 'skip' } }), req({ id: 'd', status: 'in_candidate', release: '3.200' }),
-      req({ id: 'e', status: 'in_candidate', release: '3.300' }), req({ id: 'f', status: 'sent', decisions: {} })];
+  it('takes the requests put in this release and those in its candidate; holds the rest back', () => {
+    const rs = [req({ id: 'a', release: '3.200', created_at: '2026-10-21' }), req({ id: 'b', status: 'in_next', release: '3.200', created_at: '2026-10-19' }),
+      req({ id: 'c', release: '3.200', decisions: { 'design:area:hui': 'skip' } }), req({ id: 'd', status: 'in_candidate', release: '3.200' }),
+      req({ id: 'e', status: 'in_candidate', release: '3.300' }), req({ id: 'f', status: 'sent', decisions: {} }),
+      req({ id: 'h', status: 'in_next', created_at: '2026-10-22' }), req({ id: 'i', created_at: '2026-10-23' }),
+      req({ id: 'g', status: 'released', release: '3.100' })];
     expect(forRelease(rs, '3.200').map((r) => r.id)).toEqual(['b', 'd', 'a']);
+    // CR h is in Next for the release after; CR i is kept but in no line yet
+    expect(heldBack(rs, '3.200').map((r) => r.id)).toEqual(['h', 'i']);
+    // Add to Next: reviewed ones in no release, and what's in Next; a is in the open release, so its candidate brings it
+    expect(forNext(rs).map((r) => r.id)).toEqual(['b', 'h', 'i']);
   });
-  it('takes the requests in Next too; Add to Next takes the reviewed ones and those in Next already', () => {
-    const rs = [req({ id: 'a', created_at: '2026-10-21' }), req({ id: 'n', status: 'in_next', created_at: '2026-10-18' }),
-      req({ id: 'c', decisions: { 'design:area:hui': 'skip' } }), req({ id: 'd', status: 'in_candidate', release: '3.200' }),
-      req({ id: 'f', status: 'sent', decisions: {} }), req({ id: 'g', status: 'released', release: '3.100' })];
-    expect(forRelease(rs, '3.200').map((r) => r.id)).toEqual(['n', 'd', 'a']);
-    expect(forNext(rs).map((r) => r.id)).toEqual(['n', 'a']);
+  it('starts a release with what is in Next, but not what another open release has', () => {
+    const rs = [req({ id: 'n', status: 'in_next' }), req({ id: 'o', status: 'in_next', release: '3.200' }),
+      req({ id: 'x', status: 'in_next', release: '3.150' }), req({ id: 'r' })];
+    expect(inNextNow(rs, ['3.200']).map((r) => r.id)).toEqual(['n', 'x']);
+  });
+  it('writes the Add to Next commit message from the requests', () => {
     expect(nextMessage([req({ id: 'a' }), req({ id: 'b', title: 'Wider 7', author_name: 'Lin' })]))
       .toBe('Next: Hui spacing; Wider 7\n\n- Hui spacing (Mei, 1 of 2 kept)\n- Wider 7 (Lin, 1 of 2 kept)');
     expect(nextMessage([])).toBe('Next: design changes');

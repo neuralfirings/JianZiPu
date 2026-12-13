@@ -14,18 +14,32 @@ export function nextVersion(v: string | null | undefined): string {
 
 const oldestFirst = (a: ChangeRequest, b: ChangeRequest) => a.created_at.localeCompare(b.created_at);
 
-/** Requests with kept changes that belong in this release: reviewed ones not in a release yet (in Next or
- *  not), and ones already in this release's candidate. Oldest first, the order they're applied in. */
+/** A kept request not in a candidate yet: In review, or In Next. Its `release` says which release it's in
+ *  (set by Start release for what's in Next then, or by Add to this release); none: held for a later one. */
+const waitingKept = (r: ChangeRequest) => keptIds(r).length > 0 && (r.status === 'in_review' || r.status === 'in_next');
+
+/** Requests with kept changes that belong in this release: the ones in Next when it started, the ones you
+ *  added to it, and the ones in its candidate. Oldest first, the order they're applied in. */
 export function forRelease(reqs: ChangeRequest[], version: string): ChangeRequest[] {
-  return reqs
-    .filter((r) => keptIds(r).length && (r.status === 'in_review' || r.status === 'in_next' || (r.status === 'in_candidate' && r.release === version)))
-    .sort(oldestFirst);
+  return reqs.filter((r) => r.release === version && (waitingKept(r) || r.status === 'in_candidate')).sort(oldestFirst);
+}
+
+/** Kept requests that aren't in this release: held for the one after (in Next, or not added anywhere yet). */
+export function heldBack(reqs: ChangeRequest[], version: string): ChangeRequest[] {
+  return reqs.filter((r) => waitingKept(r) && r.release !== version).sort(oldestFirst);
+}
+
+/** What Start release puts in the release: every request in Next (the branch is made from it), but those another
+ *  open release has. */
+export function inNextNow(reqs: ChangeRequest[], open: string[] = []): ChangeRequest[] {
+  return reqs.filter((r) => r.status === 'in_next' && !(r.release && open.includes(r.release)));
 }
 
 /** Requests with kept changes that Add to Next takes: reviewed ones not in Next yet, and ones in it already
- *  (they show as in; a change that went back since comes in again). Oldest first. */
+ *  (they show as in; a change that went back since comes in again). Not one you added to an open release:
+ *  that comes into Next with its candidate. Oldest first. */
 export function forNext(reqs: ChangeRequest[]): ChangeRequest[] {
-  return reqs.filter((r) => keptIds(r).length && (r.status === 'in_review' || r.status === 'in_next')).sort(oldestFirst);
+  return reqs.filter((r) => keptIds(r).length && (r.status === 'in_next' || (r.status === 'in_review' && !r.release))).sort(oldestFirst);
 }
 
 /** The commit message for Add to Next: "Next: <request titles>", then a line per request as a candidate's has. */

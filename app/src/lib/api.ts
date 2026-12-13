@@ -110,11 +110,17 @@ export type ReleaseStatus = {
     /** CHANGELOG.md: the lines queued under Unreleased, and this release's entry from its last candidate */
     unreleased?: string; previous_notes?: string;
     /** The line the next release is made from (the branch next), as this copy last fetched it; null: none yet */
-    next?: { commit: string; date: string; subject: string; ahead: number; unpushed: boolean } | null };
+    next?: { commit: string; date: string; subject: string; ahead: number; unpushed: boolean } | null;
+    /** Versions with a release branch here that aren't released yet */
+    open_releases?: string[] };
   job: { action: ReleaseStep | null; state: 'idle' | 'running' | 'done'; log: string[]; error: string | null;
-    result: { branch?: string; tag?: string; version?: string; pr_url?: string; release_url?: string; commit?: string; date?: string; added?: boolean } | null };
+    result: { branch?: string; tag?: string; version?: string; pr_url?: string; release_url?: string; commit?: string; date?: string; added?: boolean;
+      /** Build candidate and Publish: what happened to Next (release/merge_into_next) */
+      next?: NextMerge } | null };
 };
-export type ReleaseStep = 'next-start' | 'next-add' | 'start' | 'candidate' | 'publish';
+export type ReleaseStep = 'next-start' | 'next-add' | 'switch' | 'start' | 'candidate' | 'publish';
+/** Bringing a candidate (or main, after a release) into Next: merged, nothing to do (why), or a clash (files). */
+export type NextMerge = { merged: boolean; commit?: string; why?: string; clash?: string[] };
 
 export type ServerConfig = { mode: 'local' | 'hosted'; commit: string | null; supabase_url: string | null; supabase_anon_key: string | null };
 export type BaseInfo = { commit: string | null; version?: string | null; date: string | null; design_hash: string; csv_hash: string; svg_hashes: Record<string, string>;
@@ -194,6 +200,6 @@ export const api = {
   /** On a release branch (local): the released font's spellings and glyph names, what the font page types with. */
   released: () => call<{ ok: boolean; release: boolean; version?: string; rows?: Record<string, string>[]; glyphs?: string[] | null }>('GET', '/api/released'),
   /** One release step, in the background on the local server; poll releaseStatus for its log. */
-  release: (step: ReleaseStep, body: { version?: string; notes?: string; message?: string } = {}) =>
+  release: (step: ReleaseStep, body: { version?: string; notes?: string; message?: string; branch?: string } = {}) =>
     call<ReleaseStatus & { ok: boolean; error: string | null }>('POST', `/api/release/${step}`, body)
 };
