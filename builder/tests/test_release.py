@@ -54,7 +54,7 @@ def no_tests(log):
 
 
 def candidate(repo, notes="- wider hui", **kw):
-    kw = {"build": fake_build, "tests": no_tests, **kw}
+    kw = {"build": fake_build, "tests": no_tests, "next_font": no_build, **kw}
     return release.candidate(notes, "3.200: Hui spacing (Mei)", repo=repo, log=lambda _: None, today="2026-10-21", **kw)
 
 
@@ -450,7 +450,7 @@ def test_a_candidate_takes_the_published_glossary_and_writes_the_page_from_it(re
 
 # --- Next: the line the next release is made from ---------------------------------------------------
 
-def no_build(repo, log):
+def no_build(*_):
     pass
 
 
@@ -545,7 +545,7 @@ def test_next_stays_the_open_release_plus_what_is_held_for_the_one_after(repo):
     sh(repo, "merge", "--ff-only", "origin/main")
     queue(repo, "auto colon")
     sh(repo, "switch", "release/3.200")
-    p = release.publish(repo=repo, log=lambda _: None)
+    p = release.publish(repo=repo, log=lambda _: None, next_font=no_build)
     assert p["next"]["merged"]
     assert sh(repo, "show", "origin/next:builder/jzpbuild/x.py") == "x = 'auto colon'" and nxt("cr6.txt") == "held"
     assert release.status(repo)["open_releases"] == []
@@ -576,3 +576,54 @@ def test_switch_goes_only_to_a_release_branch(repo):
         release.switch("main", repo=repo, log=lambda _: None)
     with pytest.raises(ReleaseError, match="no branch"):
         release.switch("release/3.900", repo=repo, log=lambda _: None)
+
+
+def test_a_lines_files_and_font_for_the_online_builder(repo, tmp_path, monkeypatch):
+    monkeypatch.setattr(release, "NEXT_FONT", tmp_path / "cache" / "next.ttf")
+    (repo / "builder" / "inputs" / "svg").mkdir()
+    (repo / "builder" / "inputs" / "svg" / "lg_gou.svg").write_text("<svg>gou</svg>\n")
+    (repo / "builder" / "inputs" / "components.csv").write_text(CSV_HEAD + "lg_gou,,,k,,勾,,gōu\n")
+    sh(repo, "add", "-A")
+    sh(repo, "commit", "-m", "inputs")
+    sh(repo, "push", "origin", "main")
+    release.next_start(repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "svg" / "lg_tiao.svg").write_text("<svg>tiao</svg>\n")
+    built = lambda repo_, out, log: out.write_bytes(b"next font")
+    release.next_add("Next: tiao", repo=repo, log=lambda _: None, build=built)
+    f = release.line_files("next", repo)
+    assert f["commit"] == sh(repo, "rev-parse", "next") and f["version"] == "3.100"
+    assert f["svgs"] == {"lg_gou": "<svg>gou</svg>\n", "lg_tiao": "<svg>tiao</svg>\n"}      # as on disk, last newline kept
+    assert f["csv"] == (repo / "builder" / "inputs" / "components.csv").read_text() and f["design"] == '{"v": 1}\n'
+    assert release.line_font("next", repo) == b"next font"
+    # a candidate's merge into Next builds Next's font again, from the merged files
+    release.start("3.200", repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "fix"}\n')
+    seen = {}
+    def tree_font(tree, out, commit, log):
+        seen["design"] = (tree / "builder" / "inputs" / "design.json").read_text()
+        out.write_bytes(b"merged font")
+    candidate(repo, next_font=tree_font)
+    assert seen["design"] == '{"v": "fix"}\n' and release.line_font("next", repo) == b"merged font"
+    assert release.line_font("release/3.200", repo).startswith(b"font from")       # the candidate's own
+    # Next moves on without a font build here: there's no font for it until one is built
+    release.next_start(repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "x.json").write_text("{}\n")
+    release.next_add("Next: x", repo=repo, log=lambda _: None, build=no_build)
+    assert release.line_font("next", repo) is None
+    with pytest.raises(ReleaseError, match="isn't Next"):
+        release.line_files("main", repo)
+
+
+def test_the_line_payload_hashes_like_the_base_and_lists_glyphs_like_the_catalog(monkeypatch):
+    from jzpbuild import webserver
+    design = (webserver.config.DESIGN_JSON).read_text(encoding="utf-8")
+    text = webserver._read_csv_text()
+    monkeypatch.setattr(release, "line_files", lambda ref: {"ref": ref, "commit": "c" * 40, "date": "2026-12-12T10:00:00+00:00",
+                                                             "version": "3.301", "design": design, "csv": text, "svgs": {"lg_gou": "<svg/>"}})
+    monkeypatch.setattr(release, "line_font", lambda ref: None)
+    p = webserver.line_payload("next")
+    base = webserver.base_payload()
+    assert p["design_hash"] == base["design_hash"] and p["csv_hash"] == base["csv_hash"]
+    gou = next(g for g in p["glyphs"] if g["glyph"] == "lg_gou")
+    assert gou["svg"] and gou == next(g for g in webserver.glyphs_payload()["glyphs"] if g["glyph"] == "lg_gou")
+    assert p["font"] is False and p["svgs"] == {"lg_gou": "<svg/>"}

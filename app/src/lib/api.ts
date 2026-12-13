@@ -1,5 +1,6 @@
 // Thin client for the Python web server (python3 -m jzpbuild.webserver).
 import type { GlossaryLayout, GlossaryRows, GRow, Group } from './glossary';
+import type { LinePayload } from './lines';
 export type Design = {
   version: 2;
   center: { x: number; y: number };
@@ -197,6 +198,13 @@ export const api = {
   base: () => call<BaseInfo>('GET', '/api/base'),
   buildStatus: () => call<BuildStatus>('GET', '/api/build/status'),
   releaseStatus: () => call<ReleaseStatus>('GET', '/api/release/status'),
+  /** A line's files (local): Next or a release branch as git has it here, for the online Builder (lib/lines.ts). */
+  releaseLine: (ref: string) => call<LinePayload & { ok: boolean; error?: string }>('GET', `/api/release/line?ref=${encodeURIComponent(ref)}`),
+  /** Its font, or null when none was built here. */
+  releaseLineFont: async (ref: string): Promise<Blob | null> => {
+    const r = await fetch(`/api/release/line.ttf?ref=${encodeURIComponent(ref)}`, { cache: 'no-store' });
+    return r.ok ? r.blob() : null;
+  },
   /** On a release branch (local): the released font's spellings and glyph names, what the font page types with. */
   released: () => call<{ ok: boolean; release: boolean; version?: string; rows?: Record<string, string>[]; glyphs?: string[] | null }>('GET', '/api/released'),
   /** One release step, in the background on the local server; poll releaseStatus for its log. */

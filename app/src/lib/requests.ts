@@ -209,11 +209,13 @@ export function snapshot(draft: Bundle, fontSvgs: SvgMap, chosen: string[]): { b
 }
 
 /** What a build of a request's changes needs (POST /api/build): the font plus only those changes. */
-export function buildInputs(b: Bundle, fontSvgs: SvgMap): BuildInputs {
+/** What a build of a request needs: its glyphs on top of the font it's on (`fontSvgs`: its line's), sent as what differs
+ *  from the server's own files (`serverSvgs`: Stable), so a glyph only the line changed is built as the line has it. */
+export function buildInputs(b: Bundle, fontSvgs: SvgMap, serverSvgs: SvgMap = fontSvgs): BuildInputs {
   // a request on top of another builds with the glyphs that one added (its base has them; the font hasn't)
   const svgs: SvgMap = { ...fontSvgs, ...Object.fromEntries(Object.entries(b.base.svgs).filter(([n]) => !(n in fontSvgs))), ...b.svgs };
   for (const n of b.manifest.svgs.deleted) delete svgs[n];
-  const d = diffSvgs(fontSvgs, svgs);
+  const d = diffSvgs(serverSvgs, svgs);
   return { design: b.design, rows: T.toRecords(b.typing), svgs: Object.fromEntries([...d.added, ...d.changed].map((n) => [n, svgs[n]])), deleted: d.deleted };
 }
 

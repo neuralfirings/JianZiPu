@@ -21,14 +21,14 @@ const captions = () => [...document.querySelectorAll('figcaption')].map((f) => f
 
 describe('ReviewView', () => {
   it('a glyph changed in one step: Before, After and their overlay', () => {
-    app.mainSvgs = { cong2_md: SVG('M1 1h10v10z') };
+    app.lineSvgs = { cong2_md: SVG('M1 1h10v10z') };
     const c = mount(ReviewView, { target: document.body, props: { bundle: request(false), mode: 'sent', name: 'Cong' } });
     flushSync();
     expect(captions()).toEqual(['Before', 'After', 'Before / After']);
     unmount(c);
   });
   it('a glyph on top of an earlier request: a row per step, each with Before, After and their overlay', () => {
-    app.mainSvgs = { cong2_md: SVG('M0 0h5v5z') };
+    app.lineSvgs = { cong2_md: SVG('M0 0h5v5z') };
     const c = mount(ReviewView, { target: document.body, props: { bundle: request(true), mode: 'sent', name: 'Cong again' } });
     flushSync();
     expect([...document.querySelectorAll('.steptitle')].map((t) => t.textContent)).toEqual(['Cong char change', 'This request']);
@@ -38,7 +38,7 @@ describe('ReviewView', () => {
   });
   it('Your changes: Show picks which requests\' changes, and the current draft\'s, are listed', () => {
     const font = { md_a: SVG('M0 0h5v5z'), md_b: SVG('M0 0h6v6z'), md_c: SVG('M0 0h7v7z') };
-    app.mainSvgs = font;
+    app.lineSvgs = font;
     const mk = (svgs: Record<string, string>) => makeBundle({ design, typing: {}, svgs: { ...font, ...svgs }, baseDesign: design, baseTyping: {},
       baseSvgs: font, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
     const sentB = mk({ md_a: SVG('M1 1h5v5z'), md_b: SVG('M1 1h6v6z') });
@@ -78,7 +78,7 @@ describe('ReviewView', () => {
   });
   it('Your changes: a spelling sent, then changed again, is a row per step, each with its table and Undo', () => {
     const row = (latin: string) => ({ md_7: { vert_variant: '', common: '7', latin, latin_alt: '', simplified: '七', traditional: '', pinyin: '' } });
-    app.mainSvgs = {};
+    app.lineSvgs = {};
     const mk = (latin: string) => makeBundle({ design, typing: row(latin), svgs: {}, baseDesign: design, baseTyping: row(''),
       baseSvgs: {}, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
     const s = snapshot(mk('qi'), {}, ['spelling:md_7']);
@@ -95,7 +95,7 @@ describe('ReviewView', () => {
     unmount(c);
   });
   it('Your changes: layout changes: areas’ characters apart, the rest (box sizes, page center) under Layout', () => {
-    app.mainSvgs = {}; app.requests = [];
+    app.lineSvgs = {}; app.requests = [];
     const d0 = { version: 2, center: { x: 500, y: 300 }, layouts: [],
       areas: { a: { size: [350, 350], glyphs: ['g1'] }, b: { size: [350, 350], glyphs: [] } } } as unknown as Design;
     const d1 = JSON.parse(JSON.stringify(d0)) as Design;
@@ -109,7 +109,7 @@ describe('ReviewView', () => {
   });
   it('Your changes: reverting a sent change asks first, says the review goes on, and offers to email the maintainer', () => {
     const row = (latin: string) => ({ md_7: { vert_variant: '', common: '7', latin, latin_alt: '', simplified: '七', traditional: '', pinyin: '' } });
-    app.mainSvgs = {};
+    app.lineSvgs = {};
     const mk = (latin: string) => makeBundle({ design, typing: row(latin), svgs: {}, baseDesign: design, baseTyping: row(''),
       baseSvgs: {}, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
     const s = snapshot(mk('qi'), {}, ['spelling:md_7']);
@@ -132,7 +132,7 @@ describe('ReviewView', () => {
   });
   it('Your changes: a change the maintainer skipped is back in the current draft, marked Declined', () => {
     const row = (latin: string) => ({ md_7: { vert_variant: '', common: '7', latin, latin_alt: '', simplified: '七', traditional: '', pinyin: '' } });
-    app.mainSvgs = {};
+    app.lineSvgs = {};
     const mk = (latin: string) => makeBundle({ design, typing: row(latin), svgs: {}, baseDesign: design, baseTyping: row(''),
       baseSvgs: {}, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
     const s = snapshot(mk('qi'), {}, ['spelling:md_7']);

@@ -1,9 +1,12 @@
-// Review › Feedback's examples (k3 勾三): drawn in a font of the admin's choosing, the released one, the next
-// release's (built from main) or a release candidate's (rc/<tag>.ttf in the public glossary bucket, written by
+// Review › Feedback's examples (k3 勾三): drawn in a font of the admin's choosing, the released one, Next's (the
+// line the next release is made from: lines/next/<commit>.ttf, put online by the Release screen; before that,
+// site/JianZiPu-vnext.ttf, built from main) or a release candidate's (rc/<tag>.ttf in the public glossary bucket, written by
 // the Release screen's Build candidate), and drawn again as a PNG for the update email: email apps don't load a
 // web font, so the email shows a picture of the notation, put on the web beside the candidates' fonts (mail/).
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { BUCKET } from './glossaryStore';
+import { filesUrl, loadLineInfo } from './lines';
+import { day } from './pilot.svelte';
 
 export type FontChoice = {
   key: string; label: string; url: string;
@@ -13,6 +16,7 @@ export type FontChoice = {
 
 export const SITE = 'https://jianzipufont.com';
 export const STABLE: FontChoice = { key: 'stable', label: 'Stable (the released font)', url: '/site/JianZiPu.ttf', page: `${SITE}/` };
+/** Next before it's online: the font page's own copy, built from main by hand. */
 export const NEXT: FontChoice = { key: 'next', label: 'Next release (built from main)', url: '/site/JianZiPu-vnext.ttf', page: `${SITE}/vnext` };
 
 /** "4.000-rc.10" after "4.000-rc.9": the candidates, newest first. */
@@ -25,23 +29,25 @@ export function byNewest(tags: string[]): string[] {
   });
 }
 
-/** The fonts to draw in: Stable, each release candidate in the bucket (newest first), the next release. */
-export async function fontChoices(c: SupabaseClient | null, supabaseUrl: string | null | undefined): Promise<FontChoice[]> {
+/** The fonts to draw in: Stable, each release candidate in the bucket (newest first), Next (online when it is). */
+export async function fontChoices(c: SupabaseClient | null, supabaseUrl: string | null | undefined, f: typeof fetch = fetch): Promise<FontChoice[]> {
   const rcs: FontChoice[] = [];
+  let next = NEXT;
   if (c && supabaseUrl) {
+    const info = await loadLineInfo(supabaseUrl, 'next', f);
+    if (info?.ttf) next = { ...NEXT, label: `Next${info.date ? ` (${day(info.date)})` : ''}`, url: filesUrl(supabaseUrl) + info.ttf };
     const { data } = await c.storage.from(BUCKET).list('rc', { limit: 200 });
     const tags = byNewest((data ?? []).map((o) => o.name).filter((n) => /^[0-9][0-9A-Za-z.-]*\.ttf$/.test(n)).map((n) => n.replace(/\.ttf$/, '')));
     const base = `${supabaseUrl.replace(/\/+$/, '')}/storage/v1/object/public/${BUCKET}/rc/`;
     for (const t of tags) rcs.push({ key: `rc:${t}`, label: t.replace(/-rc\./, ' RC'), url: base + encodeURIComponent(t) + '.ttf', page: `${SITE}/vnext` });
   }
-  return [STABLE, ...rcs, NEXT];
+  return [STABLE, ...rcs, next];
 }
 
-/** The next release's font, for a message In next release: the one chosen when it's a candidate or Next release, else the
- *  newest candidate (what /vnext offers to try), else Next release (site/JianZiPu-vnext.ttf, rebuilt by hand, so it can be
- *  older than the candidates). */
+/** The next release's font, for a message In next release: the one chosen when it's a candidate or Next, else the
+ *  newest candidate (what /vnext offers to try), else Next. */
 export const nextFontOf = (chosen: FontChoice, choices: FontChoice[]): FontChoice =>
-  chosen.key !== STABLE.key ? chosen : choices.find((c) => c.key.startsWith('rc:')) ?? NEXT;
+  chosen.key !== STABLE.key ? chosen : choices.find((c) => c.key.startsWith('rc:')) ?? choices.find((c) => c.key === NEXT.key) ?? NEXT;
 /** The font a message's example is drawn in: the next release's (`next`, nextFontOf) when it's in the next release, else the one chosen. */
 export const fontFor = (status: string, chosen: FontChoice, next: FontChoice): FontChoice => (status === 'next' ? next : chosen);
 

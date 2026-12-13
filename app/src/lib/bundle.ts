@@ -16,7 +16,9 @@ export const GLYPH_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/;
 export type SvgMap = Record<string, string>;
 /** The font a draft started from and is compared with. `version`: the release ("3.200"; drafts
  *  from before 3.200 have none); `date`: when the font's files last changed ("the font of 18 Oct"). */
-export type BaseVersion = { commit: string | null; version?: string | null; date?: string | null; design_hash: string; csv_hash: string };
+/** The font a draft is on: its line (lib/lines.ts; a draft from before lines has none and is on Stable), and that
+ *  line's commit, version, date and hashes when the draft took it. */
+export type BaseVersion = { line?: 'stable' | 'candidate' | 'next'; commit: string | null; version?: string | null; date?: string | null; design_hash: string; csv_hash: string };
 export type Manifest = {
   format: number;
   kind: 'jzp-draft';

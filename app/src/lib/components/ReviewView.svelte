@@ -53,10 +53,10 @@
   /** What the draft is compared with: the app now, or (mine) what the draft started from. */
   let current = $derived.by(() => {
     if (mode !== 'mine' && mode !== 'sent' && mode !== 'decide') return { design: app.design!, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout };
-    return { design: bundle.base.design, typing: bundle.base.typing, svgs: startSvgs(bundle, app.mainSvgs), glossary: bundle.base.glossary ?? app.mainGlossary, glossaryLayout: bundle.base.glossaryLayout ?? app.mainLayout };
+    return { design: bundle.base.design, typing: bundle.base.typing, svgs: startSvgs(bundle, app.lineSvgs), glossary: bundle.base.glossary ?? app.mainGlossary, glossaryLayout: bundle.base.glossaryLayout ?? app.mainLayout };
   });
   /** mine: the draft on top of the tester's Change Requests; `ahead` is what changed since each (what Send offers). */
-  let st = $derived(mode === 'mine' ? stacked(bundle, app.requests, app.mainSvgs, { glossary: !app.glossaryDirect }) : null);
+  let st = $derived(mode === 'mine' ? stacked(bundle, app.requests, app.lineSvgs, { glossary: !app.glossaryDirect }) : null);
   let ahead = $derived(st ? new Map(diffBundle(st.bundle, st.base).map((i) => [i.id, i])) : new Map<string, Item>());
   /** Every change against where the draft started; in mine, one changed since it was sent shows what changed since. */
   let items = $derived.by(() => {
@@ -113,7 +113,7 @@
     // sent, decide: a glyph changed on top of an earlier request (the font's, the earlier request's, this one's)
     const t = onTop(it);
     if (it.kind !== 'glyph' || !t) return null;
-    const vs = [{ title: '', svg: app.mainSvgs[it.key] }, { title: t.title, svg: startSvgs(bundle, app.mainSvgs)[it.key] }, { title: 'This request', svg: it.theirs }];
+    const vs = [{ title: '', svg: app.lineSvgs[it.key] }, { title: t.title, svg: startSvgs(bundle, app.lineSvgs)[it.key] }, { title: 'This request', svg: it.theirs }];
     const same = (a?: string, b?: string) => (a ?? '').replace(/\s+$/, '') === (b ?? '').replace(/\s+$/, '');
     const kept = vs.filter((v, i) => i === 0 || !same(v.svg, vs[i - 1].svg));
     if (kept.length <= 2) return null;
@@ -150,7 +150,7 @@
     if (mode !== 'decide' || !app.design) return new Map<string, Item>();
     const cur = { design: app.design, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout };
     // a change on top of an earlier request isn't a clash where your Builder is as that request started
-    const now = throughEarlier(diffBundle(bundle, cur), bundle, bundle.manifest.onTop, requests, app.mainSvgs, cur);
+    const now = throughEarlier(diffBundle(bundle, cur), bundle, bundle.manifest.onTop, requests, app.lineSvgs, cur);
     return new Map(now.filter((i) => i.conflict).map((i) => [i.id, i]));
   });
   /** What an item shows: in decide, its three-way version when your Builder changed it too. */
@@ -163,8 +163,8 @@
    *  fold away at the bottom until the font's updates are brought into the draft. */
   // a change since a request (even back to the font's, undoing what was sent) isn't done: it's to send, on top of that request
   let inFont = $derived.by(() => {
-    if (mode !== 'mine' || !app.mainDesign) return new Set<string>();
-    const s = inTheFont(items, bundle, { design: app.mainDesign, typing: app.mainTyping, svgs: app.mainSvgs, glossary: app.mainGlossary, glossaryLayout: app.mainLayout });
+    if (mode !== 'mine' || !app.lineDesign) return new Set<string>();
+    const s = inTheFont(items, bundle, { design: app.lineDesign, typing: app.lineTyping, svgs: app.lineSvgs, glossary: app.mainGlossary, glossaryLayout: app.mainLayout });
     for (const i of items) if (since(i)) s.delete(i.id);
     return s;
   });
@@ -474,7 +474,7 @@
       <p class="muted">
         saved {day(m.updated)} {hhmm(m.updated)}
         {#if m.base.version || m.base.date}· compared with {fontOf(m.base)}{/if}
-        {#if mode === 'owner' && app.main?.date}· your Builder is on {day(app.main.date)}{/if}
+        {#if mode === 'owner' && app.line?.date}· your Builder is on {day(app.line.date)}{/if}
         {#if m.note}<br />“{m.note}”{/if}
       </p>
     </div>
@@ -649,7 +649,7 @@
       </button></h3>
       <div class="banner saved">
         <span class="ic"><I.Check /></span>
-        <span>{done.length === 1 ? 'This change is' : 'These changes are'} in {fontName(app.main)}. Bring the font's updates into your draft and {done.length === 1 ? 'it leaves' : 'they leave'} this list.</span>
+        <span>{done.length === 1 ? 'This change is' : 'These changes are'} in {fontName(app.line)}. Bring the font's updates into your draft and {done.length === 1 ? 'it leaves' : 'they leave'} this list.</span>
         {#if app.fontMoved}<button class="sm" onclick={() => (pilot.dialog = 'update')}>{app.bringLabel}…</button>{/if}
       </div>
       {#if doneOpen}

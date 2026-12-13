@@ -15,6 +15,7 @@
   import { candidatePage, offerCandidate, previewPage, publishCandidate } from '$lib/glossaryStore';
   import ReviewView from '$lib/components/ReviewView.svelte';
   import RequestStatusPill from '$lib/components/RequestStatus.svelte';
+  import { loadLineInfo, lineWithDate, publishLine, type LineInfo } from '$lib/lines';
 
   let st = $state<ReleaseStatus | null>(null);
   let err = $state<string | null>(null);
@@ -51,7 +52,7 @@
   const lineKey = $derived(onNext ? 'next' : rel);
   const cur = () => ({ design: app.design!, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout });
   /** Each request's kept changes not in the Builder (as `missing` finds them). */
-  let lefts = $derived(app.design ? Object.fromEntries(taking.map((r) => [r.id, missing(r, app.mainSvgs, cur(), requests ?? [])])) : {} as Record<string, Item[]>);
+  let lefts = $derived(app.design ? Object.fromEntries(taking.map((r) => [r.id, missing(r, app.lineSvgs, cur(), requests ?? [])])) : {} as Record<string, Item[]>);
   let waiting = $derived(taking.filter((r) => lefts[r.id] && stillToAdd(lefts[r.id], settled.includes(r.id))));
   /** Changes you made here to a request's after it came in (they stay as you made them). */
   const adjusted = (r: ChangeRequest) => (settled.includes(r.id) ? (lefts[r.id] ?? []).filter((i) => i.conflict).length : 0);
@@ -109,6 +110,36 @@
     offering = false;
   }
 
+  // ---- the lines online (lib/lines.ts): what the online Builder's drafts are on
+  /** Next as the online Builder has it (lines/next/latest.json), or null: not online yet. */
+  let nextOnline = $state<LineInfo | null | undefined>(undefined);
+  let puttingNext = $state(false);
+  async function loadNextOnline() {
+    const url = hosted.config?.supabase_url;
+    nextOnline = url ? await loadLineInfo(url, 'next') : null;
+  }
+  $effect(() => { if (admin && nextOnline === undefined) void loadNextOnline(); });
+  /** Put a line's files and font online, so builders online can move their drafts onto it. Says what it did. */
+  async function putOnline(which: 'next' | 'candidate', ref: string, version: string | null = null): Promise<string> {
+    const p = await api.releaseLine(ref);
+    if (!p.ok) throw new Error(p.error ?? `${ref} couldn't be read`);
+    const font = await api.releaseLineFont(ref);
+    const info = await publishLine(hosted.client!, which, p, font, version);
+    if (which === 'next') nextOnline = info;
+    return font ? '' : ` (without its font: ${which === 'next' ? 'build Next here first' : 'no font on the branch'})`;
+  }
+  /** Next online after it moved; a failure is the error line, not the step's. */
+  async function nextOnlineNote(): Promise<string> {
+    try { return ` Next is online for builders${await putOnline('next', 'next')}.`; }
+    catch (e) { err = `Next moved, but it isn't online yet (Put Next online tries again): ${(e as Error).message}`; return ''; }
+  }
+  async function putNextOnline() {
+    puttingNext = true; err = null;
+    try { pilot.say(`Next is online for builders${await putOnline('next', 'next')}.`); }
+    catch (e) { err = `Next isn't online: ${(e as Error).message}`; }
+    puttingNext = false;
+  }
+
   /** Run one step on the server, then follow its log until it's done. */
   async function step(s: ReleaseStep, body: Parameters<typeof api.release>[1] = {}) {
     err = null;
@@ -140,7 +171,8 @@
       requests = null;
     } catch (e) { err = `Next was pushed (${res.commit}), but the requests weren't updated: ${(e as Error).message}`; return; }
     const n = fresh.length === 1 ? '1 request is' : `${fresh.length} requests are`;
-    pilot.say(res.added ? `Added to Next (${res.commit}) and pushed. ${n} In Next now, and their authors get an email.`
+    const online = res.added ? await nextOnlineNote() : '';
+    pilot.say(res.added ? `Added to Next (${res.commit}) and pushed. ${n} In Next now, and their authors get an email.${online}`
       : `Next had these changes already: nothing new to push. ${n} In Next now.`);
   }
 
@@ -185,10 +217,10 @@
   function addKept(copied = 0) {
     for (const r of waiting) {
       // (a request in before: what you changed here since stays, only what went back comes in again)
-      const todo = missing(r, app.mainSvgs, cur(), requests ?? []).filter((i) => !settled.includes(r.id) || !i.conflict);
+      const todo = missing(r, app.lineSvgs, cur(), requests ?? []).filter((i) => !settled.includes(r.id) || !i.conflict);
       if (!todo.length) continue;
       if (todo.some((i) => i.conflict)) {
-        resolving = { r, bundle: snapshot(r.bundle, app.mainSvgs, keptIds(r)).bundle, count: todo.filter((i) => i.conflict).length };
+        resolving = { r, bundle: snapshot(r.bundle, app.lineSvgs, keptIds(r)).bundle, count: todo.filter((i) => i.conflict).length };
         return;
       }
       const m = applyMerge(todo, Object.fromEntries(todo.map((i) => [i.id, true])), cur());
@@ -242,7 +274,12 @@
         pageNote += ` Its glossary page is up: ${candidateUrl}`;
       }
     } catch (e) { err = `Tagged ${res.tag}, but its pages weren't put up: ${(e as Error).message}`; }
-    pilot.say(`Built and tagged ${res.tag}. GitHub publishes it as a pre-release; open the pull request next.${pageNote}${nextNote(res.next, 'its changes')}`);
+    // builders online can move their drafts onto the candidate (fixes for it), and Next has it now
+    try { await putOnline('candidate', `release/${rel}`, tag); pageNote += ' Builders can move their drafts onto it.'; }
+    catch (e) { err = `Tagged ${res.tag}, but the candidate isn't online for builders: ${(e as Error).message}`; }
+    const said = nextNote(res.next, 'its changes');
+    if (res.next?.merged) pageNote += await nextOnlineNote();
+    pilot.say(`Built and tagged ${res.tag}. GitHub publishes it as a pre-release; open the pull request next.${pageNote}${said}`);
   }
 
   async function publish() {
@@ -258,7 +295,9 @@
     try {
       if (app.glossaryDirect && (await app.republishGlossary())) again = ' The published glossary was written again for the new font.';
     } catch (e) { err = `Released ${res.tag}, but the glossary wasn't published again for it (Glyphs › Glossary › Review and publish does it): ${(e as Error).message}`; }
-    pilot.say(`Released ${res.tag}. GitHub publishes it with the font attached, and the site updates from main.${again}${nextNote(res.next, 'the release')}`);
+    const said = nextNote(res.next, 'the release');
+    if (res.next?.merged) again += await nextOnlineNote();
+    pilot.say(`Released ${res.tag}. GitHub publishes it with the font attached, and the site updates from main.${again}${said}`);
   }
 </script>
 
@@ -318,6 +357,10 @@
     <section class="next" class:off={onRelease}>
       <h3><I.Line /> Next</h3>
       <p class="muted">Next (the branch <code>next</code>) is the line the next release is made from. Add the changes you kept in Review to it whenever you like, a few requests at a time: builders can bring Next into their drafts and build on it, and the next release starts from it. While a release is open, Next is that release plus what's held for the one after: each candidate is brought into Next when it's built, and the release when it's published.</p>
+      {#if admin}
+        <p class="small">Online: {#if nextOnline === undefined}…{:else if nextOnline}{lineWithDate(nextOnline)} (<code>{nextOnline.commit?.slice(0, 7)}</code>){#if g?.next?.commit && nextOnline.commit && !nextOnline.commit.startsWith(g.next.commit)} · <span class="warn">not the Next you have here</span>{/if}{:else}not yet: builders online start on Stable{/if}
+          <button class="sm quiet" onclick={putNextOnline} disabled={running || puttingNext || !g?.next} data-tip="Put Next's files and font in the lines bucket, so the online Builder's drafts can be on it. Add to Next, Build candidate and Publish do it themselves.">{puttingNext ? 'Putting it online…' : 'Put Next online'}</button></p>
+      {/if}
       <p class="small">{#if g?.next}Last added {day(g.next.date)}: {g.next.subject} (<code>{g.next.commit}</code>){#if g.next.ahead} · {g.next.ahead} addition{g.next.ahead === 1 ? '' : 's'} since the last release{/if}{#if g.next.unpushed} · <span class="warn">not pushed to GitHub yet</span>{/if}{:else}There's no Next yet: the first Add to Next makes it from main.{/if}</p>
       {#if onNext}
         <ol class="sub">

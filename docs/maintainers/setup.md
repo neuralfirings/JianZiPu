@@ -47,7 +47,7 @@ where the settings live. Secrets never go in this repository.
    | `011_feedback_wip.sql` | WIP becomes only a status: drops 009's trigger that made a coming character when a request was set to WIP |
    | `012_feedback_table.sql` | Review › Feedback's Table view: a message's glossary row (`glossary_id`, replacing the link to a coming character), its `example` and the `comments` for the update email |
    | `013_feedback_next.sql` | the status `next` (In next release), and PNG pictures in the public `glossary` bucket (`mail/`, the update email's examples) |
-   | `014_next.sql` | the Change Request status `in_next` (In Next: the Release screen's Add to Next) |
+   | `014_next.sql` | the Change Request status `in_next` (In Next: the Release screen's Add to Next), and the public `lines` bucket: Next and the release candidate as the online Builder's drafts see them, admins write (releasing.md, "The lines online") |
    | `009_upcoming.sql` | the retired coming characters (the font page's old ghost rows): the `upcoming` table, statuses `wip` and `done`, the public `upcoming` bucket. and a trigger that 011 drops. Still run it, for the statuses; the Builder no longer writes the table or the bucket, which hold only old data |
    | `010_glossary.sql` | the glossary, kept apart from the font: the `glossary_versions` table (every save a version; admins write, signed-in people read) and the public `glossary` bucket the font page loads the published glossary from |
 

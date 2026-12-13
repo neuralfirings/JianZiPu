@@ -91,8 +91,36 @@ hand; merge the release branch instead of main).
 Moving between them: **Switch to Next** and **Switch to release 3.300** on the
 Release screen. Either needs your changes saved and committed first.
 
-The online Builder doesn't show Next yet: testers' drafts are still compared
-with the released font. That comes next (the line picker).
+### The lines online
+
+Testers' drafts are on one of the three lines, and a new draft starts on Next,
+so what they make goes on top of everyone else's kept changes. The online
+Builder reads Candidate and Next from the public Supabase bucket `lines`
+(`supabase/014_next.sql`), which the Release screen fills from your computer:
+
+- **Add to Next** builds Next's font into `builder/cache/next/` (it checks it
+  builds anyway) and puts Next online: `lines/next/<commit>.json` (its design,
+  spellings and drawings), `lines/next/<commit>.ttf`, then
+  `lines/next/latest.json`, which says where Next stands.
+- **Build candidate** puts the candidate online (`lines/candidate/…`, with the
+  candidate's `site/JianZiPu.ttf`), and Next again after merging the release
+  into it; **Publish** puts Next online after merging main into it.
+- **Put Next online** in the Next section does it by hand, for a Next pushed
+  from another computer (its font only if it was built here) or after a step
+  couldn't (the screen says so). The section shows which Next is online, and
+  warns when it isn't the one you have.
+
+A tester moves a draft between lines with **Change line…** in the Your draft
+popover: Stable (the released font), the candidate while its release isn't
+out (to fix something in it), and Next. It's a three-way merge from the line
+the draft is on to the one chosen, like bringing in updates, so the tester's
+own changes stay. A Change Request records the line it's on (`onTop`'s
+`base.line`); Review's three-way merge takes care of the rest. When a
+candidate's release is out, drafts on it are asked to move to Stable or Next.
+
+A hosted build sends the server everything the draft has that the server's
+files (Stable) don't, Next's changes included, so a draft on Next builds
+Next's font plus the tester's changes.
 
 ## Before you start
 
@@ -116,7 +144,7 @@ with the released font. That comes next (the line picker).
   first.
 - Supabase needs `supabase/012_feedback_table.sql`,
   `supabase/013_feedback_next.sql` and `supabase/014_next.sql` (the In Next
-  status) run for Review › Feedback's glossary links,
+  status, and the `lines` bucket for [the lines online](#the-lines-online)) run for Review › Feedback's glossary links,
   the In next release status and update emails, and the `notify` function with its webhook
   for the testers' emails ([setup.md](setup.md)).
 
@@ -566,9 +594,11 @@ When the font page needs to change with a release (new rules it explains, exampl
 font draws right), the new page waits in `site/vnext.html` and `site/index.html` stays as it is.
 `vnext.html` draws its examples with the newest release candidate's font while there is one
 newer than the released font, and its Download gives that font (step 10 of Build candidate).
-Otherwise it uses `site/JianZiPu-vnext.ttf`, a font built from main
+Otherwise it draws with Next's font, as the Release screen last put it online
+(`lines/next/latest.json`, [the lines online](#the-lines-online)), and before Next is online with
+`site/JianZiPu-vnext.ttf`, a font built from main
 (`cd builder && python3 -m jzpbuild -o ../site/JianZiPu-vnext.ttf`; rebuild it when the font's
-inputs change), and its Download buttons give the released font. It is the page for the next
+inputs change); its Download buttons give the released font then. It is the page for the next
 major version, so its heading says so (v4). It is kept out of search
 results (`noindex`, and `X-Robots-Tag` in `site/_headers`). `python3 -m jzpbuild.glossary` updates
 the glossary tables in both pages, and `tests/test_glossary.py` checks both.
@@ -576,7 +606,7 @@ the glossary tables in both pages, and `tests/test_glossary.py` checks both.
 After the release is published, open a pull request that moves `vnext.html` into `index.html`:
 copy it over, put back the `@font-face` for `./JianZiPu.ttf` (vnext's is in a `<noscript>`, its
 script picks the font: take out that script's font part, `JZP_FONT`/`JZP_OFFER`, and the
-candidate branch of the Download script), point the SVG/PNG download's `fetch` back at `./JianZiPu.ttf`,
+candidate branch of the Download script; the Next font, `lines/next`, goes with them), point the SVG/PNG download's `fetch` back at `./JianZiPu.ttf`,
 take out the `noindex` meta, the `.vnext-note` paragraph and its CSS and the `<title>` change, and
 delete `vnext.html`, `JianZiPu-vnext.ttf` and their lines in `_headers`.
 

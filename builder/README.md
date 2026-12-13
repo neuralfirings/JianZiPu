@@ -214,7 +214,11 @@ Next: the line the next release is made from, main merged in first), a `release/
 `next` (from main while there's none) with main merged in, any kept change added to it on purpose, a
 candidate tagged `v<version>-rc.N` (two commits: the design, then the font built from it, which
 records the design commit's hash), the pull request merged with a merge commit, then Publish tags
-`v<version>` on main. Each candidate is merged into `next`, and main after Publish, so Next is the open release plus what's held for the one after. `.github/workflows/release.yml` turns each tag into a GitHub Release with
+`v<version>` on main. Each candidate is merged into `next`, and main after Publish, so Next is the open release plus what's held for the one after. Add to Next and each merge into
+`next` build Next's font into `builder/cache/next/JianZiPu.ttf` (with a `.json` naming its commit), and the
+Release screen puts Next and the candidate online for the online Builder's drafts from `GET /api/release/line?ref=next`
+(or `release/<version>`) and `/api/release/line.ttf` (`release.line_files`/`line_font`, `webserver.line_payload`),
+into the public `lines` bucket (`supabase/014_next.sql`; `docs/maintainers/releasing.md`, "The lines online"). `.github/workflows/release.yml` turns each tag into a GitHub Release with
 `site/JianZiPu.ttf` attached; `scope.yml` keeps font files (`FONT_PATHS`) on release branches and
 `next`, and code off them. `CHANGELOG.md` is open to both: a code change that alters the built font adds a line
 under `## [Unreleased]`, Build & test lists those lines, and the next candidate's entry starts from

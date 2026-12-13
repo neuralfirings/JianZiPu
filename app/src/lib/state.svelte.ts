@@ -5,7 +5,7 @@
 // Glyph files from a merge (Review → Apply) wait in `pendingSvgs` until Save too.
 // Hosted (pilot) mode: everything above is the signed-in tester's draft; Save uploads it
 // to Supabase (drafts.ts) instead of writing files, and saves itself every 30 s.
-import { api, type BaseInfo, type BuildInputs, type Design, type GlyphRow, type Stats, type WordPiece } from './api';
+import { api, type BuildInputs, type Design, type GlyphRow, type Stats, type WordPiece } from './api';
 import { BundleError, diffSvgs, isEmptyBundle, makeBundle, type BaseVersion, type Bundle, type SvgMap } from './bundle';
 import { deleteDraft, DraftConflict, draftStamp, loadDraft, loadRequestDraft, saveDraft, saveRequestDraft } from './drafts';
 import { hosted } from './hosted.svelte';
@@ -19,6 +19,7 @@ import { exampleSvg, fitToInk } from './exampleSvg';
 import { changeNote, GlossaryConflict, loadGlossary, loadVersion, publish as publishGlossaryFile, publishedVersion, saveGlossary, type GlossaryDoc, type GlossaryVersion, type Rendered, type Waiting } from './glossaryStore';
 import { changedLayout, changedSections, cleanLayout, cleanRows, emptyLayout, isRowId, renameInRows, rowKey, sectionList, withIds, type GlossaryLayout, type GlossaryRows, type GRow, type Section } from './glossary';
 import * as T from './typing';
+import { candidateReleased, loadLineData, loadLineInfo, newDraftLine, lineTitle, type LineInfo, type LineName } from './lines';
 import { spellingIndex, spellingTable, typeHint } from './spellOut';
 import { verticalOnlyGlyphs } from './vertical';
 
@@ -30,8 +31,12 @@ export type PendingSvgs = Record<string, string | null>;
 /** What a merge puts into the unsaved changes (merge.ts applyMerge). */
 export type Changes = { design: Design; typing: T.Typing; svgWrites: SvgMap; svgDeletes: string[]; glossary: GlossaryRows; glossaryLayout: GlossaryLayout };
 /** The font version a hosted draft started from, and the originals a merge needs. */
+/** A line's files as the app holds them (`commit`: the one they're from, for Candidate and Next). */
+export type LineFiles = { design: Design | null; typing: T.Typing; svgs: SvgMap; commit?: string | null };
 export type DraftBase = { version: BaseVersion; design: Design; typing: T.Typing; svgs: SvgMap; glossary?: GlossaryRows; glossaryLayout?: GlossaryLayout };
-type Step = { label: string; json: string; typing: string; svgs: string; glossary?: string; layout?: string; base?: string };
+/** An undo step. `svgs`: the unsaved glyph files then; `all`: every glyph file then, kept by a step that moves the
+ *  draft's base (bringing in the font's updates, or moving to another line), which Save may write before an undo. */
+type Step = { label: string; json: string; typing: string; svgs: string; glossary?: string; layout?: string; base?: string; all?: string };
 
 export function withPending(saved: SvgMap, pending: PendingSvgs): SvgMap {
   const out = { ...saved };
@@ -109,17 +114,52 @@ class DesignState {
   svgs = $state<Record<string, string>>({});
   /** The saved outlines (local: the files; hosted: the font plus the saved draft). */
   savedSvgs = $state<SvgMap>({});
-  /** The font's own outlines as the server has them (main). */
-  mainSvgs = $state<SvgMap>({});
   pendingSvgs = $state<PendingSvgs>({});
   /** Unsaved outlines from the glyph editor, shown in place of the file wherever glyphs render. */
   preview = $state<Record<string, string>>({});
 
-  // ---- hosted draft
-  /** The font version on the server now (hashes per file), and its design and spellings. */
-  main = $state<BaseInfo | null>(null);
-  mainDesign = $state<Design | null>(null);
-  mainTyping = $state<T.Typing>({});
+  // ---- the line the draft is on (lib/lines.ts)
+  /** Each line's files as loaded: Stable is the server's own (local: the files on disk), Candidate and Next come from
+   *  the `lines` bucket when a draft is on them (or one is chosen). */
+  lineData = $state<Partial<Record<LineName, LineFiles>>>({});
+  /** Where each line stands (hosted): Stable from the server, Candidate and Next from the bucket. */
+  lines = $state<Partial<Record<LineName, LineInfo>>>({});
+  /** The draft's line couldn't be loaded: it's shown against Stable meanwhile. */
+  lineError = $state<string | null>(null);
+  /** The line the draft is on: Stable for a draft from before lines, and locally. */
+  get lineName(): LineName {
+    return this.draftBase?.version.line ?? 'stable';
+  }
+  private held(n: LineName = this.lineName): LineFiles {
+    return this.lineData[n] ?? this.lineData.stable ?? { design: null, typing: {}, svgs: {} };
+  }
+  private setHeld(patch: Partial<LineFiles>) {
+    this.lineData = { ...this.lineData, [this.lineName]: { ...this.held(), ...patch } };
+  }
+  /** The font's own outlines on the draft's line (a glyph the draft never touched shows as the line has it). */
+  get lineSvgs(): SvgMap { return this.held().svgs; }
+  set lineSvgs(v: SvgMap) { this.setHeld({ svgs: v }); }
+  /** The line's design and spellings. */
+  get lineDesign(): Design | null { return this.held().design; }
+  set lineDesign(v: Design | null) { this.setHeld({ design: v }); }
+  get lineTyping(): T.Typing { return this.held().typing; }
+  set lineTyping(v: T.Typing) { this.setHeld({ typing: v }); }
+  /** Where the draft's line stands now (hosted; null locally): its version, date and hashes. */
+  get line(): LineInfo | null {
+    return this.lines[this.lineName] ?? null;
+  }
+  /** The outlines the server has (Stable): a hosted build sends what the draft has differently from these. */
+  get serverSvgs(): SvgMap {
+    return this.lineData.stable?.svgs ?? {};
+  }
+  /** Load a line's files if they aren't here yet (Stable always is). */
+  async loadLine(n: LineName): Promise<void> {
+    if (this.lineData[n] || n === 'stable') return;
+    const info = this.lines[n], url = hosted.config?.supabase_url;
+    if (!info || !url) throw new Error(`${n === 'next' ? 'Next' : 'The release candidate'} isn't online yet`);
+    const d = await loadLineData(url, info);
+    this.lineData = { ...this.lineData, [n]: { ...d, commit: info.commit } };
+  }
   /** What the draft started from; null until loaded (and in local mode). */
   draftBase = $state<DraftBase | null>(null);
   /** The stored draft's updated_at as last loaded or saved here (null: no draft yet). */
@@ -137,7 +177,7 @@ class DesignState {
 
   /** The draft on top of the tester's Change Requests (requests.ts stacked): what Send offers is what changed since. */
   stacked(): ReturnType<typeof stacked> {
-    return stacked(this.bundle(), this.requests, this.mainSvgs, { glossary: !this.glossaryDirect });
+    return stacked(this.bundle(), this.requests, this.lineSvgs, { glossary: !this.glossaryDirect });
   }
   /** A Change Request went out. The draft stays editable: an edit from now on is a change on top of it. */
   requestSent(r: ChangeRequest) {
@@ -196,7 +236,7 @@ class DesignState {
   /** Glyphs the app has that the server's font files don't (draft-added): the server's spelling
    *  checks need their names. */
   get extraGlyphs(): string[] {
-    return Object.keys(this.svgs).filter((n) => !(n in this.mainSvgs));
+    return Object.keys(this.svgs).filter((n) => !(n in this.serverSvgs));
   }
   /** What words are typed with in the live previews (api.words): the spellings as they are now and
    *  the new glyphs' drawings. */
@@ -214,32 +254,48 @@ class DesignState {
   }
   /** The font on the server now, the same way: "the font of 12 Nov (3.200)". */
   get latestFont(): string {
-    return fontOf(this.main);
+    return fontOf(this.line);
   }
   /** The update button: "Bring 3.300 into my draft" for a new release, else "Bring the font's
    *  updates into my draft". */
   get bringLabel(): string {
-    return this.newRelease && this.main?.version ? `Bring ${this.main.version} into my draft` : "Bring the font's updates into my draft";
+    if (this.lineName === 'next') return 'Bring Next into my draft';
+    return this.newRelease && this.line?.version ? `Bring ${this.line.version} into my draft` : "Bring the font's updates into my draft";
+  }
+  /** The update banner's title: "JianZiPu 3.300 is out", "3.400-rc.2 is out", "Next has moved", "The font was updated on 12 Nov". */
+  get updateTitle(): string {
+    if (this.lineName === 'next') return `Next has moved${this.line?.date ? ` (${day(this.line.date)})` : ''}`;
+    if (this.newRelease && this.line?.version) return this.lineName === 'candidate' ? `${this.line.version} is out` : `JianZiPu ${this.line.version} is out`;
+    return `The font was updated${this.line?.date ? ` on ${day(this.line.date)}` : ''}`;
+  }
+  /** The same, in a few words beside "Your draft": "3.300 is out", "Next moved", "font updated". */
+  get movedShort(): string {
+    if (this.lineName === 'next') return 'Next moved';
+    return this.newRelease && this.line?.version ? `${this.line.version} is out` : 'font updated';
+  }
+  /** The draft is on a release candidate whose release is out: time to move to Stable or Next. */
+  get lineEnded(): boolean {
+    return this.lineName === 'candidate' && candidateReleased(this.line, this.lines.stable);
   }
   /** A newer release is out than the font the draft started from (hosted): the banner says
    *  "JianZiPu 3.300 is out". The font's files can also move without a release (a new CSV column,
    *  say); then the banner says "The font was updated on 12 Nov". */
   get newRelease(): boolean {
-    if (!this.fontMoved) return false;
-    const have = this.draftBase?.version.version, now = this.main?.version;
+    if (!this.fontMoved || this.lineName === 'next') return false;
+    const have = this.draftBase?.version.version, now = this.line?.version;
     return !have || !now || have !== now;
   }
   /** The font the update banner is about, for remembering a Not now: its release and the date its
    *  files last changed, so a later change under the same number shows the banner again. */
   get latestRelease(): string {
-    return [this.main?.version, this.main?.date].filter(Boolean).join(' · ');
+    return [this.lineName === 'stable' ? '' : this.lineName, this.line?.version, this.line?.date].filter(Boolean).join(' · ');
   }
   /** The font has moved since the draft started (hosted). */
   get fontMoved(): boolean {
-    const b = this.draftBase, m = this.main;
+    const b = this.draftBase, m = this.line;
     if (!b || !m) return false;
     if (b.version.design_hash !== m.design_hash || b.version.csv_hash !== m.csv_hash) return true;
-    return Object.entries(b.svgs).some(([n, t]) => (this.mainSvgs[n] ?? null) !== t);
+    return Object.entries(b.svgs).some(([n, t]) => (this.lineSvgs[n] ?? null) !== t);
   }
   get savedTyping(): T.Typing {
     return JSON.parse(this.savedTypingJson);
@@ -276,9 +332,8 @@ class DesignState {
       this.csvHash = g.hash;
       this.csvOrder = g.order;
       this.control = g.control;
-      this.mainSvgs = svgs;
-      this.mainDesign = d.design;
-      this.mainTyping = typing;
+      // the server's files are Stable (locally: whatever branch the files are on); Next and Candidate stay as loaded
+      this.lineData = { ...this.lineData, stable: { design: d.design, typing, svgs } };
       this.mainGlossary = cleanRows(Object.fromEntries((g.glossary_sections ?? []).map((s) => [s.id, s.rows ?? []]))) ?? {};
       // a server from before section titles: every subtitle under one untitled one
       this.mainLayout = cleanLayout({ groups: g.glossary_groups ?? [{ id: 'glossary', title: '', sections: (g.glossary_sections ?? []).map((s) => s.id) }],
@@ -289,10 +344,16 @@ class DesignState {
       this.offline = false;
       this.saveRefused = null;
       if (hosted.isHosted) {
-        this.main = await api.base();
-        await this.loadDraft(d.design, typing);
+        const base = await api.base();
+        const url = hosted.config?.supabase_url;
+        const [candidate, next] = url ? await Promise.all([loadLineInfo(url, 'candidate'), loadLineInfo(url, 'next')]) : [null, null];
+        this.lines = { stable: { line: 'stable', commit: base.commit, version: base.version ?? null, date: base.date, design_hash: base.design_hash, csv_hash: base.csv_hash },
+          ...(candidate ? { candidate } : {}), ...(next ? { next } : {}) };
+        // a line moved on: its new files load when the draft is on it
+        for (const n of ['candidate', 'next'] as const) if (this.lineData[n] && this.lines[n]?.commit !== this.lineData[n]!.commit) { const { [n]: _, ...rest } = this.lineData; this.lineData = rest; }
+        await this.loadDraft();
       } else {
-        this.main = null;
+        this.lines = {};
         this.draftBase = null;
         this.setSaved(d.design, typing, svgs);
       }
@@ -388,7 +449,7 @@ class DesignState {
    *  version; Publish glossary puts it on the page). Returns how many came in; throws when it couldn't save. */
   async keepGlossaryFrom(r: ChangeRequest, kept: string[]): Promise<number> {
     if (!this.design || !this.glossaryDirect) return 0;
-    const got = keptGlossary(r, kept, this.mainSvgs, { design: this.design, typing: this.typing, svgs: this.svgs, glossary: this.glossary, glossaryLayout: this.glossaryLayout });
+    const got = keptGlossary(r, kept, this.lineSvgs, { design: this.design, typing: this.typing, svgs: this.svgs, glossary: this.glossary, glossaryLayout: this.glossaryLayout });
     if (!got) return 0;
     this.glossary = got.glossary;
     this.glossaryLayout = got.glossaryLayout;
@@ -454,10 +515,10 @@ class DesignState {
       const rel = await this.releasedFont();
       const [res, font] = await Promise.all([
         api.words(this.design, want, this.typedWith),                     // the spellings here, and the drawings the server hasn't got
-        api.words(this.mainDesign ?? this.design, want, { rows: rel?.rows ?? T.toRecords(this.mainTyping), svgs: {} })   // as the font's own spellings type it
+        api.words(this.held('stable').design ?? this.design, want, { rows: rel?.rows ?? T.toRecords(this.held('stable').typing), svgs: {} })   // as the font's own spellings type it
       ]);
       if (res.ok === false || font.ok === false) throw new Error("the glossary's words couldn't be laid out");
-      const fontHas = (g: string) => (rel?.glyphs ? rel.glyphs.has(g) : g in this.mainSvgs);
+      const fontHas = (g: string) => (rel?.glyphs ? rel.glyphs.has(g) : g in this.serverSvgs);
       want.forEach((w, i) => {
         const pieces = res.words[i]?.pieces ?? [], used = piecesGlyphs(pieces, this.control).filter((g) => g in this.svgs);
         const draft = used.some((g) => !fontHas(g))                      // a glyph drawn here, not in the page's font
@@ -582,19 +643,29 @@ class DesignState {
   }
 
   /** Hosted: the tester's draft on top of the font, or the font itself if there is no draft yet. */
-  private async loadDraft(mainDesign: Design, mainTyping: T.Typing) {
+  private async loadDraft() {
     const c = hosted.client, uid = hosted.user?.id;
-    const fresh = (): DraftBase => ({
-      version: { commit: this.main?.commit ?? null, version: this.main?.version ?? null, date: this.main?.date ?? null, design_hash: this.main?.design_hash ?? this.diskHash, csv_hash: this.main?.csv_hash ?? this.csvHash },
-      design: clone(mainDesign), typing: clone(mainTyping), svgs: {}, glossary: clone(this.mainGlossary), glossaryLayout: clone(this.mainLayout)
-    });
     this.requests = c && uid ? await myRequests(c, uid).catch(() => []) : [];
     this.requestDraft = c && uid ? await loadRequestDraft(c, uid) : null;
     const got = c && uid ? await loadDraft(c, uid) : null;
+    // the draft's line (a draft from before lines is on Stable), or Next for a new one
+    let on: LineName = got ? got.bundle.manifest.base.line ?? 'stable' : newDraftLine(this.lines);
+    this.lineError = null;
+    try {
+      await this.loadLine(on);
+    } catch (e) {
+      // a draft stays on its line (its own glyphs and the rest are in it); one not started yet starts on Stable
+      this.lineError = `${lineTitle(this.lines[on] ?? { line: on, version: null })} couldn't be loaded (${(e as Error).message}). ${got ? 'Your draft is shown against Stable until it can be.' : 'Your draft starts on Stable.'}`;
+      if (!got) on = 'stable';
+    }
     if (!got) {
-      this.draftBase = fresh();
+      const info = this.lines[on], files = this.held(on);
+      this.draftBase = {
+        version: { line: on, commit: info?.commit ?? null, version: info?.version ?? null, date: info?.date ?? null, design_hash: info?.design_hash ?? this.diskHash, csv_hash: info?.csv_hash ?? this.csvHash },
+        design: clone(files.design!), typing: clone(files.typing), svgs: {}, glossary: clone(this.mainGlossary), glossaryLayout: clone(this.mainLayout)
+      };
       this.draftStamp = null;
-      this.setSaved(mainDesign, mainTyping, this.mainSvgs);
+      this.setSaved(files.design!, files.typing, files.svgs);
       return;
     }
     const b = got.bundle;
@@ -604,7 +675,7 @@ class DesignState {
     this.draftBase = { version: b.manifest.base, design: b.base.design, typing: b.base.typing, svgs: b.base.svgs,
       glossary: (own && b.base.glossary) || clone(this.mainGlossary), glossaryLayout: (own && b.base.glossaryLayout) || clone(this.mainLayout) };
     this.draftStamp = got.stamp;
-    const svgs = { ...this.mainSvgs, ...b.svgs };
+    const svgs = { ...this.lineSvgs, ...b.svgs };
     for (const n of b.manifest.svgs.deleted) delete svgs[n];
     this.setSaved(b.design, b.typing, svgs, (own && b.glossary) || this.mainGlossary, (own && b.glossaryLayout) || this.mainLayout);
     // an admin's draft from before the glossary was kept online may hold glossary changes: bring them onto the
@@ -745,7 +816,7 @@ class DesignState {
   /** Why `from` can't be renamed (to `to`, when given), or null. Online only a glyph the draft
    *  added: renaming one the font has would read as one glyph deleted and another added. */
   renameRefusal(from: string, to?: string): string | null {
-    if (hosted.isHosted && from in this.mainSvgs) return "Online you can rename only glyphs your draft added. The font's own glyphs are renamed on the Builder on your own computer.";
+    if (hosted.isHosted && (from in this.lineSvgs || from in this.serverSvgs)) return "Online you can rename only glyphs your draft added. The font's own glyphs are renamed on the Builder on your own computer.";
     // a glyph a request still open adds keeps its name: renamed, the request would hold a glyph the draft hasn't got
     const r = openRequestOf(this.requests, `glyph:${from}`);
     if (r) return `${from} is in your Change Request "${r.title}", sent ${day(r.created_at)}, so its name stays until that request is released or declined (or you withdraw it).`;
@@ -814,7 +885,7 @@ class DesignState {
     return {
       label, json: JSON.stringify(this.design), typing: JSON.stringify(this.typing), svgs: JSON.stringify(this.pendingSvgs),
       glossary: JSON.stringify(this.glossary), layout: JSON.stringify(this.glossaryLayout),
-      ...(withBase ? { base: JSON.stringify(this.draftBase) } : {})
+      ...(withBase ? { base: JSON.stringify(this.draftBase), all: JSON.stringify(this.svgs) } : {})
     };
   }
   private restore(step: Step) {
@@ -823,7 +894,12 @@ class DesignState {
     this.typing = JSON.parse(step.typing);
     if (step.glossary) this.glossary = JSON.parse(step.glossary);
     if (step.layout) this.glossaryLayout = JSON.parse(step.layout);
-    this.setPending(JSON.parse(step.svgs ?? '{}'));
+    if (step.all) {
+      // the glyph files as they were, as unsaved changes on top of what's saved now
+      const all = JSON.parse(step.all) as SvgMap, pending: PendingSvgs = {};
+      for (const n of new Set([...Object.keys(all), ...Object.keys(this.savedSvgs)])) if ((all[n] ?? null) !== (this.savedSvgs[n] ?? null)) pending[n] = all[n] ?? null;
+      this.setPending(pending);
+    } else this.setPending(JSON.parse(step.svgs ?? '{}'));
   }
   private setPending(p: PendingSvgs) {
     const changed = JSON.stringify(p) !== JSON.stringify(this.pendingSvgs);
@@ -952,7 +1028,7 @@ class DesignState {
         const saved = { ...this.savedSvgs };
         if (t == null) delete saved[n]; else saved[n] = t;
         this.savedSvgs = saved;
-        this.mainSvgs = saved;
+        this.lineData = { ...this.lineData, stable: { ...this.held('stable'), svgs: saved } };
       }
       if (this.designDirty) {
         const r = await api.saveDesign(this.design, force ? '' : this.diskHash);
@@ -1024,7 +1100,7 @@ class DesignState {
       glossaryLayout: this.carried ? this.carried.glossaryLayout : this.glossaryDirect ? this.mainLayout : this.glossaryLayout,
       baseGlossaryLayout: this.carried ? this.carried.baseGlossaryLayout : this.glossaryDirect ? this.mainLayout : b.glossaryLayout ?? this.mainLayout,
       // glyphs the draft never touched ride the font: their base is the font's current file
-      baseSvgs: { ...this.mainSvgs, ...b.svgs }, base: b.version,
+      baseSvgs: { ...this.lineSvgs, ...b.svgs }, base: b.version,
       author: hosted.user ? { id: hosted.user.id, name: hosted.user.name || hosted.firstName } : {}, note
     });
   }
@@ -1104,27 +1180,34 @@ class DesignState {
     await this.load();
   }
 
-  /** The font's changes since the draft started, as items for "Set reference font" (merge.ts). */
-  fontUpdate(): Item[] {
-    if (!this.design || !this.mainDesign) return [];
+  /** What a line (`to`: the draft's own by default) changed since the draft started, as items for bringing it into
+   *  the draft (merge.ts). Another line works the same way, in any direction: from Next back to Stable takes out what
+   *  only Next had. Its files must be loaded (loadLine). */
+  fontUpdate(to: LineName = this.lineName): Item[] {
+    const t = this.lineData[to];
+    if (!this.design || !t?.design) return [];
     const b = this.bundle();
     return fontUpdateItems(
-      { design: b.base.design, typing: b.base.typing, svgs: b.base.svgs, glossary: b.base.glossary ?? this.mainGlossary, glossaryLayout: b.base.glossaryLayout ?? this.mainLayout },
-      { design: this.mainDesign, typing: this.mainTyping, svgs: this.mainSvgs, glossary: this.mainGlossary, glossaryLayout: this.mainLayout },
+      // a glyph the draft never touched isn't in its base: it's the draft line's own file (what it shows), so moving to
+      // another line brings that line's in without asking
+      { design: b.base.design, typing: b.base.typing, svgs: { ...this.lineSvgs, ...b.base.svgs }, glossary: b.base.glossary ?? this.mainGlossary, glossaryLayout: b.base.glossaryLayout ?? this.mainLayout },
+      { design: t.design, typing: t.typing, svgs: t.svgs, glossary: this.mainGlossary, glossaryLayout: this.mainLayout },
       { design: this.design, typing: this.typing, svgs: this.svgs, glossary: this.glossary, glossaryLayout: this.glossaryLayout }
     );
   }
 
   /** Bring the font's changes into the draft (kept items), rebase it on the font now, and save.
    *  One undo step. Returns how many of the font's changes came in and how many of mine were kept. */
-  async updateToFont(items: Item[], keep: Record<string, boolean>, label: string) {
-    if (!this.design || !this.mainDesign || !this.main) return { came: 0, kept: 0 };
+  async updateToFont(items: Item[], keep: Record<string, boolean>, label: string, to: LineName = this.lineName) {
+    const info = this.lines[to], t = this.lineData[to];
+    if (!this.design || !t?.design || !info) return { came: 0, kept: 0 };
     const m = applyMerge(items, keep, { design: this.design, typing: this.typing, svgs: this.svgs, glossary: this.glossary, glossaryLayout: this.glossaryLayout });
+    // the draft is on `to` from now on: Your changes compares it with that line as it is now
     this.applyChanges(label, {
       ...m,
       draftBase: {
-        version: { commit: this.main.commit, version: this.main.version ?? null, date: this.main.date, design_hash: this.main.design_hash, csv_hash: this.main.csv_hash },
-        design: this.mainDesign, typing: this.mainTyping, svgs: {}, glossary: clone(this.mainGlossary), glossaryLayout: clone(this.mainLayout)
+        version: { line: to, commit: info.commit, version: info.version ?? null, date: info.date, design_hash: info.design_hash, csv_hash: info.csv_hash },
+        design: t.design, typing: t.typing, svgs: {}, glossary: clone(this.mainGlossary), glossaryLayout: clone(this.mainLayout)
       }
     });
     await this.save();
@@ -1134,7 +1217,8 @@ class DesignState {
   /** What a build needs to make the draft's font (hosted), or nothing (local: the files). */
   buildInputs(): BuildInputs | undefined {
     if (!hosted.isHosted || !this.design) return undefined;
-    const d = diffSvgs(this.mainSvgs, this.svgs);
+    // against what the server has (Stable), not the draft's line: a glyph only Next changed is sent too
+    const d = diffSvgs(this.serverSvgs, this.svgs);
     return {
       design: this.design, rows: T.toRecords(this.typing),
       svgs: Object.fromEntries([...d.added, ...d.changed].map((n) => [n, this.svgs[n]])), deleted: d.deleted

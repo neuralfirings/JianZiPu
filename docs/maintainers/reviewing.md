@@ -216,8 +216,9 @@ menus work in both:
   its words).
 - **Examples in** picks the font the examples are drawn in: Stable (the
   released font, `/site/JianZiPu.ttf`), each release candidate (`rc/<tag>.ttf`
-  in the public `glossary` bucket, newest first), or Next release
-  (`/site/JianZiPu-vnext.ttf`, built from main).
+  in the public `glossary` bucket, newest first), or Next (its font as the
+  Release screen last put it online, `lines/next/<commit>.ttf`; before that,
+  `/site/JianZiPu-vnext.ttf`, built from main).
 
 **Inbox.** Messages on the left, newest first; opening a New one marks it Read.
 A message shows what was sent, where on the page, a request's details and its
@@ -233,7 +234,7 @@ pictures, then:
 - **Status** (New, Read, Need info, WIP, In next release, Done, Won't do;
   **WIP** is only a status; **In next release**: the update email says so and
   links its row on `/vnext`; with Examples in on Stable, its example is drawn
-  in the newest release candidate, else in the font chosen;
+  in the newest release candidate (in Next while there's none), else in the font chosen;
   `supabase/013_feedback_next.sql`), a **Ticket** link, **Your note** (only admins see it), then
   **Save**. **Copy** copies the short id, for a "dup of feedback …" note.
 
