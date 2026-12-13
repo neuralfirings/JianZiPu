@@ -55,12 +55,15 @@ export function startingTicks(ids: string[], d: RequestDraft | null): Record<str
  *  holds each item. A request holds its changes while it's Sent, and the ones not skipped once decided on,
  *  released ones included (the draft may not have brought that release in yet); withdrawn and declined hold
  *  nothing. A held change the font has changed since another way is left out: the font's version stands. */
-export type Stack = { base: Current; held: Record<string, ChangeRequest> };
+export type Stack = { base: Current; held: Record<string, ChangeRequest>;
+  /** Each request's own step, oldest first: its changes against the stack before it (Before = that, After = the request's). */
+  steps: { r: ChangeRequest; items: Map<string, Item> }[] };
 export function stackOf(draft: Bundle, reqs: ChangeRequest[], fontSvgs: SvgMap, opts: { glossary?: boolean } = {}): Stack {
   let base: Current = { design: draft.base.design, typing: draft.base.typing, svgs: startSvgs(draft, fontSvgs),
     ...(draft.glossary ? { glossary: draft.base.glossary ?? draft.glossary } : {}),
     ...(draft.glossaryLayout ? { glossaryLayout: draft.base.glossaryLayout ?? draft.glossaryLayout } : {}) };
   const held: Record<string, ChangeRequest> = {};
+  const steps: Stack['steps'] = [];
   for (const r of [...reqs].sort((a, b) => a.created_at.localeCompare(b.created_at))) {
     if (r.status === 'withdrawn' || r.status === 'declined') continue;
     // an admin's glossary is the one online, not their draft's: their own requests' rows don't stack on it
@@ -74,8 +77,9 @@ export function stackOf(draft: Bundle, reqs: ChangeRequest[], fontSvgs: SvgMap, 
     base = { design: m.design, typing: m.typing, svgs,
       ...(base.glossary || m.applied.some((i) => isGlossaryId(i.id)) ? { glossary: m.glossary, glossaryLayout: m.glossaryLayout } : {}) };
     for (const id of ids) if (!moved.has(id)) held[id] = r;
+    steps.push({ r, items: new Map(its.filter((i) => !i.conflict).map((i) => [i.id, i])) });
   }
-  return { base, held };
+  return { base, held, steps };
 }
 
 /** The draft as it is, on a new base (`onto`, e.g. a Stack's): its changes are then what it changed since. A

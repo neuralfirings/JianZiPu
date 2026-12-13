@@ -76,4 +76,21 @@ describe('ReviewView', () => {
     app.requests = [];
     unmount(c);
   });
+  it('Your changes: a spelling sent, then changed again, is a row per step, each with its table and Undo', () => {
+    const row = (latin: string) => ({ md_7: { vert_variant: '', common: '7', latin, latin_alt: '', simplified: '七', traditional: '', pinyin: '' } });
+    app.mainSvgs = {};
+    const mk = (latin: string) => makeBundle({ design, typing: row(latin), svgs: {}, baseDesign: design, baseTyping: row(''),
+      baseSvgs: {}, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+    const s = snapshot(mk('qi'), {}, ['spelling:md_7']);
+    app.requests = [{ id: 'r1', title: 'Hui', status: 'sent', decisions: {}, created_at: '2026-12-10T10:00:00Z', bundle: s.bundle, item_ids: s.itemIds } as unknown as ChangeRequest];
+    const c = mount(ReviewView, { target: document.body, props: { bundle: mk('qi7'), mode: 'mine', name: 'You' } });
+    flushSync();
+    expect([...document.querySelectorAll('h3')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Character entry 1']);
+    expect([...document.querySelectorAll('.steptitle .pill')].map((t) => t.textContent)).toEqual(['Sent Dec 10 · Hui', 'Changed since “Hui”']);
+    expect([...document.querySelectorAll('.step table tbody tr')].map((r) => [...r.children].map((x) => x.textContent))).toEqual([['Latin Entry', '—', 'qi'], ['Latin Entry', 'qi', 'qi7']]);
+    expect([...document.querySelectorAll('.item .ihead .pill')]).toEqual([]);
+    expect([...document.querySelectorAll('.steptitle button')].map((t) => t.textContent?.trim())).toEqual(['Undo', 'Undo']);
+    app.requests = [];
+    unmount(c);
+  });
 });

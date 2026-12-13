@@ -10,18 +10,21 @@
   import { app } from '$lib/state.svelte';
   import { anchorNames, inkSpill, wordPage } from '$lib/shape';
   import { SAMPLE_SETS, DEFAULT_STRIP } from '$lib/words';
+  import { wordsAbout, type About } from '$lib/sampleWords';
   import WordCanvas from './WordCanvas.svelte';
   import WordInfo from './WordInfo.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
 
   let {
-    design = null, before = null, glyph = null, storageKey = null, showBoxes = false, size: size0 = 116, onpick
+    design = null, before = null, about = null, glyph = null, storageKey = null, showBoxes = false, size: size0 = 116, onpick
   }: {
     /** The design to position with (default: the app's, unsaved edits included). */
     design?: Design | null;
     /** Compare: the design before (the words are drawn with both, `design` being after). */
     before?: Design | null;
+    /** Compare: start with words that use what changed (a spacing rule's glyphs, an area's members). */
+    about?: About | null;
     glyph?: string | null;
     /** localStorage key that keeps the typed words and size between visits. */
     storageKey?: string | null;
@@ -35,7 +38,7 @@
   const load = (k: string) => { try { return storageKey ? localStorage.getItem(`${storageKey}${k}`) : null; } catch { return null; } };
   // starting values only: the text and size are the viewer's from here on
   // svelte-ignore state_referenced_locally
-  let text = $state(load('') ?? (glyph ? '' : DEFAULT_STRIP));
+  let text = $state(load('') ?? (glyph || about ? '' : DEFAULT_STRIP));
   // svelte-ignore state_referenced_locally
   let size = $state(+(load(':size') ?? 0) || size0);
   let result = $state<WordPayload | null>(null);
@@ -79,6 +82,13 @@
     if (!dd || !g || text) return;
     const all = [...new Set(Object.values(SAMPLE_SETS).flat())].filter((w) => !/\s/.test(w));
     api.words(dd, all, app.typedWith).then((r) => { if (r.ok && !text) text = r.words.filter((w) => w.glyphs.includes(g)).slice(0, 6).map((w) => w.word).join(' ') || DEFAULT_STRIP; }).catch(() => {});
+  });
+  // with a change to show and nothing typed: words that use what it changed (else the usual strip)
+  $effect(() => {
+    const dd = d, a = about;
+    if (!dd || !a || text) return;
+    wordsAbout(a, dd, app.typing, async (ws) => { const r = await api.words(dd, ws, app.typedWith); return r.ok ? r.words : null; })
+      .then((ws) => { if (!text) text = ws.join(' ') || DEFAULT_STRIP; }).catch(() => { if (!text) text = DEFAULT_STRIP; });
   });
   $effect(() => {
     const dd = d, ws = words, typed = app.typedWith, bd = before;

@@ -14,7 +14,7 @@
   import { phone } from '$lib/phone.svelte';
   import * as I from '$lib/icons';
   import type { Bundle } from '$lib/bundle';
-  import type { Layout } from '$lib/api';
+  import type { Area, GapEntry, Layout } from '$lib/api';
   import { applyMerge, companions, diffBundle, glossarySection, glossaryWhat, itemName, gapText, hunks, lineDiff, pretty, revertItems, revertRule, ruleChanges, usesOfGlyph, type DesignItem, type Item, type RuleChange } from '$lib/merge';
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
@@ -27,6 +27,7 @@
   import { footerHtml, markdown, metaSummary, sectionSummary, titlesSummary } from '$lib/glossary';
   import SvgText from './SvgText.svelte';
   import WordTester from './WordTester.svelte';
+  import type { About } from '$lib/sampleWords';
 
   let { bundle, mode, name, onapplied, doneLabel, sides, onexport, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
     bundle: Bundle; mode: 'owner' | 'import' | 'mine' | 'sent' | 'decide'; name: string;
@@ -75,29 +76,27 @@
   }
   /** sent, decide: the request a change was made on top of. */
   const onTop = (it: Item) => (mode === 'sent' || mode === 'decide' ? bundle.manifest.onTop?.[it.id] : undefined);
-  /** A glyph changed in more than one step (sent in a Change Request, then changed again, or a request on top of
-   *  another): a row per step, each with its own Before / After / overlay. Null for a change made in one step. */
-  function glyphSteps(it: Item): { title: string; req?: ChangeRequest; draft?: boolean; before: string | undefined; after: string | undefined }[] | null {
-    if (it.kind !== 'glyph') return null;
-    const key = it.key, id = it.id;
-    const versionIn = (b: Bundle) => (b.manifest.svgs.deleted.includes(key) ? undefined : b.svgs[key] ?? startSvgs(b, app.mainSvgs)[key]);
-    let vs: { title: string; req?: ChangeRequest; draft?: boolean; svg: string | undefined }[];
+  type Step = { item: Item; title: string; req?: ChangeRequest; draft?: boolean };
+  /** A change made in more than one step (sent in a Change Request, then changed again, or a request on top of
+   *  another): a row per step, each with its own before and after. Null for a change made in one step. */
+  function stepsOf(it: Item): Step[] | null {
     if (mode === 'mine') {
-      if (!heldBy(it)) return null;
-      const reqs = app.requests.filter((r) => r.status !== 'withdrawn' && r.status !== 'declined' && r.item_ids.includes(id) && r.decisions[id] !== 'skip')
-        .sort((a, b) => a.created_at.localeCompare(b.created_at));
-      vs = [{ title: '', svg: startSvgs(bundle, app.mainSvgs)[key] }, ...reqs.map((r) => ({ title: r.title, req: r, svg: versionIn(r.bundle) })),
-        { title: 'Current draft', draft: true, svg: it.theirs }];
-    } else {
-      const t = onTop(it);
-      if (!t) return null;
-      vs = [{ title: '', svg: app.mainSvgs[key] }, { title: t.title, svg: startSvgs(bundle, app.mainSvgs)[key] }, { title: 'This request', svg: it.theirs }];
+      if (!st || !heldBy(it)) return null;
+      const rows: Step[] = st.steps.filter((s) => s.items.has(it.id)).map((s) => ({ item: s.items.get(it.id)!, title: s.r.title, req: s.r }));
+      if (since(it)) rows.push({ item: ahead.get(it.id)!, title: 'Current draft', draft: true });
+      return rows.length > 1 ? rows : null;
     }
+    // sent, decide: a glyph changed on top of an earlier request (the font's, the earlier request's, this one's)
+    const t = onTop(it);
+    if (it.kind !== 'glyph' || !t) return null;
+    const vs = [{ title: '', svg: app.mainSvgs[it.key] }, { title: t.title, svg: startSvgs(bundle, app.mainSvgs)[it.key] }, { title: 'This request', svg: it.theirs }];
     const same = (a?: string, b?: string) => (a ?? '').replace(/\s+$/, '') === (b ?? '').replace(/\s+$/, '');
     const kept = vs.filter((v, i) => i === 0 || !same(v.svg, vs[i - 1].svg));
     if (kept.length <= 2) return null;
-    return kept.slice(1).map((v, i) => ({ title: v.title, req: v.req, draft: v.draft, before: kept[i].svg, after: v.svg }));
+    return kept.slice(1).map((v, i) => ({ title: v.title, item: { ...it, base: kept[i].svg, theirs: v.svg, status: kept[i].svg === undefined ? 'added' : v.svg === undefined ? 'deleted' : 'changed' } }));
   }
+  let stepMap = $derived(new Map(items.map((i) => [i.id, stepsOf(i)])));
+  const steps = (it: Item) => stepMap.get(it.id) ?? null;
   // true = take the draft's, false = keep what the Builder has, undefined = conflict not picked yet
   let picks = $state<Record<string, boolean | undefined>>({});
   let seeded = '';
@@ -144,7 +143,7 @@
     return s;
   });
   let done = $derived(items.filter((i) => inFont.has(i.id)));
-  /** Sections folded away (Glyphs, Spellings, Design, Glossary). */
+  /** Sections folded away (Glyph design, Character entry, Layout design, Glossary). */
   let folded = $state<Record<string, boolean>>({});
   let released = $derived(mode === 'mine' ? releasedItems(app.requests) : {});
   let doneOpen = $state(false);
@@ -183,9 +182,9 @@
   const showsIt = (it: Item) => mode !== 'mine' || groupsOf(it).some((k) => !hide.includes(k));
   let shown = $derived(items.filter((i) => !inFont.has(i.id) && showsIt(i) && (filter === 'all' || (filter === 'conflicts' ? conflicts.includes(i) : picks[i.id] === false))));
   let sections = $derived([
-    { title: 'Glyphs', items: shown.filter((i) => i.kind === 'glyph') },
-    { title: 'Spellings', items: shown.filter((i) => i.kind === 'spelling') },
-    { title: 'Design', items: shown.filter((i) => i.kind === 'design') },
+    { title: 'Glyph design', items: shown.filter((i) => i.kind === 'glyph') },
+    { title: 'Character entry', items: shown.filter((i) => i.kind === 'spelling') },
+    { title: 'Layout design', items: shown.filter((i) => i.kind === 'design') },
     { title: 'Glossary', items: shown.filter((i) => i.kind === 'glossary' || i.kind === 'glossary-row' || i.kind === 'glossary-titles' || i.kind === 'glossary-footer') }
   ]);
 
@@ -280,18 +279,13 @@
     app.applyChanges(`Undo: ${nameOf(it)}`, m);
     pilot.say(`${nameOf(it)} is back the way ${(to ?? (since(it) ? 'sent' : 'font')) === 'sent' ? 'you sent it' : 'the font has it'}.`, { undo: true });
   }
-  /** A glyph step's Undo: the draft's glyph back to that step's Before (the font's, or as sent). */
-  function undoStep(v: Item, before: string | undefined, to: 'font' | 'sent') {
-    if (v.kind !== 'glyph') return;
-    undoItem({ ...v, base: before, status: before === undefined ? 'added' : 'changed' }, to);
-  }
-  function undoRule(it: DesignItem, r: RuleChange) {
+  function undoRule(it: DesignItem, r: RuleChange, to?: 'font' | 'sent') {
     const base = it.base as Layout;
     app.edit(`Undo: ${it.label} · ${r.label}`, (d) => {
       const i = d.layouts.findIndex((l) => l.name === it.unit.name);
       if (i >= 0) d.layouts[i] = revertRule(d.layouts[i], base, r.key);
     });
-    pilot.say(`That spacing rule of ${it.label.replace(/^Word type · /, '')} is back the way ${since(it) ? 'you sent it' : 'the font has it'}.`, { undo: true });
+    pilot.say(`That spacing rule of ${it.label.replace(/^Word type · /, '')} is back the way ${(to ?? (since(it) ? 'sent' : 'font')) === 'sent' ? 'you sent it' : 'the font has it'}.`, { undo: true });
   }
   /** The spacing rules a changed word type differs in. */
   const rulesOf = (it: Item) => (it.kind === 'design' && it.unit.type === 'layout' && it.status === 'changed'
@@ -301,9 +295,35 @@
   function designWith(it: Item) {
     return applyMerge([it], { [it.id]: true }, current).design;
   }
-  /** Sample words open: each item's design before and after, made once (a new object each time would redraw the words). */
-  let wordDesigns = $derived(new Map(items.filter((i): i is DesignItem => i.kind === 'design' && open[i.id + ':w'])
-    .map((i) => [i.id, { before: i.base ? beforeDesign(view(i) as DesignItem) : current.design, after: designWith(view(i)) }])));
+  /** What's drawn: each item, or each step of one made in steps, under its own key (sample words, rules and JSON open apart). */
+  let entries = $derived(shown.flatMap((it): [string, Item][] => { const ss = steps(it); return ss ? ss.map((x, i) => [`${it.id}#${i}`, x.item]) : [[it.id, view(it)]]; }));
+  /** Sample words open: each entry's design before and after, made once (a new object each time would redraw the words). */
+  let wordDesigns = $derived(new Map(entries.filter((e): e is [string, DesignItem] => e[1].kind === 'design' && open[e[0] + ':w'])
+    .map(([k, i]) => [k, { before: i.base ? beforeDesign(i) : current.design, after: designWith(i) }])));
+  /** The sample words a design change should start with: ones that use what it changed (a spacing rule's glyphs, an area's members). */
+  function aboutOf(it: Item): About | null {
+    if (it.kind !== 'design') return null;
+    const u = it.unit;
+    if (u.type === 'member' && u.glyph) return { glyphs: [u.glyph] };
+    if (u.type === 'area') return { glyphs: [...new Set([...((it.theirs as Area | undefined)?.glyphs ?? []), ...((it.base as Area | undefined)?.glyphs ?? [])])].slice(0, 12) };
+    if (u.type !== 'layout') return null;
+    const rs = rulesOf(it), whens = (e: GapEntry) => [...(e.when_base ?? []), ...(e.when_elem ?? [])];
+    const glyphs = new Set<string>(), parts = new Set<string>();
+    for (const r of rs) {
+      const rel = (r.theirs ?? r.base)!;
+      for (const x of [rel.elem, rel.base]) if (x) parts.add(x);
+      const now = Array.isArray(r.theirs?.gap) ? r.theirs.gap : [], was = Array.isArray(r.base?.gap) ? r.base.gap : [];
+      // the glyphs of the gaps that changed (all of them for a rule added or taken out)
+      const moved = r.status === 'changed' ? [...now.filter((e) => !was.some((w) => JSON.stringify(w) === JSON.stringify(e))), ...was.filter((w) => !now.some((e) => JSON.stringify(w) === JSON.stringify(e)))] : [...now, ...was];
+      for (const e of moved) for (const g of whens(e)) glyphs.add(g);
+    }
+    return { glyphs: [...glyphs], layout: u.name, parts: [...parts] };
+  }
+  /** How a glyph is typed (the draft's spellings): "ji · 急". */
+  function typedAs(g: string): string {
+    const t = { ...current.typing, ...bundle.typing }[g];
+    return T.allSpells(t, ['latin', 'latin_alt', 'common', 'simplified', 'traditional']).join(' · ');
+  }
   /** The design as this item had it before ("before" sample words): for a change made after it was sent, as sent. */
   function beforeDesign(it: DesignItem) {
     return applyMerge([{ ...it, theirs: it.base }], { [it.id]: true }, current).design;
@@ -322,6 +342,86 @@
 {/snippet}
 {#snippet sincePill(r: ChangeRequest)}
   <a class="pill draft" href="/requests#{r.id}" data-tip="Changed since you sent it in “{r.title}”: Before is what you sent. Send it in a new Change Request, on top of that one."><I.Unsaved size={14} /><span class="t">Changed since “{r.title}”</span></a>
+{/snippet}
+
+{#snippet body(v: Item, key: string, undoTo?: 'font' | 'sent')}
+          {#if v.kind === 'glyph'}
+            <div class="views">
+              {#if v.conflict && !readOnly}
+                <SvgText text={svgOf(v.base)} tone="before" label="Before{m.base.date ? ` (${day(m.base.date)})` : ''}" />
+                <SvgText text={svgOf(v.theirs)} tone="after" label={mode === 'decide' ? 'The request' : `${who} draft`} />
+                <SvgText text={svgOf(v.current)} label="Your Builder now" />
+              {:else}
+                <SvgText text={svgOf(v.base ?? v.current)} tone="before" label="Before" />
+                <SvgText text={svgOf(v.theirs)} tone="after" label="After" />
+                {#if v.status === 'changed'}<SvgText text={svgOf(v.theirs)} ghost={svgOf(v.base ?? v.current)} label="Before / After" />{/if}
+              {/if}
+            </div>
+          {:else if v.kind === 'spelling'}
+            <table class="cells">
+              <thead><tr><th></th><th>before</th><th>{readOnly ? 'yours' : mode === 'decide' ? 'request' : 'draft'}</th>{#if v.conflict && !readOnly}<th>your Builder now</th>{/if}</tr></thead>
+              <tbody>
+                {#each v.fields as f}
+                  <tr class:cf={f.conflict && !readOnly}><th>{FIELD[f.field] ?? f.field}</th><td>{f.base || '—'}</td><td class="new">{f.theirs || '—'}</td>{#if v.conflict && !readOnly}<td>{f.current || '—'}</td>{/if}</tr>
+                {/each}
+              </tbody>
+            </table>
+          {:else if v.kind === 'glossary-row'}
+            <p class="muted small">{v.status === 'added' ? 'A new row' : v.status === 'deleted' ? 'Taken out' : 'Its definition or example changed'}. Kept or skipped on its own; a new row goes in between the same rows as in the draft.</p>
+            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base ? [v.base] : [] }, { title: readOnly ? 'yours' : mode === 'decide' ? 'request' : 'draft', rows: v.theirs ? [v.theirs] : [] },
+              ...(v.conflict && !readOnly ? [{ title: 'your Builder now', rows: v.current ? [v.current] : [] }] : [])]} />
+          {:else if v.kind === 'glossary'}
+            <p class="muted small">{[...(v.meta ? metaSummary(v.meta.base, v.meta.theirs) : []), ...(v.whole ? sectionSummary(v.base, v.theirs) : v.order ? ['rows in a new order'] : [])].join(' · ')}. {v.whole ? 'A new or removed subtitle is one item: you keep its rows, title and description whole.' : 'Its rows, added or taken out, are items of their own.'}</p>
+            {#if v.meta?.theirs?.description && v.meta.theirs.description !== v.meta.base?.description}
+              <div class="desc">{@html markdown(v.meta.theirs.description)}</div>
+            {/if}
+            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base }, { title: readOnly ? 'yours' : mode === 'decide' ? 'request' : 'draft', rows: v.theirs },
+              ...(v.conflict && !readOnly ? [{ title: 'your Builder now', rows: v.current }] : [])]} />
+          {:else if v.kind === 'glossary-footer'}
+            <p class="muted small">The footnotes at the foot of the page, one item, kept whole.</p>
+            <div class="footdiff">
+              <div><span class="muted small">before</span>{#if v.base}<div class="desc">{@html footerHtml(v.base)}</div>{:else}<p class="muted small">none</p>{/if}</div>
+              <div><span class="muted small">{readOnly ? 'yours' : mode === 'decide' ? 'request' : 'draft'}</span>{#if v.theirs}<div class="desc">{@html footerHtml(v.theirs)}</div>{:else}<p class="muted small">none</p>{/if}</div>
+            </div>
+          {:else if v.kind === 'glossary-titles'}
+            <p class="muted small">{titlesSummary(v.base, v.theirs).join(' · ')}. The section titles are one item, kept whole.</p>
+            <ul class="small">{#each v.theirs as g (g.id)}<li><b>{g.title}</b>{#if g.sections.length} · {g.sections.join(', ')}{/if}{#if g.description}<div class="desc">{@html markdown(g.description)}</div>{/if}</li>{/each}</ul>
+          {:else}
+            <div class="more">
+              <button class="link" onclick={() => (open = { ...open, [key + ':w']: !open[key + ':w'] })}>{open[key + ':w'] ? 'Hide' : 'Show'} sample words, before and after</button>
+              {#if rulesOf(v).length}
+                <button class="link" onclick={() => (open = { ...open, [key + ':r']: !open[key + ':r'] })}>{open[key + ':r'] ? 'Hide' : 'Show'} the {rulesOf(v).length} spacing rule{rulesOf(v).length === 1 ? '' : 's'}</button>
+              {/if}
+              {#if !(v.kind === 'design' && v.unit.type === 'member')}<button class="link" onclick={() => (open = { ...open, [key]: !open[key] })}>{open[key] ? 'Hide' : 'Show'} JSON changes ({diffLines(v).filter((l) => l.op === '+' || l.op === '-').length} lines)</button>{/if}
+            </div>
+            {#if open[key + ':r'] && v.kind === 'design'}
+              <ul class="rules">
+                {#each rulesOf(v) as r (r.key)}
+                  <li>
+                    <span class="tag {r.status}">{r.status}</span>
+                    <span>{r.label}</span>
+                    {#if r.status === 'changed' && r.base}<span class="muted">was {gapText(r.base)}</span>{/if}
+                    <span class="spacer"></span>
+                    {#if mode === 'mine'}<button class="sm" onclick={() => undoRule(v, r, undoTo)}><I.Undo size={14} /> Undo</button>{/if}
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+            {#if open[key + ':w']}
+              {@const ds = wordDesigns.get(key)}
+              {#if ds}<WordTester before={ds.before} design={ds.after} about={aboutOf(v)} size={40} />{/if}
+            {/if}
+            {#if open[key]}
+              <pre class="diff">{#each diffLines(v) as l}<span class="op{l.op === '+' ? 'add' : l.op === '-' ? 'del' : l.op === '…' ? 'gap' : ''}">{l.op === '…' ? `  … ${l.text}` : `${l.op} ${l.text}`}
+</span>{/each}</pre>
+            {/if}
+          {/if}
+{/snippet}
+{#snippet stepBadge(s: Step, it: Item, to: 'font' | 'sent')}
+  <span class="steptitle">
+    {#if s.req}{@render heldPill(s.req, it.id)}{:else}{@render sincePill(heldBy(it)!)}{/if}
+    <button class="sm" onclick={() => undoItem(s.item, to)} data-tip={to === 'font' ? undoFontTip : 'Back the way you sent it'}><I.Undo size={14} /> Undo</button>
+  </span>
 {/snippet}
 
 {#if sending}<SendRequestDialog items={sendable} onTop={onTopTitles} onclose={() => (sending = false)} />{/if}
@@ -402,6 +502,9 @@
             {#if it.conflict && !readOnly}<span class="pill danger"><I.Problem size={14} />Conflict</span>{/if}
             {#if clashes.has(it.id)}<span class="pill draft" data-tip="Your Builder has changed this too since the request was sent (on main, or by a request you tried). Below: before, the request's version, and yours. Keep or Skip as usual; when the release adds kept changes, you pick which one wins."><I.Warn size={14} />Changed in your Builder too</span>{/if}
             {#if it.kind === 'design'}<span class="muted sum">{it.summary.join(' · ')}</span>{/if}
+            {#if (it.kind === 'glyph' || (it.kind === 'design' && it.unit.type === 'member')) && typedAs(it.kind === 'glyph' ? it.key : it.unit.glyph ?? '')}
+              <span class="muted sum typed" data-tip="How it's typed (Latin, symbol, 简体, 繁體)">typed <span class="mono">{typedAs(it.kind === 'glyph' ? it.key : it.unit.glyph ?? '')}</span></span>
+            {/if}
             {#if it.kind === 'glossary-row'}<span class="muted sum">in {glossarySection(it)}</span>{/if}
             <span class="spacer"></span>
             {#if it.kind === 'design' && (it.unit.type === 'area' || it.unit.type === 'member') && !readOnly}<a href="/layouts?area={it.unit.name}{it.unit.glyph ? `&g=${it.unit.glyph}` : ''}">Open in Layouts</a>{/if}
@@ -411,11 +514,11 @@
             {/if}
             {#if mode === 'mine'}
               {@const r = heldBy(it)}
-              <!-- a glyph shown a row per step carries its badges on the rows -->
-              {#if r && !glyphSteps(it)}
+              <!-- a change shown a row per step carries its badges on the rows -->
+              {#if r && !steps(it)}
                 {#if since(it)}{@render sincePill(r)}{:else}{@render heldPill(r, it.id)}{/if}
               {/if}
-              {#if !glyphSteps(it)}
+              {#if !steps(it)}
                 <button class="sm" onclick={() => undoItem(it)} data-tip={r && since(it) ? 'Back the way you sent it' : r ? undoFontTip : undefined}><I.Undo size={14} /> Undo this change</button>
               {/if}
             {/if}
@@ -436,95 +539,23 @@
             </div>
           {/if}
 
-          {#if v.kind === 'glyph'}
-            <div class="views">
-              {#if v.conflict && !readOnly}
-                <SvgText text={svgOf(v.base)} tone="before" label="Before{m.base.date ? ` (${day(m.base.date)})` : ''}" />
-                <SvgText text={svgOf(v.theirs)} tone="after" label={mode === 'decide' ? 'The request' : `${who} draft`} />
-                <SvgText text={svgOf(v.current)} label="Your Builder now" />
-              {:else if glyphSteps(v)}
-                <div class="steps">
-                  {#each glyphSteps(v)! as st, i (i)}
-                    <!-- Your changes: the step's badge on the right, level with its glyphs; elsewhere its title above them -->
-                    {@const badge = st.req || (st.draft && heldBy(v))}
-                    <div class="step" class:badged={badge}>
-                      {#if !badge}<span class="muted small steptitle">{st.title}</span>{/if}
-                      <div class="views">
-                        <SvgText text={svgOf(st.before)} tone="before" label="Before" />
-                        <SvgText text={svgOf(st.after)} tone="after" label="After" />
-                        {#if st.before && st.after}<SvgText text={svgOf(st.after)} ghost={svgOf(st.before)} label="Before / After" />{/if}
-                      </div>
-                      {#if st.req}<span class="steptitle">{@render heldPill(st.req, v.id)}
-                        <button class="sm" onclick={() => undoStep(v, st.before, 'font')} data-tip={undoFontTip}><I.Undo size={14} /> Undo</button></span>
-                      {:else if st.draft && heldBy(v)}<span class="steptitle">{@render sincePill(heldBy(v)!)}
-                        <button class="sm" onclick={() => undoStep(v, st.before, 'sent')} data-tip="Back the way you sent it"><I.Undo size={14} /> Undo</button></span>{/if}
-                    </div>
-                  {/each}
+          {#if steps(it)}
+            <div class="steps">
+              {#each steps(it)! as s, i (i)}
+                <!-- Your changes: each step's badge and Undo, on the right (a glyph's level with its glyphs, others above);
+                     elsewhere its title above it -->
+                {@const badge = s.req || (s.draft && heldBy(it))}
+                {@const to = s.draft || i > 0 ? 'sent' : 'font'}
+                <div class="step" class:badged={badge} class:glyphstep={badge && it.kind === 'glyph'}>
+                  {#if !badge}<span class="muted small steptitle">{s.title}</span>{/if}
+                  {#if badge && it.kind !== 'glyph'}{@render stepBadge(s, it, to)}{/if}
+                  <div class="stepbody">{@render body(s.item, `${it.id}#${i}`, to)}</div>
+                  {#if badge && it.kind === 'glyph'}{@render stepBadge(s, it, to)}{/if}
                 </div>
-              {:else}
-                <SvgText text={svgOf(v.base ?? v.current)} tone="before" label="Before" />
-                <SvgText text={svgOf(v.theirs)} tone="after" label="After" />
-                {#if v.status === 'changed'}<SvgText text={svgOf(v.theirs)} ghost={svgOf(v.base ?? v.current)} label="Before / After" />{/if}
-              {/if}
+              {/each}
             </div>
-          {:else if v.kind === 'spelling'}
-            <table class="cells">
-              <thead><tr><th></th><th>before</th><th>{readOnly ? 'yours' : mode === 'decide' ? 'request' : 'draft'}</th>{#if v.conflict && !readOnly}<th>your Builder now</th>{/if}</tr></thead>
-              <tbody>
-                {#each v.fields as f}
-                  <tr class:cf={f.conflict && !readOnly}><th>{FIELD[f.field] ?? f.field}</th><td>{f.base || '—'}</td><td class="new">{f.theirs || '—'}</td>{#if v.conflict && !readOnly}<td>{f.current || '—'}</td>{/if}</tr>
-                {/each}
-              </tbody>
-            </table>
-          {:else if v.kind === 'glossary-row'}
-            <p class="muted small">{v.status === 'added' ? 'A new row' : v.status === 'deleted' ? 'Taken out' : 'Its definition or example changed'}. Kept or skipped on its own; a new row goes in between the same rows as in the draft.</p>
-            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base ? [v.base] : [] }, { title: readOnly ? 'yours' : mode === 'decide' ? 'request' : 'draft', rows: v.theirs ? [v.theirs] : [] },
-              ...(v.conflict && !readOnly ? [{ title: 'your Builder now', rows: v.current ? [v.current] : [] }] : [])]} />
-          {:else if v.kind === 'glossary'}
-            <p class="muted small">{[...(v.meta ? metaSummary(v.meta.base, v.meta.theirs) : []), ...(v.whole ? sectionSummary(v.base, v.theirs) : v.order ? ['rows in a new order'] : [])].join(' · ')}. {v.whole ? 'A new or removed subtitle is one item: you keep its rows, title and description whole.' : 'Its rows, added or taken out, are items of their own.'}</p>
-            {#if v.meta?.theirs?.description && v.meta.theirs.description !== v.meta.base?.description}
-              <div class="desc">{@html markdown(v.meta.theirs.description)}</div>
-            {/if}
-            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base }, { title: readOnly ? 'yours' : mode === 'decide' ? 'request' : 'draft', rows: v.theirs },
-              ...(v.conflict && !readOnly ? [{ title: 'your Builder now', rows: v.current }] : [])]} />
-          {:else if v.kind === 'glossary-footer'}
-            <p class="muted small">The footnotes at the foot of the page, one item, kept whole.</p>
-            <div class="footdiff">
-              <div><span class="muted small">before</span>{#if v.base}<div class="desc">{@html footerHtml(v.base)}</div>{:else}<p class="muted small">none</p>{/if}</div>
-              <div><span class="muted small">{readOnly ? 'yours' : mode === 'decide' ? 'request' : 'draft'}</span>{#if v.theirs}<div class="desc">{@html footerHtml(v.theirs)}</div>{:else}<p class="muted small">none</p>{/if}</div>
-            </div>
-          {:else if v.kind === 'glossary-titles'}
-            <p class="muted small">{titlesSummary(v.base, v.theirs).join(' · ')}. The section titles are one item, kept whole.</p>
-            <ul class="small">{#each v.theirs as g (g.id)}<li><b>{g.title}</b>{#if g.sections.length} · {g.sections.join(', ')}{/if}{#if g.description}<div class="desc">{@html markdown(g.description)}</div>{/if}</li>{/each}</ul>
           {:else}
-            <div class="more">
-              <button class="link" onclick={() => (open = { ...open, [v.id + ':w']: !open[v.id + ':w'] })}>{open[v.id + ':w'] ? 'Hide' : 'Show'} sample words, before and after</button>
-              {#if rulesOf(v).length}
-                <button class="link" onclick={() => (open = { ...open, [v.id + ':r']: !open[v.id + ':r'] })}>{open[v.id + ':r'] ? 'Hide' : 'Show'} the {rulesOf(v).length} spacing rule{rulesOf(v).length === 1 ? '' : 's'}</button>
-              {/if}
-              {#if !(v.kind === 'design' && v.unit.type === 'member')}<button class="link" onclick={() => (open = { ...open, [v.id]: !open[v.id] })}>{open[v.id] ? 'Hide' : 'Show'} JSON changes ({diffLines(v).filter((l) => l.op === '+' || l.op === '-').length} lines)</button>{/if}
-            </div>
-            {#if open[v.id + ':r'] && v.kind === 'design'}
-              <ul class="rules">
-                {#each rulesOf(v) as r (r.key)}
-                  <li>
-                    <span class="tag {r.status}">{r.status}</span>
-                    <span>{r.label}</span>
-                    {#if r.status === 'changed' && r.base}<span class="muted">was {gapText(r.base)}</span>{/if}
-                    <span class="spacer"></span>
-                    {#if mode === 'mine'}<button class="sm" onclick={() => undoRule(v, r)}><I.Undo size={14} /> Undo</button>{/if}
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-            {#if open[v.id + ':w']}
-              {@const ds = wordDesigns.get(v.id)}
-              {#if ds}<WordTester before={ds.before} design={ds.after} size={40} />{/if}
-            {/if}
-            {#if open[v.id]}
-              <pre class="diff">{#each diffLines(v) as l}<span class="op{l.op === '+' ? 'add' : l.op === '-' ? 'del' : l.op === '…' ? 'gap' : ''}">{l.op === '…' ? `  … ${l.text}` : `${l.op} ${l.text}`}
-</span>{/each}</pre>
-            {/if}
+            {@render body(v, it.id)}
           {/if}
 
           {#if it.conflict && !readOnly}
@@ -627,9 +658,15 @@
   .steps { display: flex; flex-direction: column; gap: var(--space-4); flex: 1 1 100%; min-width: 0; }
   .step { display: flex; flex-direction: column; gap: var(--space-2); }
   /* wrap-reverse: on a narrow screen the badge goes above the glyphs; with it, flex-end is the top */
-  .step.badged { flex-direction: row; flex-wrap: wrap-reverse; justify-content: space-between; align-items: flex-end; gap: var(--space-4); }
+  .step.badged.glyphstep { flex-direction: row; flex-wrap: wrap-reverse; justify-content: space-between; align-items: flex-end; gap: var(--space-4); }
   .steptitle { font-weight: 600; display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
   .steptitle .pill { max-width: 100%; }
+  .step + .step { border-top: 1px solid var(--hairline); padding-top: var(--space-4); }
+  .step.badged:not(.glyphstep) { flex-direction: column; align-items: stretch; }
+  .step.badged:not(.glyphstep) > .steptitle { justify-content: flex-end; flex-wrap: wrap; }
+  .stepbody { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+  .step.badged:not(.glyphstep) .stepbody { flex: 1 1 100%; }
+  .mono { font-family: var(--font-mono); }
   .cells { border-collapse: collapse; font-size: var(--t-small); }
   .cells th, .cells td { border-bottom: 1px solid var(--hairline); padding: var(--space-2) var(--space-4); text-align: left; }
   .cells thead th { font-weight: 600; border-bottom-color: var(--border-strong); }
