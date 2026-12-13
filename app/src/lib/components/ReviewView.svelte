@@ -487,12 +487,22 @@
   {/if}
 
   {#each sections as sec}
-    {#if sec.items.length}
+    <!-- every section shows, changes or not, so it's clear where each kind would be -->
       <h3><button class="link fold" aria-expanded={!folded[sec.title]} onclick={() => (folded = { ...folded, [sec.title]: !folded[sec.title] })}>
         {#if folded[sec.title]}<I.Folded size={14} />{:else}<I.Unfolded size={14} />{/if}
         {sec.title} <span class="muted">{sec.items.length}</span>
       </button></h3>
       {#if !folded[sec.title]}
+      {#if sec.title === 'Glossary' && mode === 'mine' && app.glossaryDirect}
+        <!-- an admin's glossary edits are saved online as versions, never in the draft (state.svelte.ts bundle()) -->
+        <div class="banner info">
+          <span class="ic"><I.Info /></span>
+          <span>As an admin, your glossary edits aren't in your draft, so they aren't listed here or sent in a Change Request.
+            {app.glossaryDirty ? 'You have glossary edits not saved yet: Save keeps them as a new version of the glossary online.' : 'Save keeps each edit as a new version of the glossary online.'}
+            <strong>Review and publish…</strong> in <a href="/glyphs?view=glossary">Glyphs › Glossary</a> puts it on the font page; <strong>History…</strong> there lists the versions.</span>
+        </div>
+      {/if}
+      {#if !sec.items.length}<p class="muted small none">No changes{mode === 'mine' && hide.length ? ' shown' : ''}.</p>{/if}
       {#each sec.items as it (it.id)}
         {@const v = view(it)}
         <div class="item" class:skip={picks[it.id] === false && !readOnly} class:conflict={it.conflict && !readOnly}>
@@ -568,7 +578,6 @@
           {/if}
         </div>
       {/each}{/if}
-    {/if}
   {/each}
 
   {#if done.length}
@@ -667,6 +676,7 @@
   .stepbody { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
   .step.badged:not(.glyphstep) .stepbody { flex: 1 1 100%; }
   .mono { font-family: var(--font-mono); }
+  .none { margin: 0; }
   .cells { border-collapse: collapse; font-size: var(--t-small); }
   .cells th, .cells td { border-bottom: 1px solid var(--hairline); padding: var(--space-2) var(--space-4); text-align: left; }
   .cells thead th { font-weight: 600; border-bottom-color: var(--border-strong); }

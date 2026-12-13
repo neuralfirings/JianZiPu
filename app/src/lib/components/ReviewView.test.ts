@@ -85,7 +85,8 @@ describe('ReviewView', () => {
     app.requests = [{ id: 'r1', title: 'Hui', status: 'sent', decisions: {}, created_at: '2026-12-10T10:00:00Z', bundle: s.bundle, item_ids: s.itemIds } as unknown as ChangeRequest];
     const c = mount(ReviewView, { target: document.body, props: { bundle: mk('qi7'), mode: 'mine', name: 'You' } });
     flushSync();
-    expect([...document.querySelectorAll('h3')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Character entry 1']);
+    expect([...document.querySelectorAll('h3')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Glyph design 0', 'Character entry 1', 'Layout design 0', 'Glossary 0']);
+    expect([...document.querySelectorAll('.none')].map((p) => p.textContent)).toEqual(['No changes.', 'No changes.', 'No changes.']);
     expect([...document.querySelectorAll('.steptitle .pill')].map((t) => t.textContent)).toEqual(['Sent Dec 10 · Hui', 'Changed since “Hui”']);
     expect([...document.querySelectorAll('.step table tbody tr')].map((r) => [...r.children].map((x) => x.textContent))).toEqual([['Latin Entry', '—', 'qi'], ['Latin Entry', 'qi', 'qi7']]);
     expect([...document.querySelectorAll('.item .ihead .pill')]).toEqual([]);
