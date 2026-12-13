@@ -72,6 +72,7 @@
   /** Where a held change is now, for its badge: "Sent Dec 10", "Kept", "In the 3.400 candidate", "Released in 3.400". */
   function heldWhere(r: ChangeRequest, id: string): string {
     if (r.status === 'in_candidate') return r.release ? `In the ${r.release} candidate` : 'In a release candidate';
+    if (r.status === 'in_next') return 'In Next';
     if (r.status === 'released') return r.release ? `Released in ${r.release}` : 'In the glossary';
     if (r.status === 'in_review') return r.decisions[id] === 'keep' ? 'Kept' : 'In review';
     return `Sent ${day(r.created_at)}`;
@@ -90,8 +91,9 @@
     const kept = r.status === 'in_review' && r.decisions[id] === 'keep';
     const where = r.status === 'sent' ? `was sent ${day(r.created_at)} and is waiting for review`
       : r.status === 'in_review' ? (kept ? 'is being reviewed, and the maintainer kept this change' : 'is being reviewed')
+      : r.status === 'in_next' ? 'is in Next, the line the next release is made from'
       : r.status === 'in_candidate' ? `is in the ${r.release ?? 'next'} release candidate` : `was released in ${r.release ?? 'the font'}`;
-    const stop = r.status === 'released' ? '' : kept || r.status === 'in_candidate' ? ' Reverting here won\'t take it out of the release.' : ' Reverting here won\'t stop its review.';
+    const stop = r.status === 'released' ? '' : kept || r.status === 'in_next' || r.status === 'in_candidate' ? ' Reverting here won\'t take it out of the release.' : ' Reverting here won\'t stop its review.';
     return `This reverts ${what} in your draft only. “${r.title}” ${where}, and keeps what you sent.${stop} The revert is a change on top of it, which you can send in a new Change Request.`;
   }
   const rejectMail = (r: ChangeRequest, what: string) =>

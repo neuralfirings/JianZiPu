@@ -13,7 +13,7 @@ import { verticalOnlyGlyphs } from './vertical';
 
 export const TABLE = 'change_requests';
 
-export type RequestStatus = 'sent' | 'in_review' | 'in_candidate' | 'released' | 'declined' | 'withdrawn';
+export type RequestStatus = 'sent' | 'in_review' | 'in_next' | 'in_candidate' | 'released' | 'declined' | 'withdrawn';
 export type Decision = 'keep' | 'skip';
 export type ChangeRequest = {
   id: string; author: string; title: string; notes: string; credit: string;
@@ -25,12 +25,12 @@ export type ChangeRequest = {
 };
 
 export const STATUS_LABEL: Record<RequestStatus, string> = {
-  sent: 'Sent', in_review: 'In review', in_candidate: 'In a release candidate',
+  sent: 'Sent', in_review: 'In review', in_next: 'In Next', in_candidate: 'In a release candidate',
   released: 'Released', declined: 'Declined', withdrawn: 'Withdrawn'
 };
 /** The pill each status shows (app.css .pill.*): colour + icon + word. */
 export const STATUS_PILL: Record<RequestStatus, 'info' | 'draft' | 'saved' | 'danger' | ''> = {
-  sent: 'info', in_review: 'info', in_candidate: 'draft', released: 'saved', declined: 'danger', withdrawn: ''
+  sent: 'info', in_review: 'info', in_next: 'draft', in_candidate: 'draft', released: 'saved', declined: 'danger', withdrawn: ''
 };
 export const OPEN: RequestStatus[] = ['sent', 'in_review'];
 
@@ -337,7 +337,8 @@ export async function setStatus(c: SupabaseClient, ids: string[], status: Reques
   if (release) patch.release = release;
   if (status === 'released') patch.released_at = new Date().toISOString();
   const { error } = await c.from(TABLE).update(patch).in('id', ids);
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(/status_check/.test(error.message) && status === 'in_next'
+    ? 'Supabase doesn\'t know the status In Next yet: run supabase/014_next.sql.' : error.message);
 }
 
 export async function myCredit(c: SupabaseClient, uid: string): Promise<string> {

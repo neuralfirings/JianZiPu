@@ -505,7 +505,7 @@ class DesignState {
     if (!names.length || !c || !hosted.isAdmin) return out;
     try {
       for (const r of await allRequests(c)) {
-        if (!['in_review', 'in_candidate', 'released'].includes(r.status)) continue;
+        if (!['in_review', 'in_next', 'in_candidate', 'released'].includes(r.status)) continue;
         for (const g of names) {
           if (out.svgs[g] || !r.bundle.svgs[g] || !r.bundle.typing[g]) continue;
           out.svgs[g] = r.bundle.svgs[g];

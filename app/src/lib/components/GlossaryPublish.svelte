@@ -50,7 +50,7 @@
         ? await Promise.all([publishedDrafts(url), hosted.client ? allRequests(hosted.client).catch(() => [] as ChangeRequest[]) : Promise.resolve([] as ChangeRequest[])])
         : [[], [] as ChangeRequest[]];
       draftOnPage = new Set(drafts.filter((d) => before.some((b) => b.id === d.id)).map((d) => d.id));
-      const open = reqs.filter((r) => r.status === 'sent' || r.status === 'in_review' || r.status === 'in_candidate');
+      const open = reqs.filter((r) => r.status === 'sent' || r.status === 'in_review' || r.status === 'in_next' || r.status === 'in_candidate');
       inRequests = Object.fromEntries(drafts.map((d) => [d.id, open.filter((r) => d.glyphs.some((g) => g in (r.bundle.svgs ?? {})))
         .map((r) => ({ title: r.title, status: STATUS_LABEL[r.status] }))]).filter(([, l]) => (l as unknown[]).length));
       rendered = r;

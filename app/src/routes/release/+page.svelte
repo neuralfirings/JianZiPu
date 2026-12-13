@@ -1,15 +1,15 @@
 <script lang="ts">
-  // Release (local Builder, admin): from reviewed Change Requests to a released font, in the order
-  // of builder/README.md "Releases". The git steps run on this machine's web server
+  // Release (local Builder, admin): from reviewed Change Requests to Next (the branch next, the line the
+  // next release is made from) and on to a released font, in the order of docs/maintainers/releasing.md. The git steps run on this machine's web server
   // (jzpbuild/release.py, with your git sign-in); request statuses are set from here, signed in
   // as the admin, which emails the testers (supabase/functions/notify).
   import * as I from '$lib/icons';
   import { onMount } from 'svelte';
-  import { api, type ReleaseStatus } from '$lib/api';
+  import { api, type ReleaseStatus, type ReleaseStep } from '$lib/api';
   import { hosted } from '$lib/hosted.svelte';
   import { applyMerge, type Item } from '$lib/merge';
   import { day, pilot } from '$lib/pilot.svelte';
-  import { commitMessage, forRelease, loadIn, missing, nextVersion, releaseNotes, saveIn, stillToAdd } from '$lib/release';
+  import { commitMessage, forNext, forRelease, loadIn, missing, nextMessage, nextVersion, releaseNotes, saveIn, stillToAdd } from '$lib/release';
   import { allRequests, keptIds, setStatus, snapshot, type ChangeRequest } from '$lib/requests';
   import { app } from '$lib/state.svelte';
   import { candidatePage, offerCandidate, previewPage, publishCandidate } from '$lib/glossaryStore';
@@ -33,21 +33,30 @@
   const job = $derived(st?.job);
   const running = $derived(job?.state === 'running');
   const onRelease = $derived(!!g?.release);
+  const onNext = $derived(g?.branch === 'next');
   const rel = $derived(g?.release ?? version);
   const admin = $derived(!!hosted.user && hosted.isAdmin);
-  let taking = $derived(requests && rel ? forRelease(requests, rel) : []);
+  /** The requests a release takes, and the ones Add to Next takes. */
+  let forRel = $derived(requests && rel ? forRelease(requests, rel) : []);
+  let forNxt = $derived(requests ? forNext(requests) : []);
+  /** Kept in Review, not in Next yet. */
+  let notInNext = $derived(forNxt.filter((r) => r.status === 'in_review'));
+  /** The requests copied into the line you're on: Next on the branch next, else the release. */
+  let taking = $derived(onNext ? forNxt : forRel);
+  /** Where `settled` is remembered: this release, or Next. */
+  const lineKey = $derived(onNext ? 'next' : rel);
   const cur = () => ({ design: app.design!, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout });
   /** Each request's kept changes not in the Builder (as `missing` finds them). */
   let lefts = $derived(app.design ? Object.fromEntries(taking.map((r) => [r.id, missing(r, app.mainSvgs, cur(), requests ?? [])])) : {} as Record<string, Item[]>);
   let waiting = $derived(taking.filter((r) => lefts[r.id] && stillToAdd(lefts[r.id], settled.includes(r.id))));
   /** Changes you made here to a request's after it came in (they stay as you made them). */
   const adjusted = (r: ChangeRequest) => (settled.includes(r.id) ? (lefts[r.id] ?? []).filter((i) => i.conflict).length : 0);
-  $effect(() => { if (rel) settled = loadIn(rel); });
+  $effect(() => { if (lineKey) settled = loadIn(lineKey); });
   // a request all in is remembered as in
   $effect(() => {
-    if (!rel) return;
+    if (!lineKey) return;
     const now = taking.filter((r) => lefts[r.id] && !lefts[r.id].length && !settled.includes(r.id)).map((r) => r.id);
-    if (now.length) { settled = [...settled, ...now]; saveIn(rel, settled); }
+    if (now.length) { settled = [...settled, ...now]; saveIn(lineKey, settled); }
   });
 
   async function refresh() {
@@ -69,8 +78,8 @@
     // the changelog entry starts from the last candidate's entry, the lines code changes queued
     // under Unreleased, and the requests in the release (edit it before building)
     const queued = g?.unreleased ?? '', previous = g?.previous_notes ?? '';
-    const key = [taking.map((r) => r.id).join('|'), queued, previous].join('\0');
-    if (key !== notesFor) { notesFor = key; notes = releaseNotes(taking, queued, previous); }
+    const key = [forRel.map((r) => r.id).join('|'), queued, previous].join('\0');
+    if (key !== notesFor) { notesFor = key; notes = releaseNotes(forRel, queued, previous); }
   });
 
   /** The page of the candidate just built (the font site with ?rc=…). */
@@ -97,7 +106,7 @@
   }
 
   /** Run one step on the server, then follow its log until it's done. */
-  async function step(s: 'start' | 'candidate' | 'publish', body: Parameters<typeof api.release>[1] = {}) {
+  async function step(s: ReleaseStep, body: Parameters<typeof api.release>[1] = {}) {
     err = null;
     const r = await api.release(s, body);
     if (!r.ok) { err = r.error; return null; }
@@ -110,6 +119,25 @@
     // a step can change the files under the Builder (Publish switches back to main): read them again
     if (!app.dirty) await app.load();
     return st.job.result;
+  }
+
+  async function switchToNext() {
+    if (await step('next-start')) pilot.say(`On Next now, with main's code merged in. Copy the kept changes in, Save, then Add to Next.`);
+  }
+
+  /** Commit the saved design on next and push it; the requests in it become In Next (their authors get an email). */
+  async function addToNext() {
+    if (app.dirty && !(await app.save())) { err = 'Save the design first.'; return; }
+    const fresh = notInNext;
+    const res = await step('next-add', { message: nextMessage(fresh) });
+    if (!res) return;
+    try {
+      await setStatus(hosted.client!, fresh.map((r) => r.id), 'in_next');
+      requests = null;
+    } catch (e) { err = `Next was pushed (${res.commit}), but the requests weren't updated: ${(e as Error).message}`; return; }
+    const n = fresh.length === 1 ? '1 request is' : `${fresh.length} requests are`;
+    pilot.say(res.added ? `Added to Next (${res.commit}) and pushed. ${n} In Next now, and their authors get an email.`
+      : `Next had these changes already: nothing new to push. ${n} In Next now.`);
   }
 
   async function startRelease() {
@@ -131,10 +159,10 @@
       copied += m.applied.length;
     }
     if (copied) pilot.say(`The changes you kept are copied in, as unsaved changes. Look them over, then Save.`, { undo: true });
-    else pilot.say(`Every change you kept is in this release's files. Nothing new to save.`);
+    else pilot.say(`Every change you kept is in ${onNext ? "Next's" : "this release's"} files. Nothing new to save.`);
   }
   function resolved(r: { count: number }) {
-    if (resolving && !settled.includes(resolving.r.id)) { settled = [...settled, resolving.r.id]; if (rel) saveIn(rel, settled); }
+    if (resolving && !settled.includes(resolving.r.id)) { settled = [...settled, resolving.r.id]; if (lineKey) saveIn(lineKey, settled); }
     resolving = null;
     addKept(r.count);
   }
@@ -156,10 +184,10 @@
 
   async function buildCandidate() {
     if (app.dirty && !(await app.save())) { err = 'Save the design first.'; return; }
-    const res = await step('candidate', { notes, message: commitMessage(rel, taking) });
+    const res = await step('candidate', { notes, message: commitMessage(rel, forRel) });
     if (!res) return;
     try {
-      await setStatus(hosted.client!, taking.filter((r) => r.status !== 'in_candidate').map((r) => r.id), 'in_candidate', rel);
+      await setStatus(hosted.client!, forRel.filter((r) => r.status !== 'in_candidate').map((r) => r.id), 'in_candidate', rel);
       requests = null;
     } catch (e) { err = `Tagged ${res.tag}, but the requests weren't updated: ${(e as Error).message}`; }
     // the preview page (jianzipufont.com/vnext) draws with the candidate's font and offers it for download;
@@ -197,6 +225,37 @@
   }
 </script>
 
+{#snippet copyIn(active: boolean)}
+  {#if !admin}
+    <p class="muted">Needs the admin sign-in.</p>
+  {:else if requests === null}
+    <p class="muted">Loading Change Requests…</p>
+  {:else if !taking.length}
+    <p class="muted">{onNext ? 'No reviewed Change Request has kept changes waiting for Next.' : 'No reviewed Change Request has kept changes yet.'} Review them on <a href="/review">Review</a> first.</p>
+  {:else}
+    <ul class="reqs">
+      {#each taking as r (r.id)}
+        {@const left = waiting.includes(r) ? (lefts[r.id] ?? []) : []}
+        {@const toCopy = left.filter((i) => !i.conflict).length}
+        {@const since = left.filter((i) => i.conflict).length}
+        {@const mine = adjusted(r)}
+        <li><RequestStatusPill status={r.status} release={r.release} /> <b>{r.title}</b> <span class="muted">· {r.author_name} · {keptIds(r).length} of {r.item_ids.length} kept · sent {day(r.created_at)}</span>
+          {#if left.length}
+            {#if toCopy}<span class="pill draft"><I.Draft size={14} />{toCopy} to copy in</span>{/if}
+            {#if since}<span class="pill info" data-tip="Changed here after the request was sent (by you, or by an earlier request): Copy them in asks which version to keep."><I.Info size={14} />{since} changed here since: pick</span>{/if}
+          {:else}<span class="pill saved"><I.Check size={14} />{onNext ? 'In Next' : 'In this release'}</span>{#if mine}<span class="muted small" data-tip="You changed these after the request came in. They stay as you saved them.">{mine} changed by you since</span>{/if}{/if}</li>
+      {/each}
+    </ul>
+    {#if resolving}
+      <div class="banner draft"><span class="ic"><I.Warn /></span><span>"{resolving.r.title}" and your Builder differ on {resolving.count} change{resolving.count === 1 ? '' : 's'}: they were changed here after the request was sent (by you, or by an earlier request). For each, pick the request's version or your Builder's.</span></div>
+      <ReviewView bundle={resolving.bundle} mode="owner" name={resolving.r.author_name ?? 'the tester'} onapplied={resolved} sides={{ theirs: "Use the request's", mine: "Keep your Builder's" }} doneLabel="Done: keep your Builder's" />
+    {:else}
+      <div class="row"><button class="primary" onclick={() => addKept()} disabled={!active || !waiting.length}>{waiting.some((r) => lefts[r.id]?.some((i) => !i.conflict)) || !waiting.length ? 'Copy them in' : 'Pick versions…'}</button>
+        {#if !waiting.length}<span class="muted small">Every change you kept is in {onNext ? "Next's" : "this release's"} files.</span>{/if}</div>
+    {/if}
+  {/if}
+{/snippet}
+
 <div class="page">
   <div class="row top">
     <h2>Release</h2>
@@ -218,13 +277,38 @@
       <div class="banner info"><span class="ic"><I.Info /></span><span>Sign in as an admin on <a href="/review">Review</a> to see the Change Requests that go into a release.</span></div>
     {/if}
 
+    <section class="next" class:off={onRelease}>
+      <h3><I.Line /> Next</h3>
+      <p class="muted">Next (the branch <code>next</code>) is the line the next release is made from. Add the changes you kept in Review to it whenever you like, a few requests at a time: builders can bring Next into their drafts and build on it, and the next release starts from it.</p>
+      <p class="small">{#if g?.next}Last added {day(g.next.date)}: {g.next.subject} (<code>{g.next.commit}</code>){#if g.next.ahead} · {g.next.ahead} addition{g.next.ahead === 1 ? '' : 's'} since the last release{/if}{#if g.next.unpushed} · <span class="warn">not pushed to GitHub yet</span>{/if}{:else}There's no Next yet: the first Add to Next makes it from main.{/if}</p>
+      {#if onNext}
+        <ol class="sub">
+          <li><h4>Copy them in</h4>{@render copyIn(true)}</li>
+          <li><h4>Check and Save</h4>
+            <p class="muted">Look at the result in <a href="/layouts">Layouts</a> and <a href="/test">Build & test</a>, then Save.</p>
+            {#if app.dirty}<div class="row"><button onclick={() => app.save()}>Save {app.unsavedCount} change{app.unsavedCount === 1 ? '' : 's'}</button></div>{/if}</li>
+          <li><h4>Add to Next</h4>
+            <p class="muted">Builds the font to check it, commits the saved design on <code>next</code> and pushes it. The requests become In Next, and their authors get an email.</p>
+            <div class="row"><button class="primary" onclick={addToNext} disabled={running || !admin || !!waiting.length}>Add to Next</button>
+              {#if waiting.length}<span class="muted small">Copy in the changes you kept first.</span>{/if}</div></li>
+        </ol>
+      {:else}
+        <div class="row">
+          <button class={onRelease ? '' : 'primary'} onclick={switchToNext} disabled={running || !!g?.dirty.length}>Switch to Next</button>
+          {#if admin && requests}<span class="muted small">{notInNext.length ? `${notInNext.length} reviewed request${notInNext.length === 1 ? '' : 's'} with kept changes not in Next yet.` : 'Every kept change is in Next.'}</span>{/if}
+        </div>
+        {#if g?.dirty.length}<p class="muted small">Save and commit (or put aside) your changes first: switching needs a clean copy.</p>{/if}
+      {/if}
+    </section>
+
     <ol class="steps">
       <li class:done={onRelease}>
         <h3>Start a release candidate</h3>
         {#if onRelease}
           <p>Working on <b>{g?.release}</b> on the branch <code>{g?.branch}</code>.</p>
         {:else}
-          <p class="muted">Makes the branch <code>release/{version}</code> from main as it is on GitHub, so the release holds only font changes.</p>
+          <p class="muted">Makes the branch <code>release/{version}</code> from Next as it is on GitHub (from main while there's no Next), with main's code merged in, so the release holds only font changes.</p>
+          {#if g?.next?.unpushed}<p class="small warn">Your Next has commits GitHub doesn't: Add to Next pushes them. A release starts from GitHub's.</p>{/if}
           <div class="row">
             <label>Version <input id="rel-version" class="ver" bind:value={version} pattern={'\\d+\\.\\d{3}'} /></label>
             <button class="primary" onclick={startRelease} disabled={running || !!g?.dirty.length}>Start release {version}</button>
@@ -235,35 +319,8 @@
 
       <li class:off={!onRelease}>
         <h3>Add the changes you kept in Review</h3>
-        <p class="muted">In Review you chose Keep or Skip for each change in a Change Request. Every change you kept goes into this release: this step copies them into the release's files, as unsaved changes. Nothing reaches git until you Save.</p>
-        {#if !admin}
-          <p class="muted">Needs the admin sign-in.</p>
-        {:else if requests === null}
-          <p class="muted">Loading Change Requests…</p>
-        {:else if !taking.length}
-          <p class="muted">No reviewed Change Request has kept changes yet. Review them on <a href="/review">Review</a> first.</p>
-        {:else}
-          <ul class="reqs">
-            {#each taking as r (r.id)}
-              {@const left = waiting.includes(r) ? (lefts[r.id] ?? []) : []}
-              {@const toCopy = left.filter((i) => !i.conflict).length}
-              {@const since = left.filter((i) => i.conflict).length}
-              {@const mine = adjusted(r)}
-              <li><RequestStatusPill status={r.status} release={r.release} /> <b>{r.title}</b> <span class="muted">· {r.author_name} · {keptIds(r).length} of {r.item_ids.length} kept · sent {day(r.created_at)}</span>
-                {#if left.length}
-                  {#if toCopy}<span class="pill draft"><I.Draft size={14} />{toCopy} to copy in</span>{/if}
-                  {#if since}<span class="pill info" data-tip="Changed here after the request was sent (by you, or by an earlier request): Copy them in asks which version to keep."><I.Info size={14} />{since} changed here since: pick</span>{/if}
-                {:else}<span class="pill saved"><I.Check size={14} />In this release</span>{#if mine}<span class="muted small" data-tip="You changed these after the request came in. They stay as you saved them.">{mine} changed by you since</span>{/if}{/if}</li>
-            {/each}
-          </ul>
-          {#if resolving}
-            <div class="banner draft"><span class="ic"><I.Warn /></span><span>"{resolving.r.title}" and your Builder differ on {resolving.count} change{resolving.count === 1 ? '' : 's'}: they were changed here after the request was sent (by you, or by an earlier request). For each, pick the request's version or your Builder's.</span></div>
-            <ReviewView bundle={resolving.bundle} mode="owner" name={resolving.r.author_name ?? 'the tester'} onapplied={resolved} sides={{ theirs: "Use the request's", mine: "Keep your Builder's" }} doneLabel="Done: keep your Builder's" />
-          {:else}
-            <div class="row"><button class="primary" onclick={() => addKept()} disabled={!onRelease || !waiting.length}>{waiting.some((r) => lefts[r.id]?.some((i) => !i.conflict)) || !waiting.length ? 'Copy them in' : 'Pick versions…'}</button>
-              {#if !waiting.length}<span class="muted small">Every change you kept is in this release's files.</span>{/if}</div>
-          {/if}
-        {/if}
+        <p class="muted">In Review you chose Keep or Skip for each change in a Change Request. Every change you kept goes into this release. The ones in Next are in its files already; this step copies the rest in, as unsaved changes. Nothing reaches git until you Save.</p>
+        {#if onNext}<p class="muted">You're on Next now: a release copies in the kept changes Next doesn't have yet, once it's started.</p>{:else}{@render copyIn(onRelease)}{/if}
       </li>
 
       <li class:off={!onRelease}>
@@ -320,7 +377,13 @@
   .steps { margin: 0; padding-left: var(--space-6); display: flex; flex-direction: column; gap: var(--space-5); }
   .steps > li { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-5); background: var(--bg-panel); display: flex; flex-direction: column; gap: var(--space-3); }
   .steps > li::marker { font-family: var(--font-mono); color: var(--ink-muted); }
-  .steps > li.off { opacity: .6; }
+  .steps > li.off, .next.off { opacity: .6; }
+  .next { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-5); background: var(--bg-panel); display: flex; flex-direction: column; gap: var(--space-3); }
+  .next h3 { display: flex; gap: var(--space-2); align-items: center; }
+  .next p { margin: 0; }
+  .sub { margin: 0; padding-left: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); }
+  .sub > li { display: flex; flex-direction: column; gap: var(--space-2); }
+  h4 { margin: 0; font-size: var(--t-body); font-weight: 600; }
   .steps p { margin: 0; }
   .ver { width: 6em; font-family: var(--font-mono); }
   .reqs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }

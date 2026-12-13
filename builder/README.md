@@ -209,12 +209,14 @@ save by the tester shows "new since you looked".
 
 A release turns kept changes into a new version of the font, from the local Builder's **Release**
 screen (`jzpbuild/release.py`; the same steps on the command line: `python3 -m jzpbuild.release
-status|start|candidate|publish`): a `release/<version>` branch from main, the kept changes, a
+status|next-start|next-add|start|candidate|publish`): kept changes added to `next` as you go (Add to
+Next: the line the next release is made from, main merged in first), a `release/<version>` branch from
+`next` (from main while there's none) with main merged in, the kept changes not in Next yet, a
 candidate tagged `v<version>-rc.N` (two commits: the design, then the font built from it, which
 records the design commit's hash), the pull request merged with a merge commit, then Publish tags
 `v<version>` on main. `.github/workflows/release.yml` turns each tag into a GitHub Release with
 `site/JianZiPu.ttf` attached; `scope.yml` keeps font files (`FONT_PATHS`) on release branches and
-code off them. `CHANGELOG.md` is open to both: a code change that alters the built font adds a line
+`next`, and code off them. `CHANGELOG.md` is open to both: a code change that alters the built font adds a line
 under `## [Unreleased]`, Build & test lists those lines, and the next candidate's entry starts from
 them (`release.queued_notes`). Fonts built outside a release say "dev build, not a release" in name
 ID 5.

@@ -445,3 +445,73 @@ def test_a_candidate_takes_the_published_glossary_and_writes_the_page_from_it(re
     assert release.scope(files, "release/3.200", release.glossary_only("origin/main", "HEAD", repo=repo)) == []
     # no Supabase address on the page, nothing published, no network: the copy in the repository stays
     assert release.pull_glossary(repo, log=lambda _: None) is False
+
+
+# --- Next: the line the next release is made from ---------------------------------------------------
+
+def no_build(repo, log):
+    pass
+
+
+def test_next_may_change_font_files_but_not_code():
+    files = ["builder/inputs/design.json", "builder/VERSION", "app/src/x.ts", "CHANGELOG.md"]
+    assert release.scope(files, "next") == ["app/src/x.ts"]
+    assert release.scope(files, "nextish") == ["builder/inputs/design.json", "builder/VERSION"]
+
+
+def test_add_to_next_then_a_release_made_from_it(repo):
+    assert release.status(repo)["next"] is None
+    assert release.next_start(repo=repo, log=lambda _: None)["branch"] == "next"
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": 2}\n')       # Copy them in + Save
+    r = release.next_add("Next: Hui spacing", repo=repo, log=lambda _: None, build=no_build)
+    assert sh(repo, "log", "-1", "--format=%s") == "Next: Hui spacing"
+    assert sh(repo, "rev-parse", "origin/next") == sh(repo, "rev-parse", "HEAD") and r["commit"]
+    st = release.status(repo)["next"]
+    assert st["ahead"] == 1 and st["subject"] == "Next: Hui spacing" and not st["unpushed"]
+    assert r["added"]
+    again = release.next_add("Next: again", repo=repo, log=lambda _: None, build=lambda *_: pytest.fail("built"))
+    assert not again["added"] and again["commit"] == r["commit"]
+
+    # code lands on main meanwhile; the next Add to Next merges it in first
+    sh(repo, "switch", "main")
+    queue(repo, "auto colon")
+    release.next_start(repo=repo, log=lambda _: None)
+    assert (repo / "builder" / "jzpbuild" / "x.py").read_text() == "x = 'auto colon'\n"
+    assert (repo / "builder" / "inputs" / "design.json").read_text() == '{"v": 2}\n'
+    # code never goes into next on its own
+    (repo / "builder" / "jzpbuild" / "x.py").write_text("x = 5\n")
+    with pytest.raises(ReleaseError, match="Next carries only font files.*x.py"):
+        release.next_add("Next: code", repo=repo, log=lambda _: None, build=no_build)
+    sh(repo, "checkout", "--", ".")
+
+    # a release starts from next, with main's code
+    sh(repo, "switch", "main")
+    assert release.start("3.200", repo=repo, log=lambda _: None) == {"branch": "release/3.200"}
+    assert (repo / "builder" / "inputs" / "design.json").read_text() == '{"v": 2}\n'
+    assert sh(repo, "diff", "--name-only", "origin/main...HEAD").splitlines() == ["builder/inputs/design.json"]
+    assert candidate(repo)["tag"] == "v3.200-rc.1"
+
+
+def test_a_switch_to_next_or_a_release_that_clashes_with_main_merges_nothing(repo):
+    release.next_start(repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "next"}\n')
+    release.next_add("Next: one", repo=repo, log=lambda _: None, build=no_build)
+    # main's design moved another way (a release that was adjusted after it left next)
+    sh(repo, "switch", "main")
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "main"}\n')
+    sh(repo, "commit", "-am", "released design")
+    sh(repo, "push", "origin", "main")
+    before = sh(repo, "rev-parse", "next")
+    with pytest.raises(ReleaseError, match="design.json changed on both"):
+        release.next_start(repo=repo, log=lambda _: None)
+    assert sh(repo, "rev-parse", "HEAD") == before and not release.dirty_files(repo)
+    sh(repo, "switch", "main")
+    with pytest.raises(ReleaseError, match="changed on both"):
+        release.start("3.200", repo=repo, log=lambda _: None)
+    assert release.current_branch(repo) == "main"
+    assert not sh(repo, "branch", "--list", "release/3.200")
+
+
+def test_a_release_with_no_next_starts_from_main(repo):
+    release.start("3.200", repo=repo, log=lambda _: None)
+    assert sh(repo, "rev-parse", "HEAD") == sh(repo, "rev-parse", "origin/main")

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Design } from './api';
 import { makeBundle } from './bundle';
-import { commitMessage, forRelease, missing, nextVersion, releaseNotes, stillToAdd, unreleasedLines } from './release';
+import { commitMessage, forNext, forRelease, missing, nextMessage, nextVersion, releaseNotes, stillToAdd, unreleasedLines } from './release';
 import type { ChangeRequest } from './requests';
 import { applyMerge } from './merge';
 
@@ -36,6 +36,16 @@ describe('release candidate', () => {
       req({ id: 'c', decisions: { 'design:area:hui': 'skip' } }), req({ id: 'd', status: 'in_candidate', release: '3.200' }),
       req({ id: 'e', status: 'in_candidate', release: '3.300' }), req({ id: 'f', status: 'sent', decisions: {} })];
     expect(forRelease(rs, '3.200').map((r) => r.id)).toEqual(['b', 'd', 'a']);
+  });
+  it('takes the requests in Next too; Add to Next takes the reviewed ones and those in Next already', () => {
+    const rs = [req({ id: 'a', created_at: '2026-10-21' }), req({ id: 'n', status: 'in_next', created_at: '2026-10-18' }),
+      req({ id: 'c', decisions: { 'design:area:hui': 'skip' } }), req({ id: 'd', status: 'in_candidate', release: '3.200' }),
+      req({ id: 'f', status: 'sent', decisions: {} }), req({ id: 'g', status: 'released', release: '3.100' })];
+    expect(forRelease(rs, '3.200').map((r) => r.id)).toEqual(['n', 'd', 'a']);
+    expect(forNext(rs).map((r) => r.id)).toEqual(['n', 'a']);
+    expect(nextMessage([req({ id: 'a' }), req({ id: 'b', title: 'Wider 7', author_name: 'Lin' })]))
+      .toBe('Next: Hui spacing; Wider 7\n\n- Hui spacing (Mei, 1 of 2 kept)\n- Wider 7 (Lin, 1 of 2 kept)');
+    expect(nextMessage([])).toBe('Next: design changes');
   });
   it('knows when a request’s kept changes are in, and leaves its skipped ones out', () => {
     const r = req({});

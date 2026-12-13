@@ -3,14 +3,18 @@
 command line does the same:
 
     python3 -m jzpbuild.release status
-    python3 -m jzpbuild.release start 3.200                    # branch release/3.200 from origin/main
+    python3 -m jzpbuild.release next-start                     # switch to `next`, with main's code merged in
+    python3 -m jzpbuild.release next-add --message "Next: …"    # commit the design on `next` and push it
+    python3 -m jzpbuild.release start 3.200                    # branch release/3.200 from origin/next (or main)
     python3 -m jzpbuild.release candidate --notes notes.md     # commit, build, tag v3.200-rc.N, push
     python3 -m jzpbuild.release publish                        # after the release PR is merged: tag v3.200
     python3 -m jzpbuild.release scope --base origin/main --head HEAD --branch <name>   # CI check
     python3 -m jzpbuild.release notes v3.200-rc.1    # CI: check the tag matches the files, print its notes
 
 A release branch carries only font files (FONT_PATHS); Builder code goes to main on its own
-branches. `scope` checks both directions, here and in CI (.github/workflows/scope.yml). CHANGELOG.md
+branches. `next` is the line the next release is made from: kept changes go there as soon as you
+choose (Add to Next), and it differs from main only in font files too; main's code comes into it
+only by merging main. `scope` checks both directions, here and in CI (.github/workflows/scope.yml). CHANGELOG.md
 is open to both: a code change that alters the built font adds a line under "## [Unreleased]", and
 the next candidate's notes start from those lines (queued_notes).
 Stdlib and the git command line only.
@@ -32,6 +36,8 @@ from . import config, snapshot
 
 REPO = config.BUILDER_DIR.parent
 PREFIX = "release/"
+# the long-lived line the next release is made from (docs/maintainers/releasing.md "Next")
+NEXT = "next"
 # What a release changes, and the only paths a release branch may touch (repo-relative; a trailing
 # slash is a folder). Code branches may touch none of them.
 FONT_PATHS = ("builder/inputs/", "builder/VERSION", "site/JianZiPu.ttf", "site/version.json")
@@ -72,12 +78,17 @@ def _under(path: str, prefixes: tuple[str, ...]) -> bool:
     return any(path == p or (p.endswith("/") and path.startswith(p)) for p in prefixes)
 
 
+def font_line(branch: str) -> bool:
+    """A branch that carries only font files: a release branch, or `next`."""
+    return branch.startswith(PREFIX) or branch == NEXT
+
+
 def scope(files: list[str], branch: str, glossary_only: bool | Iterable[str] = False) -> list[str]:
     """The files a branch may not change: anything but font files (and CHANGELOG.md) on a release
-    branch, and any font file on every other branch. `glossary_only`: the font pages (PAGES) whose
+    branch or `next`, and any font file on every other branch. `glossary_only`: the font pages (PAGES) whose
     changes are only their generated glossary tables, which a release may make (True: the font page)."""
     ok = {GLOSSARY_PAGE} if glossary_only is True else set(glossary_only or ())
-    if branch.startswith(PREFIX):
+    if font_line(branch):
         # the version before's own page (site/v3.100/, snapshot.py), frozen by each candidate, goes with the release
         return [f for f in files if not _under(f, FONT_PATHS + SHARED_PATHS + RELEASE_EXTRA) and f not in ok
                 and not snapshot.is_version_page(f)]
@@ -143,6 +154,24 @@ def rc_tags(version: str, repo: Path = REPO) -> list[str]:
     return sorted(tags, key=lambda t: int(t.rsplit(".", 1)[-1]) if t.rsplit(".", 1)[-1].isdigit() else 0)
 
 
+def _ref(name: str, repo: Path) -> str | None:
+    return git("rev-parse", "--verify", "--quiet", name, repo=repo, check=False) or None
+
+
+def next_status(repo: Path = REPO) -> dict | None:
+    """The `next` line as this copy last saw it (local refs only): its commit, when, and how many commits
+    it holds that main hasn't (merges of main left out). None when there's no `next` yet."""
+    ref = next((r for r in ("refs/remotes/origin/next", "refs/heads/next") if _ref(r, repo)), None)
+    if not ref:
+        return None
+    main = next((r for r in ("refs/remotes/origin/main", "refs/heads/main") if _ref(r, repo)), None)
+    ahead = int(git("rev-list", "--count", "--no-merges", f"{main}..{ref}", repo=repo, check=False) or 0) if main else 0
+    return {"commit": git("rev-parse", "--short", ref, repo=repo), "date": git("log", "-1", "--format=%cI", ref, repo=repo),
+            "subject": git("log", "-1", "--format=%s", ref, repo=repo), "ahead": ahead,
+            "unpushed": bool(_ref("refs/heads/next", repo) and _ref("refs/remotes/origin/next", repo)
+                             and git("rev-list", "--count", "origin/next..next", repo=repo, check=False) not in ("", "0"))}
+
+
 def status(repo: Path = REPO) -> dict:
     """Where things stand, without touching the network."""
     branch = current_branch(repo)
@@ -150,7 +179,8 @@ def status(repo: Path = REPO) -> dict:
     release = branch[len(PREFIX):] if branch.startswith(PREFIX) else None
     tags = git("tag", "--list", "v*", "--sort=-creatordate", repo=repo).split()[:8]
     out = {"branch": branch, "release": release, "version": version, "dirty": dirty_files(repo), "tags": tags,
-           "candidates": rc_tags(release, repo) if release else [], "repo": None, **queued_notes(release, repo)}
+           "candidates": rc_tags(release, repo) if release else [], "repo": None, "next": next_status(repo),
+           **queued_notes(release, repo)}
     try:
         out["repo"] = github_slug(repo)
     except ReleaseError:
@@ -158,13 +188,92 @@ def status(repo: Path = REPO) -> dict:
     return out
 
 
+def _merge_main(repo: Path, log: Log):
+    """Merge origin/main into the branch you're on, for today's code. On a clash (both changed the same
+    lines of a font file since they parted) nothing is merged, and the error names the files."""
+    if subprocess.run(["git", "merge-base", "--is-ancestor", "origin/main", "HEAD"], cwd=repo).returncode == 0:
+        return
+    r = subprocess.run(["git", "merge", "--no-edit", "-m", f"Merge main into {current_branch(repo)}", "origin/main"],
+                       cwd=repo, capture_output=True, text=True)
+    if r.returncode != 0:
+        clash = git("diff", "--name-only", "--diff-filter=U", repo=repo, check=False).splitlines()
+        git("merge", "--abort", repo=repo, check=False)
+        raise ReleaseError(f"main can't be merged into {current_branch(repo)}: "
+                           + (f"{', '.join(clash[:6])} changed on both" if clash else (r.stderr or r.stdout).strip())
+                           + ". Nothing was merged. Merge it by hand (docs/maintainers/releasing.md \"When main and Next clash\"), then try again.")
+    log(f"merged main ({git('rev-parse', '--short', 'origin/main', repo=repo)}) in")
+
+
+def _fetch(repo: Path, log: Log, tags: bool = False):
+    log("fetching main and next from GitHub ...")
+    git("fetch", "origin", "main", *(["--tags"] if tags else []), repo=repo)
+    # no `next` on GitHub yet: the first Add to Next makes it
+    if git("ls-remote", "--heads", "origin", NEXT, repo=repo, check=False):
+        git("fetch", "origin", f"+refs/heads/{NEXT}:refs/remotes/origin/{NEXT}", repo=repo)
+
+
+def next_start(repo: Path = REPO, log: Log = print) -> dict:
+    """Switch to `next` (made from main the first time), up to date with GitHub and with main's code merged in."""
+    if current_branch(repo) != NEXT and dirty_files(repo):
+        raise ReleaseError("Save or put aside your changes first: switching to Next needs a clean copy.")
+    if dirty_files(repo):
+        raise ReleaseError("Next has changes that aren't committed: Add them to Next, or put them aside, first.")
+    _fetch(repo, log)
+    remote = _ref(f"refs/remotes/origin/{NEXT}", repo)
+    if _ref(f"refs/heads/{NEXT}", repo):
+        if current_branch(repo) != NEXT:
+            git("switch", NEXT, repo=repo)
+        if remote and subprocess.run(["git", "merge", "--ff-only", f"origin/{NEXT}"], cwd=repo, capture_output=True).returncode != 0:
+            if subprocess.run(["git", "merge-base", "--is-ancestor", f"origin/{NEXT}", "HEAD"], cwd=repo).returncode != 0:
+                raise ReleaseError("Your next and GitHub's have gone different ways. Bring them together by hand "
+                                   "(git pull on the branch next), then try again.")
+    else:
+        git("switch", "-c", NEXT, f"origin/{NEXT}" if remote else "origin/main", repo=repo)
+        log(f"made the branch {NEXT} from {'origin/' + NEXT if remote else 'origin/main'}")
+    _merge_main(repo, log)
+    return {"branch": NEXT, "commit": git("rev-parse", "--short", "HEAD", repo=repo)}
+
+
+def check_build(repo: Path, log: Log):
+    """Build the font from the working tree into a scratch folder: Add to Next pushes only a design that builds."""
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        build_release_font(Path(d) / "JianZiPu.ttf", git("rev-parse", "--short", "HEAD", repo=repo), log)
+
+
+def next_add(message: str = "", repo: Path = REPO, log: Log = print, push: bool = True,
+             build: Callable[[Path, Log], None] = check_build) -> dict:
+    """Commit the saved design on `next` ("Next: <request titles>") once it builds, and push it. With nothing
+    new (the requests' changes were in Next already), nothing is committed: `added` is False."""
+    if current_branch(repo) != NEXT:
+        raise ReleaseError(f"Switch to Next first: you're on {current_branch(repo)}.")
+    _check_scope(repo, NEXT)
+    git("add", "--", "builder/inputs", repo=repo)
+    staged = bool(git("diff", "--cached", "--name-only", repo=repo))
+    unpushed = not _ref(f"refs/remotes/origin/{NEXT}", repo) or \
+        git("rev-list", "--count", f"origin/{NEXT}..HEAD", repo=repo, check=False) not in ("", "0")
+    if not staged and not unpushed:
+        log("Next already has every saved change: nothing to commit")
+        return {"branch": NEXT, "commit": git("rev-parse", "--short", "HEAD", repo=repo),
+                "date": git("log", "-1", "--format=%cI", repo=repo), "added": False}
+    build(repo, log)
+    if staged:
+        git("commit", "-m", message.strip() or "Next: design changes", repo=repo)
+        log("committed the design")
+    if push:
+        log("pushing next to GitHub ...")
+        git("push", "-u", "origin", NEXT, repo=repo)
+    return {"branch": NEXT, "commit": git("rev-parse", "--short", "HEAD", repo=repo),
+            "date": git("log", "-1", "--format=%cI", repo=repo), "added": True}
+
+
 def start(version: str, repo: Path = REPO, log: Log = print) -> dict:
-    """A release branch for `version`, from main as it is on GitHub now."""
+    """A release branch for `version`, from Next as it is on GitHub now (from main when there's no Next),
+    with main's code merged in."""
     want = parse_version(version)
     if dirty_files(repo):
-        raise ReleaseError("Save or put aside your changes first: a release starts from a clean copy of main.")
-    log("fetching main from GitHub ...")
-    git("fetch", "origin", "main", "--tags", repo=repo)
+        raise ReleaseError("Save or put aside your changes first: a release starts from a clean copy.")
+    _fetch(repo, log, tags=True)
     have = git("show", "origin/main:builder/VERSION", repo=repo, check=False).strip() or "0.000"
     if want <= parse_version(have):
         raise ReleaseError(f"The font on main is already version {have}; a new release needs a higher number.")
@@ -173,17 +282,24 @@ def start(version: str, repo: Path = REPO, log: Log = print) -> dict:
         raise ReleaseError(f"The branch {branch} already exists. Switch to it to carry on with that release.")
     if git("tag", "--list", f"v{version}", repo=repo):
         raise ReleaseError(f"v{version} has already been released.")
-    git("switch", "-c", branch, "origin/main", repo=repo)
-    log(f"started {branch} from origin/main ({git('rev-parse', '--short', 'HEAD', repo=repo)})")
+    base = f"origin/{NEXT}" if _ref(f"refs/remotes/origin/{NEXT}", repo) else "origin/main"
+    git("switch", "-c", branch, base, repo=repo)
+    log(f"started {branch} from {base} ({git('rev-parse', '--short', 'HEAD', repo=repo)})")
+    try:
+        _merge_main(repo, log)
+    except ReleaseError:
+        git("switch", "-", repo=repo, check=False)
+        git("branch", "-D", branch, repo=repo, check=False)
+        raise
     return {"branch": branch}
 
 
 def _check_scope(repo: Path, branch: str):
     committed = git("diff", "--name-only", "origin/main...HEAD", repo=repo).splitlines()
     files = sorted(set(committed + dirty_files(repo)))
-    bad = scope(files, branch, generated_pages(files, "origin/main", None, repo) if branch.startswith(PREFIX) else ())
+    bad = scope(files, branch, generated_pages(files, "origin/main", None, repo) if font_line(branch) else ())
     if bad:
-        raise ReleaseError("A release branch carries only font files, and these aren't: "
+        raise ReleaseError(f"{'Next' if branch == NEXT else 'A release branch'} carries only font files, and these aren't: "
                            + ", ".join(bad[:8]) + (" …" if len(bad) > 8 else "")
                            + ". Builder code goes to main on its own branch.")
 
@@ -449,6 +565,10 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="jzpbuild.release", description=__doc__.split("\n\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status")
+    sub.add_parser("next-start")
+    p = sub.add_parser("next-add")
+    p.add_argument("--message", type=str, default="", help='commit message, "Next: <request titles>"')
+    p.add_argument("--no-push", action="store_true")
     p = sub.add_parser("start")
     p.add_argument("version")
     p = sub.add_parser("candidate")
@@ -468,6 +588,10 @@ def main(argv=None) -> int:
     try:
         if args.cmd == "status":
             print(json.dumps(status(), indent=2))
+        elif args.cmd == "next-start":
+            print(json.dumps(next_start(), indent=2))
+        elif args.cmd == "next-add":
+            print(json.dumps(next_add(args.message, push=not args.no_push), indent=2))
         elif args.cmd == "start":
             start(args.version)
         elif args.cmd == "candidate":
@@ -479,8 +603,8 @@ def main(argv=None) -> int:
             sys.stdout.write(tag_notes(args.tag))
         elif args.cmd == "scope":
             files = git("diff", "--name-only", f"{args.base}...{args.head}").splitlines()
-            bad = scope(files, args.branch, generated_pages(files, args.base, args.head) if args.branch.startswith(PREFIX) else ())
-            kind = "a release branch may change only font files" if args.branch.startswith(PREFIX) else \
+            bad = scope(files, args.branch, generated_pages(files, args.base, args.head) if font_line(args.branch) else ())
+            kind = "a release branch or next may change only font files" if font_line(args.branch) else \
                 "font files change only through a release branch (release/<version>)"
             for f in bad:
                 print(f"::error file={f}::{kind}")

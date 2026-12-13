@@ -16,6 +16,8 @@ Deno.test('a new request mails the admins; a status change the author; withdrawi
   assertEquals(up('sent', 'withdrawn'), { template: 'withdrawn', to: 'admins' });
   assertEquals(up('sent', 'in_review'), { template: 'status_changed', to: 'author' });
   assertEquals(up('in_review', 'released'), { template: 'status_changed', to: 'author' });
+  assertEquals(up('in_review', 'in_next'), { template: 'status_changed', to: 'author' });
+  assertEquals(up('in_next', 'in_candidate'), { template: 'status_changed', to: 'author' });
   assertEquals(up('in_review', 'in_review'), null);   // decisions saved again: no email
   assertEquals(decide({ type: 'INSERT', table: 'drafts', record: row(), old_record: null }), null);
 });
@@ -38,6 +40,9 @@ Deno.test('status emails say how much was kept and where it went', () => {
   assertStringIncludes(rel.text, "The maintainer's reply:\nLovely, thank you");
   assertStringIncludes(rel.html, 'href="https://builder.example/requests#r1"');
   assertEquals(statusChanged(ctx(row({ status: 'declined' }))).subject, 'Not taken this time: Hui spacing');
+  const nx = statusChanged(ctx(row({ status: 'in_next', decisions: decided })));
+  assertEquals(nx.subject, 'In Next: Hui spacing');
+  assertStringIncludes(nx.text, '2 of 3 changes from "Hui spacing" are in Next, the line the next release is made from');
   // kept glossary changes only: saved in the glossary, which needs no release, so there's no version to name
   const gl = statusChanged(ctx(row({ status: 'released', release: null, decisions: decided })));
   assertEquals(gl.subject, 'In the glossary: Hui spacing');

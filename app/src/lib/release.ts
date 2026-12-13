@@ -12,12 +12,27 @@ export function nextVersion(v: string | null | undefined): string {
   return minor >= 1000 ? `${Number(m[1]) + 1}.000` : `${m[1]}.${String(minor).padStart(3, '0')}`;
 }
 
-/** Requests with kept changes that belong in this release: reviewed ones not in a release yet,
- *  and ones already in this release's candidate. Oldest first, the order they're applied in. */
+const oldestFirst = (a: ChangeRequest, b: ChangeRequest) => a.created_at.localeCompare(b.created_at);
+
+/** Requests with kept changes that belong in this release: reviewed ones not in a release yet (in Next or
+ *  not), and ones already in this release's candidate. Oldest first, the order they're applied in. */
 export function forRelease(reqs: ChangeRequest[], version: string): ChangeRequest[] {
   return reqs
-    .filter((r) => keptIds(r).length && (r.status === 'in_review' || (r.status === 'in_candidate' && r.release === version)))
-    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+    .filter((r) => keptIds(r).length && (r.status === 'in_review' || r.status === 'in_next' || (r.status === 'in_candidate' && r.release === version)))
+    .sort(oldestFirst);
+}
+
+/** Requests with kept changes that Add to Next takes: reviewed ones not in Next yet, and ones in it already
+ *  (they show as in; a change that went back since comes in again). Oldest first. */
+export function forNext(reqs: ChangeRequest[]): ChangeRequest[] {
+  return reqs.filter((r) => keptIds(r).length && (r.status === 'in_review' || r.status === 'in_next')).sort(oldestFirst);
+}
+
+/** The commit message for Add to Next: "Next: <request titles>", then a line per request as a candidate's has. */
+export function nextMessage(reqs: ChangeRequest[]): string {
+  const titles = reqs.map((r) => r.title.trim()).filter(Boolean);
+  if (!titles.length) return 'Next: design changes';
+  return [`Next: ${titles.join('; ')}`, '', ...reqs.map((r) => `- ${r.title.trim()} (${r.author_name ?? 'a tester'}, ${keptIds(r).length} of ${r.item_ids.length} kept)`)].join('\n');
 }
 
 /** A request's kept changes that the Builder doesn't have yet (empty: all in). A change made on top of an

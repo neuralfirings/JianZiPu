@@ -16,9 +16,12 @@ one looks like.
    Undo). Kept glossary rows go into the glossary at once; if you like, put
    them on the font page as drafts for comments with **Review and publish…**
    in Glyphs › Glossary.
-2. Release → **Start release** `3.300`.
-3. **Copy them in** (the changes you kept in Review), check them in Layouts and
-   Build & test, then **Save**.
+2. As often as you like: Release → **Switch to Next**, **Copy them in** (the
+   changes you kept in Review), check them, **Save**, then **Add to Next**. The
+   requests become **In Next** ([Next](#next)).
+3. Release → **Start release** `3.300`: it starts from Next. **Copy them in**
+   anything kept since your last Add to Next, check it in Layouts and Build &
+   test, then **Save**.
 4. **Publish glossary** if the release's new glyphs have glossary rows you
    haven't published (the Release screen says so), then **Build candidate**. This
    tags `v3.300-rc.1`, GitHub publishes a pre-release, and the candidate gets a
@@ -31,6 +34,42 @@ one looks like.
 8. In Review › Feedback, set the visitors' requests for characters this release
    added to **Done**, and write to the people who asked with **Email them an
    update…** ([Characters on their way](#characters-on-their-way)).
+
+## Next
+
+Next is the branch `next`: the line the next release is made from. There are
+three lines in all:
+
+| Line | Where it lives | Holds |
+| --- | --- | --- |
+| Stable | `main` (font files arrive only through a release) | the released font |
+| Candidate | `release/<version>`, tagged `v<version>-rc.N` | a test version of the next release |
+| Next | the branch `next` | every change kept for the next release, from the day you add it |
+
+You don't have to wait for a release to take kept changes in. On the Release
+screen's **Next** section:
+
+1. **Switch to Next.** The Builder fetches from GitHub, switches to `next`
+   (making it from main the first time), and merges main into it, so it has
+   today's code. Your copy must be clean.
+2. **Copy them in**: the same step as a release's ([step 2](#2-add-the-changes-you-kept-in-review)),
+   over the requests that are In review with kept changes. A request already In
+   Next shows **In Next**.
+3. Look them over and **Save**.
+4. **Add to Next.** The Builder builds the font to check it (nothing is kept),
+   commits `builder/inputs/` as "Next: <request titles>" and pushes `next`. The
+   requests become **In Next**, and their authors get an email.
+
+Next differs from main only in font files, like a release branch
+([Scope rules](#scope-rules)). Code never goes into it directly, only by
+merging main, which Switch to Next does each time. **Start release** then
+branches from GitHub's `next` (from main while there is no Next) and merges
+main in as well, so a release holds everything in Next plus today's code.
+Requests kept after your last Add to Next can still go straight into the
+release in its step 2.
+
+The online Builder doesn't show Next yet: testers' drafts are still compared
+with the released font. That comes next (the line picker).
 
 ## Before you start
 
@@ -52,8 +91,9 @@ one looks like.
   out.
 - Your copy must be clean, with no uncommitted changes. Commit or stash them
   first.
-- Supabase needs `supabase/012_feedback_table.sql` and
-  `supabase/013_feedback_next.sql` run for Review › Feedback's glossary links,
+- Supabase needs `supabase/012_feedback_table.sql`,
+  `supabase/013_feedback_next.sql` and `supabase/014_next.sql` (the In Next
+  status) run for Review › Feedback's glossary links,
   the In next release status and update emails, and the `notify` function with its webhook
   for the testers' emails ([setup.md](setup.md)).
 
@@ -63,8 +103,11 @@ one looks like.
 
 Type the version (the screen suggests the next one; see
 [Versions](#versions)) and choose **Start release**. The Builder fetches main
-from GitHub and creates the branch `release/<version>` from `origin/main`. You
-are now working on that branch, and the Builder's files are main's files.
+and Next from GitHub, creates the branch `release/<version>` from `origin/next`
+(from `origin/main` while there's no Next), and merges main into it. You are
+now working on that branch: the Builder's files are Next's, with main's code.
+Commits on your `next` that aren't pushed yet are left out: **Add to Next**
+first (the screen warns you).
 
 A release branch holds **only font files**:
 
@@ -80,8 +123,9 @@ Builder code goes to main on its own branch (see [Scope rules](#scope-rules)).
 ### 2. Add the changes you kept in Review
 
 In Review you chose Keep or Skip for each change in a Change Request. Every
-kept change goes into the release. **Copy them in** copies them from the
-requests that are In review into the release's files, oldest request first, as
+kept change goes into the release. The ones In Next are in the release's files
+already. **Copy them in** copies the rest from the requests that are In review
+into the release's files, oldest request first, as
 unsaved changes; nothing reaches git until you **Save**. Each request's row
 says where it stands:
 
@@ -357,16 +401,18 @@ The version lives in `builder/VERSION`, and only a release changes it.
 
 `jzpbuild/release.py` `FONT_PATHS` is the one list of font files:
 
-- A `release/*` branch may change only those files (plus the shaping golden
-  `builder/tests/JianZiPu.ttf`, `CHANGELOG.md`, and `site/index.html` when
-  only its generated glossary tables changed).
+- A `release/*` branch and `next` may change only those files (plus the
+  shaping golden `builder/tests/JianZiPu.ttf`, `CHANGELOG.md`, and
+  `site/index.html` when only its generated glossary tables changed). Each is
+  compared with main from where they last met, so main's code merged into them
+  doesn't count.
 - Every other branch may change none of them.
 - `CHANGELOG.md` (`SHARED_PATHS`) is open to both: a release writes its
   section, and a code change that alters the built font queues a line under
   `## [Unreleased]`.
 
-**Build candidate** checks this, and so does `.github/workflows/scope.yml` on
-every pull request.
+**Build candidate** and **Add to Next** check this, and so does
+`.github/workflows/scope.yml` on every pull request and every push to `next`.
 
 Some code changes must also touch font files on purpose, such as a
 `design.json` format change that converts the file. For those, an admin adds
@@ -565,7 +611,9 @@ The Release screen runs these commands. They work just as well in a terminal,
 from `builder/`:
 
 ```bash
-python3 -m jzpbuild.release status                  # branch, version, tags, candidates
+python3 -m jzpbuild.release status                  # branch, version, tags, candidates, Next
+python3 -m jzpbuild.release next-start              # switch to next, with main merged in
+python3 -m jzpbuild.release next-add --message "Next: hui spacing"   # commit, check it builds, push
 python3 -m jzpbuild.release start 3.300
 python3 -m jzpbuild.release candidate --notes notes.md --message "3.300: hui spacing"
 python3 -m jzpbuild.release publish                 # after the merge
@@ -577,6 +625,22 @@ the Release screen afterwards, or in Supabase (table `change_requests`, columns
 `status` and `release`).
 
 ## Troubleshooting
+
+**When main and Next clash ("main can't be merged into next: … changed on
+both").** Switch to Next and Start release merge main in first. That clashes
+only when both changed the same lines of a font file since they last met:
+usually a release adjusted a change after it left Next (in Check and adjust, or
+for a second candidate), and Next changed the same lines again since. Nothing
+was merged. Merge by hand, keeping what Next should have, and push:
+
+```bash
+git switch next && git pull
+git merge origin/main      # fix the files it names, then:
+git add builder/inputs && git commit && git push
+```
+
+For `design.json`, the Builder's Import (Layouts) helps to look at the two
+versions. Then Switch to Next again.
 
 **"The builder tests failed (test_shaping_matches_current_font)".**
 `tests/test_shaping.py` types 78 sample inputs with HarfBuzz and compares the
@@ -706,6 +770,7 @@ tester's draft, then sent again.
 | Characters on their way (the page's draft rows) | glossary rows whose glyph isn't released, drawn by **Publish glossary** into `drafts.json` in the public `glossary` bucket (`app/src/lib/glossaryDrafts.ts`) |
 | The font page's feedback and its links to glossary rows | Supabase `feedback` table (`supabase/006`–`008`, `011`, `012`), Review › Feedback (`app/src/lib/feedback.ts`); the retired coming characters' `upcoming` table and bucket (`supabase/009_upcoming.sql`) hold only old data |
 | Downloads of every version | [GitHub Releases](https://github.com/neuralfirings/JianZiPu/releases) |
-| The release steps | `builder/jzpbuild/release.py`, the screen `app/src/routes/release/` |
+| The release steps, Next | `builder/jzpbuild/release.py`, the screen `app/src/routes/release/` |
+| The line the next release is made from | the branch `next` |
 | The tag workflow and the scope check | `.github/workflows/release.yml`, `.github/workflows/scope.yml` |
-| Change Requests and their emails | `supabase/004_change_requests.sql`, `supabase/functions/notify/` |
+| Change Requests and their emails | `supabase/004_change_requests.sql` (`014_next.sql`: the In Next status), `supabase/functions/notify/` |
