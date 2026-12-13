@@ -12,311 +12,118 @@
         <time><beats>4</beats><beat-type>4</beat-type></time>
         <clef><sign>G</sign><line>2</line></clef>
       </attributes>
-      <direction placement="above"><direction-type><words>1 SPACING
-one on each note</words></direction-type></direction>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Simple note
+s9k3</words></direction-type></direction>
       <note>
-        <pitch><step>A</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">k5</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">k5</text></lyric>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s9k3</text></lyric>
       </note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Chinese require # first
+#名九勾三</words></direction-type></direction>
       <note>
-        <pitch><step>B</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#勾五</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#勾五</text></lyric>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名九勾三</text></lyric>
       </note>
-      <direction placement="above"><direction-type><words>+ puts two on one note</words></direction-type></direction>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Use + for multi-char
+s9k3+yin</words></direction-type></direction>
       <note>
-        <pitch><step>C</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">v9k7+fenkai</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">v9k7+fenkai</text></lyric>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s9k3+yin</text></lyric>
       </note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Chinese char can just use #
+#名九勾三#吟</words></direction-type></direction>
       <note>
-        <pitch><step>D</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#大九勾七#分开</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#大九勾七#分开</text></lyric>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名九勾三#吟</text></lyric>
       </note>
     </measure>
     <measure number="2">
       <print new-system="yes"/>
-      <direction placement="above"><direction-type><words>two on one note</words></direction-type></direction>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Error 1
+nothing shows
+勾五</words></direction-type></direction>
       <note>
-        <pitch><step>E</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s9k6+nao</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">s9k6+nao</text></lyric>
+        <pitch><step>C</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">勾五</text></lyric>
       </note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Error 2
+two char overlap
+s9k5k5</words></direction-type></direction>
       <note>
-        <pitch><step>D</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名九勾六#猱</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#名九勾六#猱</text></lyric>
+        <pitch><step>D</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s9k5k5</text></lyric>
       </note>
-      <direction placement="above"><direction-type><words>two on one note</words></direction-type></direction>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Error 3
+two chars overlap
+#名九勾五勾五</words></direction-type></direction>
       <note>
-        <pitch><step>C</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s7k5+jin</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">s7k5+jin</text></lyric>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名九勾五勾五</text></lyric>
       </note>
-      <note>
-        <pitch><step>B</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名七勾五#进</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#名七勾五#进</text></lyric>
-      </note>
+      <note><rest/><duration>1</duration><voice>1</voice><type>quarter</type></note>
     </measure>
     <measure number="3">
       <print new-system="yes"/>
-      <direction placement="above"><direction-type><words>word and character</words></direction-type></direction>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Fix 1 
+add #
+#勾五</words></direction-type></direction>
       <note>
-        <pitch><step>A</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">fanqi+s9u6</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">fanqi+s9u6</text></lyric>
+        <pitch><step>C</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#勾五</text></lyric>
       </note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Fix 2 
+add +
+s9k5+k5</words></direction-type></direction>
       <note>
-        <pitch><step>B</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#泛起#名九挑六</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#泛起#名九挑六</text></lyric>
+        <pitch><step>D</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s9k5+k5</text></lyric>
       </note>
-      <note><rest/><duration>1</duration><voice>1</voice><type>quarter</type></note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Fix 3 
+add # before second char
+#名九勾五#勾五</words></direction-type></direction>
+      <note>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名九勾五#勾五</text></lyric>
+      </note>
       <note><rest/><duration>1</duration><voice>1</voice><type>quarter</type></note>
     </measure>
     <measure number="4">
       <print new-system="yes"/>
-      <direction placement="above"><direction-type><words>2 COMMON MISTAKES
-ERROR
-no #: nothing shows</words></direction-type></direction>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">vertical character
+shang79</words></direction-type></direction>
       <note>
-        <pitch><step>E</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">勾五</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">勾五</text></lyric>
-      </note>
-      <direction placement="above"><direction-type><words>ERROR
-no +: one tall word</words></direction-type></direction>
-      <note>
-        <pitch><step>D</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">v9k7fenkai</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">v9k7fenkai</text></lyric>
-      </note>
-      <direction placement="above"><direction-type><words>ERROR
-no second #: the same</words></direction-type></direction>
-      <note>
-        <pitch><step>C</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#大九勾七分开</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#大九勾七分开</text></lyric>
-      </note>
-      <direction placement="above"><direction-type><words>ERROR
-no +: one on the other</words></direction-type></direction>
-      <note>
-        <pitch><step>B</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s9k5k5</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">s9k5k5</text></lyric>
-      </note>
-    </measure>
-    <measure number="5">
-      <print new-system="yes"/>
-      <direction placement="above"><direction-type><words>3 STANDARD
-left hand, right hand</words></direction-type></direction>
-      <note>
-        <pitch><step>A</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s9k3</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">s9k3</text></lyric>
-      </note>
-      <note>
-        <pitch><step>B</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名九勾三</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#名九勾三</text></lyric>
-      </note>
-      <direction placement="above"><direction-type><words>泛音 goes first</words></direction-type></direction>
-      <note>
-        <pitch><step>C</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">fys9u6</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">fys9u6</text></lyric>
-      </note>
-      <note>
-        <pitch><step>D</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#泛音名九挑六</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#泛音名九挑六</text></lyric>
-      </note>
-    </measure>
-    <measure number="6">
-      <print new-system="yes"/>
-      <direction placement="above"><direction-type><words>half a hui: 半</words></direction-type></direction>
-      <note>
-        <pitch><step>E</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">d8.5k5</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">d8.5k5</text></lyric>
-      </note>
-      <note>
-        <pitch><step>D</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#中八五勾五</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#中八五勾五</text></lyric>
-      </note>
-      <direction placement="above"><direction-type><words>open string</words></direction-type></direction>
-      <note>
-        <pitch><step>C</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">0k3</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">0k3</text></lyric>
-      </note>
-      <note>
-        <pitch><step>B</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#散勾三</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#散勾三</text></lyric>
-      </note>
-    </measure>
-    <measure number="7">
-      <print new-system="yes"/>
-      <direction placement="above"><direction-type><words>绰</words></direction-type></direction>
-      <note>
-        <pitch><step>A</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s9/k6</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">s9/k6</text></lyric>
-      </note>
-      <note>
-        <pitch><step>B</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名九绰勾六</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#名九绰勾六</text></lyric>
-      </note>
-      <note><rest/><duration>1</duration><voice>1</voice><type>quarter</type></note>
-      <note><rest/><duration>1</duration><voice>1</voice><type>quarter</type></note>
-    </measure>
-    <measure number="8">
-      <print new-system="yes"/>
-      <direction placement="above"><direction-type><words>4 VERTICAL
-word written together</words></direction-type></direction>
-      <note>
-        <pitch><step>E</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">fanqi</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">fanqi</text></lyric>
-      </note>
-      <note>
-        <pitch><step>D</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#泛起</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#泛起</text></lyric>
-      </note>
-      <direction placement="above"><direction-type><words>found without a colon</words></direction-type></direction>
-      <note>
-        <pitch><step>C</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
+        <pitch><step>C</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
         <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">shang79</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">shang79</text></lyric>
       </note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">#上七九</words></direction-type></direction>
       <note>
-        <pitch><step>B</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
+        <pitch><step>D</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
         <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#上七九</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#上七九</text></lyric>
       </note>
-    </measure>
-    <measure number="9">
-      <print new-system="yes"/>
-      <direction placement="above"><direction-type><words>7 alone: in the hui spot</words></direction-type></direction>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Grid char
+::cong[zaizuo</words></direction-type></direction>
       <note>
-        <pitch><step>A</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">7</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">7</text></lyric>
-      </note>
-      <note>
-        <pitch><step>B</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#七</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#七</text></lyric>
-      </note>
-      <direction placement="above"><direction-type><words>a colon forces vertical</words></direction-type></direction>
-      <note>
-        <pitch><step>C</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">:7</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">:7</text></lyric>
-      </note>
-      <note>
-        <pitch><step>D</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#：七</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#：七</text></lyric>
-      </note>
-    </measure>
-    <measure number="10">
-      <print new-system="yes"/>
-      <direction placement="above"><direction-type><words>5 CHORDS
-撮</words></direction-type></direction>
-      <note>
-        <pitch><step>E</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">Cv9,6|03</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">Cv9,6|03</text></lyric>
-      </note>
-      <note>
-        <pitch><step>D</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#撮大九，六｜散三</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#撮大九，六｜散三</text></lyric>
-      </note>
-      <direction placement="above"><direction-type><words>反撮</words></direction-type></direction>
-      <note>
-        <pitch><step>C</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">FCv9,6|03</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">FCv9,6|03</text></lyric>
-      </note>
-      <note>
-        <pitch><step>B</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#反撮大九，六｜散三</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#反撮大九，六｜散三</text></lyric>
-      </note>
-    </measure>
-    <measure number="11">
-      <print new-system="yes"/>
-      <direction placement="above"><direction-type><words>6 GRID: 2 × 2
-从【再作</words></direction-type></direction>
-      <note>
-        <pitch><step>A</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
         <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">::cong[zaizuo</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">::cong[zaizuo</text></lyric>
       </note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">#：：从「再作</words></direction-type></direction>
       <note>
-        <pitch><step>B</step><octave>4</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#：：从【再作</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#：：从【再作</text></lyric>
-      </note>
-      <direction placement="above"><direction-type><words>commas between characters</words></direction-type></direction>
-      <note>
-        <pitch><step>C</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">::cong,tou,zai,zuo</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">::cong,tou,zai,zuo</text></lyric>
-      </note>
-      <note>
-        <pitch><step>D</step><octave>5</octave></pitch>
-        <duration>1</duration><voice>1</voice><type>quarter</type><stem>up</stem>
-        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#：：从，头，再，作</text></lyric>
-        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#：：从，头，再，作</text></lyric>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#：：从「再作</text></lyric>
       </note>
       <barline location="right"><bar-style>light-heavy</bar-style></barline>
     </measure>
