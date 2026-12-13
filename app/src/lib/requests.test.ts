@@ -269,7 +269,7 @@ describe('a change on top of an earlier request takes that one’s change with i
     const m = applyMerge(its, { 'glyph:md_7': true }, now);
     expect({ ...now.svgs, ...m.svgWrites }).toMatchObject({ md_7: A(7), md_b: B(3) });
     // and CR2 builds with B as the font has it
-    expect(buildInputs(r2.bundle, fb).svgs.md_b).toBeUndefined();
+    expect(buildInputs(r2.bundle, fb).svgs?.md_b).toBeUndefined();
     // in the builder's draft B is still 6: CR1 declined holds nothing, so it's back in the current draft
     const d = mk(7, 6, 5, 3);
     const st = stackOf(d, [r1, r2], fb);
