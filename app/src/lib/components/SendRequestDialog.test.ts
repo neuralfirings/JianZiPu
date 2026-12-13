@@ -31,4 +31,12 @@ describe('SendRequestDialog', () => {
     expect(count()).toContain('3 of 3');
     unmount(c);
   });
+  it('says which request a change made after it was sent goes on top of', () => {
+    const c = mount(SendRequestDialog, { target: document.body, props: { items, onTop: { 'glyph:md_nao': 'Rounder nao' }, onclose: () => {} } });
+    flushSync();
+    const rows = [...document.querySelectorAll('.pick li')].map((l) => l.textContent ?? '');
+    expect(rows[1]).toContain('on top of “Rounder nao”');
+    expect(rows[0]).not.toContain('on top of');
+    unmount(c);
+  });
 });

@@ -198,45 +198,31 @@ describe('hosted draft', () => {
     expect(app.design!.areas.left.size).toEqual([380, 350]);
   });
 
-  it('refuses edits to a change a sent Change Request holds, but lets the font update it', async () => {
+  it('a change a sent Change Request holds stays editable: an edit after it is a change on top of it', async () => {
     await app.load();
-    app.requests = [{ id: 'r1', title: 'Wider left', status: 'sent', item_ids: ['design:area:left'], decisions: {}, created_at: '2026-10-20T10:00:00Z' } as never];
+    const { diffBundle } = await import('./merge');
+    const { snapshot } = await import('./requests');
     app.edit('Area left: resize', (d) => { d.areas.left.size = [380, 350]; });
-    expect(app.design!.areas.left.size).toEqual([350, 350]);          // refused
     app.edit('Page center', (d) => { d.center.x = 510; });
-    expect(app.design!.center.x).toBe(510);                           // anything else is fine
-    app.applyChanges('From a .zip', { design: { ...app.design!, areas: { ...app.design!.areas, left: { ...app.design!.areas.left, label: 'L' } } } });
-    expect(app.design!.areas.left.label).toBe('Left hand');            // refused too
-    expect(app.lockMessage('design:area:left')).toMatch(/^The area Left hand is in your Change Request "Wider left", sent /);
-    const moved = design();
-    moved.areas.left.size = [360, 350];
-    app.applyChanges('Update to the font', { design: moved, draftBase: { ...app.draftBase!, design: moved } });
-    expect(app.design!.areas.left.size).toEqual([360, 350]);          // the font's own update comes in
+    const { bundle, itemIds } = snapshot(app.bundle(), app.mainSvgs, ['design:area:left']);
+    app.requests = [{ id: 'r1', title: 'Wider left', status: 'sent', item_ids: itemIds, decisions: {}, created_at: '2026-10-20T10:00:00Z', bundle } as never];
+    let st = app.stacked();
+    expect(diffBundle(st.bundle, st.base).map((i) => i.id)).toEqual(['design:center']);     // only what wasn't sent
+    expect(st.held['design:area:left'].id).toBe('r1');
+    app.edit('Area left: resize', (d) => { d.areas.left.size = [400, 350]; });
+    expect(app.design!.areas.left.size).toEqual([400, 350]);                                // not refused
+    st = app.stacked();
+    const area = diffBundle(st.bundle, st.base).find((i) => i.id === 'design:area:left')!;
+    expect(area.kind === 'design' && area.base).toMatchObject({ size: [380, 350] });        // before: as sent
+    // withdrawn, it holds nothing: the whole change is the draft's again
+    app.requests = [{ ...app.requests[0], status: 'withdrawn' }];
+    st = app.stacked();
+    expect(st.held).toEqual({});
+    const again = diffBundle(st.bundle, st.base).find((i) => i.id === 'design:area:left')!;
+    expect(again.kind === 'design' && again.base).toMatchObject({ size: [350, 350] });
     app.requests = [];
   });
 
-  it('a sent new member of an area locks that member only: the area takes others, and its box stays editable', async () => {
-    await app.load();
-    app.edit('Add md_a, md_b', (d) => { d.areas.left.glyphs.push('md_a', 'md_b'); });
-    app.requests = [{ id: 'r1', title: 'md_a', status: 'sent', item_ids: ['design:member:left:md_a'], decisions: {}, created_at: '2026-10-20T10:00:00Z' } as never];
-    app.edit('Add md_c', (d) => { d.areas.left.glyphs.push('md_c'); });
-    app.edit('Area left: resize', (d) => { d.areas.left.size = [380, 350]; });
-    app.edit('Drop md_b', (d) => { d.areas.left.glyphs = d.areas.left.glyphs.filter((g) => g !== 'md_b'); });
-    expect(app.design!.areas.left).toMatchObject({ size: [380, 350], glyphs: ['md_ming', 'md_a', 'md_c'] });
-    app.edit('Drop md_a', (d) => { d.areas.left.glyphs = d.areas.left.glyphs.filter((g) => g !== 'md_a'); });
-    expect(app.design!.areas.left.glyphs).toContain('md_a');           // refused
-    expect(app.lockMessage('design:member:left:md_a')).toMatch(/^md_a in the area Left hand is in your Change Request "md_a", sent /);
-    app.requests = [];
-  });
-
-  it('a sent new area holds its members too', async () => {
-    await app.load();
-    app.edit('New area', (d) => { d.areas.char = { label: 'Character', size: [350, 350], glyphs: ['md_a'] }; });
-    app.requests = [{ id: 'r1', title: 'Character', status: 'sent', item_ids: ['design:area:char'], decisions: {}, created_at: '2026-10-20T10:00:00Z' } as never];
-    app.edit('Add md_b', (d) => { d.areas.char.glyphs.push('md_b'); });
-    expect(app.design!.areas.char.glyphs).toEqual(['md_a']);           // refused
-    app.requests = [];
-  });
 
   it('refuses to overwrite a draft saved elsewhere unless told to', async () => {
     await app.load();
@@ -368,6 +354,16 @@ describe('renaming a glyph', () => {
     expect(app.renameGlyph('md_new', 'md_newer')).toBeNull();
     expect(app.extraGlyphs).toEqual(['md_newer']);
   });
+  it('online: a glyph a request still open adds keeps its name', async () => {
+    hosted.isHosted = true;
+    await app.load();
+    app.applyChanges('Glyph md_new', { svgWrites: { md_new: SVG('M2 2h5v5z') } });
+    app.requests = [{ id: 'r1', title: 'New glyph', status: 'in_review', item_ids: ['glyph:md_new'], decisions: { 'glyph:md_new': 'keep' }, created_at: '2026-10-20T10:00:00Z' } as never];
+    expect(app.renameRefusal('md_new')).toMatch(/^md_new is in your Change Request "New glyph", sent .*, so its name stays/);
+    app.requests = [{ ...app.requests[0], status: 'declined' }];
+    expect(app.renameRefusal('md_new')).toBeNull();
+    app.requests = [];
+  });
   it('a drawing the editor saved itself is not overwritten by an older one waiting for Save', async () => {
     await app.load();
     app.renameGlyph('md_7', 'md_qi');
@@ -434,23 +430,6 @@ describe('the glossary', () => {
     app.redo();
     expect(app.renameGlyph('md_7', 'md_qi')).toBeNull();
     expect(app.glossary['3e'][0]).toMatchObject({ glyphs: ['md_ming', 'md_qi'] });
-  });
-  it('a sent row locks that row only; a sent subtitle locks its settings and order, not its rows', async () => {
-    api.glyphs.mockResolvedValue({ fields: [], glyphs: [{ glyph: 'md_ming', svg: true, areas: ['left'], latin: 'ming' }, { glyph: 'md_7', svg: true, areas: [] }], control: [], order: ['md_ming'], hash: 'c0', glossary_sections: sections, glossary_hash: 'g0' });
-    await app.load();
-    app.editGlossary('add md_7', (rows) => ({ ...rows, '1a': [...rows['1a'], { glyph: 'md_7', meaning: 'seventh' }] }));
-    app.requests = [{ id: 'r1', title: 'Hui', status: 'sent', item_ids: ['glossary-row:1a:g:md_7'], decisions: {}, created_at: '2026-10-20T10:00:00Z' } as never];
-    app.editGlossary('md_7', (rows) => ({ ...rows, '1a': rows['1a'].map((r) => ('glyph' in r && r.glyph === 'md_7' ? { ...r, meaning: 'other' } : r)) }));
-    expect(app.glossary['1a'][1]).toEqual({ glyph: 'md_7', meaning: 'seventh' });            // refused
-    expect(app.lockMessage('glossary-row:1a:g:md_7')).toMatch(/^The glossary row md_7 in 1a: Left Hand Finger is in your Change Request "Hui"/);
-    app.editGlossary('md_ming', (rows) => ({ ...rows, '1a': [{ glyph: 'md_ming', meaning: 'ring' }, rows['1a'][1]] }));
-    expect(app.glossary['1a'][0]).toEqual({ glyph: 'md_ming', meaning: 'ring' });            // another row: fine
-    app.requests = [{ id: 'r2', title: 'Order', status: 'sent', item_ids: ['glossary:1a'], decisions: {}, created_at: '2026-10-20T10:00:00Z' } as never];
-    app.editGlossary('swap', (rows) => ({ ...rows, '1a': [rows['1a'][1], rows['1a'][0]] }));
-    expect(app.glossary['1a'].map((r) => ('glyph' in r ? r.glyph : ''))).toEqual(['md_ming', 'md_7']);   // its order: refused
-    app.editGlossary('drop md_7', (rows) => ({ ...rows, '1a': rows['1a'].slice(0, 1) }));
-    expect(app.glossary['1a']).toHaveLength(1);                                              // a row out: fine
-    app.requests = [];
   });
 });
 
@@ -581,7 +560,7 @@ describe('the glossary kept online', () => {
     expect(app.glossaryDirty).toBe(false);
     expect(app.glossary['1a']).toHaveLength(2);
   });
-  it("a row an admin once sent in their own Change Request doesn't lock the glossary online", async () => {
+  it("a row an admin once sent in their own Change Request leaves the glossary online editable", async () => {
     hosted.isAdmin = true;
     online.versions = [version(1, { '1a': [{ glyph: 'md_ming' }, { glyph: 'md_7', meaning: 'far too long' }] })];
     await app.load();

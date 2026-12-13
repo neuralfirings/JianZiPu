@@ -2,22 +2,29 @@
   // Words typed through the live rules: GSUB of the last build, the unsaved design for
   // positions, unsaved outlines (Glyph.svelte reads app.preview first). One component for
   // every screen: the Layouts Tester panel (click a word to open it) and the glyph editor
-  // (`glyph`: starts from sample words that use it and dims the words that don't).
+  // (`glyph`: starts from sample words that use it and dims the words that don't). With `before`, it
+  // compares two designs (Review): one set of words drawn both ways, side by side or one over the other
+  // (before in --ov-before, after in --ov-after, as Review's glyph overlays).
   import * as I from '$lib/icons';
   import { api, type Design, type WordPayload, type WordPiece } from '$lib/api';
   import { app } from '$lib/state.svelte';
   import { anchorNames, inkSpill, wordPage } from '$lib/shape';
   import { SAMPLE_SETS, DEFAULT_STRIP } from '$lib/words';
+  import { wordsAbout, type About } from '$lib/sampleWords';
   import WordCanvas from './WordCanvas.svelte';
   import WordInfo from './WordInfo.svelte';
   import { goto } from '$app/navigation';
   import { page } from '$app/state';
 
   let {
-    design = null, glyph = null, storageKey = null, showBoxes = false, size: size0 = 116, onpick
+    design = null, before = null, about = null, glyph = null, storageKey = null, showBoxes = false, size: size0 = 116, onpick
   }: {
     /** The design to position with (default: the app's, unsaved edits included). */
     design?: Design | null;
+    /** Compare: the design before (the words are drawn with both, `design` being after). */
+    before?: Design | null;
+    /** Compare: start with words that use what changed (a spacing rule's glyphs, an area's members). */
+    about?: About | null;
     glyph?: string | null;
     /** localStorage key that keeps the typed words and size between visits. */
     storageKey?: string | null;
@@ -31,10 +38,15 @@
   const load = (k: string) => { try { return storageKey ? localStorage.getItem(`${storageKey}${k}`) : null; } catch { return null; } };
   // starting values only: the text and size are the viewer's from here on
   // svelte-ignore state_referenced_locally
-  let text = $state(load('') ?? (glyph ? '' : DEFAULT_STRIP));
+  let text = $state(load('') ?? (glyph || about ? '' : DEFAULT_STRIP));
   // svelte-ignore state_referenced_locally
   let size = $state(+(load(':size') ?? 0) || size0);
   let result = $state<WordPayload | null>(null);
+  /** Compare: the words with the `before` design. */
+  let resultBefore = $state<WordPayload | null>(null);
+  /** Compare: the two side by side, or one drawn over the other (kept in this browser). */
+  let view = $state<'side' | 'overlay'>(((): 'side' | 'overlay' => { try { return localStorage.getItem('jzp-compare') === 'overlay' ? 'overlay' : 'side'; } catch { return 'side'; } })());
+  $effect(() => { const v = view; try { localStorage.setItem('jzp-compare', v); } catch {} });
   /** A redraw is on its way (typing waits 120 ms, then the server positions the words). */
   let busy = $state(false);
   let seq = 0;
@@ -71,15 +83,25 @@
     const all = [...new Set(Object.values(SAMPLE_SETS).flat())].filter((w) => !/\s/.test(w));
     api.words(dd, all, app.typedWith).then((r) => { if (r.ok && !text) text = r.words.filter((w) => w.glyphs.includes(g)).slice(0, 6).map((w) => w.word).join(' ') || DEFAULT_STRIP; }).catch(() => {});
   });
+  // with a change to show and nothing typed: words that use what it changed (else the usual strip)
   $effect(() => {
-    const dd = d, ws = words, typed = app.typedWith;
-    if (!dd || !ws.length) { result = null; busy = false; return; }
+    const dd = d, a = about;
+    if (!dd || !a || text) return;
+    wordsAbout(a, dd, app.typing, async (ws) => { const r = await api.words(dd, ws, app.typedWith); return r.ok ? r.words : null; })
+      .then((ws) => { if (!text) text = ws.join(' ') || DEFAULT_STRIP; }).catch(() => { if (!text) text = DEFAULT_STRIP; });
+  });
+  $effect(() => {
+    const dd = d, ws = words, typed = app.typedWith, bd = before;
+    if (!dd || !ws.length) { result = null; resultBefore = null; busy = false; return; }
     if (timer) clearTimeout(timer);
     busy = true;
     timer = setTimeout(async () => {
       if (composing) { busy = false; return; }
       const n = ++seq;
-      try { const r = await api.words(dd, ws, typed); if (n === seq && r.ok) result = r; }
+      try {
+        const [r, rb] = await Promise.all([api.words(dd, ws, typed), bd ? api.words(bd, ws, typed) : Promise.resolve(null)]);
+        if (n === seq && r.ok) { result = r; resultBefore = rb?.ok ? rb : null; }
+      }
       catch { /* the words stay as they were */ }
       finally { if (n === seq) busy = false; }
     }, 120);
@@ -89,12 +111,14 @@
   const hasInk = (g: string) => !!(app.preview[g] ?? app.svgs[g]);
   let room = $derived.by(() => {
     let up = 0, down = 0;
-    for (const w of result?.words ?? []) for (const p of w.pieces) {
+    for (const w of [...(result?.words ?? []), ...(resultBefore?.words ?? [])]) for (const p of w.pieces) {
       const [u, dn] = inkSpill(p.elements, [-500, 1100], hasInk);
       up = Math.max(up, u); down = Math.max(down, dn);
     }
     return [Math.ceil((up * size) / 1600), Math.ceil((down * size) / 1600)];
   });
+  const elementsOf = (w: WordPayload['words'][number]) =>
+    w.pieces.flatMap((p, pi) => { const an = anchorNames(p.elements, app.design!.areas); return p.elements.map((e) => ({ ...e, name: `${pi}:${e.name}`, anchor: an.has(e.name) })); });
   function random() {
     const all = Object.values(SAMPLE_SETS).flat();
     text = Array.from({ length: 8 }, () => all[Math.floor(Math.random() * all.length)]).join(' ');
@@ -110,33 +134,30 @@
     </select>
     <button onclick={random} title="Eight random sample words">Random</button>
     <label class="cellsopt"><input type="checkbox" bind:checked={cells} /> Show cells</label>
+    {#if before}
+      <span class="sizes" role="group" aria-label="Before and after">
+        <button class:on={view === 'side'} aria-pressed={view === 'side'} onclick={() => (view = 'side')}>Side by side</button>
+        <button class:on={view === 'overlay'} aria-pressed={view === 'overlay'} onclick={() => (view = 'overlay')}>Overlay</button>
+      </span>
+    {/if}
     <span class="sizes" title="Size">{#each SIZES as s}<button class:on={size === s} onclick={() => (size = s)}>{s}</button>{/each}</span>
     <a href="/test?words={encodeURIComponent(text)}" title="These words on Build & test, next to the built font">Build & test <I.Opens size={12} /></a>
   </div>
   <!-- a click beside the words (not on one, not in the info box) lets go of the picked glyph -->
   <div class="body" role="presentation" onpointerdown={(e) => { if (!(e.target as Element).closest('.word, .info')) pick = null; }}>
-  <div class="words" aria-busy={slow} style="padding-top: {room[0] + 1}px; padding-bottom: {room[1] + 4}px">
-    {#if slow}
-      <!-- one placeholder per typed word, as wide as the word was last time (else one character) -->
-      {#each words as wd, i (`${i}:${wd}`)}
-        {@const was = result?.words[i]?.word === wd ? result.words[i] : null}
-        <div class="word skel" title="Drawing {wd}…" style="width: {Math.round((size * (was ? wordPage(was)[1] : 1000)) / 1600)}px; height: {size}px"></div>
-      {/each}
-    {:else}
-    {#each result?.words ?? [] as w, i (`${i}:${w.word}`)}
-      {@const piece = w.pieces.find((p) => p.layout)}
-      {@const pg = wordPage(w)}
-      <div role="figure" class="word" class:on={pick?.wi === i}
-        title={`${w.word}: ${!piece ? 'no word type matched' : glyph && !w.glyphs.includes(glyph) ? `${w.glyphs.join(' ')} (doesn't use ${glyph})` : w.glyphs.join(' ')}`}>
-        <WordCanvas elements={w.pieces.flatMap((p, pi) => { const an = anchorNames(p.elements, app.design!.areas); return p.elements.map((e) => ({ ...e, name: `${pi}:${e.name}`, anchor: an.has(e.name) })); })}
-          width={Math.round((size * pg[1]) / 1600)} height={size} {showBoxes} showGlyphs={true} showPage={true} page={pg} fit={false} spill {cells} bare
-          picked={pick?.wi === i ? pick.name : null}
-          onselect={(n) => { if (n) pick = { wi: i, name: n }; else if (pick?.wi === i) pick = null; }}
-          onopen={(n) => open(i, n)} />
-      </div>
-    {/each}
-    {/if}
-  </div>
+  {#if before && view === 'side'}
+    <div class="sides">
+      <div class="side"><span class="muted small">Before</span>{@render strip(resultBefore, false)}</div>
+      <div class="side"><span class="muted small">After</span>{@render strip(result, true)}</div>
+    </div>
+  {:else if before}
+    <div class="sides"><div class="side">
+      <span class="muted small"><span class="key before">Before</span> · <span class="key after">After</span>, one over the other</span>
+      {@render strip(result, true, resultBefore)}
+    </div></div>
+  {:else}
+    {@render strip(result, true)}
+  {/if}
   {#if pick && result?.words[pick.wi]}
     {@const pw = result.words[pick.wi]}
     {@const pp = pw.pieces[+pick.name.slice(0, pick.name.indexOf(':'))]}
@@ -146,6 +167,39 @@
   {/if}
   </div>
 </div>
+
+{#snippet strip(res: WordPayload | null, pickable: boolean, under: WordPayload | null = null)}
+  <div class="words" aria-busy={slow} style="padding-top: {room[0] + 1}px; padding-bottom: {room[1] + 4}px">
+    {#if slow}
+      <!-- one placeholder per typed word, as wide as the word was last time (else one character) -->
+      {#each words as wd, i (`${i}:${wd}`)}
+        {@const was = res?.words[i]?.word === wd ? res.words[i] : null}
+        <div class="word skel" title="Drawing {wd}…" style="width: {Math.round((size * (was ? wordPage(was)[1] : 1000)) / 1600)}px; height: {size}px"></div>
+      {/each}
+    {:else}
+    {#each res?.words ?? [] as w, i (`${i}:${w.word}`)}
+      {@const piece = w.pieces.find((p) => p.layout)}
+      {@const uw = under?.words[i]?.word === w.word ? under.words[i] : null}
+      {@const pg = uw ? ([0, Math.max(wordPage(w)[1], wordPage(uw)[1])] as [number, number]) : wordPage(w)}
+      <div role="figure" class="word" class:on={pickable && pick?.wi === i} class:stack={!!under}
+        title={`${w.word}: ${!piece ? 'no word type matched' : glyph && !w.glyphs.includes(glyph) ? `${w.glyphs.join(' ')} (doesn't use ${glyph})` : w.glyphs.join(' ')}`}>
+        {#if uw}
+          <div class="layer under" aria-hidden="true">
+            <WordCanvas elements={elementsOf(uw)} width={Math.round((size * pg[1]) / 1600)} height={size} showBoxes={false} showGlyphs={true} showPage={true} page={pg} fit={false} spill {cells} bare />
+          </div>
+        {/if}
+        <div class="layer" class:over={!!under}>
+          <WordCanvas elements={elementsOf(w)}
+            width={Math.round((size * pg[1]) / 1600)} height={size} {showBoxes} showGlyphs={true} showPage={true} page={pg} fit={false} spill cells={cells && !under} bare
+            picked={pickable && pick?.wi === i ? pick.name : null}
+            onselect={pickable ? (n) => { if (n) pick = { wi: i, name: n }; else if (pick?.wi === i) pick = null; } : undefined}
+            onopen={(n) => open(i, n)} />
+        </div>
+      </div>
+    {/each}
+    {/if}
+  </div>
+{/snippet}
 
 <style>
   .wt { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
@@ -165,5 +219,14 @@
   .word.on { border-color: var(--sel-border); position: relative; z-index: 1; }
   .body { display: flex; gap: var(--space-4); align-items: flex-start; min-width: 0; }
   .body .words { flex: 1; min-width: 0; }
+  /* compare: before and after side by side, or the two drawn one over the other in Review's overlay colours */
+  .sides { display: flex; gap: var(--space-5); flex: 1; min-width: 0; flex-wrap: wrap; }
+  .side { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: var(--space-2); }
+  .word.stack { position: relative; }
+  .layer.under { position: absolute; inset: 0; pointer-events: none; --glyph: var(--ov-before); opacity: .55; }
+  .layer.over { position: relative; --glyph: var(--ov-after); opacity: .75; }
+  .word.stack :global(.canvas) { background: transparent; }
+  .key.before { color: var(--ov-before); font-weight: 600; }
+  .key.after { color: var(--ov-after); font-weight: 600; }
   .cellsopt { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--t-small); white-space: nowrap; }
 </style>

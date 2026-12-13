@@ -100,15 +100,15 @@ export function statusChanged(c: Context): Mail {
   const of = `${k} of ${plural(n, 'change')}`;
   const what: Record<string, { subject: string; heading: string; paras: string[] }> = {
     in_review: { subject: `Reviewed: ${r.title}`, heading: 'Your Change Request has been reviewed',
-      paras: [`The maintainer looked at "${r.title}" and kept ${of} so far. Its changes stay locked in your draft while it goes on.`] },
+      paras: [`The maintainer looked at "${r.title}" and kept ${of} so far. You can go on changing them in your draft: what you change from now on goes in a new request, on top of this one.`] },
     declined: { subject: `Not taken this time: ${r.title}`, heading: 'Your Change Request was not taken',
-      paras: [`The maintainer decided not to take the changes in "${r.title}" this time. They are unlocked in your draft, so you can keep working on them and send them again.`] },
+      paras: [`The maintainer decided not to take the changes in "${r.title}" this time. They are still in your draft, so you can keep working on them and send them again.`] },
     in_candidate: { subject: `In the v${r.release} release candidate: ${r.title}`, heading: `Your changes are in the v${r.release} release candidate`,
       paras: [`${of} from "${r.title}" are in the release candidate for JianZiPu v${r.release}, a test version of the next font. If you try it and something looks wrong, say so with Feedback in the Builder.`] },
     // kept glossary changes only: they went into the glossary (kept apart from the font), so there's no font version
     released: !r.release ? { subject: `In the glossary: ${r.title}`, heading: 'Your changes are in the glossary',
       paras: [`${of} from "${r.title}" are kept in the font's glossary${r.credit ? `, credited to ${r.credit}` : ''}. Thank you. They show on jianzipufont.com once the glossary is next published.`,
-        'The glossary is kept apart from the font, so this needed no release. The changes are unlocked in your draft.'] }
+        'The glossary is kept apart from the font, so this needed no release.'] }
     : { subject: `Released in v${r.release}: ${r.title}`, heading: `Your changes are in JianZiPu v${r.release}`,
       paras: [`${of} from "${r.title}" are in JianZiPu v${r.release}, released today${r.credit ? `, credited to ${r.credit}` : ''}. Thank you.`,
         `Next time you open the Builder, choose Set reference font to ${r.release} (latest): your draft is then compared with the new release, and these changes leave Your changes.`] },

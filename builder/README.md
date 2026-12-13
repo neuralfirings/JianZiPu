@@ -186,9 +186,10 @@ Check the rows (Table Editor → drafts), run `supabase/003_drop_drafts_bucket.s
 
 A tester sends chosen changes from their draft as a **Change Request** (Your changes → Send Change
 Request…: title, notes, how to credit them). Before it goes, the draft is saved, the chosen spellings
-are checked and a font is built from just those changes. Sent changes are locked in the tester's
-draft until the request is withdrawn (possible until an admin keeps one of its changes) or
-declined. Table, row rules and the two RPCs: `supabase/004_change_requests.sql`; app side
+are checked and a font is built from just those changes. Nothing is locked once sent: a change made
+after it stacks on the sent one, and the next request carries only what changed since (`stacked` in
+`requests.ts`; it records the earlier request in `manifest.onTop`). A request can be withdrawn until
+an admin keeps one of its changes. Table, row rules and the two RPCs: `supabase/004_change_requests.sql`; app side
 `app/src/lib/requests.ts`; emails `supabase/functions/notify/` (its README has the setup). **Save as draft** in the Send form keeps it unsent in `drafts.request_draft` (`supabase/005_request_drafts.sql`), shown on Your Change Requests with Continue.
 
 Review (local, signed in as the admin) lists them: Keep or Skip each change, reply, **Save
