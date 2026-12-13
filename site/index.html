@@ -118,6 +118,15 @@
     }
     /* the glossary's row IDs (1, 2, 3… down the page), generated with the tables: a link to the row */
     td.gid, th.gid { white-space: nowrap; }
+    /* on a computer, a section with a Definition column: 中文, ASCII and Example as wide as they need (Example at least
+       15rem, its two halves never narrower than what they hold), so the definition gets the rest of the row */
+    @media (min-width: 760px) {
+      .table:has(td.meaning) > thead > tr > th:nth-child(-n+4) { width: 1%; }
+      .table:has(td.meaning) td.zh, .table:has(td.meaning) td.ascii { padding-right: 1.5rem; }
+      .table:has(td.meaning) td.ex { min-width: 15rem; padding-right: 2rem; }
+      .table:has(td.meaning) td.ex .slip { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+      .table:has(td.meaning) td.ex txs { white-space: nowrap; }
+    }
     /* the glossary's 中文 cell: simplified · traditional, the pinyin under it, smaller and grey */
     .table td.zh .nw { white-space: nowrap; }
     .table td.zh .sep { color: var(--ink-faint); }
