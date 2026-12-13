@@ -458,6 +458,11 @@
     .ty-tip p { margin: 0 0 6px; }
     .ty-tip p:last-child { margin-bottom: 0; }
     #hui-numbers .ty-h { margin-top: 22px; }
+    /* Word and web pages: the settings as steps, the CSS as a block to copy */
+    ol.setup, ul.setup { max-width: 760px; padding-left: 1.5rem; margin: 6px 0 10px; }
+    ol.setup li, ul.setup li { margin-bottom: 6px; }
+    pre.setup-css { max-width: 760px; margin: 6px 0 10px; padding: 10px 14px; background: var(--well); border-radius: 5px; font-size: 0.85rem; white-space: pre-wrap; }
+    pre.setup-css code { font-family: 'Roboto Mono', "Noto Sans SC", "Noto Sans TC", monospace; color: var(--ink); }
     @media (max-width: 759.98px) {
       table.ty th:nth-child(1) { width: 44%; } table.ty th:nth-child(2) { width: 24%; }
       table.ty td { padding: 6px 4px; }
@@ -798,6 +803,7 @@
       <nav aria-label="Contents">
         <a href="#top">Introduction</a>
         <a href="#how-to-type">How to type</a>
+        <a href="#word-and-web">Word and web pages</a>
         <a href="#glossary">Glossary</a>
         <!-- glossary nav: the glossary's contents links, generated like the glossary -->
         <a class="sub" href="#glossary-left">Left hand</a>
@@ -941,16 +947,34 @@
       </ul>
     </details>
 
-    <details class="more" id="word-and-web">
-      <summary>Using the font in Word or on a web page</summary>
-      <ul>
-        <li>In Word, open the Font dialog and set both the Latin text font and the Asian text font to JianZiPu. On its Advanced tab, set Ligatures to Standard Only and tick Kerning for fonts. Without these Word shows the letters you typed.</li>
-        <li>In Word, turn off the AutoCorrect option that capitalises the first letter of a sentence: <text>s</text> and <text>S</text> are different characters.</li>
-        <li>In Word, typing in 中文: press space after each character. Word cannot join <text>#</text> to the character after it. The last character on a line can run past the margin; press Shift+Enter before it.</li>
-        <li>PowerPoint may show the letters you typed, not the notation. Set the notation in Word and paste it into the slide as a picture.</li>
-        <li>On a web page, give the notation <text>word-break: keep-all</text> so Safari keeps a character typed in 中文 whole, and <text>white-space: pre-wrap</text> so extra spaces stay as empty cells. Leave <text>letter-spacing</text> alone: any value turns the notation back into letters.</li>
-      </ul>
-    </details>
+    <h3 id="word-and-web">Using the font in Word and on web pages</h3>
+    <p class="ty-intro">Install the JianZiPu Font first: download it above, open the file and choose Install. A browser needs nothing more to show this page; Word and your own web pages need a few settings.</p>
+
+    <h4 class="ty-h" id="word"><span class="num">1</span>In Word</h4>
+    <ol class="setup">
+      <li>Select the text and open the Font dialog (Ctrl+D, or ⌘D on a Mac). Set both <strong>Latin text font</strong> and <strong>Asian text font</strong> to JianZiPu: Word draws what you type in 中文 with the Asian font, so with only one of them set, half the notation shows as plain text.</li>
+      <li>On the Font dialog's <strong>Advanced</strong> tab, set <strong>Ligatures</strong> to <strong>Standard Only</strong> and tick <strong>Kerning for fonts</strong>. The ligatures turn what you type into the notation and kerning puts its parts in place; without them Word shows the letters you typed. To keep these settings for every new document, click <strong>Set As Default</strong> (<strong>Default…</strong> on a Mac).</li>
+      <li>Turn off the AutoCorrect capitals: File › Options › Proofing › AutoCorrect Options (on a Mac, Tools › AutoCorrect), then untick <strong>Capitalize first letter of sentences</strong> and <strong>Capitalize first letter of table cells</strong>. Capitals are other characters: <text>u</text> is 挑 and <text>U</text> is 历. Untick <strong>Replace text as you type</strong> too, or a lone <text>i</text> 剔 becomes <text>I</text>.</li>
+      <li>Typed in 中文, press space after each character, the last on a line too. Word can't join a <text>#</text> to the character after it.</li>
+      <li>A character typed in 中文 at the end of a line can run past the margin: press Shift+Enter before it. Typed in ASCII it wraps by itself.</li>
+    </ol>
+    <p class="ty-rule">PowerPoint may show the letters you typed, not the notation: set the notation in Word and paste it into the slide as a picture. Google Docs can't use a font you install.</p>
+
+    <h4 class="ty-h" id="web"><span class="num">2</span>On a web page</h4>
+    <p class="ty-rule">Load the font with <text>@font-face</text>, then give the notation these styles:</p>
+    <pre class="setup-css"><code>@font-face { font-family: "JianZiPu"; src: url("JianZiPu.ttf"); }
+.jzp {
+  font-family: "JianZiPu";
+  word-break: keep-all;     /* Safari keeps a character typed in 中文 whole */
+  white-space: pre-wrap;    /* each extra space stays an empty cell */
+  font-kerning: normal;     /* kerning puts the parts in place */
+}</code></pre>
+    <ul class="setup">
+      <li>Leave out <text>letter-spacing</text>, <text>word-spacing</text> and <text>text-align: justify</text>. Any letter-spacing turns the notation back into letters, and the other two stretch the spaces that hold the cells apart.</li>
+      <li>Never use <text>word-break: break-all</text> or <text>overflow-wrap: anywhere</text>: they break a line inside a character typed in ASCII.</li>
+      <li>Leave out <text>text-transform</text>, <text>font-variant-ligatures: none</text> and <text>text-rendering: optimizeSpeed</text>. The first changes the letters, the other two can turn off the ligatures.</li>
+      <li>In Chrome, if characters overlap while you type, type the word in 中文 (<a href="#overlap">see the tip above</a>).</li>
+    </ul>
 
     <h3 id="glossary">Glossary</h3>
     <p>Every glyph in the font, with its spellings and an example. Search by letter, pinyin, character or meaning.<span class="fb-on" hidden> See a mistake? Tell me with <svg class="fb-inline" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.45455 19L2 22.5V4C2 3.44772 2.44772 3 3 3H21C21.5523 3 22 3.44772 22 4V18C22 18.5523 21.5523 19 21 19H6.45455ZM4 18.3851L5.76282 17H20V5H4V18.3851ZM11 13H13V15H11V13ZM11 7H13V12H11V7Z"/></svg> on its row. Missing a character? <button type="button" class="fb-link" data-fb-request>Request it</button>.</span></p>
