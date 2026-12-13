@@ -66,7 +66,7 @@
   /** mine: the request holding an item, and whether the draft changed it since. */
   const heldBy = (it: Item) => st?.held[it.id];
   const since = (it: Item) => ahead.has(it.id) && !!heldBy(it);
-  const undoFontTip = 'Back the way the font has it, in your draft only: the request keeps what you sent. That makes a change on top of it, to send like any other.';
+  const undoFontTip = 'Back the way the font has it, in your draft only: the request keeps what you sent, and its review goes on. That makes a change on top of it, to send like any other.';
   /** Where a held change is now, for its badge: "Sent Dec 10", "Kept", "In the 3.400 candidate", "Released in 3.400". */
   function heldWhere(r: ChangeRequest, id: string): string {
     if (r.status === 'in_candidate') return r.release ? `In the ${r.release} candidate` : 'In a release candidate';
@@ -74,6 +74,26 @@
     if (r.status === 'in_review') return r.decisions[id] === 'keep' ? 'Kept' : 'In review';
     return `Sent ${day(r.created_at)}`;
   }
+  /** mine: the request that declined a change (skipped it, or declined it whole) when no request holds it now:
+   *  it's back in the current draft, to change or send again. */
+  function declinedIn(it: Item): ChangeRequest | undefined {
+    if (mode !== 'mine' || heldBy(it)) return undefined;
+    return app.requests.filter((r) => r.item_ids.includes(it.id) && (r.status === 'declined' || (r.status !== 'sent' && r.status !== 'withdrawn' && r.decisions[it.id] === 'skip')))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  }
+  /** mine: reverting a change a request holds changes only the draft (the request keeps what was sent), so it asks first. */
+  const ADMIN_EMAIL = 'hi@jianzipufont.com';
+  let reverting = $state<{ id: string; r: ChangeRequest; what: string; go: () => void } | null>(null);
+  function revertText(r: ChangeRequest, id: string, what: string): string {
+    const kept = r.status === 'in_review' && r.decisions[id] === 'keep';
+    const where = r.status === 'sent' ? `was sent ${day(r.created_at)} and is waiting for review`
+      : r.status === 'in_review' ? (kept ? 'is being reviewed, and the maintainer kept this change' : 'is being reviewed')
+      : r.status === 'in_candidate' ? `is in the ${r.release ?? 'next'} release candidate` : `was released in ${r.release ?? 'the font'}`;
+    const stop = r.status === 'released' ? '' : kept || r.status === 'in_candidate' ? ' Reverting here won\'t take it out of the release.' : ' Reverting here won\'t stop its review.';
+    return `This reverts ${what} in your draft only. “${r.title}” ${where}, and keeps what you sent.${stop} The revert is a change on top of it, which you can send in a new Change Request.`;
+  }
+  const rejectMail = (r: ChangeRequest, what: string) =>
+    `mailto:${ADMIN_EMAIL}?subject=${encodeURIComponent(`Please reject a change in “${r.title}”`)}&body=${encodeURIComponent(`Please reject ${what} in my Change Request “${r.title}” (sent ${day(r.created_at)}).`)}`;
   /** sent, decide: the request a change was made on top of. */
   const onTop = (it: Item) => (mode === 'sent' || mode === 'decide' ? bundle.manifest.onTop?.[it.id] : undefined);
   type Step = { item: Item; title: string; req?: ChangeRequest; draft?: boolean };
@@ -405,7 +425,14 @@
                     <span>{r.label}</span>
                     {#if r.status === 'changed' && r.base}<span class="muted">was {gapText(r.base)}</span>{/if}
                     <span class="spacer"></span>
-                    {#if mode === 'mine'}<button class="sm" onclick={() => undoRule(v, r, undoTo)}><I.Undo size={14} /> Undo</button>{/if}
+                    {#if mode === 'mine'}
+                      {@const hr = heldBy(v)}
+                      {#if hr && (undoTo ?? (since(v) ? 'sent' : 'font')) === 'font'}
+                        <button class="sm" onclick={() => (reverting = { id: v.id, r: hr, what: `${v.label} · ${r.label}`, go: () => undoRule(v, r, undoTo) })}><I.Undo size={14} /> Revert in my draft…</button>
+                      {:else}
+                        <button class="sm" onclick={() => undoRule(v, r, undoTo)}><I.Undo size={14} /> Undo</button>
+                      {/if}
+                    {/if}
                   </li>
                 {/each}
               </ul>
@@ -423,7 +450,11 @@
 {#snippet stepBadge(s: Step, it: Item, to: 'font' | 'sent')}
   <span class="steptitle">
     {#if s.req}{@render heldPill(s.req, it.id)}{:else}{@render sincePill(heldBy(it)!)}{/if}
-    <button class="sm" onclick={() => undoItem(s.item, to)} data-tip={to === 'font' ? undoFontTip : 'Back the way you sent it'}><I.Undo size={14} /> Undo</button>
+    {#if s.req && to === 'font'}
+      <button class="sm" onclick={() => (reverting = { id: it.id, r: s.req!, what: nameOf(it), go: () => undoItem(s.item, to) })} data-tip={undoFontTip}><I.Undo size={14} /> Revert in my draft…</button>
+    {:else}
+      <button class="sm" onclick={() => undoItem(s.item, to)} data-tip="Back the way you sent it"><I.Undo size={14} /> Undo</button>
+    {/if}
   </span>
 {/snippet}
 
@@ -527,12 +558,20 @@
             {/if}
             {#if mode === 'mine'}
               {@const r = heldBy(it)}
+              {#if declinedIn(it)}
+                {@const dr = declinedIn(it)!}
+                <a class="pill danger" href="/requests#{dr.id}" data-tip="The maintainer didn't take this change from “{dr.title}”. It's back in your current draft: change it, or send it again in a new Change Request."><I.Problem size={14} /><span class="t">Declined in “{dr.title}”</span></a>
+              {/if}
               <!-- a change shown a row per step carries its badges on the rows -->
               {#if r && !steps(it)}
                 {#if since(it)}{@render sincePill(r)}{:else}{@render heldPill(r, it.id)}{/if}
               {/if}
               {#if !steps(it)}
-                <button class="sm" onclick={() => undoItem(it)} data-tip={r && since(it) ? 'Back the way you sent it' : r ? undoFontTip : undefined}><I.Undo size={14} /> Undo this change</button>
+                {#if r && !since(it)}
+                  <button class="sm" onclick={() => (reverting = { id: it.id, r, what: nameOf(it), go: () => undoItem(it) })} data-tip={undoFontTip}><I.Undo size={14} /> Revert in my draft…</button>
+                {:else}
+                  <button class="sm" onclick={() => undoItem(it)} data-tip={r ? 'Back the way you sent it' : undefined}><I.Undo size={14} /> Undo this change</button>
+                {/if}
               {/if}
             {/if}
             {#if !readOnly && !it.conflict}
@@ -542,6 +581,17 @@
               </div>
             {/if}
           </div>
+          {#if reverting?.id === it.id}
+            {@const rv = reverting!}
+            <div class="banner draft" role="alert">
+              <span class="ic"><I.Warn /></span>
+              <span>{revertText(rv.r, it.id, rv.what)}
+                {#if rv.r.status !== 'released'}To have the maintainer reject it, email <a href={rejectMail(rv.r, rv.what)}>{ADMIN_EMAIL}</a>{#if rv.r.status === 'sent'}, or withdraw the whole request in <a href="/requests#{rv.r.id}">Your Change Requests</a>{/if}.{/if}</span>
+              <span class="spacer"></span>
+              <button class="sm" onclick={() => (reverting = null)}>Cancel</button>
+              <button class="sm" onclick={() => { const go = rv.go; reverting = null; go(); }}><I.Undo size={14} /> Revert in my draft</button>
+            </div>
+          {/if}
           {#if asking === it.id}
             <div class="banner draft" role="alert">
               <span class="ic"><I.Warn /></span>

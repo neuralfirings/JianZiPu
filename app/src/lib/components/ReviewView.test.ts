@@ -53,7 +53,7 @@ describe('ReviewView', () => {
     expect(keys()).toEqual(['md_a', 'md_b', 'md_c']);
     // md_b, sent then changed again: a row for each step
     expect([...document.querySelectorAll('.steptitle .pill')].map((t) => t.textContent)).toEqual(['Sent Dec 10 · Foo', 'Changed since “Foo”']);
-    expect([...document.querySelectorAll('.steptitle button')].map((t) => t.textContent?.trim())).toEqual(['Undo', 'Undo']);
+    expect([...document.querySelectorAll('.steptitle button')].map((t) => t.textContent?.trim())).toEqual(['Revert in my draft…', 'Undo']);
     const pills = () => [...document.querySelectorAll('.item')].map((it) => [...it.querySelectorAll('.ihead .pill')].map((p) => p.textContent));
     expect(pills()).toEqual([['Sent Dec 10 · Foo'], [], []]);       // md_b's badges are on its rows
     app.requests = [{ ...r, status: 'in_candidate', release: '3.400', decisions: { 'glyph:md_a': 'keep', 'glyph:md_b': 'keep' } }]; flushSync();
@@ -90,7 +90,7 @@ describe('ReviewView', () => {
     expect([...document.querySelectorAll('.steptitle .pill')].map((t) => t.textContent)).toEqual(['Sent Dec 10 · Hui', 'Changed since “Hui”']);
     expect([...document.querySelectorAll('.step table tbody tr')].map((r) => [...r.children].map((x) => x.textContent))).toEqual([['Latin Entry', '—', 'qi'], ['Latin Entry', 'qi', 'qi7']]);
     expect([...document.querySelectorAll('.item .ihead .pill')]).toEqual([]);
-    expect([...document.querySelectorAll('.steptitle button')].map((t) => t.textContent?.trim())).toEqual(['Undo', 'Undo']);
+    expect([...document.querySelectorAll('.steptitle button')].map((t) => t.textContent?.trim())).toEqual(['Revert in my draft…', 'Undo']);
     app.requests = [];
     unmount(c);
   });
@@ -105,6 +105,45 @@ describe('ReviewView', () => {
     flushSync();
     expect([...document.querySelectorAll('h3')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim()).filter((t) => /^(Area|Layout)/.test(t ?? '')))
       .toEqual(['Area: edit character assigned to areas 1', 'Layout 2']);
+    unmount(c);
+  });
+  it('Your changes: reverting a sent change asks first, says the review goes on, and offers to email the maintainer', () => {
+    const row = (latin: string) => ({ md_7: { vert_variant: '', common: '7', latin, latin_alt: '', simplified: '七', traditional: '', pinyin: '' } });
+    app.mainSvgs = {};
+    const mk = (latin: string) => makeBundle({ design, typing: row(latin), svgs: {}, baseDesign: design, baseTyping: row(''),
+      baseSvgs: {}, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+    const s = snapshot(mk('qi'), {}, ['spelling:md_7']);
+    app.requests = [{ id: 'r1', title: 'Hui', status: 'in_candidate', release: '4.000', decisions: { 'spelling:md_7': 'keep' }, created_at: '2026-12-10T10:00:00Z', bundle: s.bundle, item_ids: s.itemIds } as unknown as ChangeRequest];
+    const c = mount(ReviewView, { target: document.body, props: { bundle: mk('qi'), mode: 'mine', name: 'You' } });
+    flushSync();
+    const btn = (t: string) => [...document.querySelectorAll<HTMLButtonElement>('.item button')].find((b) => b.textContent?.trim() === t);
+    expect(btn('Undo this change')).toBeUndefined();
+    btn('Revert in my draft…')!.click(); flushSync();
+    const banner = document.querySelector('.item .banner')!;
+    expect(banner.textContent).toContain('“Hui” is in the 4.000 release candidate');
+    expect(banner.textContent).toContain('won\'t take it out of the release');
+    const mail = banner.querySelector('a')!;
+    expect(mail.textContent).toBe('hi@jianzipufont.com');
+    expect(mail.getAttribute('href')).toMatch(/^mailto:hi@jianzipufont\.com\?subject=/);
+    btn('Cancel')!.click(); flushSync();
+    expect(document.querySelector('.item .banner')).toBeNull();
+    app.requests = [];
+    unmount(c);
+  });
+  it('Your changes: a change the maintainer skipped is back in the current draft, marked Declined', () => {
+    const row = (latin: string) => ({ md_7: { vert_variant: '', common: '7', latin, latin_alt: '', simplified: '七', traditional: '', pinyin: '' } });
+    app.mainSvgs = {};
+    const mk = (latin: string) => makeBundle({ design, typing: row(latin), svgs: {}, baseDesign: design, baseTyping: row(''),
+      baseSvgs: {}, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+    const s = snapshot(mk('qi'), {}, ['spelling:md_7']);
+    app.requests = [{ id: 'r1', title: 'Hui', status: 'released', release: '4.000', decisions: { 'spelling:md_7': 'skip' }, created_at: '2026-12-10T10:00:00Z', bundle: s.bundle, item_ids: s.itemIds } as unknown as ChangeRequest];
+    const c = mount(ReviewView, { target: document.body, props: { bundle: mk('qi'), mode: 'mine', name: 'You' } });
+    flushSync();
+    expect([...document.querySelectorAll('.item .ihead .pill')].map((p) => p.textContent)).toEqual(['Declined in “Hui”']);
+    // not held: it's to send again, and plain Undo puts it back the way the font has it
+    expect([...document.querySelectorAll('.item button')].map((b) => b.textContent?.trim())).toEqual(['Undo this change']);
+    expect((document.querySelector('.head button.primary') as HTMLButtonElement).disabled).toBe(false);
+    app.requests = [];
     unmount(c);
   });
 });
