@@ -94,4 +94,17 @@ describe('ReviewView', () => {
     app.requests = [];
     unmount(c);
   });
+  it('Your changes: layout changes in three sections (area membership, spacing with box sizes, other)', () => {
+    app.mainSvgs = {}; app.requests = [];
+    const d0 = { version: 2, center: { x: 500, y: 300 }, layouts: [],
+      areas: { a: { size: [350, 350], glyphs: ['g1'] }, b: { size: [350, 350], glyphs: [] } } } as unknown as Design;
+    const d1 = JSON.parse(JSON.stringify(d0)) as Design;
+    d1.areas.a.size = [370, 350]; d1.areas.b.glyphs.push('g1'); d1.center.x = 510;
+    const b = makeBundle({ design: d1, typing: {}, svgs: {}, baseDesign: d0, baseTyping: {}, baseSvgs: {}, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+    const c = mount(ReviewView, { target: document.body, props: { bundle: b, mode: 'mine', name: 'You' } });
+    flushSync();
+    expect([...document.querySelectorAll('h3')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim()).filter((t) => t?.startsWith('Layout')))
+      .toEqual(['Layout: Area to glyphs categorization 1', 'Layout: Spacing 1', 'Layout: Other 1']);
+    unmount(c);
+  });
 });

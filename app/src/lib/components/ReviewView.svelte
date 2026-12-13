@@ -184,10 +184,10 @@
   let sections = $derived([
     { title: 'Glyph design', items: shown.filter((i) => i.kind === 'glyph') },
     { title: 'Character entry', items: shown.filter((i) => i.kind === 'spelling') },
-    // which glyphs are in which area (and an area added or taken out); word types' spacing; the rest (box sizes, page center…)
+    // which glyphs are in which area (and an area added or taken out); spacing: word types and areas' box sizes; the rest (page center…)
     { title: 'Layout: Area to glyphs categorization', items: shown.filter((i) => i.kind === 'design' && (i.unit.type === 'member' || (i.unit.type === 'area' && i.status !== 'changed'))) },
-    { title: 'Layout: Spacing', items: shown.filter((i) => i.kind === 'design' && i.unit.type === 'layout') },
-    { title: 'Layout: Other', items: shown.filter((i) => i.kind === 'design' && i.unit.type !== 'member' && i.unit.type !== 'layout' && !(i.unit.type === 'area' && i.status !== 'changed')) },
+    { title: 'Layout: Spacing', items: shown.filter((i) => i.kind === 'design' && (i.unit.type === 'layout' || (i.unit.type === 'area' && i.status === 'changed'))) },
+    { title: 'Layout: Other', items: shown.filter((i) => i.kind === 'design' && i.unit.type !== 'member' && i.unit.type !== 'layout' && i.unit.type !== 'area') },
     { title: 'Glossary', items: shown.filter((i) => i.kind === 'glossary' || i.kind === 'glossary-row' || i.kind === 'glossary-titles' || i.kind === 'glossary-footer') }
   ]);
 
