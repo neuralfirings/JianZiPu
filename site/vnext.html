@@ -457,6 +457,15 @@
     ol.setup, ul.setup { max-width: 760px; padding-left: 1.5rem; margin: 6px 0 10px; }
     ol.setup li, ul.setup li { margin-bottom: 6px; }
     pre.setup-css { max-width: 760px; margin: 6px 0 10px; padding: 10px 14px; background: var(--well); border-radius: 5px; font-size: 0.85rem; white-space: pre-wrap; }
+    /* a sample file to download: its picture beside what it holds */
+    .sample { display: flex; gap: 16px; align-items: flex-start; max-width: 760px; margin: 12px 0 16px; padding: 12px; border: 1px solid var(--hairline); border-radius: 6px; background: var(--bg-panel); }
+    .sample-pic { flex: none; width: 260px; line-height: 0; }
+    .sample-pic img { width: 100%; height: auto; border: 1px solid var(--hairline); border-radius: 3px; background: #fff; }
+    .sample-body p { margin: 0 0 6px; }
+    .sample-title { font-weight: 600; }
+    .sample-links { margin-bottom: 0 !important; }
+    .sample-size { color: var(--ink-muted); font-size: 0.85rem; }
+    @media (max-width: 759.98px) { .sample { flex-direction: column; } .sample-pic { width: 100%; } }
     pre.setup-css code { font-family: 'Roboto Mono', "Noto Sans SC", "Noto Sans TC", monospace; color: var(--ink); }
     @media (max-width: 759.98px) {
       table.ty th:nth-child(1) { width: 44%; } table.ty th:nth-child(2) { width: 24%; }
@@ -957,16 +966,33 @@
       <li>Keep each character in one script: <text>勾3</text> or <text>k三</text> may show in a browser but not in Word.</li>
       <li>A character typed in 中文 at the end of a line can run past the margin: press Shift+Enter before it. Typed in ASCII it wraps by itself.</li>
     </ol>
+    <div class="sample">
+      <a class="sample-pic" href="./samples/JianZiPu-Font-in-Word.docx" download><img src="./samples/word.png" width="720" height="526" alt="A page of the sample Word document: a table of examples, each typed in ASCII and in 中文, with the notation it gives and a note." loading="lazy"></a>
+      <div class="sample-body">
+        <p class="sample-title">A sample Word document</p>
+        <p>The settings above already made, a Notation style to apply to your own text, and the basic ideas a table at a time, each example typed in ASCII and in 中文: how a character is built, the keyboard, spacing with space, + and #, hui and string numbers, signs, chords and words. Install the font first.</p>
+        <p class="sample-links"><a href="./samples/JianZiPu-Font-in-Word.docx" download>Download the Word document</a> <span class="sample-size">.docx, 15 KB</span></p>
+      </div>
+    </div>
 
     <h4 class="ty-h" id="music-programs"><span class="num">4</span>In Sibelius, Dorico or MuseScore</h4>
     <p class="ty-rule">Type the notation as lyrics, with the lyrics' font set to JianZiPu. There the spacebar moves to the next note. In ASCII, type the character and press space to move on. In 中文, type <text>#</text> before each character. To put two characters on one note, join them with <text>+</text> in ASCII, or type them one after the other with <text>#</text> in 中文.</p>
     <ul class="setup">
       <li><text>k7</text> → <jzp>k7</jzp></li>
       <li><text>#勾七</text> → <jzp>#勾七</jzp></li>
-      <li><text>:fanqi+s9u6</text> → <jzp>:fanqi+s9u6</jzp> two characters, on one note.</li>
-      <li><text>#：泛起#名九挑六</text> → <jzp>#：泛起#名九挑六</jzp> the same, typed in 中文.</li>
-      <li>If a character shows as an empty box, it has no width: in 中文, check that it starts with <text>#</text>.</li>
+      <li><text>fanqi+s9u6</text> → <jzp>fanqi+s9u6</jzp> two characters, on one note.</li>
+      <li><text>#泛起#名九挑六</text> → <jzp>#泛起#名九挑六</jzp> the same, typed in 中文.</li>
+      <li>If a character doesn't show, or shows as an empty box, it has no width: in 中文, check that it starts with <text>#</text>.</li>
     </ul>
+    <div class="sample">
+      <a class="sample-pic" href="./samples/JianZiPu-Font-in-MuseScore.mscz" download><img src="./samples/musescore.png" width="720" height="380" alt="The start of the sample score: each example on a note, typed in ASCII on one note and in 中文 on the next, with what was typed under the notation." loading="lazy"></a>
+      <div class="sample-body">
+        <p class="sample-title">A sample score</p>
+        <p>Fourteen examples, each typed in ASCII on one note and in 中文 on the next, with what was typed under the notation, and the three most common mistakes at the end. Install the font first.</p>
+        <p class="sample-links"><a href="./samples/JianZiPu-Font-in-MuseScore.mscz" download>Download for MuseScore 4</a> <span class="sample-size">.mscz, 22 KB</span><br>
+          <a href="./samples/JianZiPu-Font-in-MuseScore.musicxml" download>Download as MusicXML</a> <span class="sample-size">for Sibelius, Dorico or MuseScore, 15 KB</span></p>
+      </div>
+    </div>
 
     <h4 class="ty-h" id="other-apps"><span class="num">5</span>Other apps</h4>
     <ul class="setup">

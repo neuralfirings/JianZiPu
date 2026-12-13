@@ -1,0 +1,246 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise version="4.0">
+  <work><work-title>JianZiPu Font in music programs</work-title></work>
+  <defaults><lyric-font font-family="JianZiPu" font-size="24"/></defaults>
+  <part-list><score-part id="P1"><part-name print-object="no">Guqin</part-name><score-instrument id="P1-I1"><instrument-name>Piano</instrument-name></score-instrument><midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>1</midi-program></midi-instrument></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>1</divisions>
+        <key><fifths>0</fifths></key>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <direction placement="above"><direction-type><words>one character</words></direction-type></direction>
+      <note>
+        <pitch><step>C</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">k5</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">k5</text></lyric>
+      </note>
+      <note>
+        <pitch><step>D</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#勾五</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#勾五</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words>left hand, right hand</words></direction-type></direction>
+      <note>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s9k3</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">s9k3</text></lyric>
+      </note>
+      <note>
+        <pitch><step>F</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名九勾三</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#名九勾三</text></lyric>
+      </note>
+    </measure>
+    <measure number="2">
+      <print new-system="yes"/>
+      <direction placement="above"><direction-type><words>泛音 goes first</words></direction-type></direction>
+      <note>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">fys9u6</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">fys9u6</text></lyric>
+      </note>
+      <note>
+        <pitch><step>A</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#泛音名九挑六</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#泛音名九挑六</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words>half a hui: 半</words></direction-type></direction>
+      <note>
+        <pitch><step>B</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">d8.5k5</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">d8.5k5</text></lyric>
+      </note>
+      <note>
+        <pitch><step>C</step><octave>5</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#中八五勾五</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#中八五勾五</text></lyric>
+      </note>
+    </measure>
+    <measure number="3">
+      <print new-system="yes"/>
+      <direction placement="above"><direction-type><words>open string</words></direction-type></direction>
+      <note>
+        <pitch><step>C</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">0k3</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">0k3</text></lyric>
+      </note>
+      <note>
+        <pitch><step>D</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#散勾三</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#散勾三</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words>绰</words></direction-type></direction>
+      <note>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s9/k6</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">s9/k6</text></lyric>
+      </note>
+      <note>
+        <pitch><step>F</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名九绰勾六</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#名九绰勾六</text></lyric>
+      </note>
+    </measure>
+    <measure number="4">
+      <print new-system="yes"/>
+      <direction placement="above"><direction-type><words>chord</words></direction-type></direction>
+      <note>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">Cv9,6|03</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">Cv9,6|03</text></lyric>
+      </note>
+      <note>
+        <pitch><step>A</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#撮大九，六｜散三</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#撮大九，六｜散三</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words>word written together</words></direction-type></direction>
+      <note>
+        <pitch><step>B</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">fanqi</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">fanqi</text></lyric>
+      </note>
+      <note>
+        <pitch><step>C</step><octave>5</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#泛起</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#泛起</text></lyric>
+      </note>
+    </measure>
+    <measure number="5">
+      <print new-system="yes"/>
+      <direction placement="above"><direction-type><words>found without a colon</words></direction-type></direction>
+      <note>
+        <pitch><step>C</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">shang79</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">shang79</text></lyric>
+      </note>
+      <note>
+        <pitch><step>D</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#上七九</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#上七九</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words>two on one note</words></direction-type></direction>
+      <note>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s9k6+nao</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">s9k6+nao</text></lyric>
+      </note>
+      <note>
+        <pitch><step>F</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名九勾六#猱</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#名九勾六#猱</text></lyric>
+      </note>
+    </measure>
+    <measure number="6">
+      <print new-system="yes"/>
+      <direction placement="above"><direction-type><words>two on one note</words></direction-type></direction>
+      <note>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s7k5+jin</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">s7k5+jin</text></lyric>
+      </note>
+      <note>
+        <pitch><step>A</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名七勾五#进</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#名七勾五#进</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words>word and character</words></direction-type></direction>
+      <note>
+        <pitch><step>B</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">fanqi+s9u6</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">fanqi+s9u6</text></lyric>
+      </note>
+      <note>
+        <pitch><step>C</step><octave>5</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#泛起#名九挑六</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#泛起#名九挑六</text></lyric>
+      </note>
+    </measure>
+    <measure number="7">
+      <print new-system="yes"/>
+      <direction placement="above"><direction-type><words>7 alone: in the hui spot</words></direction-type></direction>
+      <note>
+        <pitch><step>C</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">7</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">7</text></lyric>
+      </note>
+      <note>
+        <pitch><step>D</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#七</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#七</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words>a colon forces vertical</words></direction-type></direction>
+      <note>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">:7</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">:7</text></lyric>
+      </note>
+      <note>
+        <pitch><step>F</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#：七</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#：七</text></lyric>
+      </note>
+    </measure>
+    <measure number="8">
+      <print new-system="yes"/>
+      <direction placement="above"><direction-type><words>ERROR
+no #: nothing shows</words></direction-type></direction>
+      <note>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">勾五</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">勾五</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words>ERROR
+no +: one on the other</words></direction-type></direction>
+      <note>
+        <pitch><step>A</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s9k5k5</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">s9k5k5</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words>ERROR
+no second #: the same</words></direction-type></direction>
+      <note>
+        <pitch><step>B</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名九勾五勾五</text></lyric>
+        <lyric number="2"><syllabic>single</syllabic><text font-family="Inter" font-size="12">#名九勾五勾五</text></lyric>
+      </note>
+      <note><rest/><duration>1</duration><voice>1</voice><type>quarter</type></note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
+    </measure>
+  </part>
+</score-partwise>
