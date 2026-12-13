@@ -143,7 +143,7 @@
     return s;
   });
   let done = $derived(items.filter((i) => inFont.has(i.id)));
-  /** Sections folded away (Glyph design, Character entry, Layout design, Glossary). */
+  /** Sections folded away (Glyph design, Character entry, the three Layout ones, Glossary). */
   let folded = $state<Record<string, boolean>>({});
   let released = $derived(mode === 'mine' ? releasedItems(app.requests) : {});
   let doneOpen = $state(false);
@@ -184,7 +184,10 @@
   let sections = $derived([
     { title: 'Glyph design', items: shown.filter((i) => i.kind === 'glyph') },
     { title: 'Character entry', items: shown.filter((i) => i.kind === 'spelling') },
-    { title: 'Layout design', items: shown.filter((i) => i.kind === 'design') },
+    // which glyphs are in which area (and an area added or taken out); word types' spacing; the rest (box sizes, page center…)
+    { title: 'Layout: Area to glyphs categorization', items: shown.filter((i) => i.kind === 'design' && (i.unit.type === 'member' || (i.unit.type === 'area' && i.status !== 'changed'))) },
+    { title: 'Layout: Spacing', items: shown.filter((i) => i.kind === 'design' && i.unit.type === 'layout') },
+    { title: 'Layout: Other', items: shown.filter((i) => i.kind === 'design' && i.unit.type !== 'member' && i.unit.type !== 'layout' && !(i.unit.type === 'area' && i.status !== 'changed')) },
     { title: 'Glossary', items: shown.filter((i) => i.kind === 'glossary' || i.kind === 'glossary-row' || i.kind === 'glossary-titles' || i.kind === 'glossary-footer') }
   ]);
 
