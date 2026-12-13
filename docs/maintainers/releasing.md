@@ -99,9 +99,11 @@ Builder's for every change shown, there is nothing to apply: the button says
 **Done: keep your Builder's**, and it carries on the same way.
 
 Only kept changes come in. Skipped ones stay in the tester's draft, to send
-again. A request on top of an earlier one (**On top of** in Review) is
-compared with that one's version. Requests come in oldest first, so the earlier
-one is in by then; if you skipped it, the change shows as a conflict here.
+again. A request on top of an earlier one (**On top of** in Review) holds that
+one's change too, like a commit holds its parent's: a glyph 5 long, 5 → 8 in
+the first request and 8 → 7 in the second. Keep the second and it comes in at
+7, whether you kept the first or not; there's nothing to pick. Only when your
+Builder changed it some other way since (6, say) is it a conflict here.
 
 **Seeing a clash before this step.** You don't have to wait for Copy them in
 to find one. In Review, with your Builder on main and nothing tried (Undo or

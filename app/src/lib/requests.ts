@@ -5,7 +5,7 @@
 // (stackOf, rebase), sent in a later request that shows only what changed since.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { BuildInputs } from './api';
-import { applySvgs, diffSvgs, fromStored, makeBundle, toJson, type Bundle, type SvgMap } from './bundle';
+import { applySvgs, diffSvgs, fromStored, makeBundle, toJson, type Bundle, type Manifest, type SvgMap } from './bundle';
 import { applyMerge, designItems, diffBundle, glossaryItems, type Current, type Item } from './merge';
 import * as T from './typing';
 import { glyphsOfRow, rowExampleMarked, type GlossaryLayout, type GlossaryRows } from './glossary';
@@ -69,7 +69,8 @@ export function stackOf(draft: Bundle, reqs: ChangeRequest[], fontSvgs: SvgMap, 
     // an admin's glossary is the one online, not their draft's: their own requests' rows don't stack on it
     const ids = r.item_ids.filter((id) => r.decisions[id] !== 'skip' && (opts.glossary !== false || !isGlossaryId(id)));
     if (!ids.length) continue;
-    const its = diffBundle(snapshot(r.bundle, fontSvgs, ids).bundle, base);
+    const snap = snapshot(r.bundle, fontSvgs, ids).bundle;
+    const its = throughEarlier(diffBundle(snap, base), snap, r.bundle.manifest.onTop, reqs, fontSvgs, base);
     const moved = new Set(its.filter((i) => i.conflict).map((i) => i.id));
     const m = applyMerge(its, Object.fromEntries(its.map((i) => [i.id, !i.conflict])), base);
     const svgs = { ...base.svgs, ...m.svgWrites };
@@ -80,6 +81,35 @@ export function stackOf(draft: Bundle, reqs: ChangeRequest[], fontSvgs: SvgMap, 
     steps.push({ r, items: new Map(its.filter((i) => !i.conflict).map((i) => [i.id, i])) });
   }
   return { base, held, steps };
+}
+
+/** A change made on top of an earlier Change Request (`manifest.onTop`) holds that request's change in it, the
+ *  way a commit holds its parent's: glyph A 5 → 8 in CR1, 8 → 7 in CR2. Where `cur` is still as the earlier
+ *  request started (it was declined or skipped, or isn't in yet), the later change is no clash: taking it takes
+ *  both (5 → 7), and a spelling brings the fields the earlier one changed too. Where `cur` moved on some other
+ *  way, it stays a clash. `b` is the later request's changes (a snapshot), `onTop` its manifest's. */
+export function throughEarlier(items: Item[], b: Bundle, onTop: Manifest['onTop'], reqs: ChangeRequest[], fontSvgs: SvgMap, cur: Current, seen: string[] = []): Item[] {
+  if (!onTop) return items;
+  return items.map((i): Item => {
+    const t = onTop[i.id];
+    if (!i.conflict || !t || seen.includes(t.id)) return i;
+    const r0 = reqs.find((r) => r.id === t.id);
+    if (!r0 || !r0.item_ids.includes(i.id)) return i;
+    // the earlier request's change against `cur` (itself on top of one before it, maybe)
+    const b0 = snapshot(r0.bundle, fontSvgs, [i.id]).bundle;
+    const e = throughEarlier(diffBundle(b0, cur).filter((x) => x.id === i.id), b0, r0.bundle.manifest.onTop, reqs, fontSvgs, cur, [...seen, t.id])[0];
+    if (!e) return i;
+    if (i.kind === 'spelling' && e.kind === 'spelling') {
+      // field by field: a field clashes still unless the earlier request changed it from what `cur` has
+      const ef = new Map(e.fields.map((f) => [f.field, f]));
+      const mine = new Set(i.fields.map((f) => f.field));
+      const fields = [...i.fields.map((f) => (f.conflict && ef.get(f.field) && !ef.get(f.field)!.conflict ? { ...f, base: f.current, conflict: false } : f)),
+        ...e.fields.filter((f) => !mine.has(f.field) && !f.conflict).map((f) => ({ ...f, theirs: b.typing[i.key]?.[f.field] ?? f.theirs }))];
+      return { ...i, fields, conflict: fields.some((f) => f.conflict) };
+    }
+    // before is then what `cur` has (5, not CR1's 8)
+    return e.conflict ? i : { ...i, conflict: false, ...('current' in i ? { base: i.current } : {}) } as Item;
+  });
 }
 
 /** The draft as it is, on a new base (`onto`, e.g. a Stack's): its changes are then what it changed since. A

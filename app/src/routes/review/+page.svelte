@@ -196,7 +196,7 @@
     <label class="replybox">Your reply <span class="muted">(they see it on Your Change Requests and in the email)</span>
       <textarea id="cr-reply" bind:value={reply} rows="3" maxlength="20000"></textarea>
     </label>
-    <ReviewView bundle={current.bundle} mode="decide" name={current.title} decisions={current.decisions} ondecide={decide} bind:edited bind:choices />
+    <ReviewView bundle={current.bundle} mode="decide" name={current.title} requests={requests ?? []} decisions={current.decisions} ondecide={decide} bind:edited bind:choices />
   {:else if mine && myBundle}
     <ReviewView bundle={myBundle} mode="mine" name="You" onexport={() => (pilot.dialog = 'export')} send={page.url.searchParams.has('send')} />
   {:else if pilot.review}

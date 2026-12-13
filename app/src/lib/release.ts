@@ -2,7 +2,7 @@
 // whether their kept changes are in the Builder yet, and the changelog entry they make.
 import type { SvgMap } from './bundle';
 import { diffBundle, type Current, type Item } from './merge';
-import { keptIds, snapshot, type ChangeRequest } from './requests';
+import { keptIds, snapshot, throughEarlier, type ChangeRequest } from './requests';
 
 /** 3.100 → 3.200: the next minor release. */
 export function nextVersion(v: string | null | undefined): string {
@@ -20,10 +20,11 @@ export function forRelease(reqs: ChangeRequest[], version: string): ChangeReques
     .sort((a, b) => a.created_at.localeCompare(b.created_at));
 }
 
-/** A request's kept changes that the Builder doesn't have yet (empty: all in). */
-export function missing(r: ChangeRequest, fontSvgs: SvgMap, cur: Current): Item[] {
+/** A request's kept changes that the Builder doesn't have yet (empty: all in). A change made on top of an
+ *  earlier request (`reqs`: every request) takes that one's change with it, kept or not: no clash. */
+export function missing(r: ChangeRequest, fontSvgs: SvgMap, cur: Current, reqs: ChangeRequest[] = []): Item[] {
   const { bundle } = snapshot(r.bundle, fontSvgs, keptIds(r));
-  return diffBundle(bundle, cur);
+  return throughEarlier(diffBundle(bundle, cur), bundle, r.bundle.manifest.onTop, reqs, fontSvgs, cur);
 }
 
 /** Whether a request still has kept changes to bring in, given what `missing` found. Once a request is

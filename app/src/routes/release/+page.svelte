@@ -38,7 +38,7 @@
   let taking = $derived(requests && rel ? forRelease(requests, rel) : []);
   const cur = () => ({ design: app.design!, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout });
   /** Each request's kept changes not in the Builder (as `missing` finds them). */
-  let lefts = $derived(app.design ? Object.fromEntries(taking.map((r) => [r.id, missing(r, app.mainSvgs, cur())])) : {} as Record<string, Item[]>);
+  let lefts = $derived(app.design ? Object.fromEntries(taking.map((r) => [r.id, missing(r, app.mainSvgs, cur(), requests ?? [])])) : {} as Record<string, Item[]>);
   let waiting = $derived(taking.filter((r) => lefts[r.id] && stillToAdd(lefts[r.id], settled.includes(r.id))));
   /** Changes you made here to a request's after it came in (they stay as you made them). */
   const adjusted = (r: ChangeRequest) => (settled.includes(r.id) ? (lefts[r.id] ?? []).filter((i) => i.conflict).length : 0);
@@ -120,7 +120,7 @@
   function addKept(copied = 0) {
     for (const r of waiting) {
       // (a request in before: what you changed here since stays, only what went back comes in again)
-      const todo = missing(r, app.mainSvgs, cur()).filter((i) => !settled.includes(r.id) || !i.conflict);
+      const todo = missing(r, app.mainSvgs, cur(), requests ?? []).filter((i) => !settled.includes(r.id) || !i.conflict);
       if (!todo.length) continue;
       if (todo.some((i) => i.conflict)) {
         resolving = { r, bundle: snapshot(r.bundle, app.mainSvgs, keptIds(r)).bundle, count: todo.filter((i) => i.conflict).length };

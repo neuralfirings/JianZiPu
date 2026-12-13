@@ -18,7 +18,7 @@
   import { applyMerge, companions, diffBundle, glossarySection, glossaryWhat, itemName, gapText, hunks, lineDiff, pretty, revertItems, revertRule, ruleChanges, usesOfGlyph, type DesignItem, type Item, type RuleChange } from '$lib/merge';
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
-  import { inTheFont, releasedItems, stacked, startSvgs, tryWords, type ChangeRequest } from '$lib/requests';
+  import { inTheFont, releasedItems, stacked, startSvgs, throughEarlier, tryWords, type ChangeRequest } from '$lib/requests';
   import { goto } from '$app/navigation';
   import { day, fontName, fontOf, hhmm, pilot } from '$lib/pilot.svelte';
   import * as T from '$lib/typing';
@@ -29,8 +29,10 @@
   import WordTester from './WordTester.svelte';
   import type { About } from '$lib/sampleWords';
 
-  let { bundle, mode, name, onapplied, doneLabel, sides, onexport, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
+  let { bundle, mode, name, requests = [], onapplied, doneLabel, sides, onexport, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
     bundle: Bundle; mode: 'owner' | 'import' | 'mine' | 'sent' | 'decide'; name: string;
+    /** decide: every Change Request, for a change made on top of an earlier one (it takes that one's change with it). */
+    requests?: ChangeRequest[];
     onapplied?: (r: { count: number; message: string }) => void;
     /** owner: what the button says when nothing is kept (every conflict picked as your Builder has it); with
      *  it, that button hands back count 0 instead of staying off (Release's Copy them in goes on). */
@@ -144,7 +146,9 @@
    *  stay as they are; the Release screen's Copy them in asks which wins when the release takes them. */
   let clashes = $derived.by(() => {
     if (mode !== 'decide' || !app.design) return new Map<string, Item>();
-    const now = diffBundle(bundle, { design: app.design, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout });
+    const cur = { design: app.design, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout };
+    // a change on top of an earlier request isn't a clash where your Builder is as that request started
+    const now = throughEarlier(diffBundle(bundle, cur), bundle, bundle.manifest.onTop, requests, app.mainSvgs, cur);
     return new Map(now.filter((i) => i.conflict).map((i) => [i.id, i]));
   });
   /** What an item shows: in decide, its three-way version when your Builder changed it too. */
@@ -554,7 +558,9 @@
             {#if it.kind === 'design' && (it.unit.type === 'area' || it.unit.type === 'member') && !readOnly}<a href="/layouts?area={it.unit.name}{it.unit.glyph ? `&g=${it.unit.glyph}` : ''}">Open in Layouts</a>{/if}
             {#if onTop(it)}
               {@const t = onTop(it)!}
-              <a class="pill info" href={mode === 'decide' ? `/review?request=${t.id}` : `/requests#${t.id}`} data-tip="Made after the request “{t.title}” was sent: Before is that request's version.">On top of “{t.title}”</a>
+              {@const r0 = requests.find((r) => r.id === t.id)}
+              {@const notTaken = !!r0 && (r0.status === 'declined' || r0.status === 'withdrawn' || r0.decisions[it.id] === 'skip')}
+              <a class="pill info" href={mode === 'decide' ? `/review?request=${t.id}` : `/requests#${t.id}`} data-tip="Made after the request “{t.title}” was sent: Before is that request's version, and this change takes it along. Keep this and you keep that change too, even if you skip it there.">On top of “{t.title}”{#if notTaken} · not taken there{/if}</a>
             {/if}
             {#if mode === 'mine'}
               {@const r = heldBy(it)}

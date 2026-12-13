@@ -31,7 +31,10 @@ the tester's guide. In short:
 - Nothing is locked once sent: changes **stack**, like commits on a pull
   request. A tester can change a sent change again; their next request then
   carries only what changed since, marked **On top of "<the earlier title>"**,
-  with Before being the earlier request's version. Changes of a withdrawn or
+  with Before being the earlier request's version. It holds the earlier
+  change too: keep it and you keep both (5 → 8 skipped, 8 → 7 kept: 7), and
+  its On top of badge says "not taken there" when you skipped or declined the
+  earlier one. To drop both, skip both. Changes of a withdrawn or
   declined request, and the ones you skip, are the draft's own again. A glyph
   a request still open adds keeps its name until that request is done.
 - Your Change Requests (`/requests`) shows each request's status, your reply,

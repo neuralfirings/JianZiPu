@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Design } from './api';
 import { makeBundle } from './bundle';
-import { buildInputs, tryWords, canWithdraw, draftItems, inTheFont, openRequestOf, releasedItems, snapshot, stacked, stackedSnapshot, stackOf, startingTicks, upgradeItems, type ChangeRequest } from './requests';
+import { buildInputs, tryWords, canWithdraw, draftItems, inTheFont, openRequestOf, releasedItems, snapshot, stacked, stackedSnapshot, stackOf, startingTicks, throughEarlier, upgradeItems, type ChangeRequest } from './requests';
 import { diffBundle } from './merge';
 import * as T from './typing';
 
@@ -211,5 +211,54 @@ describe('words to try a request with', () => {
       glossary: { '1e': [{ glyph: 'yin3_md', usage: ['<r>{}</r>7', '<r>{}</r>七'] }] }
     });
     expect(tryWords(b)).toEqual(['yin3', 'yin37']);
+  });
+});
+
+describe('a change on top of an earlier request takes that one’s change with it', () => {
+  // glyph md_7 is 5 long in the font; CR1 makes it 8, CR2 (on top of CR1) makes it 7
+  const A = (n: number) => SVG(`M0 0h${n}v1z`);
+  const f = { ...font, md_7: A(5) };
+  const ty = (latin: string, simplified = '七') => ({ md_7: { ...T.empty(), latin, simplified } });
+  const cr = (id: string, from: { svg: string; typing: T.Typing }, to: { svg: string; typing: T.Typing }, ids: string[], o: Partial<ChangeRequest> = {}) => {
+    const b = makeBundle({ design: design(), typing: to.typing, svgs: { ...f, md_7: to.svg }, baseDesign: design(), baseTyping: from.typing,
+      baseSvgs: { ...f, md_7: from.svg }, base: { commit: 'abc', design_hash: 'd0', csv_hash: 'c0' }, author: { id: 'u1', name: 'Mei' } });
+    if (id === 'r2') b.manifest.onTop = Object.fromEntries(ids.map((i) => [i, { id: 'r1', title: 'CR1' }]));
+    return req({ id, title: id, bundle: b, item_ids: ids, created_at: id === 'r1' ? '2026-10-20T10:00:00Z' : '2026-10-21T10:00:00Z', ...o });
+  };
+  const five = { svg: A(5), typing: ty('7') }, eight = { svg: A(8), typing: ty('qi', '柒') }, seven = { svg: A(7), typing: ty('qi7', '柒') };
+  const cur = (svg: string, typing: T.Typing = ty('7')) => ({ design: design(), typing, svgs: { ...f, md_7: svg } });
+
+  it('CR1 declined, CR2 kept: the glyph comes in at 7, no clash', () => {
+    const r1 = cr('r1', five, eight, ['glyph:md_7'], { status: 'in_review', decisions: { 'glyph:md_7': 'skip' } });
+    const r2 = cr('r2', eight, seven, ['glyph:md_7'], { status: 'in_review', decisions: { 'glyph:md_7': 'keep' } });
+    const its = throughEarlier(diffBundle(r2.bundle, cur(A(5))), r2.bundle, r2.bundle.manifest.onTop, [r1, r2], f, cur(A(5)));
+    const g = its.find((i) => i.id === 'glyph:md_7')!;
+    expect(g.conflict).toBe(false);
+    expect(g.kind === 'glyph' && [g.base, g.theirs]).toEqual([A(5), A(7)]);      // before is what the Builder has
+    // without the earlier request to look through, it's the old clash
+    expect(diffBundle(r2.bundle, cur(A(5))).find((i) => i.id === 'glyph:md_7')!.conflict).toBe(true);
+  });
+  it('the font moved on another way (6): still a clash', () => {
+    const r1 = cr('r1', five, eight, ['glyph:md_7'], { status: 'declined' });
+    const r2 = cr('r2', eight, seven, ['glyph:md_7']);
+    const its = throughEarlier(diffBundle(r2.bundle, cur(A(6))), r2.bundle, r2.bundle.manifest.onTop, [r1, r2], f, cur(A(6)));
+    expect(its.find((i) => i.id === 'glyph:md_7')!.conflict).toBe(true);
+  });
+  it('a spelling brings the fields the earlier request changed as well', () => {
+    const r1 = cr('r1', five, eight, ['spelling:md_7'], { status: 'in_review', decisions: { 'spelling:md_7': 'skip' } });
+    const r2 = cr('r2', eight, seven, ['spelling:md_7']);
+    const its = throughEarlier(diffBundle(r2.bundle, cur(A(5))), r2.bundle, r2.bundle.manifest.onTop, [r1, r2], f, cur(A(5)));
+    const s = its.find((i) => i.id === 'spelling:md_7')!;
+    expect(s.conflict).toBe(false);
+    expect(s.kind === 'spelling' && s.fields.map((x) => [x.field, x.base, x.theirs])).toEqual([['latin', '7', 'qi7'], ['simplified', '七', '柒']]);
+  });
+  it('the builder’s stack: CR2 holds it, and the draft is 7 on top of it', () => {
+    const r1 = cr('r1', five, eight, ['glyph:md_7'], { status: 'declined' });
+    const r2 = cr('r2', eight, seven, ['glyph:md_7']);
+    const d = makeBundle({ design: design(), typing: ty('7'), svgs: { ...f, md_7: A(7) }, baseDesign: design(), baseTyping: ty('7'),
+      baseSvgs: f, base: { commit: 'abc', design_hash: 'd0', csv_hash: 'c0' } });
+    const st = stackOf(d, [r1, r2], f);
+    expect(st.held['glyph:md_7']?.id).toBe('r2');
+    expect(st.base.svgs.md_7).toBe(A(7));
   });
 });

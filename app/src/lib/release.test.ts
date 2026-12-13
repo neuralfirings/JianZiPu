@@ -85,4 +85,17 @@ describe('changes queued for the next release', () => {
     expect(unreleasedLines('')).toEqual([]);
     expect(unreleasedLines(undefined)).toEqual([]);
   });
+  it('a change on top of a request you declined comes in without asking which wins (5 → 8 declined, 8 → 7 kept: 7)', () => {
+    const at = (w: number) => { const d = design(); d.areas.hui.size = [w, 350]; return d; };
+    const mk = (from: number, to: number) => makeBundle({ design: at(to), typing: {}, svgs: {}, baseDesign: at(from), baseTyping: {}, baseSvgs: {}, base: { commit: 'a', design_hash: 'd', csv_hash: 'c' }, author: {} });
+    const r1 = req({ id: 'r1', bundle: mk(350, 380), item_ids: ['design:area:hui'], status: 'declined', decisions: {} });
+    const b2 = mk(380, 370);
+    b2.manifest.onTop = { 'design:area:hui': { id: 'r1', title: 'Hui spacing' } };
+    const r2 = req({ id: 'r2', bundle: b2, item_ids: ['design:area:hui'], decisions: { 'design:area:hui': 'keep' }, created_at: '2026-10-21T10:00:00Z' });
+    const cur = { design: design(), typing: {}, svgs: {} };
+    expect(missing(r2, {}, cur).map((i) => i.conflict)).toEqual([true]);            // as before: which wins?
+    const todo = missing(r2, {}, cur, [r1, r2]);
+    expect(todo.map((i) => i.conflict)).toEqual([false]);
+    expect(applyMerge(todo, { 'design:area:hui': true }, cur).design.areas.hui.size).toEqual([370, 350]);
+  });
 });
