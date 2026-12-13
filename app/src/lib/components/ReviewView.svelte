@@ -143,7 +143,7 @@
     return s;
   });
   let done = $derived(items.filter((i) => inFont.has(i.id)));
-  /** Sections folded away (Glyph design, Character entry, the three Layout ones, Glossary). */
+  /** Sections folded away (Glyph design, Character entry, Area, Layout, Glossary). */
   let folded = $state<Record<string, boolean>>({});
   let released = $derived(mode === 'mine' ? releasedItems(app.requests) : {});
   let doneOpen = $state(false);
@@ -181,13 +181,13 @@
   });
   const showsIt = (it: Item) => mode !== 'mine' || groupsOf(it).some((k) => !hide.includes(k));
   let shown = $derived(items.filter((i) => !inFont.has(i.id) && showsIt(i) && (filter === 'all' || (filter === 'conflicts' ? conflicts.includes(i) : picks[i.id] === false))));
+  const isMembership = (i: DesignItem) => i.unit.type === 'member' || (i.unit.type === 'area' && i.status !== 'changed');
   let sections = $derived([
     { title: 'Glyph design', items: shown.filter((i) => i.kind === 'glyph') },
     { title: 'Character entry', items: shown.filter((i) => i.kind === 'spelling') },
-    // which glyphs are in which area (and an area added or taken out); spacing: word types and areas' box sizes; the rest (page center…)
-    { title: 'Layout: Area to glyphs categorization', items: shown.filter((i) => i.kind === 'design' && (i.unit.type === 'member' || (i.unit.type === 'area' && i.status !== 'changed'))) },
-    { title: 'Layout: Spacing', items: shown.filter((i) => i.kind === 'design' && (i.unit.type === 'layout' || (i.unit.type === 'area' && i.status === 'changed'))) },
-    { title: 'Layout: Other', items: shown.filter((i) => i.kind === 'design' && i.unit.type !== 'member' && i.unit.type !== 'layout' && i.unit.type !== 'area') },
+    // which glyphs are in which area (and an area added or taken out); everything else in design.json (word types, box sizes, page center…)
+    { title: 'Area: edit character assigned to areas', items: shown.filter((i) => i.kind === 'design' && isMembership(i)) },
+    { title: 'Layout', items: shown.filter((i) => i.kind === 'design' && !isMembership(i)) },
     { title: 'Glossary', items: shown.filter((i) => i.kind === 'glossary' || i.kind === 'glossary-row' || i.kind === 'glossary-titles' || i.kind === 'glossary-footer') }
   ]);
 

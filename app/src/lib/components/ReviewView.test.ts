@@ -85,8 +85,8 @@ describe('ReviewView', () => {
     app.requests = [{ id: 'r1', title: 'Hui', status: 'sent', decisions: {}, created_at: '2026-12-10T10:00:00Z', bundle: s.bundle, item_ids: s.itemIds } as unknown as ChangeRequest];
     const c = mount(ReviewView, { target: document.body, props: { bundle: mk('qi7'), mode: 'mine', name: 'You' } });
     flushSync();
-    expect([...document.querySelectorAll('h3')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Glyph design 0', 'Character entry 1', 'Layout: Area to glyphs categorization 0', 'Layout: Spacing 0', 'Layout: Other 0', 'Glossary 0']);
-    expect(document.querySelectorAll('.none').length).toBe(5);
+    expect([...document.querySelectorAll('h3')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Glyph design 0', 'Character entry 1', 'Area: edit character assigned to areas 0', 'Layout 0', 'Glossary 0']);
+    expect(document.querySelectorAll('.none').length).toBe(4);
     expect([...document.querySelectorAll('.steptitle .pill')].map((t) => t.textContent)).toEqual(['Sent Dec 10 · Hui', 'Changed since “Hui”']);
     expect([...document.querySelectorAll('.step table tbody tr')].map((r) => [...r.children].map((x) => x.textContent))).toEqual([['Latin Entry', '—', 'qi'], ['Latin Entry', 'qi', 'qi7']]);
     expect([...document.querySelectorAll('.item .ihead .pill')]).toEqual([]);
@@ -94,7 +94,7 @@ describe('ReviewView', () => {
     app.requests = [];
     unmount(c);
   });
-  it('Your changes: layout changes in three sections (area membership, spacing with box sizes, other)', () => {
+  it('Your changes: layout changes: areas’ characters apart, the rest (box sizes, page center) under Layout', () => {
     app.mainSvgs = {}; app.requests = [];
     const d0 = { version: 2, center: { x: 500, y: 300 }, layouts: [],
       areas: { a: { size: [350, 350], glyphs: ['g1'] }, b: { size: [350, 350], glyphs: [] } } } as unknown as Design;
@@ -103,8 +103,8 @@ describe('ReviewView', () => {
     const b = makeBundle({ design: d1, typing: {}, svgs: {}, baseDesign: d0, baseTyping: {}, baseSvgs: {}, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
     const c = mount(ReviewView, { target: document.body, props: { bundle: b, mode: 'mine', name: 'You' } });
     flushSync();
-    expect([...document.querySelectorAll('h3')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim()).filter((t) => t?.startsWith('Layout')))
-      .toEqual(['Layout: Area to glyphs categorization 1', 'Layout: Spacing 1', 'Layout: Other 1']);
+    expect([...document.querySelectorAll('h3')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim()).filter((t) => /^(Area|Layout)/.test(t ?? '')))
+      .toEqual(['Area: edit character assigned to areas 1', 'Layout 2']);
     unmount(c);
   });
 });
