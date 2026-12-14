@@ -257,12 +257,93 @@ HASH_WIDTH = [
 ]
 
 
+# Every part of a word gets a small width of its own, and the same amount back in its placement,
+# so that apps built on Qt see the whole character. Qt measures text (QFontMetricsF::
+# tightBoundingRect, QFontEngine::tightBoundingBox) by leaving out every glyph whose advance is 0.
+# A word's parts are all 0 wide, so MuseScore framed a lyric around the one or two parts that had
+# a width (a chord's second half, the last part of a word typed in Latin) and nothing else; the
+# frame is also where a lyric can be clicked and what its spacing sees.
+#
+# A run of parts p1..pn (any glyphs of @ink_part in a row, whatever words they make) gets these
+# pens, in INK_STEP units: p1 at 0, then s, 0, s, 0, … and the last part at s when n is even, at
+# 2s when n is odd (so it moves too); after the run the pen is back where it was. Each part's
+# placement takes off its pen, so every part is drawn exactly where it was and the run is exactly
+# as wide as before, cut anywhere into runs: a run shaped on its own (Safari's pieces, Word's runs)
+# comes to 0 as well. Only a lone part keeps 0 wide; it has no others to frame. @ink_part is
+# @area_wild less the parts that draw nothing (EMPTY_PARTS: the colon, the chord's |…),
+# which stay out of Qt's measure: Qt counts an empty glyph with a width as a point on the baseline.
+#
+# Apps that round each advance to a whole pixel (Qt with full hinting on Windows and Linux) round
+# s too: at MuseScore's measuring size (360 dpi, a 10 pt lyric is 50 px) 20 units is 1 px, which
+# survives the rounding, and a part is then drawn at most a pixel from where it was. The pens only
+# swing between 0 and 2s, so the rounding never adds up along a word.
+INK = "@ink_part"
+EMPTY_PARTS = ("blank", "blank_bar", "blank_colon", "blank_grid")   # a word's parts that draw nothing
+INK_STEP = 20
+INK_DEPTH = 32               # parts counted back to the start of a run; a run longer than this
+                             # gets the wrong pen after it (off by s, never more)
+_INK = {"in": (0, 1), "back": (-1, -1), "on": (-1, 1), "last": (-2, -2)}   # (placement, advance) in s
+
+
+def ink_lookups() -> list[str]:
+    """The single adjustments ink_box calls, defined outside the feature."""
+    s = INK_STEP
+    return [line for name, (dx, adv) in _INK.items()
+            for line in (f"lookup ink_{name} {{", f"  pos {INK} <{dx * s} 0 {adv * s} 0>;", f"}} ink_{name};")]
+
+
+def _ink_kind(before: int, after: int) -> str | None:
+    """Which adjustment a part gets, with `before` parts before it in its run (capped at
+    INK_DEPTH) and `after` parts after it (capped at 2). ink_box and run_spacing both follow this."""
+    if after == 0:
+        return None if before == 0 else ("back" if before % 2 else "last")
+    if before % 2 == 0:
+        return "in"
+    return "back" if after >= 2 else "on"
+
+
+def ink_box() -> list[str]:
+    """The lookup in `kern` that gives each part its INK_STEP (see above). Counted from the run's
+    start, deepest first, so the first rule that matches has the exact count; at one count a rule
+    that looks two or one parts ahead comes before the one that looks at none."""
+    lines = ["  lookup ink_box {"]
+    for before in range(INK_DEPTH, -1, -1):
+        for after in (2, 1, 0):
+            kind = _ink_kind(before, after)
+            if kind is None:
+                continue
+            tokens = [INK] * before + [f"{INK}' lookup ink_{kind}"] + [INK] * after
+            lines.append(f"    pos {' '.join(tokens)};")
+    lines.append("  } ink_box;")
+    return lines
+
+
+def ink_steps(glyphs: list[str], parts: set[str]) -> tuple[list[int], list[int]]:
+    """What ink_box adds to each glyph of a run: (placement, advance), for run_spacing and tests.
+    `parts` is @ink_part's glyphs."""
+    dx, adv = [0] * len(glyphs), [0] * len(glyphs)
+    start = None
+    for i, g in enumerate(glyphs):
+        if g not in parts:
+            start = None
+            continue
+        if start is None:
+            start = i
+        after = 0
+        while after < 2 and i + 1 + after < len(glyphs) and glyphs[i + 1 + after] in parts:
+            after += 1
+        kind = _ink_kind(min(i - start, INK_DEPTH), after)
+        if kind:
+            dx[i], adv[i] = (v * INK_STEP for v in _INK[kind])
+    return dx, adv
+
+
 def run_spacing(design: Design, glyphs: list[str]) -> tuple[list[int], list[int]]:
     """What the font's width rules do to a run of glyphs, for the Builder's preview (/api/words):
     each glyph's advance and its extra x placement, after COLON_WIDTH, word_advance and HASH_WIDTH
-    above. Advances start as the font's own: a control glyph's is its area's advance
-    (base.control_widths), the space, `advance` and `#` one em, a part of a word and the mark of a
-    word typed in Latin nothing. No rule moves a glyph any more, so the placements are all 0.
+    above, and ink_box's small widths with their placements, which cancel out. Advances start as
+    the font's own: a control glyph's is its area's advance (base.control_widths), the space,
+    `advance` and `#` one em, a part of a word and the mark of a word typed in Latin nothing.
     Change this with those rules."""
     def width(g: str) -> int:
         if g in config.CONTROL_GLYPHS:
@@ -295,13 +376,15 @@ def run_spacing(design: Design, glyphs: list[str]) -> tuple[list[int], list[int]
             adv[i] += SPACE                                    # word_advance
         if g == HASH and (after in wild or after in spaces):
             adv[i] -= SPACE                                    # HASH_WIDTH
-    return adv, dx
+    ink_dx, ink_adv = ink_steps(glyphs, wild - set(EMPTY_PARTS))   # ink_box
+    return [a + b for a, b in zip(adv, ink_adv)], [a + b for a, b in zip(dx, ink_dx)]
 
 
 def gen_gpos(design: Design) -> Emission:
     rules, skipped, reg = build_rules(design)
     lines = ["# --- positioning (jzpbuild.positioning): one rule per word shape, cursive chains ---"]
     lines += reg.render()
+    lines += ink_lookups()
     lines.append("lookup pos_y {")
     lines += _with_breaks([r.render("y") for r in rules])
     lines.append("} pos_y;")
@@ -313,7 +396,7 @@ def gen_gpos(design: Design) -> Emission:
     if colon:
         lines += COLON_WIDTH
     own_width = sorted({g for a in design.areas.values() if a.advance for g in a.glyphs})
-    lines += word_advance(own_width) + HASH_WIDTH
+    lines += word_advance(own_width) + HASH_WIDTH + ink_box()
     lines.append("} kern;")
     return Emission(lines=lines, rules=rules, skipped=skipped, pair_lookups=len(reg.pairs),
                     other_classes=dict(reg.other))

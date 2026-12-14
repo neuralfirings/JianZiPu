@@ -18,6 +18,7 @@ same text becomes the GitHub release notes.
 
 ### Fixed
 - A comma between characters of a vertical word no longer splits it into one word per character: `:cong,[,zai,zuo` is one stacked word, as `:9,9,9,9` always was.
+- In MuseScore 4 (and other programs built on Qt 6.11 or older), a lyric's frame, the area you click to select it and the room its spacing leaves now cover the whole character; they used to cover only its bottom row, or only its last part. Each part of a character now has a small width of its own (0.02 em) with the same amount taken off its position, so nothing is drawn differently and every word is exactly as wide as before. Programs that read glyph positions one by one see different numbers: each part's advance and x offset change, though their sum, where the part is drawn, does not. A canvas's `measureText` can differ from 3.301 and 4.000 in about the fifth decimal of a pixel.
 
 ### Changed
 - 十一, 十二 and 十三 typed in Chinese are always hui 11, 12 and 13 (they were 10.1, 10.2, 10.3): 10.2 is written `十徽二`, `十徽二分` or `十点二`. `十四` to `十九` are still 10.4 to 10.9.
