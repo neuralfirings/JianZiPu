@@ -115,7 +115,7 @@
             <left-margin>66.79</left-margin>
             <right-margin>0</right-margin>
             </system-margins>
-          <top-system-distance>230.17</top-system-distance>
+          <top-system-distance>235.31</top-system-distance>
           </system-layout>
         </print>
       <attributes>
@@ -131,12 +131,12 @@
         </attributes>
       <direction placement="above">
         <direction-type>
-          <words relative-y="10">Section 1</words>
+          <words enclosure="rectangle" relative-y="10" font-size="12">1</words>
           </direction-type>
         </direction>
       <direction placement="above" system="only-top">
         <direction-type>
-          <metronome parentheses="no" default-y="12.28" relative-y="20">
+          <metronome parentheses="no" default-y="17.42" relative-y="20">
             <beat-unit>quarter</beat-unit>
             <per-minute>82</per-minute>
             </metronome>
@@ -297,7 +297,7 @@
             <left-margin>10.12</left-margin>
             <right-margin>0</right-margin>
             </system-margins>
-          <system-distance>169.74</system-distance>
+          <system-distance>168.71</system-distance>
           </system-layout>
         </print>
       <note default-x="73.72" default-y="-70">
@@ -459,7 +459,7 @@
             <left-margin>10.12</left-margin>
             <right-margin>0</right-margin>
             </system-margins>
-          <system-distance>169.74</system-distance>
+          <system-distance>168.71</system-distance>
           </system-layout>
         </print>
       <note default-x="73.72" default-y="-70">
@@ -709,7 +709,7 @@
             <left-margin>10.12</left-margin>
             <right-margin>0</right-margin>
             </system-margins>
-          <system-distance>169.74</system-distance>
+          <system-distance>168.71</system-distance>
           </system-layout>
         </print>
       <note default-x="73.72" default-y="-70">
@@ -908,12 +908,12 @@
             <left-margin>10.12</left-margin>
             <right-margin>0</right-margin>
             </system-margins>
-          <system-distance>169.74</system-distance>
+          <system-distance>168.71</system-distance>
           </system-layout>
         </print>
       <direction placement="above">
         <direction-type>
-          <words relative-y="10">Section 2</words>
+          <words enclosure="rectangle" relative-y="10">2</words>
           </direction-type>
         </direction>
       <note default-x="73.72" default-y="-70">
@@ -1193,7 +1193,7 @@
             <left-margin>10.12</left-margin>
             <right-margin>0</right-margin>
             </system-margins>
-          <system-distance>169.74</system-distance>
+          <system-distance>168.71</system-distance>
           </system-layout>
         </print>
       <note default-x="73.72" default-y="-70">
@@ -1708,7 +1708,7 @@
         </barline>
       <direction placement="above">
         <direction-type>
-          <words default-y="0.41" relative-y="10">Section 3</words>
+          <words enclosure="rectangle" default-y="3.37" relative-y="10">3</words>
           </direction-type>
         </direction>
       <note default-x="86.8" default-y="-60">
@@ -2194,7 +2194,7 @@
     <measure number="27" width="413.59">
       <direction placement="above">
         <direction-type>
-          <words relative-y="10">Section 4</words>
+          <words enclosure="rectangle" default-y="0.57" relative-y="10">4</words>
           </direction-type>
         </direction>
       <note default-x="12.5" default-y="-70">
@@ -4719,11 +4719,7 @@
         <voice>1</voice>
         <type>eighth</type>
         <stem>up</stem>
-        <lyric number="1" default-y="-40" relative-y="-30">
-          <syllabic>single</syllabic>
-          <text>六</text>
-          </lyric>
-        <lyric number="2" default-x="-25.47" default-y="-122.25" relative-x="20" relative-y="-30">
+        <lyric number="2" default-x="-25.47" default-y="-122.25" relative-x="26" relative-y="-30">
           <syllabic>single</syllabic>
           <text>#中外打一</text>
           </lyric>
