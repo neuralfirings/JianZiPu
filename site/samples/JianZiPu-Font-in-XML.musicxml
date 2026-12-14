@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise version="4.0">
+  <work><work-title>JianZiPu Font in music programs</work-title></work>
+  <defaults>
+    <scaling><millimeters>7</millimeters><tenths>40</tenths></scaling>
+    <system-layout><system-distance>200</system-distance><top-system-distance>170</top-system-distance></system-layout>
+    <lyric-font font-family="JianZiPu" font-size="24"/>
+  </defaults>
+  <part-list><score-part id="P1"><part-name print-object="no">Guqin</part-name><score-instrument id="P1-I1"><instrument-name>Piano</instrument-name></score-instrument><midi-instrument id="P1-I1"><midi-channel>1</midi-channel><midi-program>1</midi-program></midi-instrument></score-part></part-list>
+  <part id="P1">
+    <measure number="1">
+      <attributes>
+        <divisions>1</divisions>
+        <key><fifths>0</fifths></key>
+        <time><beats>4</beats><beat-type>4</beat-type></time>
+        <clef><sign>G</sign><line>2</line></clef>
+      </attributes>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Simple note
+s9k3</words></direction-type></direction>
+      <note>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1" default-y="-90"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s9k3</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Chinese require # first
+#名九勾三</words></direction-type></direction>
+      <note>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1" default-y="-90"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名九勾三</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Use + for multi-char
+s9k3+yin</words></direction-type></direction>
+      <note>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1" default-y="-90"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s9k3+yin</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Chinese char can just use #
+#名九勾三#吟</words></direction-type></direction>
+      <note>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1" default-y="-90"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名九勾三#吟</text></lyric>
+      </note>
+    </measure>
+    <measure number="2">
+      <print new-system="yes"><system-layout><system-distance>200</system-distance></system-layout></print>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Error 1
+nothing shows
+勾五</words></direction-type></direction>
+      <note>
+        <pitch><step>C</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1" default-y="-90"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">勾五</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Error 2
+two char overlap
+s9k5k5</words></direction-type></direction>
+      <note>
+        <pitch><step>D</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1" default-y="-90"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s9k5k5</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Error 3
+two chars overlap
+#名九勾五勾五</words></direction-type></direction>
+      <note>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1" default-y="-90"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名九勾五勾五</text></lyric>
+      </note>
+      <note><rest/><duration>1</duration><voice>1</voice><type>quarter</type></note>
+    </measure>
+    <measure number="3">
+      <print new-system="yes"><system-layout><system-distance>200</system-distance></system-layout></print>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Fix 1 
+add #
+#勾五</words></direction-type></direction>
+      <note>
+        <pitch><step>C</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1" default-y="-90"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#勾五</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Fix 2
+add +
+s9k5+k5</words></direction-type></direction>
+      <note>
+        <pitch><step>D</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1" default-y="-90"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">s9k5+k5</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Fix 3
+add # before second char
+#名九勾五#勾五</words></direction-type></direction>
+      <note>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1" default-y="-90"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#名九勾五#勾五</text></lyric>
+      </note>
+      <note><rest/><duration>1</duration><voice>1</voice><type>quarter</type></note>
+    </measure>
+    <measure number="4">
+      <print new-system="yes"><system-layout><system-distance>200</system-distance></system-layout></print>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">vertical character
+shang79</words></direction-type></direction>
+      <note>
+        <pitch><step>C</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1" default-y="-90"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">shang79</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">#上七九</words></direction-type></direction>
+      <note>
+        <pitch><step>D</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1" default-y="-90"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#上七九</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">Grid char
+::cong[zaizuo</words></direction-type></direction>
+      <note>
+        <pitch><step>E</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1" default-y="-90"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">::cong[zaizuo</text></lyric>
+      </note>
+      <direction placement="above"><direction-type><words font-family="Arial" font-size="12">#：：从「再作</words></direction-type></direction>
+      <note>
+        <pitch><step>G</step><octave>4</octave></pitch>
+        <duration>1</duration><voice>1</voice><type>quarter</type>
+        <lyric number="1" default-y="-90"><syllabic>single</syllabic><text font-family="JianZiPu" font-size="24">#：：从「再作</text></lyric>
+      </note>
+      <barline location="right"><bar-style>light-heavy</bar-style></barline>
+    </measure>
+  </part>
+</score-partwise>
