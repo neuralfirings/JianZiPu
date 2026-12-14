@@ -25,6 +25,8 @@ export type Manifest = {
   updated: string;
   note?: string;
   svgs: { added: string[]; changed: string[]; deleted: string[] };
+  /** A Change Request on top of earlier ones: for each of its changes made after one was sent, that request. */
+  onTop?: Record<string, { id: string; title: string }>;
   /** Old Change Requests only: the coming character (retired) each new glyph drew, as the tester tagged it. */
   upcoming?: Record<string, string>;
 };

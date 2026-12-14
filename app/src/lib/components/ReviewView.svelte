@@ -3,7 +3,9 @@
   //   owner  — Nancy reviewing a tester's draft or .zip: Keep / Skip, pick conflicts, Apply
   //   import — a tester opening a .zip into their own draft: the same, into their draft
   //   mine   — a tester's "Your changes" (against what the draft started from): Undo this change
-  //            puts one item, or one spacing rule, back the way the draft started
+  //            puts one item, or one spacing rule, back the way the draft started (or, for a change
+  //            made after it was sent, the way it was sent); what changed since each Change Request
+  //            is what Send offers (requests.ts stacked)
   //   sent   — a Change Request as it was sent (read-only, against what it started from)
   //   decide — an admin's review of a Change Request: Keep / Skip each change, saved on the
   //            request (nothing is applied; kept changes go into a release candidate later)
@@ -12,11 +14,11 @@
   import { phone } from '$lib/phone.svelte';
   import * as I from '$lib/icons';
   import type { Bundle } from '$lib/bundle';
-  import type { Layout } from '$lib/api';
+  import type { Area, GapEntry, Layout } from '$lib/api';
   import { applyMerge, companions, diffBundle, glossarySection, glossaryWhat, itemName, gapText, hunks, lineDiff, pretty, revertItems, revertRule, ruleChanges, usesOfGlyph, type DesignItem, type Item, type RuleChange } from '$lib/merge';
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
-  import { canWithdraw, inTheFont, releasedItems, startSvgs, tryWords, waitingOn } from '$lib/requests';
+  import { inTheFont, releasedItems, stacked, startSvgs, throughEarlier, tryWords, type ChangeRequest } from '$lib/requests';
   import { goto } from '$app/navigation';
   import { day, fontName, fontOf, hhmm, pilot } from '$lib/pilot.svelte';
   import * as T from '$lib/typing';
@@ -25,9 +27,12 @@
   import { footerHtml, markdown, metaSummary, sectionSummary, titlesSummary } from '$lib/glossary';
   import SvgText from './SvgText.svelte';
   import WordTester from './WordTester.svelte';
+  import type { About } from '$lib/sampleWords';
 
-  let { bundle, mode, name, onapplied, doneLabel, sides, onexport, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
+  let { bundle, mode, name, requests = [], onapplied, doneLabel, sides, onexport, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
     bundle: Bundle; mode: 'owner' | 'import' | 'mine' | 'sent' | 'decide'; name: string;
+    /** decide: every Change Request, for a change made on top of an earlier one (it takes that one's change with it). */
+    requests?: ChangeRequest[];
     onapplied?: (r: { count: number; message: string }) => void;
     /** owner: what the button says when nothing is kept (every conflict picked as your Builder has it); with
      *  it, that button hands back count 0 instead of staying off (Release's Copy them in goes on). */
@@ -50,7 +55,70 @@
     if (mode !== 'mine' && mode !== 'sent' && mode !== 'decide') return { design: app.design!, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout };
     return { design: bundle.base.design, typing: bundle.base.typing, svgs: startSvgs(bundle, app.mainSvgs), glossary: bundle.base.glossary ?? app.mainGlossary, glossaryLayout: bundle.base.glossaryLayout ?? app.mainLayout };
   });
-  let items = $derived(diffBundle(bundle, current));
+  /** mine: the draft on top of the tester's Change Requests; `ahead` is what changed since each (what Send offers). */
+  let st = $derived(mode === 'mine' ? stacked(bundle, app.requests, app.mainSvgs, { glossary: !app.glossaryDirect }) : null);
+  let ahead = $derived(st ? new Map(diffBundle(st.bundle, st.base).map((i) => [i.id, i])) : new Map<string, Item>());
+  /** Every change against where the draft started; in mine, one changed since it was sent shows what changed since. */
+  let items = $derived.by(() => {
+    const all = diffBundle(bundle, current);
+    if (!st) return all;
+    const ids = new Set(all.map((i) => i.id));
+    return [...all.map((i) => ahead.get(i.id) ?? i), ...[...ahead.values()].filter((i) => !ids.has(i.id))];
+  });
+  /** mine: the request holding an item, and whether the draft changed it since. */
+  const heldBy = (it: Item) => st?.held[it.id];
+  const since = (it: Item) => ahead.has(it.id) && !!heldBy(it);
+  const undoFontTip = 'Back the way the font has it, in your draft only: the request keeps what you sent, and its review goes on. That makes a change on top of it, to send like any other.';
+  /** Where a held change is now, for its badge: "Sent Dec 10", "Kept", "In the 3.400 candidate", "Released in 3.400". */
+  function heldWhere(r: ChangeRequest, id: string): string {
+    if (r.status === 'in_candidate') return r.release ? `In the ${r.release} candidate` : 'In a release candidate';
+    if (r.status === 'released') return r.release ? `Released in ${r.release}` : 'In the glossary';
+    if (r.status === 'in_review') return r.decisions[id] === 'keep' ? 'Kept' : 'In review';
+    return `Sent ${day(r.created_at)}`;
+  }
+  /** mine: the request that declined a change (skipped it, or declined it whole) when no request holds it now:
+   *  it's back in the current draft, to change or send again. */
+  function declinedIn(it: Item): ChangeRequest | undefined {
+    if (mode !== 'mine' || heldBy(it)) return undefined;
+    return app.requests.filter((r) => r.item_ids.includes(it.id) && (r.status === 'declined' || (r.status !== 'sent' && r.status !== 'withdrawn' && r.decisions[it.id] === 'skip')))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  }
+  /** mine: reverting a change a request holds changes only the draft (the request keeps what was sent), so it asks first. */
+  const ADMIN_EMAIL = 'hi@jianzipufont.com';
+  let reverting = $state<{ id: string; r: ChangeRequest; what: string; go: () => void } | null>(null);
+  function revertText(r: ChangeRequest, id: string, what: string): string {
+    const kept = r.status === 'in_review' && r.decisions[id] === 'keep';
+    const where = r.status === 'sent' ? `was sent ${day(r.created_at)} and is waiting for review`
+      : r.status === 'in_review' ? (kept ? 'is being reviewed, and the maintainer kept this change' : 'is being reviewed')
+      : r.status === 'in_candidate' ? `is in the ${r.release ?? 'next'} release candidate` : `was released in ${r.release ?? 'the font'}`;
+    const stop = r.status === 'released' ? '' : kept || r.status === 'in_candidate' ? ' Reverting here won\'t take it out of the release.' : ' Reverting here won\'t stop its review.';
+    return `This reverts ${what} in your draft only. “${r.title}” ${where}, and keeps what you sent.${stop} The revert is a change on top of it, which you can send in a new Change Request.`;
+  }
+  const rejectMail = (r: ChangeRequest, what: string) =>
+    `mailto:${ADMIN_EMAIL}?subject=${encodeURIComponent(`Please reject a change in “${r.title}”`)}&body=${encodeURIComponent(`Please reject ${what} in my Change Request “${r.title}” (sent ${day(r.created_at)}).`)}`;
+  /** sent, decide: the request a change was made on top of. */
+  const onTop = (it: Item) => (mode === 'sent' || mode === 'decide' ? bundle.manifest.onTop?.[it.id] : undefined);
+  type Step = { item: Item; title: string; req?: ChangeRequest; draft?: boolean };
+  /** A change made in more than one step (sent in a Change Request, then changed again, or a request on top of
+   *  another): a row per step, each with its own before and after. Null for a change made in one step. */
+  function stepsOf(it: Item): Step[] | null {
+    if (mode === 'mine') {
+      if (!st || !heldBy(it)) return null;
+      const rows: Step[] = st.steps.filter((s) => s.items.has(it.id)).map((s) => ({ item: s.items.get(it.id)!, title: s.r.title, req: s.r }));
+      if (since(it)) rows.push({ item: ahead.get(it.id)!, title: 'Current draft', draft: true });
+      return rows.length > 1 ? rows : null;
+    }
+    // sent, decide: a glyph changed on top of an earlier request (the font's, the earlier request's, this one's)
+    const t = onTop(it);
+    if (it.kind !== 'glyph' || !t) return null;
+    const vs = [{ title: '', svg: app.mainSvgs[it.key] }, { title: t.title, svg: startSvgs(bundle, app.mainSvgs)[it.key] }, { title: 'This request', svg: it.theirs }];
+    const same = (a?: string, b?: string) => (a ?? '').replace(/\s+$/, '') === (b ?? '').replace(/\s+$/, '');
+    const kept = vs.filter((v, i) => i === 0 || !same(v.svg, vs[i - 1].svg));
+    if (kept.length <= 2) return null;
+    return kept.slice(1).map((v, i) => ({ title: v.title, item: { ...it, base: kept[i].svg, theirs: v.svg, status: kept[i].svg === undefined ? 'added' : v.svg === undefined ? 'deleted' : 'changed' } }));
+  }
+  let stepMap = $derived(new Map(items.map((i) => [i.id, stepsOf(i)])));
+  const steps = (it: Item) => stepMap.get(it.id) ?? null;
   // true = take the draft's, false = keep what the Builder has, undefined = conflict not picked yet
   let picks = $state<Record<string, boolean | undefined>>({});
   let seeded = '';
@@ -78,7 +146,9 @@
    *  stay as they are; the Release screen's Copy them in asks which wins when the release takes them. */
   let clashes = $derived.by(() => {
     if (mode !== 'decide' || !app.design) return new Map<string, Item>();
-    const now = diffBundle(bundle, { design: app.design, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout });
+    const cur = { design: app.design, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout };
+    // a change on top of an earlier request isn't a clash where your Builder is as that request started
+    const now = throughEarlier(diffBundle(bundle, cur), bundle, bundle.manifest.onTop, requests, app.mainSvgs, cur);
     return new Map(now.filter((i) => i.conflict).map((i) => [i.id, i]));
   });
   /** What an item shows: in decide, its three-way version when your Builder changed it too. */
@@ -89,16 +159,59 @@
   let keeping = $derived(items.filter((i) => picks[i.id] === true));
   /** Your changes: the ones the font has now (released, or made the same way in the font). They
    *  fold away at the bottom until the font's updates are brought into the draft. */
-  let inFont = $derived(mode === 'mine' && app.mainDesign
-    ? inTheFont(items, bundle, { design: app.mainDesign, typing: app.mainTyping, svgs: app.mainSvgs, glossary: app.mainGlossary, glossaryLayout: app.mainLayout }) : new Set<string>());
+  // a change since a request (even back to the font's, undoing what was sent) isn't done: it's to send, on top of that request
+  let inFont = $derived.by(() => {
+    if (mode !== 'mine' || !app.mainDesign) return new Set<string>();
+    const s = inTheFont(items, bundle, { design: app.mainDesign, typing: app.mainTyping, svgs: app.mainSvgs, glossary: app.mainGlossary, glossaryLayout: app.mainLayout });
+    for (const i of items) if (since(i)) s.delete(i.id);
+    return s;
+  });
   let done = $derived(items.filter((i) => inFont.has(i.id)));
+  /** Sections folded away (Glyph design, Character entry, Area, Layout, Glossary). */
+  let folded = $state<Record<string, boolean>>({});
   let released = $derived(mode === 'mine' ? releasedItems(app.requests) : {});
   let doneOpen = $state(false);
-  let shown = $derived(items.filter((i) => !inFont.has(i.id) && (filter === 'all' || (filter === 'conflicts' ? conflicts.includes(i) : picks[i.id] === false))));
+  /** mine: Show, which changes to list: each Change Request's (as sent), and Current draft (changes in no request, and
+   *  ones changed since they were sent). `hide` holds the unticked ones, so a request sent meanwhile shows. */
+  const DRAFT = 'draft';
+  const groupsOf = (it: Item): string[] => {
+    const r = heldBy(it);
+    return r ? (since(it) ? [r.id, DRAFT] : [r.id]) : [DRAFT];
+  };
+  let hide = $state<string[]>([]);
+  let showing = $state(false);
+  let showMenu = $state<HTMLDivElement | null>(null);
+  $effect(() => {
+    if (!showing) return;
+    const away = (e: PointerEvent) => { if (showMenu && !showMenu.contains(e.target as Node)) showing = false; };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') showing = false; };
+    document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  });
+  /** The choices, oldest request first, each with how many changes it shows. */
+  let showChoices = $derived.by(() => {
+    if (mode !== 'mine') return [];
+    const open = items.filter((i) => !inFont.has(i.id));
+    const n = (k: string) => open.filter((i) => groupsOf(i).includes(k)).length;
+    const reqs = [...new Map(open.map((i) => heldBy(i)).filter((r) => !!r).map((r) => [r!.id, r!])).values()]
+      .sort((a, b) => a.created_at.localeCompare(b.created_at));
+    return [...reqs.map((r) => ({ key: r.id, label: r.title, sub: `sent ${day(r.created_at)}`, n: n(r.id) })),
+      { key: DRAFT, label: 'Current draft', sub: 'not in a request yet, or changed since', n: n(DRAFT) }];
+  });
+  const tickShow = (k: string, on: boolean) => (hide = on ? hide.filter((x) => x !== k) : [...hide, k]);
+  let showLabel = $derived.by(() => {
+    const on = showChoices.filter((c) => !hide.includes(c.key));
+    return on.length === showChoices.length ? 'All' : !on.length ? 'None' : on.length === 1 ? on[0].label : `${on.length} of ${showChoices.length}`;
+  });
+  const showsIt = (it: Item) => mode !== 'mine' || groupsOf(it).some((k) => !hide.includes(k));
+  let shown = $derived(items.filter((i) => !inFont.has(i.id) && showsIt(i) && (filter === 'all' || (filter === 'conflicts' ? conflicts.includes(i) : picks[i.id] === false))));
+  const isMembership = (i: DesignItem) => i.unit.type === 'member' || (i.unit.type === 'area' && i.status !== 'changed');
   let sections = $derived([
-    { title: 'Glyphs', items: shown.filter((i) => i.kind === 'glyph') },
-    { title: 'Spellings', items: shown.filter((i) => i.kind === 'spelling') },
-    { title: 'Design', items: shown.filter((i) => i.kind === 'design') },
+    { title: 'Glyph design', items: shown.filter((i) => i.kind === 'glyph') },
+    { title: 'Character entry', items: shown.filter((i) => i.kind === 'spelling') },
+    // which glyphs are in which area (and an area added or taken out); everything else in design.json (word types, box sizes, page center…)
+    { title: 'Area: edit character assigned to areas', items: shown.filter((i) => i.kind === 'design' && isMembership(i)) },
+    { title: 'Layout', items: shown.filter((i) => i.kind === 'design' && !isMembership(i)) },
     { title: 'Glossary', items: shown.filter((i) => i.kind === 'glossary' || i.kind === 'glossary-row' || i.kind === 'glossary-titles' || i.kind === 'glossary-footer') }
   ]);
 
@@ -155,24 +268,13 @@
     void goto(`/test?view=words&words=${encodeURIComponent(tryWords(bundle).join(' '))}`);
   }
 
-  /** Your changes: items a sent Change Request holds can't be undone (or sent again). */
-  const lockOf = (it: Item) => (mode === 'mine' ? app.lockOf(it.id) : undefined);
-  /** Why Undo is off for a sent change (the button's tooltip). A disabled button gets no hover,
-   *  so a locked one stays enabled but marked aria-disabled and does nothing. */
-  const lockTip = (it: Item) => {
-    const l = lockOf(it);
-    if (!l) return '';
-    const r = app.requests.find((x) => x.id === l.id);
-    const how = r && canWithdraw(r) ? 'Withdraw the request to undo it.' : 'It was kept for the font, so it stays as sent.';
-    return `Locked: this change is in your Change Request "${l.title}", sent ${day(l.sent)}. ${how}`;
-  };
-  let sendable = $derived(mode === 'mine' ? items.filter((i) => !app.lockOf(i.id) && !inFont.has(i.id)) : []);
-  /** Ready changes that need a new glyph a sent request holds: shown in the dialog, but they wait for it. */
-  let waiting = $derived(mode === 'mine' ? waitingOn(items, sendable, app.locks) : {});
-  let canSend = $derived(sendable.some((i) => !waiting[i.id]));
+  /** Your changes: what changed since each Change Request (all of it, for a change in none), and not in the font yet. */
+  let sendable = $derived(mode === 'mine' ? items.filter((i) => ahead.has(i.id) && !inFont.has(i.id)) : []);
+  let canSend = $derived(sendable.length > 0);
+  let onTopTitles = $derived(Object.fromEntries(sendable.filter((i) => heldBy(i)).map((i) => [i.id, heldBy(i)!.title])));
   let sending = $state(false);
   /** Open Send Change Request with the requests as they are now: one kept, skipped or withdrawn
-   *  elsewhere (Review, another tab) changes which changes are locked. */
+   *  elsewhere (Review, another tab) changes what the draft's changes are on top of. */
   async function openSend() {
     await app.refreshRequests().catch(() => {});
     sending = true;
@@ -181,17 +283,20 @@
   const nameOf = (it: Item) => (it.kind === 'design' ? it.label : it.kind === 'glossary' || it.kind === 'glossary-row' ? glossaryWhat(it) : it.kind === 'glossary-footer' ? 'Footnotes' : it.key);
   /** A new glyph that spellings or areas still use: its id while "undo all of it?" is showing. */
   let asking = $state<string | null>(null);
+  /** What "Undo all of it" undoes: the item and where it goes back to (a glyph step's Undo passes its own). */
+  let askingUndo: { it: Item; to?: 'font' | 'sent' } | null = null;
   function usesText(g: string) {
     const u = usesOfGlyph(g, app.design!, app.typing);
     return [...(u.spellings ? ['its spellings'] : []), ...u.areas.map((a) => `the area ${app.areaLabel(a)}`)].join(' and ');
   }
   /** Your changes: put one item back the way the draft started (one undo step). */
-  function undoItem(it: Item) {
+  /** `to`: where it goes back to, for the message (default: as sent for a change since, else the font's). */
+  function undoItem(it: Item, to?: 'font' | 'sent') {
     if (!app.design) return;
     let these = [it];
     const newGlyph = it.kind === 'glyph' && it.status === 'added';
     if (newGlyph) {
-      if (usesText(it.key) && asking !== it.id) { asking = it.id; return; }
+      if (usesText(it.key) && asking !== it.id) { asking = it.id; askingUndo = { it, to }; return; }
       const sp = items.find((i) => i.id === `spelling:${it.key}`);
       if (sp) these = [it, sp];
     }
@@ -199,15 +304,15 @@
     const m = revertItems(these, { design: app.design, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout });
     if (newGlyph) for (const a of Object.values(m.design.areas)) a.glyphs = a.glyphs.filter((g) => g !== it.key);
     app.applyChanges(`Undo: ${nameOf(it)}`, m);
-    pilot.say(`${nameOf(it)} is back the way the font has it.`, { undo: true });
+    pilot.say(`${nameOf(it)} is back the way ${(to ?? (since(it) ? 'sent' : 'font')) === 'sent' ? 'you sent it' : 'the font has it'}.`, { undo: true });
   }
-  function undoRule(it: DesignItem, r: RuleChange) {
+  function undoRule(it: DesignItem, r: RuleChange, to?: 'font' | 'sent') {
     const base = it.base as Layout;
     app.edit(`Undo: ${it.label} · ${r.label}`, (d) => {
       const i = d.layouts.findIndex((l) => l.name === it.unit.name);
       if (i >= 0) d.layouts[i] = revertRule(d.layouts[i], base, r.key);
     });
-    pilot.say(`That spacing rule of ${it.label.replace(/^Word type · /, '')} is back the way the font has it.`, { undo: true });
+    pilot.say(`That spacing rule of ${it.label.replace(/^Word type · /, '')} is back the way ${(to ?? (since(it) ? 'sent' : 'font')) === 'sent' ? 'you sent it' : 'the font has it'}.`, { undo: true });
   }
   /** The spacing rules a changed word type differs in. */
   const rulesOf = (it: Item) => (it.kind === 'design' && it.unit.type === 'layout' && it.status === 'changed'
@@ -216,6 +321,39 @@
   /** The design with only this item applied (for "after" sample words). */
   function designWith(it: Item) {
     return applyMerge([it], { [it.id]: true }, current).design;
+  }
+  /** What's drawn: each item, or each step of one made in steps, under its own key (sample words, rules and JSON open apart). */
+  let entries = $derived(shown.flatMap((it): [string, Item][] => { const ss = steps(it); return ss ? ss.map((x, i) => [`${it.id}#${i}`, x.item]) : [[it.id, view(it)]]; }));
+  /** Sample words open: each entry's design before and after, made once (a new object each time would redraw the words). */
+  let wordDesigns = $derived(new Map(entries.filter((e): e is [string, DesignItem] => e[1].kind === 'design' && open[e[0] + ':w'])
+    .map(([k, i]) => [k, { before: i.base ? beforeDesign(i) : current.design, after: designWith(i) }])));
+  /** The sample words a design change should start with: ones that use what it changed (a spacing rule's glyphs, an area's members). */
+  function aboutOf(it: Item): About | null {
+    if (it.kind !== 'design') return null;
+    const u = it.unit;
+    if (u.type === 'member' && u.glyph) return { glyphs: [u.glyph] };
+    if (u.type === 'area') return { glyphs: [...new Set([...((it.theirs as Area | undefined)?.glyphs ?? []), ...((it.base as Area | undefined)?.glyphs ?? [])])].slice(0, 12) };
+    if (u.type !== 'layout') return null;
+    const rs = rulesOf(it), whens = (e: GapEntry) => [...(e.when_base ?? []), ...(e.when_elem ?? [])];
+    const glyphs = new Set<string>(), parts = new Set<string>();
+    for (const r of rs) {
+      const rel = (r.theirs ?? r.base)!;
+      for (const x of [rel.elem, rel.base]) if (x) parts.add(x);
+      const now = Array.isArray(r.theirs?.gap) ? r.theirs.gap : [], was = Array.isArray(r.base?.gap) ? r.base.gap : [];
+      // the glyphs of the gaps that changed (all of them for a rule added or taken out)
+      const moved = r.status === 'changed' ? [...now.filter((e) => !was.some((w) => JSON.stringify(w) === JSON.stringify(e))), ...was.filter((w) => !now.some((e) => JSON.stringify(w) === JSON.stringify(e)))] : [...now, ...was];
+      for (const e of moved) for (const g of whens(e)) glyphs.add(g);
+    }
+    return { glyphs: [...glyphs], layout: u.name, parts: [...parts] };
+  }
+  /** How a glyph is typed (the draft's spellings): "ji · 急". */
+  function typedAs(g: string): string {
+    const t = { ...current.typing, ...bundle.typing }[g];
+    return T.allSpells(t, ['latin', 'latin_alt', 'common', 'simplified', 'traditional']).join(' · ');
+  }
+  /** The design as this item had it before ("before" sample words): for a change made after it was sent, as sent. */
+  function beforeDesign(it: DesignItem) {
+    return applyMerge([{ ...it, theirs: it.base }], { [it.id]: true }, current).design;
   }
   const FIELD = T.LABEL as Record<string, string>;
   const svgOf = (t: string | undefined) => t ?? null;
@@ -226,86 +364,14 @@
   const m = $derived(bundle.manifest);
 </script>
 
-{#if sending}<SendRequestDialog items={sendable} {waiting} onclose={() => (sending = false)} />{/if}
+{#snippet heldPill(r: ChangeRequest, id: string)}
+  <a class="pill info" href="/requests#{r.id}" data-tip="In your Change Request “{r.title}”: {heldWhere(r, id)}. Your draft can go on changing it; the request keeps what you sent."><I.Send size={14} /><span class="t">{heldWhere(r, id)} · {r.title}</span></a>
+{/snippet}
+{#snippet sincePill(r: ChangeRequest)}
+  <a class="pill draft" href="/requests#{r.id}" data-tip="Changed since you sent it in “{r.title}”: Before is what you sent. Send it in a new Change Request, on top of that one."><I.Unsaved size={14} /><span class="t">Changed since “{r.title}”</span></a>
+{/snippet}
 
-<div class="review">
-  {#if mode !== 'sent'}
-  <div class="head">
-    <div>
-      <h2>{mode === 'mine' ? 'Your changes' : mode === 'import' ? `Import ${name}` : mode === 'decide' ? 'The changes' : `${name}'s draft`}</h2>
-      <p class="muted">
-        saved {day(m.updated)} {hhmm(m.updated)}
-        {#if m.base.version || m.base.date}· compared with {fontOf(m.base)}{/if}
-        {#if mode === 'owner' && app.main?.date}· your Builder is on {day(app.main.date)}{/if}
-        {#if m.note}<br />“{m.note}”{/if}
-      </p>
-    </div>
-    <span class="spacer"></span>
-    {#if readOnly}
-      {#if mode === 'mine'}<a class="btnlink" href="/requests">Your Change Requests</a>{/if}
-      {#if onexport}<button onclick={onexport}>Export…</button>{/if}
-      {#if mode === 'mine' && !phone.on}
-        <button class="primary" onclick={openSend} disabled={!canSend}
-          title={canSend ? '' : sendable.length ? 'What is left needs a new glyph that is in one of your Change Requests' : items.length > done.length ? 'Every change is already in a Change Request' : 'No changes to send yet'}><I.Send size={14} /> Send Change Request…</button>
-      {/if}
-    {:else}
-      <div class="seg" role="tablist">
-        <button class:on={filter === 'all'} onclick={() => (filter = 'all')}>All {items.length}</button>
-        <button class:on={filter === 'conflicts'} onclick={() => (filter = 'conflicts')}>Conflicts {conflicts.length}</button>
-        <button class:on={filter === 'skipped'} onclick={() => (filter = 'skipped')}>Skipped {skipped.length}</button>
-      </div>
-      <button onclick={() => setAll(true)}>Keep all</button>
-      <button onclick={() => setAll(false)}>Skip all</button>
-    {/if}
-  </div>
-  {/if}
-
-  {#if mode === 'mine' && items.length && items.length === done.length}
-    <p class="empty">Nothing new: everything in your draft is in the font now.</p>
-  {/if}
-  {#if !items.length}
-    <p class="empty">{mode === 'sent' ? 'Everything in this request is already in the font.' : mode === 'mine' ? 'No changes yet: your draft is the same as the font.' : 'Nothing to apply: the Builder already has every change in this draft.'}</p>
-  {/if}
-
-  {#each sections as sec}
-    {#if sec.items.length}
-      <h3>{sec.title} <span class="muted">{sec.items.length}</span></h3>
-      {#each sec.items as it (it.id)}
-        {@const v = view(it)}
-        <div class="item" class:skip={picks[it.id] === false && !readOnly} class:conflict={it.conflict && !readOnly}>
-          <div class="ihead">
-            <b class="key">{nameOf(it)}</b>
-            <span class="tag {it.status}">{it.status}</span>
-            {#if it.conflict && !readOnly}<span class="pill danger"><I.Problem size={14} />Conflict</span>{/if}
-            {#if clashes.has(it.id)}<span class="pill draft" data-tip="Your Builder has changed this too since the request was sent (on main, or by a request you tried). Below: before, the request's version, and yours. Keep or Skip as usual; when the release adds kept changes, you pick which one wins."><I.Warn size={14} />Changed in your Builder too</span>{/if}
-            {#if it.kind === 'design'}<span class="muted sum">{it.summary.join(' · ')}</span>{/if}
-            {#if it.kind === 'glossary-row'}<span class="muted sum">in {glossarySection(it)}</span>{/if}
-            <span class="spacer"></span>
-            {#if it.kind === 'design' && (it.unit.type === 'area' || it.unit.type === 'member') && !readOnly}<a href="/layouts?area={it.unit.name}{it.unit.glyph ? `&g=${it.unit.glyph}` : ''}">Open in Layouts</a>{/if}
-            {#if lockOf(it)}
-              {@const l = lockOf(it)!}
-              <a class="pill info" href="/requests#{l.id}"><I.Lock size={14} />Sent {day(l.sent)} · {l.title}</a>
-              <button class="sm" aria-disabled="true" data-tip={lockTip(it)}><I.Undo size={14} /> Undo this change</button>
-            {:else if mode === 'mine'}
-              <button class="sm" onclick={() => undoItem(it)}><I.Undo size={14} /> Undo this change</button>
-            {/if}
-            {#if !readOnly && !it.conflict}
-              <div class="seg">
-                <button class:on={picks[it.id] === true} onclick={() => pick(it, true)}>Keep</button>
-                <button class:on={picks[it.id] === false} onclick={() => pick(it, false)}>Skip</button>
-              </div>
-            {/if}
-          </div>
-          {#if asking === it.id}
-            <div class="banner draft" role="alert">
-              <span class="ic"><I.Warn /></span>
-              <span>{it.key} is still used by {usesText(it.key)}. Undoing the glyph takes those out too.</span>
-              <span class="spacer"></span>
-              <button class="sm" onclick={() => (asking = null)}>Cancel</button>
-              <button class="sm danger" onclick={() => undoItem(it)}>Undo all of it</button>
-            </div>
-          {/if}
-
+{#snippet body(v: Item, key: string, undoTo?: 'font' | 'sent')}
           {#if v.kind === 'glyph'}
             <div class="views">
               {#if v.conflict && !readOnly}
@@ -349,13 +415,13 @@
             <ul class="small">{#each v.theirs as g (g.id)}<li><b>{g.title}</b>{#if g.sections.length} · {g.sections.join(', ')}{/if}{#if g.description}<div class="desc">{@html markdown(g.description)}</div>{/if}</li>{/each}</ul>
           {:else}
             <div class="more">
-              <button class="link" onclick={() => (open = { ...open, [v.id + ':w']: !open[v.id + ':w'] })}>{open[v.id + ':w'] ? 'Hide' : 'Show'} sample words, before and after</button>
+              <button class="link" onclick={() => (open = { ...open, [key + ':w']: !open[key + ':w'] })}>{open[key + ':w'] ? 'Hide' : 'Show'} sample words, before and after</button>
               {#if rulesOf(v).length}
-                <button class="link" onclick={() => (open = { ...open, [v.id + ':r']: !open[v.id + ':r'] })}>{open[v.id + ':r'] ? 'Hide' : 'Show'} the {rulesOf(v).length} spacing rule{rulesOf(v).length === 1 ? '' : 's'}</button>
+                <button class="link" onclick={() => (open = { ...open, [key + ':r']: !open[key + ':r'] })}>{open[key + ':r'] ? 'Hide' : 'Show'} the {rulesOf(v).length} spacing rule{rulesOf(v).length === 1 ? '' : 's'}</button>
               {/if}
-              {#if !(v.kind === 'design' && v.unit.type === 'member')}<button class="link" onclick={() => (open = { ...open, [v.id]: !open[v.id] })}>{open[v.id] ? 'Hide' : 'Show'} JSON changes ({diffLines(v).filter((l) => l.op === '+' || l.op === '-').length} lines)</button>{/if}
+              {#if !(v.kind === 'design' && v.unit.type === 'member')}<button class="link" onclick={() => (open = { ...open, [key]: !open[key] })}>{open[key] ? 'Hide' : 'Show'} JSON changes ({diffLines(v).filter((l) => l.op === '+' || l.op === '-').length} lines)</button>{/if}
             </div>
-            {#if open[v.id + ':r'] && v.kind === 'design'}
+            {#if open[key + ':r'] && v.kind === 'design'}
               <ul class="rules">
                 {#each rulesOf(v) as r (r.key)}
                   <li>
@@ -363,22 +429,202 @@
                     <span>{r.label}</span>
                     {#if r.status === 'changed' && r.base}<span class="muted">was {gapText(r.base)}</span>{/if}
                     <span class="spacer"></span>
-                    {#if mode === 'mine' && lockOf(v)}<button class="sm" aria-disabled="true" data-tip={lockTip(v)}><I.Undo size={14} /> Undo</button>
-                    {:else if mode === 'mine'}<button class="sm" onclick={() => undoRule(v, r)}><I.Undo size={14} /> Undo</button>{/if}
+                    {#if mode === 'mine'}
+                      {@const hr = heldBy(v)}
+                      {#if hr && (undoTo ?? (since(v) ? 'sent' : 'font')) === 'font'}
+                        <button class="sm" onclick={() => (reverting = { id: v.id, r: hr, what: `${v.label} · ${r.label}`, go: () => undoRule(v, r, undoTo) })}><I.Undo size={14} /> Revert in my draft…</button>
+                      {:else}
+                        <button class="sm" onclick={() => undoRule(v, r, undoTo)}><I.Undo size={14} /> Undo</button>
+                      {/if}
+                    {/if}
                   </li>
                 {/each}
               </ul>
             {/if}
-            {#if open[v.id + ':w']}
-              <div class="words">
-                <div><span class="muted">before</span><WordTester design={current.design} size={40} /></div>
-                <div><span class="muted">after</span><WordTester design={designWith(v)} size={40} /></div>
-              </div>
+            {#if open[key + ':w']}
+              {@const ds = wordDesigns.get(key)}
+              {#if ds}<WordTester before={ds.before} design={ds.after} about={aboutOf(v)} size={40} />{/if}
             {/if}
-            {#if open[v.id]}
+            {#if open[key]}
               <pre class="diff">{#each diffLines(v) as l}<span class="op{l.op === '+' ? 'add' : l.op === '-' ? 'del' : l.op === '…' ? 'gap' : ''}">{l.op === '…' ? `  … ${l.text}` : `${l.op} ${l.text}`}
 </span>{/each}</pre>
             {/if}
+          {/if}
+{/snippet}
+{#snippet stepBadge(s: Step, it: Item, to: 'font' | 'sent')}
+  <span class="steptitle">
+    {#if s.req}{@render heldPill(s.req, it.id)}{:else}{@render sincePill(heldBy(it)!)}{/if}
+    {#if s.req && to === 'font'}
+      <button class="sm" onclick={() => (reverting = { id: it.id, r: s.req!, what: nameOf(it), go: () => undoItem(s.item, to) })} data-tip={undoFontTip}><I.Undo size={14} /> Revert in my draft…</button>
+    {:else}
+      <button class="sm" onclick={() => undoItem(s.item, to)} data-tip="Back the way you sent it"><I.Undo size={14} /> Undo</button>
+    {/if}
+  </span>
+{/snippet}
+
+{#if sending}<SendRequestDialog items={sendable} onTop={onTopTitles} onclose={() => (sending = false)} />{/if}
+
+<div class="review">
+  {#if mode !== 'sent'}
+  <div class="head">
+    <div>
+      <h2>{mode === 'mine' ? 'Your changes' : mode === 'import' ? `Import ${name}` : mode === 'decide' ? 'The changes' : `${name}'s draft`}</h2>
+      <p class="muted">
+        saved {day(m.updated)} {hhmm(m.updated)}
+        {#if m.base.version || m.base.date}· compared with {fontOf(m.base)}{/if}
+        {#if mode === 'owner' && app.main?.date}· your Builder is on {day(app.main.date)}{/if}
+        {#if m.note}<br />“{m.note}”{/if}
+      </p>
+    </div>
+    <span class="spacer"></span>
+    {#if readOnly}
+      {#if mode === 'mine' && showChoices.length > 1}
+        <div class="showpick muted small" bind:this={showMenu}>Show
+          <button id="mine-show" class="sm face" onclick={() => (showing = !showing)} aria-haspopup="true" aria-expanded={showing}>
+            <span class="t">{showLabel}</span> <I.Dropdown size={14} /></button>
+          {#if showing}
+            <div class="float showmenu" role="group" aria-label="Changes to show">
+              <div class="quick">
+                <button class="quiet sm" onclick={() => (hide = [])} disabled={!hide.length}>Select all</button>
+                <button class="quiet sm" onclick={() => (hide = showChoices.map((c) => c.key))} disabled={hide.length === showChoices.length}>Clear all</button>
+              </div>
+              {#each showChoices as c (c.key)}
+                <label><input type="checkbox" checked={!hide.includes(c.key)} onchange={(e) => tickShow(c.key, e.currentTarget.checked)} />
+                  <span>{c.label} <span class="muted">({c.n})</span><br /><span class="muted small">{c.sub}</span></span></label>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
+      {#if mode === 'mine'}<a class="btnlink" href="/requests">Your Change Requests</a>{/if}
+      {#if onexport}<button onclick={onexport}>Export…</button>{/if}
+      {#if mode === 'mine' && !phone.on}
+        <button class="primary" onclick={openSend} disabled={!canSend}
+          title={canSend ? '' : items.length > done.length ? 'Every change is already in a Change Request. Change one again and what changed since can be sent.' : 'No changes to send yet'}><I.Send size={14} /> Send Change Request…</button>
+      {/if}
+    {:else}
+      <div class="seg" role="tablist">
+        <button class:on={filter === 'all'} onclick={() => (filter = 'all')}>All {items.length}</button>
+        <button class:on={filter === 'conflicts'} onclick={() => (filter = 'conflicts')}>Conflicts {conflicts.length}</button>
+        <button class:on={filter === 'skipped'} onclick={() => (filter = 'skipped')}>Skipped {skipped.length}</button>
+      </div>
+      <button onclick={() => setAll(true)}>Keep all</button>
+      <button onclick={() => setAll(false)}>Skip all</button>
+    {/if}
+  </div>
+  {/if}
+
+  {#if mode === 'mine' && showChoices.length > 1 && !shown.length && items.length > done.length}
+    <p class="empty">Nothing to show: tick a Change Request or Current draft in Show.</p>
+  {/if}
+  {#if mode === 'mine' && items.length && items.length === done.length}
+    <p class="empty">Nothing new: everything in your draft is in the font now.</p>
+  {/if}
+  {#if !items.length}
+    <p class="empty">{mode === 'sent' ? 'Everything in this request is already in the font.' : mode === 'mine' ? 'No changes yet: your draft is the same as the font.' : 'Nothing to apply: the Builder already has every change in this draft.'}</p>
+  {/if}
+
+  {#each sections as sec}
+    <!-- every section shows, changes or not, so it's clear where each kind would be -->
+      <h3><button class="link fold" aria-expanded={!folded[sec.title]} onclick={() => (folded = { ...folded, [sec.title]: !folded[sec.title] })}>
+        {#if folded[sec.title]}<I.Folded size={14} />{:else}<I.Unfolded size={14} />{/if}
+        {sec.title} <span class="muted">{sec.items.length}</span>
+      </button></h3>
+      {#if !folded[sec.title]}
+      {#if sec.title === 'Glossary' && mode === 'mine' && app.glossaryDirect}
+        <!-- an admin's glossary edits are saved online as versions, never in the draft (state.svelte.ts bundle()) -->
+        <div class="banner info">
+          <span class="ic"><I.Info /></span>
+          <span>As an admin, your glossary edits aren't in your draft, so they aren't listed here or sent in a Change Request.
+            {app.glossaryDirty ? 'You have glossary edits not saved yet: Save keeps them as a new version of the glossary online.' : 'Save keeps each edit as a new version of the glossary online.'}
+            <strong>Review and publish…</strong> in <a href="/glyphs?view=glossary">Glyphs › Glossary</a> puts it on the font page; <strong>History…</strong> there lists the versions.</span>
+        </div>
+      {/if}
+      {#if !sec.items.length}<p class="muted small none">No changes{mode === 'mine' && hide.length ? ' shown' : ''}.</p>{/if}
+      {#each sec.items as it (it.id)}
+        {@const v = view(it)}
+        <div class="item" class:skip={picks[it.id] === false && !readOnly} class:conflict={it.conflict && !readOnly}>
+          <div class="ihead">
+            <b class="key">{nameOf(it)}</b>
+            <span class="tag {it.status}">{it.status}</span>
+            {#if it.conflict && !readOnly}<span class="pill danger"><I.Problem size={14} />Conflict</span>{/if}
+            {#if clashes.has(it.id)}<span class="pill draft" data-tip="Your Builder has changed this too since the request was sent (on main, or by a request you tried). Below: before, the request's version, and yours. Keep or Skip as usual; when the release adds kept changes, you pick which one wins."><I.Warn size={14} />Changed in your Builder too</span>{/if}
+            {#if it.kind === 'design'}<span class="muted sum">{it.summary.join(' · ')}</span>{/if}
+            {#if (it.kind === 'glyph' || (it.kind === 'design' && it.unit.type === 'member')) && typedAs(it.kind === 'glyph' ? it.key : it.unit.glyph ?? '')}
+              <span class="muted sum typed" data-tip="How it's typed (Latin, symbol, 简体, 繁體)">typed <span class="mono">{typedAs(it.kind === 'glyph' ? it.key : it.unit.glyph ?? '')}</span></span>
+            {/if}
+            {#if it.kind === 'glossary-row'}<span class="muted sum">in {glossarySection(it)}</span>{/if}
+            <span class="spacer"></span>
+            {#if it.kind === 'design' && (it.unit.type === 'area' || it.unit.type === 'member') && !readOnly}<a href="/layouts?area={it.unit.name}{it.unit.glyph ? `&g=${it.unit.glyph}` : ''}">Open in Layouts</a>{/if}
+            {#if onTop(it)}
+              {@const t = onTop(it)!}
+              {@const r0 = requests.find((r) => r.id === t.id)}
+              {@const notTaken = !!r0 && (r0.status === 'declined' || r0.status === 'withdrawn' || r0.decisions[it.id] === 'skip')}
+              <a class="pill info" href={mode === 'decide' ? `/review?request=${t.id}` : `/requests#${t.id}`} data-tip="Made after the request “{t.title}” was sent: Before is that request's version, and this change takes it along. Keep this and you keep that change too, even if you skip it there.">On top of “{t.title}”{#if notTaken} · not taken there{/if}</a>
+            {/if}
+            {#if mode === 'mine'}
+              {@const r = heldBy(it)}
+              {#if declinedIn(it)}
+                {@const dr = declinedIn(it)!}
+                <a class="pill danger" href="/requests#{dr.id}" data-tip="The maintainer didn't take this change from “{dr.title}”. It's back in your current draft: change it, or send it again in a new Change Request."><I.Problem size={14} /><span class="t">Declined in “{dr.title}”</span></a>
+              {/if}
+              <!-- a change shown a row per step carries its badges on the rows -->
+              {#if r && !steps(it)}
+                {#if since(it)}{@render sincePill(r)}{:else}{@render heldPill(r, it.id)}{/if}
+              {/if}
+              {#if !steps(it)}
+                {#if r && !since(it)}
+                  <button class="sm" onclick={() => (reverting = { id: it.id, r, what: nameOf(it), go: () => undoItem(it) })} data-tip={undoFontTip}><I.Undo size={14} /> Revert in my draft…</button>
+                {:else}
+                  <button class="sm" onclick={() => undoItem(it)} data-tip={r ? 'Back the way you sent it' : undefined}><I.Undo size={14} /> Undo this change</button>
+                {/if}
+              {/if}
+            {/if}
+            {#if !readOnly && !it.conflict}
+              <div class="seg">
+                <button class:on={picks[it.id] === true} onclick={() => pick(it, true)}>Keep</button>
+                <button class:on={picks[it.id] === false} onclick={() => pick(it, false)}>Skip</button>
+              </div>
+            {/if}
+          </div>
+          {#if reverting?.id === it.id}
+            {@const rv = reverting!}
+            <div class="banner draft" role="alert">
+              <span class="ic"><I.Warn /></span>
+              <span>{revertText(rv.r, it.id, rv.what)}
+                {#if rv.r.status !== 'released'}To have the maintainer reject it, email <a href={rejectMail(rv.r, rv.what)}>{ADMIN_EMAIL}</a>{#if rv.r.status === 'sent'}, or withdraw the whole request in <a href="/requests#{rv.r.id}">Your Change Requests</a>{/if}.{/if}</span>
+              <span class="spacer"></span>
+              <button class="sm" onclick={() => (reverting = null)}>Cancel</button>
+              <button class="sm" onclick={() => { const go = rv.go; reverting = null; go(); }}><I.Undo size={14} /> Revert in my draft</button>
+            </div>
+          {/if}
+          {#if asking === it.id}
+            <div class="banner draft" role="alert">
+              <span class="ic"><I.Warn /></span>
+              <span>{it.key} is still used by {usesText(it.key)}. Undoing the glyph takes those out too.</span>
+              <span class="spacer"></span>
+              <button class="sm" onclick={() => { asking = null; askingUndo = null; }}>Cancel</button>
+              <button class="sm danger" onclick={() => (askingUndo ? undoItem(askingUndo.it, askingUndo.to) : undoItem(it))}>Undo all of it</button>
+            </div>
+          {/if}
+
+          {#if steps(it)}
+            <div class="steps">
+              {#each steps(it)! as s, i (i)}
+                <!-- Your changes: each step's badge and Undo, on the right (a glyph's level with its glyphs, others above);
+                     elsewhere its title above it -->
+                {@const badge = s.req || (s.draft && heldBy(it))}
+                {@const to = s.draft || i > 0 ? 'sent' : 'font'}
+                <div class="step" class:badged={badge} class:glyphstep={badge && it.kind === 'glyph'}>
+                  {#if !badge}<span class="muted small steptitle">{s.title}</span>{/if}
+                  {#if badge && it.kind !== 'glyph'}{@render stepBadge(s, it, to)}{/if}
+                  <div class="stepbody">{@render body(s.item, `${it.id}#${i}`, to)}</div>
+                  {#if badge && it.kind === 'glyph'}{@render stepBadge(s, it, to)}{/if}
+                </div>
+              {/each}
+            </div>
+          {:else}
+            {@render body(v, it.id)}
           {/if}
 
           {#if it.conflict && !readOnly}
@@ -390,8 +636,7 @@
             </div>
           {/if}
         </div>
-      {/each}
-    {/if}
+      {/each}{/if}
   {/each}
 
   {#if done.length}
@@ -433,7 +678,7 @@
     </div>
   {:else if mode === 'mine' && phone.on && items.length}
     <!-- a phone: Send stays in reach at the bottom while the list scrolls -->
-    {@const sent = items.filter((i) => app.lockOf(i.id)).length}
+    {@const sent = items.filter((i) => heldBy(i) && !since(i)).length}
     <div class="applybar">
       <span>{sendable.length} ready to send{#if sent} · {sent} sent{/if}</span>
       <span class="spacer"></span>
@@ -452,6 +697,13 @@
 
 <style>
   .review { display: flex; flex-direction: column; gap: var(--space-5); max-width: 980px; }
+  .ihead .pill { max-width: 100%; min-width: 0; }
+  .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+  .showpick { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); align-self: center; }
+  .showpick .face { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: 400; color: var(--ink); max-width: 18rem; }
+  .showmenu { position: absolute; z-index: 30; top: calc(100% + 4px); right: 0; min-width: 18rem; max-width: 28rem; padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); color: var(--ink); }
+  .showmenu .quick { display: flex; gap: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--border); }
+  .showmenu label { display: flex; align-items: flex-start; gap: var(--space-2); }
   .head { display: flex; align-items: flex-start; gap: var(--space-4); flex-wrap: wrap; }
   h2 { margin: 0; }
   h3 { margin: var(--space-5) 0 0; }
@@ -471,6 +723,19 @@
   .tag.added { color: var(--status-saved); border-color: currentColor; }
   .tag.deleted { color: var(--status-danger); border-color: currentColor; }
   .views { display: flex; gap: var(--space-5); flex-wrap: wrap; }
+  .steps { display: flex; flex-direction: column; gap: var(--space-4); flex: 1 1 100%; min-width: 0; }
+  .step { display: flex; flex-direction: column; gap: var(--space-2); }
+  /* wrap-reverse: on a narrow screen the badge goes above the glyphs; with it, flex-end is the top */
+  .step.badged.glyphstep { flex-direction: row; flex-wrap: wrap-reverse; justify-content: space-between; align-items: flex-end; gap: var(--space-4); }
+  .steptitle { font-weight: 600; display: flex; align-items: center; gap: var(--space-4); min-width: 0; }
+  .steptitle .pill { max-width: 100%; }
+  .step + .step { border-top: 1px solid var(--hairline); padding-top: var(--space-4); }
+  .step.badged:not(.glyphstep) { flex-direction: column; align-items: stretch; }
+  .step.badged:not(.glyphstep) > .steptitle { justify-content: flex-end; flex-wrap: wrap; }
+  .stepbody { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
+  .step.badged:not(.glyphstep) .stepbody { flex: 1 1 100%; }
+  .mono { font-family: var(--font-mono); }
+  .none { margin: 0; }
   .cells { border-collapse: collapse; font-size: var(--t-small); }
   .cells th, .cells td { border-bottom: 1px solid var(--hairline); padding: var(--space-2) var(--space-4); text-align: left; }
   .cells thead th { font-weight: 600; border-bottom-color: var(--border-strong); }
@@ -479,14 +744,11 @@
   .cells tr.cf td { background: var(--status-danger-bg); }
   .more { display: flex; gap: var(--space-5); flex-wrap: wrap; }
   .link { border: 0; background: none; color: var(--link); padding: 0; height: auto; }
-  .words { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); }
-  .words > div { min-width: 0; }
   .diff { margin: 0; max-height: 320px; overflow: auto; font-family: var(--font-mono); font-size: var(--t-caption); background: var(--bg-sunken); border-radius: var(--radius-sm); padding: var(--space-4); }
   .opadd { color: var(--status-saved); }
   .opdel { color: var(--status-danger); }
   .opgap { color: var(--ink-muted); }
   .btnlink { align-self: center; }
-  button[aria-disabled='true'], button[aria-disabled='true']:hover { color: var(--ink-faint); border-color: var(--border); background: transparent; cursor: not-allowed; }
   a.pill { text-decoration: none; }
   .rules { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); font-size: var(--t-small); }
   .rules li { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline); }

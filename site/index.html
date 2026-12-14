@@ -118,6 +118,15 @@
     }
     /* the glossary's row IDs (1, 2, 3… down the page), generated with the tables: a link to the row */
     td.gid, th.gid { white-space: nowrap; }
+    /* on a computer, a section with a Definition column: 中文, ASCII and Example as wide as they need (Example at least
+       15rem, its two halves never narrower than what they hold), so the definition gets the rest of the row */
+    @media (min-width: 760px) {
+      .table:has(td.meaning) > thead > tr > th:nth-child(-n+4) { width: 1%; }
+      .table:has(td.meaning) td.zh, .table:has(td.meaning) td.ascii { padding-right: 1.5rem; }
+      .table:has(td.meaning) td.ex { min-width: 15rem; padding-right: 2rem; }
+      .table:has(td.meaning) td.ex .slip { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+      .table:has(td.meaning) td.ex txs { white-space: nowrap; }
+    }
     /* the glossary's 中文 cell: simplified · traditional, the pinyin under it, smaller and grey */
     .table td.zh .nw { white-space: nowrap; }
     .table td.zh .sep { color: var(--ink-faint); }
@@ -5246,6 +5255,9 @@
         ctx ??= document.createElement('canvas').getContext('2d');
         for (const j of document.querySelectorAll(INLINE)) {
           if (j.tabIndex < 0) j.tabIndex = 0;
+          // a space after its text, as the page gives every jzp when it loads: one made later (a draft row's) hasn't got
+          // it, and without it a word is 0 wide (its width is the space after it), so its box would centre nothing
+          if (j.textContent.trim() && !/ $/.test(j.textContent)) j.append(' ');
           const text = j.textContent, font = '1000px ' + getComputedStyle(j).fontFamily, key = font + '\n' + text;
           if (!text.trim() || !ctx) continue;
           if (!inks.has(key)) {

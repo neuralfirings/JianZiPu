@@ -283,14 +283,18 @@ def shipped(grid_design):
     font = hb.Font(hb.Face(p.font_bytes))
 
     def laid(text):
-        """(glyph, x offset, y offset) per glyph, without the mark of a word typed in Latin."""
+        """(glyph, x, y offset) per glyph, x where it's drawn (the pen plus its offset: a part's
+        small width moves the pen, emit.ink_box), without the mark of a word typed in Latin."""
         buf = hb.Buffer()
         buf.add_str(text + " ")
         buf.guess_segment_properties()
         hb.shape(font, buf, {})
-        return [(font.glyph_to_string(i.codepoint), q.x_offset, q.y_offset)
-                for i, q in zip(buf.glyph_infos, buf.glyph_positions)
-                if font.glyph_to_string(i.codepoint) not in (features.WORD_MARK, "space")]
+        out, pen = [], 0
+        for i, q in zip(buf.glyph_infos, buf.glyph_positions):
+            if font.glyph_to_string(i.codepoint) not in (features.WORD_MARK, "space"):
+                out.append((font.glyph_to_string(i.codepoint), pen + q.x_offset, q.y_offset))
+            pen += q.x_advance
+        return out
     return laid
 
 

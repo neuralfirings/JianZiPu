@@ -157,6 +157,7 @@ Please check older documents after updating, especially ones typed in Chinese or
 
 - In Safari and on iPhone, text typed with `#` is now drawn where it is measured. It used to be drawn a cell wider than the room it was given.
 - A comma between the characters of a vertical word no longer splits it into one word per character: `:cong,[,zai,zuo` is one stacked word, as `:9,9,9,9` always was.
+- **MuseScore frames the whole character.** In MuseScore 4, and other programs built on Qt 6.11 or older, a lyric's frame, the area you click to select it and the room its spacing leaves now cover the whole character; they used to cover only its bottom row. Each part of a character now has a small width (0.02 em) with the same amount taken off its position, so nothing is drawn differently and every word is as wide as before. Programs that read each glyph's position see different numbers for each part, and a canvas's `measureText` can differ from 3.301 in about the fifth decimal of a pixel.
 - 撮 takes 泛 (`fy`) inside either of its sides. <!-- CHECK: from the changelog line "cuo with fy on the inside of either side" -->
 - 长 reads cháng.
 - 猱 is drawn bolder.

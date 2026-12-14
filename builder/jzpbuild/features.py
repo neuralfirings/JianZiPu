@@ -21,6 +21,7 @@ from .data import (
     GlyphRow, load_components, load_char_to_glyph_name_rows, load_design,
     resolve_char_to_glyph_name,
 )
+from .positioning.emit import EMPTY_PARTS
 from .validate import validate_or_raise
 
 # ---------------------------------------------------------------------------
@@ -201,6 +202,8 @@ def gen_classes(rows: list[GlyphRow]) -> list[str]:
         f"  @area_to_md_for_vert_to =   [ {' '.join(p[1] for p in vert_pairs)} ];",
         "",
         f"  @area_wild = [ {' '.join(all_component_glyphs(rows))} ];",
+        "  # the parts with ink, which get a small width each (positioning/emit.py, ink_box)",
+        f"  @ink_part = [ {' '.join(g for g in all_component_glyphs(rows) if g not in EMPTY_PARTS)} ];",
         "",
     ]
     vertical_only = vertical_only_glyphs()

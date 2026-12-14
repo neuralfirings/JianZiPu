@@ -186,9 +186,10 @@ Check the rows (Table Editor → drafts), run `supabase/003_drop_drafts_bucket.s
 
 A tester sends chosen changes from their draft as a **Change Request** (Your changes → Send Change
 Request…: title, notes, how to credit them). Before it goes, the draft is saved, the chosen spellings
-are checked and a font is built from just those changes. Sent changes are locked in the tester's
-draft until the request is withdrawn (possible until an admin keeps one of its changes) or
-declined. Table, row rules and the two RPCs: `supabase/004_change_requests.sql`; app side
+are checked and a font is built from just those changes. Nothing is locked once sent: a change made
+after it stacks on the sent one, and the next request carries only what changed since (`stacked` in
+`requests.ts`; it records the earlier request in `manifest.onTop`). A request can be withdrawn until
+an admin keeps one of its changes. Table, row rules and the two RPCs: `supabase/004_change_requests.sql`; app side
 `app/src/lib/requests.ts`; emails `supabase/functions/notify/` (its README has the setup). **Save as draft** in the Send form keeps it unsent in `drafts.request_draft` (`supabase/005_request_drafts.sql`), shown on Your Change Requests with Continue.
 
 Review (local, signed in as the admin) lists them: Keep or Skip each change, reply, **Save
@@ -557,6 +558,18 @@ CoreText (`tests/shaper_parity.py`); the only engine constraints are that
 cursive rules use the default lookup flag and that x is a separate pass
 (cursive zeroes x offsets in HarfBuzz and chains them in CoreText).
 
+The last lookup in `kern`, `ink_box`, gives every part with ink a small
+width (`INK_STEP`, 20 units) and takes the same off its x placement, so each
+part is drawn where it was and every run of parts is exactly as wide as
+before. It is there for Qt up to 6.11 (MuseScore 4.x): Qt measures text
+(`QFontMetricsF::tightBoundingRect`, which sets a lyric's frame, click area
+and spacing) by leaving out every glyph whose advance is 0, which used to be
+every part of a word. The pens swing between 0 and two steps
+(`emit.ink_box`'s comment has the pattern), so a run cut anywhere still
+comes to 0 and pixel rounding never adds up along a word. A part alone (a
+one-glyph character typed in Chinese with nothing after it) keeps 0 wide.
+`tests/test_ink_box.py` checks it with a model of Qt's measure.
+
 `jzpbuild/gpos.py` + `inputs/layouts.json` remain only for `--classic_pos`,
 used by `tests/parity_report.py` to compare the two models.
 
@@ -680,6 +693,7 @@ python3 -m jzpbuild --classic_pos -o /tmp/classic.ttf --fea-out "" && python3 -m
 python3 tests/parity_report.py /tmp/classic.ttf /tmp/cursive.ttf   # classic vs design.json positions, per word
 python3 tests/shaper_parity.py /tmp/cursive.ttf    # HarfBuzz vs CoreText (macOS, needs swift)
 python3 -m jzpbuild.feadiff GOLDEN.fea NEW.fea     # semantic .fea diff
+python3 tests/test_ink_box.py NEW.ttf [OLD.ttf]    # does Qt (MuseScore) see whole characters; OLD for before/after
 ```
 
 `tests/test_shaping.py` shapes ~80 tutorial inputs with HarfBuzz against two

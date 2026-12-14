@@ -1,10 +1,11 @@
 // @vitest-environment node
-// Change Requests: which draft changes a request holds (locks), and the snapshot a request
+// Change Requests: which draft changes a request holds (stacking), and the snapshot a request
 // carries (only the chosen changes, on the draft's own base).
 import { describe, expect, it } from 'vitest';
 import type { Design } from './api';
 import { makeBundle } from './bundle';
-import { buildInputs, tryWords, canWithdraw, draftItems, inTheFont, lockedItems, releasedItems, snapshot, startingTicks, upgradeItems, waitingOn, type ChangeRequest } from './requests';
+import { buildInputs, tryWords, canWithdraw, draftItems, inTheFont, openRequestOf, releasedItems, snapshot, stacked, stackedSnapshot, stackOf, startingTicks, rebase, throughEarlier, upgradeItems, type ChangeRequest } from './requests';
+import { applyMerge, diffBundle } from './merge';
 import * as T from './typing';
 
 const design = (): Design => ({
@@ -34,37 +35,71 @@ const req = (o: Partial<ChangeRequest>): ChangeRequest => ({
   status: 'sent', decisions: {}, reply: '', release: null, created_at: '2026-10-20T10:00:00Z', updated_at: '', reviewed_at: null, released_at: null, ...o
 });
 
-describe('locks', () => {
-  it('an open request holds all its changes; later on only the kept ones; withdrawn and declined none', () => {
+describe('stacking', () => {
+  const sent = (ids: string[], o: Partial<ChangeRequest> = {}) => req({ item_ids: ids, bundle: snapshot(draft(), font, ids).bundle, ...o });
+  it('a sent change is the base for later edits: only what changed since is left to send', () => {
     const ids = ['design:area:hui', 'spelling:md_7'];
-    expect(Object.keys(lockedItems([req({ item_ids: ids })]))).toEqual(ids);
-    // decisions saved: a skipped change unlocks at once; kept ones (and any not decided) stay locked
-    expect(Object.keys(lockedItems([req({ item_ids: ids, status: 'in_review', decisions: { 'design:area:hui': 'skip' } })]))).toEqual(ids.filter((i) => i !== 'design:area:hui'));
-    expect(Object.keys(lockedItems([req({ item_ids: ids, status: 'in_review', decisions: Object.fromEntries(ids.map((i, k) => [i, k ? 'skip' : 'keep'])) })]))).toEqual([ids[0]]);
-    expect(Object.keys(lockedItems([req({ item_ids: ids, status: 'in_candidate', decisions: { 'design:area:hui': 'keep', 'spelling:md_7': 'skip' } })]))).toEqual(['design:area:hui']);
-    expect(lockedItems([req({ item_ids: ids, status: 'withdrawn' }), req({ id: 'r2', item_ids: ids, status: 'declined' })])).toEqual({});
+    const st = stacked(draft(), [sent(ids)], font);
+    expect(Object.keys(st.held).sort()).toEqual([...ids].sort());
+    const left = diffBundle(st.bundle, st.base).map((i) => i.id);
+    expect(left).not.toContain('design:area:hui');
+    expect(left).not.toContain('spelling:md_7');
+    expect(left).toContain('design:area:left');
+    // edited again: the change since, with Before as it was sent
+    const b = draft();
+    b.typing.md_7 = sp('qi7');
+    const again = stacked(b, [sent(ids)], font);
+    const it = diffBundle(again.bundle, again.base).find((i) => i.id === 'spelling:md_7')!;
+    expect(it.kind === 'spelling' && it.fields).toEqual([{ field: 'latin', base: 'qi', theirs: 'qi7', current: 'qi', conflict: false }]);
   });
-  it('a released change is the font\'s: it stays changeable, and says which release has it', () => {
+  it('skipped, withdrawn and declined changes hold nothing; kept and released ones do', () => {
+    const ids = ['design:area:hui', 'spelling:md_7'];
+    expect(Object.keys(stackOf(draft(), [sent(ids, { status: 'in_review', decisions: { 'design:area:hui': 'skip', 'spelling:md_7': 'keep' } })], font).held)).toEqual(['spelling:md_7']);
+    expect(stackOf(draft(), [sent(ids, { status: 'withdrawn' }), sent(ids, { id: 'r2', status: 'declined' })], font).held).toEqual({});
+    expect(Object.keys(stackOf(draft(), [sent(ids, { status: 'released', release: '3.200' })], font).held).sort()).toEqual([...ids].sort());
+  });
+  it('a later request on the same change is the one that holds it', () => {
+    const ids = ['spelling:md_7'];
+    const st = stackOf(draft(), [sent(ids, { id: 'r2', created_at: '2026-10-21T10:00:00Z' }), sent(ids)], font);
+    expect(st.held['spelling:md_7'].id).toBe('r2');
+  });
+  it('a held change the font has since changed another way is left out', () => {
+    const b = draft();
+    b.base.typing = { md_7: sp('7b') };      // the draft brought in a font that respelled md_7 (not as sent)
+    b.typing.md_7 = sp('7b');
+    const st = stackOf(b, [sent(['spelling:md_7'])], font);
+    expect(st.held).toEqual({});
+    expect(T.get(st.base.typing, 'md_7').latin).toBe('7b');
+  });
+  it('a request on top of one that added a glyph carries that glyph in its base, and builds with it', () => {
+    const first = sent(['glyph:md_new']);
+    const b = draft();
+    b.typing.md_new = sp('xin2');
+    const { bundle, itemIds } = stackedSnapshot(b, [first], font, ['spelling:md_new']);
+    expect(itemIds).toEqual(['spelling:md_new']);
+    expect(bundle.manifest.svgs).toEqual({ added: [], changed: [], deleted: [] });
+    expect(bundle.base.svgs.md_new).toBe(SVG('M3 3h9v9z'));
+    expect(buildInputs(bundle, font).svgs?.md_new).toBe(SVG('M3 3h9v9z'));
+    expect(bundle.manifest.onTop).toBeUndefined();          // md_new's spelling wasn't in that request
+    // a change on top of a sent one names it
+    const two = stackedSnapshot(b, [sent(['glyph:md_new', 'spelling:md_new'])], font, ['spelling:md_new']);
+    expect(two.bundle.manifest.onTop).toEqual({ 'spelling:md_new': { id: 'r1', title: 'Hui spacing' } });
+    // what Review sees in it: the spelling since, before as sent
+    const its = draftItems(two.bundle, font);
+    expect(its.map((i) => i.id)).toEqual(['spelling:md_new']);
+    expect(its[0].kind === 'spelling' && its[0].fields[0]).toMatchObject({ base: 'xin', theirs: 'xin2' });
+  });
+  it('names the open request a change is in', () => {
+    const r = sent(['spelling:md_7']);
+    expect(openRequestOf([r], 'spelling:md_7')?.id).toBe('r1');
+    expect(openRequestOf([{ ...r, status: 'released' }], 'spelling:md_7')).toBeUndefined();
+    expect(openRequestOf([{ ...r, status: 'in_review', decisions: { 'spelling:md_7': 'skip' } }], 'spelling:md_7')).toBeUndefined();
+  });
+  it('a released change says which release has it', () => {
     const ids = ['design:area:hui', 'spelling:md_7'];
     const r = req({ item_ids: ids, status: 'released', release: '3.200', decisions: { 'design:area:hui': 'keep', 'spelling:md_7': 'skip' } });
-    expect(lockedItems([r])).toEqual({});
     expect(Object.keys(releasedItems([r]))).toEqual(['design:area:hui']);
     expect(releasedItems([r])['design:area:hui'].release).toBe('3.200');
-  });
-  it('a change that needs a new glyph another request holds waits for that request', () => {
-    const items = draftItems(draft(), font);
-    const ids = items.map((i) => i.id);
-    expect(ids).toContain('glyph:md_new');
-    const locks = lockedItems([req({ item_ids: ['glyph:md_new'], title: 'New glyph' })]);
-    const ready = items.filter((i) => !locks[i.id]);
-    const w = waitingOn(items, ready, locks);
-    // its spellings and its place in the hui area can't go without it; other changes can
-    expect(Object.keys(w).sort()).toEqual(['design:member:hui:md_new', 'spelling:md_new']);
-    expect(w['spelling:md_new']).toEqual({ glyph: 'md_new', lock: { id: 'r1', title: 'New glyph', sent: '2026-10-20T10:00:00Z' } });
-    expect(waitingOn(items, items, {})).toEqual({});           // the glyph not sent: everything goes together
-  });
-  it('names the request that holds a change', () => {
-    expect(lockedItems([req({ item_ids: ['spelling:md_7'] })])['spelling:md_7']).toEqual({ id: 'r1', title: 'Hui spacing', sent: '2026-10-20T10:00:00Z' });
   });
   it('can be withdrawn until a change is kept', () => {
     expect(canWithdraw({ status: 'sent', decisions: {} })).toBe(true);
@@ -127,7 +162,8 @@ describe('snapshot', () => {
     expect(bundle.design.areas.hui).toEqual({ label: '徽', size: [350, 350], glyphs: ['md_7', 'md_new'] });
     // once that one is sent, the draft's other changes to the area are still its own to send
     const sent = req({ item_ids: itemIds, bundle });
-    const left = draftItems(b, font).map((i) => i.id).filter((id) => !lockedItems([sent])[id] && id.startsWith('design:'));
+    const st = stacked(b, [sent], font);
+    const left = diffBundle(st.bundle, st.base).map((i) => i.id).filter((id) => id.startsWith('design:'));
     expect(left).toEqual(['design:area:left', 'design:area:hui', 'design:member:hui:md_two']);
   });
   it('builds as the font plus those changes', () => {
@@ -148,7 +184,6 @@ describe('requests sent before an area\'s members were items of their own', () =
     const r2 = upgradeItems(req({ bundle: b, item_ids: ['design:area:hui'], decisions: { 'design:area:hui': 'keep' } }));
     expect(r2.item_ids).toEqual(['design:member:hui:md_new']);
     expect(r2.decisions).toEqual({ 'design:member:hui:md_new': 'keep' });
-    expect(Object.keys(lockedItems([r2]))).toEqual(['design:member:hui:md_new']);
     // one sent since lists its members itself, and is left as it is
     const now = req({ item_ids: ['design:area:hui'] });
     expect(upgradeItems(req({ ...now, bundle: snapshot(draft(), font, ['design:area:hui']).bundle }))).toMatchObject({ item_ids: ['design:area:hui'] });
@@ -176,5 +211,78 @@ describe('words to try a request with', () => {
       glossary: { '1e': [{ glyph: 'yin3_md', usage: ['<r>{}</r>7', '<r>{}</r>七'] }] }
     });
     expect(tryWords(b)).toEqual(['yin3', 'yin37']);
+  });
+});
+
+describe('a change on top of an earlier request takes that one’s change with it', () => {
+  // glyph md_7 is 5 long in the font; CR1 makes it 8, CR2 (on top of CR1) makes it 7
+  const A = (n: number) => SVG(`M0 0h${n}v1z`);
+  const f = { ...font, md_7: A(5) };
+  const ty = (latin: string, simplified = '七') => ({ md_7: { ...T.empty(), latin, simplified } });
+  const cr = (id: string, from: { svg: string; typing: T.Typing }, to: { svg: string; typing: T.Typing }, ids: string[], o: Partial<ChangeRequest> = {}) => {
+    const b = makeBundle({ design: design(), typing: to.typing, svgs: { ...f, md_7: to.svg }, baseDesign: design(), baseTyping: from.typing,
+      baseSvgs: { ...f, md_7: from.svg }, base: { commit: 'abc', design_hash: 'd0', csv_hash: 'c0' }, author: { id: 'u1', name: 'Mei' } });
+    if (id === 'r2') b.manifest.onTop = Object.fromEntries(ids.map((i) => [i, { id: 'r1', title: 'CR1' }]));
+    return req({ id, title: id, bundle: b, item_ids: ids, created_at: id === 'r1' ? '2026-10-20T10:00:00Z' : '2026-10-21T10:00:00Z', ...o });
+  };
+  const five = { svg: A(5), typing: ty('7') }, eight = { svg: A(8), typing: ty('qi', '柒') }, seven = { svg: A(7), typing: ty('qi7', '柒') };
+  const cur = (svg: string, typing: T.Typing = ty('7')) => ({ design: design(), typing, svgs: { ...f, md_7: svg } });
+
+  it('CR1 declined, CR2 kept: the glyph comes in at 7, no clash', () => {
+    const r1 = cr('r1', five, eight, ['glyph:md_7'], { status: 'in_review', decisions: { 'glyph:md_7': 'skip' } });
+    const r2 = cr('r2', eight, seven, ['glyph:md_7'], { status: 'in_review', decisions: { 'glyph:md_7': 'keep' } });
+    const its = throughEarlier(diffBundle(r2.bundle, cur(A(5))), r2.bundle, r2.bundle.manifest.onTop, [r1, r2], f, cur(A(5)));
+    const g = its.find((i) => i.id === 'glyph:md_7')!;
+    expect(g.conflict).toBe(false);
+    expect(g.kind === 'glyph' && [g.base, g.theirs]).toEqual([A(5), A(7)]);      // before is what the Builder has
+    // without the earlier request to look through, it's the old clash
+    expect(diffBundle(r2.bundle, cur(A(5))).find((i) => i.id === 'glyph:md_7')!.conflict).toBe(true);
+  });
+  it('the font moved on another way (6): still a clash', () => {
+    const r1 = cr('r1', five, eight, ['glyph:md_7'], { status: 'declined' });
+    const r2 = cr('r2', eight, seven, ['glyph:md_7']);
+    const its = throughEarlier(diffBundle(r2.bundle, cur(A(6))), r2.bundle, r2.bundle.manifest.onTop, [r1, r2], f, cur(A(6)));
+    expect(its.find((i) => i.id === 'glyph:md_7')!.conflict).toBe(true);
+  });
+  it('a spelling brings the fields the earlier request changed as well', () => {
+    const r1 = cr('r1', five, eight, ['spelling:md_7'], { status: 'in_review', decisions: { 'spelling:md_7': 'skip' } });
+    const r2 = cr('r2', eight, seven, ['spelling:md_7']);
+    const its = throughEarlier(diffBundle(r2.bundle, cur(A(5))), r2.bundle, r2.bundle.manifest.onTop, [r1, r2], f, cur(A(5)));
+    const s = its.find((i) => i.id === 'spelling:md_7')!;
+    expect(s.conflict).toBe(false);
+    expect(s.kind === 'spelling' && s.fields.map((x) => [x.field, x.base, x.theirs])).toEqual([['latin', '7', 'qi7'], ['simplified', '七', '柒']]);
+  });
+  it('only the changes the later request holds come along: CR1 A 5 → 8 and B 3 → 6 declined, CR2 A 8 → 7 kept: A 7, B 3', () => {
+    const B = (n: number) => SVG(`M0 0h1v${n}z`);
+    const fb = { ...f, md_b: B(3) };
+    const mk = (a: number, b: number, fromA: number, fromB: number) => makeBundle({ design: design(), typing: {}, svgs: { ...fb, md_7: A(a), md_b: B(b) }, baseDesign: design(), baseTyping: {},
+      baseSvgs: { ...fb, md_7: A(fromA), md_b: B(fromB) }, base: { commit: 'abc', design_hash: 'd0', csv_hash: 'c0' } });
+    const r1 = req({ id: 'r1', bundle: mk(8, 6, 5, 3), item_ids: ['glyph:md_7', 'glyph:md_b'], status: 'declined' });
+    // CR2 started from the builder's draft with CR1 in it (A 8, B 6) and changed only A
+    const b2 = snapshot(mk(7, 6, 8, 6), fb, ['glyph:md_7']).bundle;
+    b2.manifest.onTop = { 'glyph:md_7': { id: 'r1', title: 'CR1' } };
+    const r2 = req({ id: 'r2', bundle: b2, item_ids: ['glyph:md_7'], status: 'in_review', decisions: { 'glyph:md_7': 'keep' }, created_at: '2026-10-21T10:00:00Z' });
+    const now = { design: design(), typing: {}, svgs: fb };
+    const kept = snapshot(r2.bundle, fb, ['glyph:md_7']).bundle;
+    const its = throughEarlier(diffBundle(kept, now), kept, r2.bundle.manifest.onTop, [r1, r2], fb, now);
+    expect(its.map((i) => [i.id, i.conflict])).toEqual([['glyph:md_7', false]]);           // nothing about B
+    const m = applyMerge(its, { 'glyph:md_7': true }, now);
+    expect({ ...now.svgs, ...m.svgWrites }).toMatchObject({ md_7: A(7), md_b: B(3) });
+    // and CR2 builds with B as the font has it
+    expect(buildInputs(r2.bundle, fb).svgs?.md_b).toBeUndefined();
+    // in the builder's draft B is still 6: CR1 declined holds nothing, so it's back in the current draft
+    const d = mk(7, 6, 5, 3);
+    const st = stackOf(d, [r1, r2], fb);
+    expect(Object.keys(st.held)).toEqual(['glyph:md_7']);
+    expect(diffBundle(rebase(d, st.base, fb), st.base).map((i) => i.id)).toEqual(['glyph:md_b']);
+  });
+  it('the builder’s stack: CR2 holds it, and the draft is 7 on top of it', () => {
+    const r1 = cr('r1', five, eight, ['glyph:md_7'], { status: 'declined' });
+    const r2 = cr('r2', eight, seven, ['glyph:md_7']);
+    const d = makeBundle({ design: design(), typing: ty('7'), svgs: { ...f, md_7: A(7) }, baseDesign: design(), baseTyping: ty('7'),
+      baseSvgs: f, base: { commit: 'abc', design_hash: 'd0', csv_hash: 'c0' } });
+    const st = stackOf(d, [r1, r2], f);
+    expect(st.held['glyph:md_7']?.id).toBe('r2');
+    expect(st.base.svgs.md_7).toBe(A(7));
   });
 });
