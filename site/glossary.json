@@ -69,7 +69,7 @@
         {"id": "r596ts", "glyph": "luo4zhi3_md", "usage": ["{}yin {}nao", "{}吟 {}猱"]},
         {"id": "r6zqsk", "word": "虚按", "glyphs": ["an4_md", "xu1_md"], "custom": {"zh": "虚按 · 虛按", "ascii": "xuan", "pinyin": "xūàn", "input": ["虚按", "xuan"], "output": ["xuan"]}, "meaning": "After obtaining a certain sound (assuming open string), lightly press on the marked position as if playing a harmonic (which will restrain the sound), then remove finger. [^juni]"},
         {"id": "rfyfrn", "glyph": "an4_md", "meaning": "Stopped/Pressed note. Press down string firmly onto board (in preparation for a series of notes ahead). [^juni]", "typed": "an"},
-        {"id": "rmfpk7", "glyph": "an4_2_md", "meaning": "alternative to {{an}}"},
+        {"id": "rmfpk7", "glyph": "an4_2_md", "meaning": "alternative to {{an}} -- test change glossary"},
         {"id": "r3he6j", "glyph": "an4_3_md", "meaning": "alternative to {{an}}.  Not to be confused with the adjective {{定乙}} (steady.) [^juni]"},
         {"id": "rb3mz6", "glyph": "fang4_md", "meaning": "Release. Similar to {{帶起}}, produces one open note. Difference is in the hand movement: instead of going upwards away from the instrument, the hand moves directly onto the next pressed position of a different string. [^juni]"},
         {"id": "rfj8zs", "glyph": "fang4he2_md", "meaning": "Similar to fang above, but also plucking with the right hand movement as indicated at the same time as the previous string is released. Produces one sound that should be harmonious or matching. [^juni]"}
