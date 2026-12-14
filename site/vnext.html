@@ -719,7 +719,9 @@
       var files = base + '/storage/v1/object/public/glossary/';
       // vnext: the font this page draws with, and offers for download. The newest release candidate's
       // (rc/latest.json, put there by the Builder's Build candidate) while it is newer than the released
-      // font; otherwise ./JianZiPu-vnext.ttf, built from main. ?rc=… draws with that candidate's font.
+      // font; otherwise Next's (lines/next/latest.json, put online by the Builder's Release screen: the line the
+      // next release is made from); before Next is online, ./JianZiPu-vnext.ttf, built from main. ?rc=… draws with
+      // that candidate's font.
       var VNEXT = new URL('./JianZiPu-vnext.ttf', location.href).href;
       var newer = function (a, b) {        // "4.000" after "3.301"
         var x = String(a || '').split('.'), y = String(b || '').split('.');
@@ -741,13 +743,15 @@
         };
         return face(url).then(function (u) { return u || (url === VNEXT ? null : face(VNEXT)); });
       };
-      var got = !base ? Promise.resolve([null, null, null]) : Promise.all([
-        get(files + (rc ? 'rc/' + encodeURIComponent(rc) + '.json' : 'published.json')), get('./version.json'), rc ? null : get(files + 'rc/latest.json')
+      var got = !base ? Promise.resolve([null, null, null, null]) : Promise.all([
+        get(files + (rc ? 'rc/' + encodeURIComponent(rc) + '.json' : 'published.json')), get('./version.json'), rc ? null : get(files + 'rc/latest.json'),
+        rc ? null : get(base + '/storage/v1/object/public/lines/next/latest.json')
       ]);
       window.JZP_FONT = got.then(function (g) {
         var latest = g[2], released = g[1] && g[1].version;
         var offer = latest && latest.tag && latest.ttf && newer(latest.version, released) ? latest : null;
-        var url = rc ? files + 'rc/' + encodeURIComponent(rc) + '.ttf' : offer ? files + offer.ttf + '?v=' + encodeURIComponent(offer.date || '') : VNEXT;
+        var next = g[3] && g[3].ttf ? base + '/storage/v1/object/public/lines/' + g[3].ttf : null;
+        var url = rc ? files + 'rc/' + encodeURIComponent(rc) + '.ttf' : offer ? files + offer.ttf + '?v=' + encodeURIComponent(offer.date || '') : next || VNEXT;
         useFont(url);              // loads on its own: fonts.ready waits for it before the notation shows
         window.JZP_OFFER = offer;
         return { url: url, offer: offer };

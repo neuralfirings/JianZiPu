@@ -11,11 +11,12 @@
   import SvgText from './SvgText.svelte';
   import GlossaryRowsDiff from './GlossaryRowsDiff.svelte';
   import { metaSummary, titlesSummary } from '$lib/glossary';
+  import { choosable, lineTitle, lineWithDate, type LineName } from '$lib/lines';
 
-  const close = () => (pilot.dialog = null);
+  const close = () => { pilot.dialog = null; pilot.line = null; };
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   let counts = $derived(pilot.dialog === 'discard' || pilot.dialog === 'export' ? app.draftCounts : null);
-  const latest = $derived(fontName(app.main));    // "3.200", or "the font of 21 Oct": where Discard starts again
+  const latest = $derived(fontName(app.line));    // "3.200", or "the font of 21 Oct": where Discard starts again
 
   function exportZip() {
     downloadZip(app.bundle());
@@ -31,23 +32,46 @@
   let items = $state<Item[]>([]);
   let keep = $state<Record<string, boolean>>({});
   let showAuto = $state(false);
+  // the line the dialog brings in: the draft's own (its updates), or another one chosen above (moving the draft)
+  const target = $derived<LineName>(pilot.line ?? app.lineName);
+  const moving = $derived(target !== app.lineName);
+  const lineChoices = $derived(hosted.isHosted ? choosable(app.lines, app.lineName) : []);
+  let loading = $state(false);
+  let loadError = $state<string | null>(null);
   $effect(() => {
     if (pilot.dialog !== 'update') return;
-    const its = app.fontUpdate();
-    items = its;
-    keep = Object.fromEntries(its.map((i) => [i.id, !i.conflict]));   // conflicts: Keep mine
+    const to = target;
+    loadError = null;
+    loading = !app.lineData[to];
+    app.loadLine(to).then(() => {
+      if (pilot.dialog !== 'update' || (pilot.line ?? app.lineName) !== to) return;
+      const its = app.fontUpdate(to);
+      items = its;
+      keep = Object.fromEntries(its.map((i) => [i.id, !i.conflict]));   // conflicts: Keep mine
+    }, (e) => {
+      items = [];
+      loadError = (e as Error).message;
+    }).finally(() => (loading = false));
   });
   let conflicts = $derived(items.filter((i) => i.conflict));
   let auto = $derived(items.filter((i) => !i.conflict));
+  const toTitle = $derived(lineTitle(app.lines[target] ?? { line: target, version: null }));
   async function update() {
-    const label = app.bringLabel;
+    const to = target, label = moving ? `Move my draft to ${toTitle}` : app.bringLabel;
+    if (!moving && !items.length) return close();
     close();
-    const r = await app.updateToFont(items, keep, label);
+    const r = await app.updateToFont(items, keep, label, to);
     pilot.updateDismissed = true;
+    pilot.line = null;
     const parts = [...(r.came ? [`${plural(r.came, 'change')} came in`] : []), ...(r.kept ? [`you kept yours in ${plural(r.kept, 'place')} you both changed`] : [])];
     const said = parts.join('; ');
-    pilot.say(`Your draft has the font's updates now.${said ? ` ${said[0].toUpperCase()}${said.slice(1)}.` : ''}`, { undo: true });
+    pilot.say(`${moving ? `Your draft is on ${toTitle} now.` : "Your draft has the font's updates now."}${said ? ` ${said[0].toUpperCase()}${said.slice(1)}.` : ''}`, { undo: true });
   }
+  const LINE_HELP: Record<LineName, string> = {
+    stable: 'The released font, as people use it.',
+    candidate: 'The release being tried out before it comes out: only fixes go in.',
+    next: "Changes kept for the next release. New drafts start here, so your changes go on top of everyone else's."
+  };
   // "the 21 Oct font your draft started from"
   const started = $derived(`the ${app.draftBase?.version.date ? `${day(app.draftBase.version.date)} ` : ''}font your draft started from`);
   const what = (i: Item) => (i.kind === 'design' ? i.label : i.kind === 'spelling' ? `${i.key} spellings` : i.kind === 'glossary' || i.kind === 'glossary-row' ? `the glossary's ${glossaryWhat(i)}` : i.kind === 'glossary-titles' ? "the glossary's section titles" : i.kind === 'glossary-footer' ? "the glossary's footnotes" : `glyph ${i.key}`);
@@ -89,9 +113,27 @@
           <button class="danger" onclick={discard}>Discard my draft</button>
         </div>
       {:else if pilot.dialog === 'update'}
-        <h3>{app.newRelease && app.main?.version ? `Bring ${app.main.version} into your draft` : "Bring the font's updates into your draft"}</h3>
-        {#if !items.length}
-          <p>Your draft already has everything the font changed since {started}.</p>
+        <h3>{moving ? `Move your draft to ${toTitle}` : app.lineName === 'next' ? 'Bring Next into your draft' : app.newRelease && app.line?.version ? `Bring ${app.line.version} into your draft` : "Bring the font's updates into your draft"}</h3>
+        {#if lineChoices.length > 1}
+          <div class="lines" role="group" aria-label="The font your draft is on">
+            {#each lineChoices as l (l.line)}
+              <button class="chip" aria-pressed={target === l.line} onclick={() => (pilot.line = l.line)}>
+                {lineWithDate(l)}{#if l.line === app.lineName} <span class="tag">yours</span>{/if}
+              </button>
+            {/each}
+          </div>
+          <p class="muted small">{LINE_HELP[target]}</p>
+        {/if}
+        {#if loading}
+          <p class="muted">Loading {toTitle}…</p>
+        {:else if loadError}
+          <div class="banner danger"><span class="ic"><I.Warn /></span><span>{loadError}</span></div>
+        {:else if !items.length}
+          <p>{moving ? `${toTitle} has the same font as yours: your draft moves over as it is.` : `Your draft already has everything the font changed since ${started}.`}</p>
+        {:else if moving}
+          <p>{toTitle} differs from {started} in {plural(items.length, 'place')}: {updateSummary(items)}.
+            {auto.length} {auto.length === 1 ? 'is' : 'are'} in things you didn't change: they come in on their own.
+            {#if conflicts.length}{conflicts.length} {conflicts.length === 1 ? 'is something' : 'are things'} you both changed: choose <b>Keep mine</b> or <b>Take the font's</b>.{/if}</p>
         {:else}
           <p>The font has {plural(items.length, 'change')} since {started}: {updateSummary(items)}.
             {auto.length} {auto.length === 1 ? 'is' : 'are'} in things you didn't change: they come in on their own.
@@ -140,8 +182,8 @@
         {/if}
         <div class="row end">
           <button onclick={() => (pilot.dialog = 'export')}>Export my draft first</button>
-          <button onclick={() => { dismissUpdate(hosted.user?.id, app.latestRelease); close(); }}>Not now</button>
-          <button class="primary" onclick={update}>{items.length ? 'Bring them in' : 'Done'}</button>
+          <button onclick={() => { if (!moving) dismissUpdate(hosted.user?.id, app.latestRelease); pilot.line = null; close(); }}>{moving ? 'Cancel' : 'Not now'}</button>
+          <button class="primary" disabled={loading || !!loadError} onclick={update}>{moving ? `Move to ${toTitle}` : items.length ? 'Bring them in' : 'Done'}</button>
         </div>
       {/if}
     </div>
@@ -179,6 +221,7 @@
   button.on { background: var(--sel-bg); color: var(--ink); border-color: var(--link); }
   .cells { border-collapse: collapse; font-size: var(--t-small); }
   .cells th, .cells td { border: 1px solid var(--border); padding: 2px 8px; text-align: left; }
+  .lines { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .link { border: 0; background: none; color: var(--link); padding: 0; height: auto; text-align: left; }
   .auto { margin: 0; padding-left: 20px; font-size: var(--t-small); }
 </style>

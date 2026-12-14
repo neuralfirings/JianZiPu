@@ -36,7 +36,7 @@ create table if not exists public.change_requests (
   item_ids text[] not null check (cardinality(item_ids) > 0),
   base_commit text,
   status text not null default 'sent'
-    check (status in ('sent', 'in_review', 'in_candidate', 'released', 'declined', 'withdrawn')),
+    check (status in ('sent', 'in_review', 'in_candidate', 'released', 'declined', 'withdrawn')),   -- 014 adds in_next
   decisions jsonb not null default '{}'::jsonb,
   reply text not null default '' check (length(reply) <= 20000),
   release text,

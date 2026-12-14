@@ -169,6 +169,10 @@ describe('snapshot', () => {
   it('builds as the font plus those changes', () => {
     const { bundle } = snapshot(draft(), font, ['glyph:md_7']);
     expect(buildInputs(bundle, font)).toMatchObject({ svgs: { md_7: SVG('M1 1h20v20z') }, deleted: [] });
+  });  it("on Next, also sends what Next has that the server (Stable) hasn't", () => {
+    const { bundle } = snapshot(draft(), font, ['glyph:md_7']);
+    const server = { ...font, md_ming: SVG('M0 0h99v99z') };   // Next redrew md_ming; the server still has the old one
+    expect(buildInputs(bundle, font, server)).toMatchObject({ svgs: { md_7: SVG('M1 1h20v20z'), md_ming: font.md_ming }, deleted: [] });
   });
 });
 

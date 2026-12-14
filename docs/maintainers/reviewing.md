@@ -6,13 +6,15 @@ send them as a **Change Request** (a CR). The maintainer decides on each change
 on the Review screen, in the local Builder or in the online one (where only
 admins see Review). Kept font changes (glyphs, spellings, the design) reach the
 font only through a release, made in the **local** Builder
-([releasing.md](releasing.md)). Kept glossary changes go into the glossary, which
+([releasing.md](releasing.md)); on the way, you can add them to **Next**, the
+line the next release is made from ([releasing.md](releasing.md#next)). Kept glossary changes go into the glossary, which
 is kept apart from the font: see [The glossary](#the-glossary) below.
 
 ```
 tester (online Builder)          maintainer (Review: online or local; Release: local)
-  draft ──Send Change Request──▶ Sent ──Review: Keep / Skip──▶ In review ──Build candidate──▶
-  In a release candidate ──Publish──▶ Released
+  draft ──Send Change Request──▶ Sent ──Review: Keep / Skip──▶ In review ──Add to Next──▶ In Next
+  ──Build candidate──▶ In a release candidate ──Publish──▶ Released
+                         (In review goes straight to a candidate too, if it wasn't added to Next)
                          (all skipped: Declined; the tester can Withdraw until a change is kept)
 ```
 
@@ -115,7 +117,7 @@ the tester's guide. In short:
      author gets that email.
 
 Saving decisions doesn't change the font or your files. The kept font changes
-wait for the next release candidate. Until then, you can open the request again
+wait for Add to Next or the next release candidate, whichever comes first. Until then, you can open the request again
 and change your decisions. A glossary change you kept is in the glossary
 already: switching it to Skip later doesn't take it out, so edit the glossary
 (or bring an older version back with **History…**) to undo it.
@@ -131,7 +133,7 @@ changes. Keeping one (and saving) takes Withdraw away; the database enforces it
 too.
 
 To try kept changes together, use the Release screen's **Copy them in** on
-a release branch ([releasing.md](releasing.md)). Or open the tester's current
+Next or a release branch ([releasing.md](releasing.md)). Or open the tester's current
 draft (below) and **Apply** it, then look in Build & test's **Test the design**
 without saving.
 
@@ -214,8 +216,9 @@ menus work in both:
   its words).
 - **Examples in** picks the font the examples are drawn in: Stable (the
   released font, `/site/JianZiPu.ttf`), each release candidate (`rc/<tag>.ttf`
-  in the public `glossary` bucket, newest first), or Next release
-  (`/site/JianZiPu-vnext.ttf`, built from main).
+  in the public `glossary` bucket, newest first), or Next (its font as the
+  Release screen last put it online, `lines/next/<commit>.ttf`; before that,
+  `/site/JianZiPu-vnext.ttf`, built from main).
 
 **Inbox.** Messages on the left, newest first; opening a New one marks it Read.
 A message shows what was sent, where on the page, a request's details and its
@@ -231,7 +234,7 @@ pictures, then:
 - **Status** (New, Read, Need info, WIP, In next release, Done, Won't do;
   **WIP** is only a status; **In next release**: the update email says so and
   links its row on `/vnext`; with Examples in on Stable, its example is drawn
-  in the newest release candidate, else in the font chosen;
+  in the newest release candidate (in Next while there's none), else in the font chosen;
   `supabase/013_feedback_next.sql`), a **Ticket** link, **Your note** (only admins see it), then
   **Save**. **Copy** copies the short id, for a "dup of feedback …" note.
 
@@ -270,6 +273,7 @@ the page, and writes the same rows.
 | --- | --- | --- |
 | Sent | Waiting for review | the tester, by sending |
 | In review | Decisions saved; kept changes wait for the next release | you, Save decisions |
+| In Next | Its kept changes are in Next, the line the next release is made from. It goes into the next release started (one already open holds it for the release after) | Add to Next ([releasing.md](releasing.md#next)) |
 | Declined | Every change skipped | you, Save decisions |
 | Withdrawn | Taken back by the tester | the tester, until a change is kept |
 | In a release candidate | Its kept changes are in `v<version>-rc.N` | Build candidate |
