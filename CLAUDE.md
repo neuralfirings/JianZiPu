@@ -29,7 +29,7 @@ cd builder && python3 -m jzpbuild.glossary       # rewrite the glossary tables i
 
 # Tests
 cd builder && python3 tests/test_shaping.py NEW.ttf  # shaping regression vs tests/JianZiPu.ttf (golden)
-cd builder && python3 -m pytest tests/test_positioning.py tests/test_glyphs.py tests/test_webserver.py tests/test_typing.py tests/test_hosted.py tests/test_emails.py tests/test_glossary.py  # unit tests (positioning model, SVG flattening, SVG endpoints, spellings/typing preview, hosted mode, Supabase email templates, the site glossary)
+cd builder && python3 -m pytest tests/test_positioning.py tests/test_glyphs.py tests/test_webserver.py tests/test_typing.py tests/test_hosted.py tests/test_emails.py tests/test_glossary.py tests/test_ink_box.py  # unit tests (positioning model, SVG flattening, SVG endpoints, spellings/typing preview, hosted mode, Supabase email templates, the site glossary, whole characters for Qt/MuseScore)
 cd app && npm run help:shots          # retake the Help page screenshots (static/help/*.jpg) from a running Builder; BASE=http://127.0.0.1:<port> for another port
 cd app && npm run help:export         # write the public help from the help page: site/help/index.html, site/help.md, site/llms.txt, app/static/llms.txt (CI checks they're current)
 cd app && npm run phone:check         # every phone screen at 390 px with touch, against a running Builder (BASE=…; CI runs it)
