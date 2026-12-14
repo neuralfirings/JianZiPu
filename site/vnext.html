@@ -945,46 +945,7 @@
     <h3 id="apps">Using the font in your apps</h3>
     <p class="ty-intro">Install the JianZiPu Font first: download it above, open the file and choose Install. Then each app needs a setting or two.</p>
 
-    <h4 class="ty-h" id="browsers"><span class="num">1</span>In a browser</h4>
-    <ul class="setup">
-      <li id="overlap"><strong>Chrome and Edge:</strong> if characters overlap while you type, type the word in 中文: <text>带起</text> rather than <text>daiqi</text>. While you type in ASCII, Chrome can redraw only the end of a word. Cutting the text and pasting it back puts it right.</li>
-      <li><strong>Safari, and every browser on an iPhone or iPad</strong> (they all use Safari's engine): a page can split a character typed in 中文 at the end of a line. On your own page, <text>word-break: keep-all</text> (below) keeps it whole.</li>
-    </ul>
-
-    <h4 class="ty-h" id="web"><span class="num">2</span>On your own web page</h4>
-    <p class="ty-rule">Load the font with <text>@font-face</text>, then give the notation these styles:</p>
-    <pre class="setup-css"><code>@font-face { font-family: "JianZiPu"; src: url("JianZiPu.ttf"); }
-.jzp {
-  font-family: "JianZiPu";
-  word-break: keep-all;     /* Safari keeps a character typed in 中文 whole */
-  white-space: pre-wrap;    /* each extra space stays an empty cell */
-  font-kerning: normal;     /* kerning puts the parts in place */
-}</code></pre>
-    <ul class="setup">
-      <li>Leave out <text>letter-spacing</text>, <text>word-spacing</text> and <text>text-align: justify</text>. Any letter-spacing turns the notation back into letters, and the other two stretch the spaces that hold the cells apart.</li>
-      <li>Never use <text>word-break: break-all</text> or <text>overflow-wrap: anywhere</text>: they break a line inside a character typed in ASCII.</li>
-      <li>Leave out <text>text-transform</text>, <text>font-variant-ligatures: none</text> and <text>text-rendering: optimizeSpeed</text>. The first changes the letters, the other two can turn off the ligatures.</li>
-    </ul>
-
-    <h4 class="ty-h" id="word"><span class="num">3</span>In Word</h4>
-    <ol class="setup">
-      <li>Select the text and open the Font dialog (Ctrl+D, or ⌘D on a Mac). Set both <strong>Latin text font</strong> (what you type in ASCII) and <strong>Asian text font</strong> (what you type in 中文) to JianZiPu; with only one of them set, half the notation shows as plain text. If you see only one font box, add Chinese in File › Options › Language.</li>
-      <li>On the Font dialog's <strong>Advanced</strong> tab, set <strong>Ligatures</strong> to <strong>Standard Only</strong> and tick <strong>Kerning for fonts</strong>. The ligatures turn what you type into the notation and kerning puts its parts in place; without them Word shows the letters you typed. To keep these settings for every new document, click <strong>Set As Default</strong> (<strong>Default…</strong> on a Mac).</li>
-      <li>Turn off the AutoCorrect capitals: File › Options › Proofing › AutoCorrect Options (on a Mac, Tools › AutoCorrect), then untick <strong>Capitalize first letter of sentences</strong> and <strong>Capitalize first letter of table cells</strong>. Capitals are other characters: <text>u</text> is 挑 and <text>U</text> is 历. Untick <strong>Replace text as you type</strong> too, or a lone <text>i</text> 剔 becomes <text>I</text>.</li>
-      <li>Typed in 中文, put a space or <text>+</text> after each character, the last on a line too: either one gives the character its width. Word can start a new line at a space. Word can't join a <text>#</text> to the character after it.</li>
-      <li>Keep each character in one script: <text>勾3</text> or <text>k三</text> may show in a browser but not in Word.</li>
-      <li>A character typed in 中文 at the end of a line can run past the margin: press Shift+Enter before it. Typed in ASCII it wraps by itself.</li>
-    </ol>
-    <div class="sample">
-      <a class="sample-pic" href="./samples/JianZiPu-Font-in-Word.docx" download><img src="./samples/word.png" width="720" height="526" alt="A page of the sample Word document: a table of examples, each typed in ASCII and in 中文, with the notation it gives and a note." loading="lazy"></a>
-      <div class="sample-body">
-        <p class="sample-title">A sample Word document</p>
-        <p>The settings above already made, a Notation style to apply to your own text, and the basic ideas a table at a time, each example typed in ASCII and in 中文: how a character is built, the keyboard, spacing with space, + and #, hui and string numbers, signs, chords and words. Install the font first.</p>
-        <p class="sample-links"><a href="./samples/JianZiPu-Font-in-Word.docx" download>Download the Word document</a> <span class="sample-size">.docx, 15 KB</span></p>
-      </div>
-    </div>
-
-    <h4 class="ty-h" id="music-programs"><span class="num">4</span>In Sibelius, Dorico or MuseScore</h4>
+    <h4 class="ty-h" id="music-programs"><span class="num">1</span>In Sibelius, Dorico or MuseScore</h4>
     <p class="ty-rule">Type the notation as lyrics, with the lyrics' font set to JianZiPu. There the spacebar moves to the next note. In ASCII, type the character and press space to move on. In 中文, type <text>#</text> before each character. To put two characters on one note, join them with <text>+</text> in ASCII, or type them one after the other with <text>#</text> in 中文.</p>
     <ul class="setup">
       <li><text>k7</text> → <jzp>k7</jzp></li>
@@ -1008,6 +969,56 @@
         <p>A character typed in ASCII and in 中文, two characters on one note, the three most common mistakes and how to fix each, then a vertical character and a 2 × 2 one. The label above each note says what was typed. Install the font first.</p>
         <p class="sample-links"><a href="./samples/JianZiPu-Font-in-MuseScore.mscz" download>Download for MuseScore 4</a> <span class="sample-size">.mscz, 52 KB</span><br>
           <a href="./samples/JianZiPu-Font-in-XML.musicxml" download>Download as MusicXML</a> <span class="sample-size">for Sibelius, Dorico or MuseScore, 8 KB</span></p>
+      </div>
+    </div>
+
+    <div class="sample">
+      <a class="sample-pic" href="./samples/JianZiPu-Font-Jiu-Kuang.pdf"><img src="./samples/jiukuang.png" width="720" height="537" alt="The first page of 酒狂 Jiu Kuang in MuseScore: its title and credits, then the first measures, with the notation in the JianZiPu Font under each note." loading="lazy"></a>
+      <div class="sample-body">
+        <p class="sample-title">A whole piece: 酒狂 Jiu Kuang</p>
+        <p>Jiu Kuang from 《神奇秘谱》 (1425), 打谱 by 姚丙炎 Yao Bingyan, 记谱 by 许健 Xu Jian, with the notation under each note in the JianZiPu Font. Three pages, every 减字 typed as a lyric.</p>
+        <p class="sample-links"><a href="./samples/JianZiPu-Font-Jiu-Kuang.pdf">Open the PDF</a> <span class="sample-size">3 pages, 112 KB</span><br>
+          <a href="./samples/JianZiPu-Font-Jiu-Kuang.mscz" download>Download for MuseScore 4</a> <span class="sample-size">.mscz, 90 KB</span><br>
+          <a href="./samples/JianZiPu-Font-Jiu-Kuang.musicxml" download>Download as MusicXML</a> <span class="sample-size">for Sibelius, Dorico or MuseScore, 153 KB</span></p>
+      </div>
+    </div>
+
+    <h4 class="ty-h" id="browsers"><span class="num">2</span>In a browser</h4>
+    <ul class="setup">
+      <li id="overlap"><strong>Chrome and Edge:</strong> if characters overlap while you type, type the word in 中文: <text>带起</text> rather than <text>daiqi</text>. While you type in ASCII, Chrome can redraw only the end of a word. Cutting the text and pasting it back puts it right.</li>
+      <li><strong>Safari, and every browser on an iPhone or iPad</strong> (they all use Safari's engine): a page can split a character typed in 中文 at the end of a line. On your own page, <text>word-break: keep-all</text> (below) keeps it whole.</li>
+    </ul>
+
+    <h4 class="ty-h" id="web"><span class="num">3</span>On your own web page</h4>
+    <p class="ty-rule">Load the font with <text>@font-face</text>, then give the notation these styles:</p>
+    <pre class="setup-css"><code>@font-face { font-family: "JianZiPu"; src: url("JianZiPu.ttf"); }
+.jzp {
+  font-family: "JianZiPu";
+  word-break: keep-all;     /* Safari keeps a character typed in 中文 whole */
+  white-space: pre-wrap;    /* each extra space stays an empty cell */
+  font-kerning: normal;     /* kerning puts the parts in place */
+}</code></pre>
+    <ul class="setup">
+      <li>Leave out <text>letter-spacing</text>, <text>word-spacing</text> and <text>text-align: justify</text>. Any letter-spacing turns the notation back into letters, and the other two stretch the spaces that hold the cells apart.</li>
+      <li>Never use <text>word-break: break-all</text> or <text>overflow-wrap: anywhere</text>: they break a line inside a character typed in ASCII.</li>
+      <li>Leave out <text>text-transform</text>, <text>font-variant-ligatures: none</text> and <text>text-rendering: optimizeSpeed</text>. The first changes the letters, the other two can turn off the ligatures.</li>
+    </ul>
+
+    <h4 class="ty-h" id="word"><span class="num">4</span>In Word</h4>
+    <ol class="setup">
+      <li>Select the text and open the Font dialog (Ctrl+D, or ⌘D on a Mac). Set both <strong>Latin text font</strong> (what you type in ASCII) and <strong>Asian text font</strong> (what you type in 中文) to JianZiPu; with only one of them set, half the notation shows as plain text. If you see only one font box, add Chinese in File › Options › Language.</li>
+      <li>On the Font dialog's <strong>Advanced</strong> tab, set <strong>Ligatures</strong> to <strong>Standard Only</strong> and tick <strong>Kerning for fonts</strong>. The ligatures turn what you type into the notation and kerning puts its parts in place; without them Word shows the letters you typed. To keep these settings for every new document, click <strong>Set As Default</strong> (<strong>Default…</strong> on a Mac).</li>
+      <li>Turn off the AutoCorrect capitals: File › Options › Proofing › AutoCorrect Options (on a Mac, Tools › AutoCorrect), then untick <strong>Capitalize first letter of sentences</strong> and <strong>Capitalize first letter of table cells</strong>. Capitals are other characters: <text>u</text> is 挑 and <text>U</text> is 历. Untick <strong>Replace text as you type</strong> too, or a lone <text>i</text> 剔 becomes <text>I</text>.</li>
+      <li>Typed in 中文, put a space or <text>+</text> after each character, the last on a line too: either one gives the character its width. Word can start a new line at a space. Word can't join a <text>#</text> to the character after it.</li>
+      <li>Keep each character in one script: <text>勾3</text> or <text>k三</text> may show in a browser but not in Word.</li>
+      <li>A character typed in 中文 at the end of a line can run past the margin: press Shift+Enter before it. Typed in ASCII it wraps by itself.</li>
+    </ol>
+    <div class="sample">
+      <a class="sample-pic" href="./samples/JianZiPu-Font-in-Word.docx" download><img src="./samples/word.png" width="720" height="526" alt="A page of the sample Word document: a table of examples, each typed in ASCII and in 中文, with the notation it gives and a note." loading="lazy"></a>
+      <div class="sample-body">
+        <p class="sample-title">A sample Word document</p>
+        <p>The settings above already made, a Notation style to apply to your own text, and the basic ideas a table at a time, each example typed in ASCII and in 中文: how a character is built, the keyboard, spacing with space, + and #, hui and string numbers, signs, chords and words. Install the font first.</p>
+        <p class="sample-links"><a href="./samples/JianZiPu-Font-in-Word.docx" download>Download the Word document</a> <span class="sample-size">.docx, 15 KB</span></p>
       </div>
     </div>
 
