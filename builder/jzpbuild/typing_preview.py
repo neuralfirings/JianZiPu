@@ -45,8 +45,9 @@ ROW_FIELDS = ("glyph_name", "vert_variant", "common", "latin", "latin_alt",
               "simplified", "traditional", "pinyin")   # pinyin: not typed
 SPELLING_FIELDS = ("latin", "latin_alt", "simplified", "traditional")
 # letters and digits, starting with a letter (a leading digit reads as a string or position number);
-# [ and ] too (features.spell_latin: bracketleft / bracketright), so 【 】 type through them
-LATIN_RE = re.compile(r"^[A-Za-z\[\]][A-Za-z0-9\[\]]*$")
+# [ and ] too (features.spell_latin: bracketleft / bracketright), so 【 】 type through them; and at the
+# end, ~ and a number for a variant (an~2: 按乙)
+LATIN_RE = re.compile(r"^[A-Za-z\[\]][A-Za-z0-9\[\]]*(?:~[0-9]+)?$")
 HAN_RE = re.compile(r"^[㐀-鿿豈-﫿\U00020000-\U0002ffff]+$")
 RESERVED = {"点", "點", "徽", "。", "，"}
 # CJK punctuation a Chinese spelling may hold (【 】 《 》 「 」 、 ！ …), not the marks the font reads
@@ -128,7 +129,7 @@ def issues(rows: list[GlyphRow], known: set | None = None) -> dict:
         for f, v in [(f, v) for f in ("latin", "latin_alt") for v in r.spells(f)]:
             if not LATIN_RE.match(v):
                 why = ("start with a letter: a leading digit is read as a string or position number"
-                       if v[0].isdigit() else "use only letters a–z, A–Z, digits, [ and ]")
+                       if v[0].isdigit() else "use only letters a–z, A–Z, digits, [ and ], and at the end ~ with a number (an~2)")
                 errors.append({"kind": "invalid", "glyph": r.glyph_name, "field": f, "value": v,
                                "message": f"“{v}”: {why}."})
         for f, v in [(f, v) for f in ("simplified", "traditional") for v in r.spells(f)]:

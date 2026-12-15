@@ -286,11 +286,14 @@ def gen_s2j_single() -> list[str]:
 
 
 BRACKETS = {"[": "bracketleft", "]": "bracketright"}
+# ~ marks a variant at the end of a spelling (an~2 is 按乙, an~3 按丙: the number follows the heavenly stem in
+# its 简体, 甲 being the plain one); with its digit it goes in l2j_digit_liga, ahead of the number lookups
+LATIN_MARKS = {**BRACKETS, "~": "asciitilde"}
 
 
 def spell_latin(key: str) -> str:
-    """'zhi4' -> 'z h i four' (letters stay letters, digits and [ ] become glyph names)."""
-    return " ".join(DIGIT[int(c)] if c.isdigit() else BRACKETS.get(c, c) for c in key)
+    """'zhi4' -> 'z h i four' (letters stay letters, digits, [ ] and ~ become glyph names)."""
+    return " ".join(DIGIT[int(c)] if c.isdigit() else LATIN_MARKS.get(c, c) for c in key)
 
 
 def latin_entries(rows: list[GlyphRow]) -> dict[str, str]:

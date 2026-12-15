@@ -726,3 +726,20 @@ def test_numbers_in_digits_read_like_the_chinese(built_font):
         hb.shape(font, buf, {})
         return [font.glyph_to_string(i.codepoint) for i in buf.glyph_infos]
     assert {m: shape(m) for _, m in MIXED} == {m: shape(z) for z, m in MIXED}
+
+
+# ---------------------------------------------------------------- variants: ~ and a number at the end
+
+def test_a_variant_spelling_ends_in_a_tilde_and_its_number():
+    rows = [row("md_an", latin="an"), row("md_an2", latin="an~2"), row("md_fu2b2", latin="fu2b~2")]
+    assert tp.issues(rows)["errors"] == []
+    for bad in ("an~", "~2", "an~x", "a~2b", "an~2~3"):
+        errs = tp.issues(rows + [row("md_bad", latin=bad)])["errors"]
+        assert [(e["kind"], e["value"]) for e in errs] == [("invalid", bad)], bad
+
+
+def test_a_variant_spelling_types_through_the_digit_lookup_with_its_tilde():
+    assert features.spell_latin("an~2") == "a n asciitilde two"
+    assert features.spell_latin("fu2b~2") == "f u two b asciitilde two"
+    entries = dict(features.digit_entries([row("md_an", latin="an"), row("md_an2", latin="an~2")]))
+    assert entries["an~2"] == "md_an2"
