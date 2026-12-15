@@ -6,6 +6,7 @@
   // holdToDrag (Layouts on a phone): a finger swipes to scroll, taps to select, and presses and
   // holds to lift a part or a handle before dragging it (lib/hold.ts).
   import { parseSvg } from '$lib/svg';
+  import { drawingOf } from '$lib/twins';
   import { app } from '$lib/state.svelte';
   import { onMount } from 'svelte';
   import { Hold } from '$lib/hold';
@@ -59,7 +60,7 @@
 
   /** A glyph's drawing: the glyph editor's unsaved outline first (app.preview, while it's open), so the
    *  editor's Tester shows the work in progress before Save, then the saved file. */
-  const svgOf = (g: string): string | undefined => app.preview[g] ?? app.svgs[g];
+  const svgOf = (g: string): string | undefined => drawingOf(g, app.preview, app.svgs);
   // viewBox in canvas units (y flipped: sy = -y)
   let box = $derived(canvasBox(elements, { page, pageHeight, showPage, fit, spill }, (g) => !!svgOf(g)));
   let w = $derived(maxHeight > 0 ? Math.min(width, Math.round((maxHeight * box.w) / box.h)) : width);

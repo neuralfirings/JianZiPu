@@ -8,6 +8,7 @@
   import * as I from '$lib/icons';
   import { api, type Design, type WordPayload, type WordPiece } from '$lib/api';
   import { app } from '$lib/state.svelte';
+  import { drawingOf } from '$lib/twins';
   import { anchorNames, inkSpill, wordPage } from '$lib/shape';
   import { SAMPLE_SETS, DEFAULT_STRIP } from '$lib/words';
   import { wordsAbout, type About } from '$lib/sampleWords';
@@ -108,7 +109,7 @@
   });
   // words draw at true size (as the font does): ink past the line spills over it, and the strip
   // leaves room above and below for the tallest word
-  const hasInk = (g: string) => !!(app.preview[g] ?? app.svgs[g]);
+  const hasInk = (g: string) => !!drawingOf(g, app.preview, app.svgs);
   let room = $derived.by(() => {
     let up = 0, down = 0;
     for (const w of [...(result?.words ?? []), ...(resultBefore?.words ?? [])]) for (const p of w.pieces) {

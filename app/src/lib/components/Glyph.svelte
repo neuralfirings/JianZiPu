@@ -1,8 +1,9 @@
 <script lang="ts">
   import { app } from '$lib/state.svelte';
   import { parseSvg } from '$lib/svg';
+  import { drawingOf } from '$lib/twins';
   let { name, size = 48, title = name }: { name: string; size?: number; title?: string } = $props();
-  let parsed = $derived(parseSvg(app.preview[name] ?? app.svgs[name]));
+  let parsed = $derived(parseSvg(drawingOf(name, app.preview, app.svgs)));
 </script>
 
 {#if parsed}

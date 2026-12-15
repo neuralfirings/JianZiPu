@@ -27,6 +27,8 @@ except ImportError:          # plain `python3 tests/test_positioning.py` works t
         approx = _Approx
 
 from jzpbuild.positioning import emit, resolve, schema, shapes  # noqa: E402
+from jzpbuild import config  # noqa: E402
+import json  # noqa: E402
 
 TOY = {
     "version": 2,
@@ -270,3 +272,47 @@ if __name__ == "__main__":
                 failed += 1
                 print("FAIL", name, repr(e))
     sys.exit(1 if failed else 0)
+
+
+# ---------------------------------------------------------------- string-only copies (五弦, 5S)
+
+def _design_dict():
+    return json.loads(config.DESIGN_JSON.read_text(encoding="utf-8"))
+
+
+def test_a_number_both_areas_hold_gets_a_string_only_copy():
+    d = _design_dict()
+    sd = schema.parse_design(d)
+    assert sd.twins["md_5_str"] == "md_5" and "md_san_str" not in sd.twins          # 散 is no string
+    assert "md_5_str" in sd.areas["string"].glyphs and "md_5_str" not in sd.areas["hui"].glyphs
+    # the copy is where its number is, but never a hui
+    assert all(("md_5_str" in a.glyphs) == ("md_5" in a.glyphs) for n, a in sd.areas.items() if n != "hui")
+    # the design file never lists them
+    assert "md_5_str" not in json.dumps(d)
+    assert schema.string_twins({"hui": ["md_1", "md_san"], "string": ["md_1", "md_x"]}) == {"md_1_str": "md_1"}
+    assert schema.string_twins({"string": ["md_1"]}) == {}
+
+
+def test_a_gap_that_names_a_number_names_its_copy_too():
+    d = _design_dict()
+    layout = next(l for l in d["layouts"] if l["name"] == "standard")
+    gap = [{"when_elem": ["md_5"], "value": 7}, {"value": 1}]
+    layout["relationships"].append({"axis": "x", "elem": "string", "base": "right", "gap": gap})
+    sd = schema.parse_design(d)
+    rel = sd.layout("standard").relationships[-1]
+    assert rel.gap[0]["when_elem"] == ["md_5", "md_5_str"]
+    assert gap[0]["when_elem"] == ["md_5"]                                         # the file's own is left alone
+
+
+def test_a_lone_string_takes_the_strings_place_when_the_word_type_recognises_it():
+    from jzpbuild import webserver
+    d = _design_dict()
+    std = next(l for l in d["layouts"] if l["name"] == "standard")
+    std["requires_any"] = [*std.get("requires_any", []), "string"]
+    sd = schema.parse_design(d)
+    out = webserver.words_payload(sd, ["5S", "5"], runs=[["md_5_str"], ["md_5"]])["words"]
+    place = [[(e["glyph"], e["area"], e["x"], e["y"]) for p in w["pieces"] for e in p["elements"]] for w in out]
+    assert place == [[("md_5_str", "string", 325.0, 125.0)], [("md_5", "hui", 500.0, 317.5)]]
+    # without it, the word type has no reading for a lone string: the copy isn't placed
+    plain = schema.parse_design(_design_dict())
+    assert webserver.words_payload(plain, ["5S"], runs=[["md_5_str"]])["words"][0]["pieces"][0]["elements"] == []

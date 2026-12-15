@@ -9,6 +9,7 @@ import { loadImage, thresholdImage, traceCanvas, TRACE_DEFAULTS, type TraceOptio
 import { defaultTextSize, jzpMissingNote, jzpSvg, missingNote, scaledSvg, textSvg } from './text';
 import { api, type BaseOutline, type SvgCheck } from '$lib/api';
 import { app } from '$lib/state.svelte';
+import { drawingOf } from '$lib/twins';
 import { hosted } from '$lib/hosted.svelte';
 import { sha256 } from '$lib/sha256';
 
@@ -542,7 +543,7 @@ export class GlyphEditor {
           if (r.ok) words = r.words; else error = (r as { error?: string }).error ?? "The words couldn't be laid out.";
         } catch (e) { error = `Could not reach the Builder: ${(e as Error).message}`; }
         if (asked !== this.textAsked || !this.text) return;
-        const out = jzpSvg(words, (g) => app.preview[g] ?? app.svgs[g], app.control);
+        const out = jzpSvg(words, (g) => drawingOf(g, app.preview, app.svgs), app.control);
         this.textOutline = null; this.textJzpSvg = out.svg;
         this.text = { ...this.text, busy: false, error, note: jzpMissingNote(out.missing), ready: !!out.svg };
         this.showTextPreview();
