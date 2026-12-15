@@ -14,6 +14,8 @@
   import TypingTable, { type Section } from '$lib/components/TypingTable.svelte';
   import TypingCards from '$lib/components/TypingCards.svelte';
   import TypingFields from '$lib/components/TypingFields.svelte';
+  import HelpPop from '$lib/components/HelpPop.svelte';
+  import { EDITOR_HELP, helpAnchor } from '$lib/help';
   import GlossaryTable from '$lib/components/GlossaryTable.svelte';
   import GlossaryPublish from '$lib/components/GlossaryPublish.svelte';
   import { describeUses, glossarySearchText, leftOut, usesOf } from '$lib/glossary';
@@ -389,7 +391,7 @@
         {/if}
       </div>
       <div class="col">
-        <div class="colh">Typing {#if partnerOf[sel.glyph] || T.get(app.typing, sel.glyph).vert_variant}<span class="muted">· <I.Pair size={14} /> vertical pair</span>{/if}</div>
+        <div class="colh">Typing <HelpPop help={EDITOR_HELP.topics.typing} href="/help#{helpAnchor(EDITOR_HELP.section, 'typing')}" label="typing" /> {#if partnerOf[sel.glyph] || T.get(app.typing, sel.glyph).vert_variant}<span class="muted">· <I.Pair size={14} /> vertical pair</span>{/if}</div>
         <TypingFields glyph={sel.glyph} />
         <div class="colh gl">Glossary</div>
         <div class="uses">
