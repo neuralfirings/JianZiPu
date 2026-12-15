@@ -25,7 +25,7 @@
     {"id": "left", "title": "1. Left Hand", "nav": "Left hand", "sections": ["1a", "1b", "1c", "1e", "1"]},
     {"id": "right", "title": "2. Right Hand", "nav": "Right hand", "sections": ["2a", "2b", "2c"]},
     {"id": "3", "title": "3. Numbers for String and Hui", "description": "NOTE: You can also use decimals for hui numbers", "sections": ["s1"]},
-    {"id": "symbols", "title": "4. Other", "nav": "General symbols", "description": "These are used in vertical layouts. Option to preface with `:` to write the character by itself. Best use Chinese characters to avoid ambiguity with homonym pinyins.", "sections": ["3a", "3e", "3x", "miscellaneous-characters", "sized-to-character-box"]},
+    {"id": "symbols", "title": "4. Other", "nav": "General symbols", "description": "These are used in vertical layouts. Option to preface with `:` to write the character by itself. Best use Chinese characters to avoid ambiguity with homonym pinyins.", "sections": ["3a", "3e", "3x", "miscellaneous-characters"]},
     {"id": "uncategorized", "title": "5. Uncategorized", "nav": "Uncategorized", "sections": []},
     {"id": "hidden", "title": "Hidden", "hidden": true, "sections": []}
   ],
@@ -69,8 +69,8 @@
         {"id": "r596ts", "glyph": "luo4zhi3_md", "usage": ["{}yin {}nao", "{}吟 {}猱"]},
         {"id": "r6zqsk", "word": "虚按", "glyphs": ["an4_md", "xu1_md"], "custom": {"zh": "虚按 · 虛按", "ascii": "xuan", "pinyin": "xūàn", "input": ["虚按", "xuan"], "output": ["xuan"]}, "meaning": "After obtaining a certain sound (assuming open string), lightly press on the marked position as if playing a harmonic (which will restrain the sound), then remove finger. [^juni]"},
         {"id": "rfyfrn", "glyph": "an4_md", "meaning": "Stopped/Pressed note. Press down string firmly onto board (in preparation for a series of notes ahead). [^juni]", "typed": "an"},
-        {"id": "rmfpk7", "glyph": "an4_2_md", "meaning": "alternative to {{an}} -- test change glossary"},
         {"id": "r3he6j", "glyph": "an4_3_md", "meaning": "alternative to {{an}}.  Not to be confused with the adjective {{定乙}} (steady.) [^juni]"},
+        {"id": "rmfpk7", "glyph": "an4_2_md", "meaning": "alternative to {{an}} -- test change glossary"},
         {"id": "rb3mz6", "glyph": "fang4_md", "meaning": "Release. Similar to {{帶起}}, produces one open note. Difference is in the hand movement: instead of going upwards away from the instrument, the hand moves directly onto the next pressed position of a different string. [^juni]"},
         {"id": "rfj8zs", "glyph": "fang4he2_md", "meaning": "Similar to fang above, but also plucking with the right hand movement as indicated at the same time as the previous string is released. Produces one sound that should be harmonious or matching. [^juni]"}
       ]
@@ -96,13 +96,13 @@
         {"id": "r39z3w", "glyph": "md_yin"},
         {"id": "revt5p", "glyph": "md_nao"},
         {"id": "rps848", "glyph": "md_ding", "meaning": "\"Fixed.\" Compared to the regular variant, the pitch amplitude is smaller as the wrist stays in a fixed position, instead making small jumps with the fingertip, and is almost unnoticeable by the eye. [^juni]", "usage": ["{}yin {}nao", "{}吟 {}猱"], "typed": "ding"},
-        {"id": "rvh9gk", "word": "定乙", "glyphs": ["ding4_2_md", "md_yin", "md_nao"], "custom": {"zh": "定乙", "input": ["<r>定乙</r>吟", "<r>定乙</r>猱"], "output": ["<r>定乙</r>吟", "<r>定乙</r>猱"]}, "meaning": "alternate"},
+        {"id": "rvh9gk", "word": "定乙", "glyphs": ["ding4_2_md", "md_yin", "md_nao"], "custom": {"zh": "定乙", "ascii": "ding~2", "pinyin": "dìng", "input": ["<r>定乙</r>吟", "<r>定乙</r>猱"], "output": ["<r>定乙</r>吟", "<r>定乙</r>猱"]}, "meaning": "alternate"},
         {"id": "rqcfrg", "glyph": "fei1_md", "meaning": "large vibrato", "usage": ["{}yin {}nao", "{}吟 {}猱"]},
         {"id": "rc3az2", "glyph": "md_xi4", "meaning": "alternative", "usage": ["{},yin {},nao", "{},吟 {},猱"], "typed": "xi4"},
         {"id": "r4bf2t", "glyph": "md_chang", "meaning": "\"Long.\" Extend the sound of the pressed note for a longer time.", "usage": ["{}yin {}nao", "{}吟 {}猱"], "typed": "chang"},
         {"id": "rkzgm8", "glyph": "wang3lai2_md", "meaning": "\"Back and forth.\" Advance one full tone and back for two or three cycles, emphasizing on the distance with a rounded treatment on direction change. [^juni]", "usage": ["{}yin {}nao", "{}吟 {}猱"]},
         {"id": "rfc8b6", "glyph": "md_xiao", "usage": ["{}yin {}nao", "{}吟 {}猱"], "typed": "xiao"},
-        {"id": "r4rxcx", "word": "急", "glyphs": ["ji2_md", "md_yin", "md_nao"], "custom": {"zh": "急", "pinyin": "jí", "input": ["<r>急</r>吟 <r>急</r>猱", "(no ascii)"], "output": ["<r>急</r>吟 <r>急</r>猱"]}},
+        {"id": "r4rxcx", "word": "急", "glyphs": ["ji2_md", "md_yin", "md_nao"], "custom": {"zh": "急", "ascii": "ji~2", "pinyin": "jí", "input": ["<r>急</r>吟 <r>急</r>猱", "(no ascii)"], "output": ["<r>急</r>吟 <r>急</r>猱"]}},
         {"id": "ru8u25", "glyph": "yuan2yin2_md"},
         {"id": "rzjg9s", "glyph": "yuan2nao2_md"},
         {"id": "rk34jw", "glyph": "xi4yin1_md"},
@@ -123,11 +123,11 @@
       "rows": [
         {"id": "rvpd9m", "glyph": "lg_qiaqi", "meaning": "pluck with left thumb inward while holding down hui", "usage": ["s9{}", "名九{}"]},
         {"id": "ry4rc6", "glyph": "qia1_md", "meaning": "On the aforementioned two strings (of which one is pressed), perform a {{:罨}} and {{:搯起}} with the left hand, {{:早}} the two strings, {{:罨}} and {{:c}} two more times, and another {{:早}}. Produces 8 sounds [^juni]", "usage": ["{}cuosansheng", "{}撮三声"]},
-        {"id": "r6js4w", "word": "撮", "glyphs": ["cuo1_md"], "custom": {"zh": "撮", "ascii": "cuo", "input": ["掐<r>撮</r>三声", "搯<r>撮</r>三声", "qia<r>cuo</r>sansheng"], "output": ["搯<r>撮</r>三声"]}},
+        {"id": "r6js4w", "word": "撮", "glyphs": ["cuo1_md"], "custom": {"zh": "撮", "ascii": "cuo", "pinyin": "cuō", "input": ["掐<r>撮</r>三声", "搯<r>撮</r>三声", "qia<r>cuo</r>sansheng"], "output": ["搯<r>撮</r>三声"]}},
         {"id": "ru7yxr", "glyph": "er4sheng1_md", "usage": ["qiacuo{}", "掐撮{}"]},
         {"id": "rpaqkr", "glyph": "san1sheng1_md", "usage": ["qiacuo{}", "掐撮{}"]},
         {"id": "rfrmpj", "glyph": "si4sheng1_md", "usage": ["qiacuo{}", "掐撮{}"]},
-        {"id": "rrzkpx", "word": "拨剌", "glyphs": ["bo1la4_md", "qia1_md", "san1sheng1_md"], "custom": {"zh": "拨剌 · 泼剌 · 撥剌 · 潑剌", "ascii": "bola", "input": ["掐<r>拨剌</r>三声", "qia<r>bola</r>sansheng"], "output": ["掐<r>拨剌</r>三声"]}},
+        {"id": "rrzkpx", "word": "拨剌", "glyphs": ["bo1la4_md", "qia1_md", "san1sheng1_md"], "custom": {"zh": "拨剌 · 泼剌 · 撥剌 · 潑剌", "ascii": "bola", "pinyin": "bō là", "input": ["掐<r>拨剌</r>三声", "qia<r>bola</r>sansheng"], "output": ["掐<r>拨剌</r>三声"]}},
         {"id": "rfbarr", "glyph": "fu2gun3_md", "usage": ["qia{}sansheng", "掐{}三声"]},
         {"id": "r3x3nf", "glyph": "fu2li4_md", "meaning": "note the comma, needed to render {{:3}} and {{sheng}} vertically", "usage": ["qia{}3,sheng", "掐{}三，声"]},
         {"id": "rjr49m", "glyph": "sheng1_md", "usage": ["qiafuli3,{}", "掐拂历三，{}"]}
@@ -159,6 +159,7 @@
       "description": "These notes are written with strings noted on the right and left. Preface the character with the chord key, and then separate the right v. left with a `|`.\n\nex: `Cs9,3|05` or `撮名九,三｜散五` will make <jzp>Cs9,3|05</jzp>",
       "rows": [
         {"id": "rv5ejm", "glyph": "xl_cuo"},
+        {"id": "r7rmx7", "glyph": "cuo1_2_md", "meaning": "for vertical character, so {{shang}} and {{早}} all have the same size"},
         {"id": "r3bkk7", "glyph": "xl_dacuo"},
         {"id": "r5c45m", "glyph": "xl_fancuo"},
         {"id": "rw3pam", "glyph": "xl_bo"},
@@ -234,7 +235,7 @@
         {"id": "ry8c47", "word": "从「再作", "glyphs": ["cong2_md", "bracket_left_md", "zai4_md", "zuo4_md"], "meaning": "start from the bracket symbol", "usage": ["::cong[zaizuo", "::从「再作"], "typed": "：：cong[zaizuo"},
         {"id": "rnd2g2", "word": "从」再作", "glyphs": ["cong2_md", "bracket_right_md", "zai4_md", "zuo4_md"], "usage": ["::cong]zaizuo", "::从」再作"], "typed": "从」再作"},
         {"id": "rv55zx", "glyph": "tou2_md", "meaning": "start from the beginning", "usage": ["cong{}zaizuo", "从{}再作"], "typed": "tou"},
-        {"id": "rxwyp9", "glyph": "dou4_b_md", "meaning": "start from the beginning (traditional alt)"},
+        {"id": "rxwyp9", "glyph": "dou4_b_md", "meaning": "start from the beginning (traditional alt)", "usage": ["cong{}zaizuo", "從{}再作"]},
         {"id": "rrrght", "glyph": "you4_md", "meaning": "again", "usage": ["{}shang56", "{}上五六"], "typed": "you"},
         {"id": "rsc7r2", "word": "曲终", "glyphs": ["qu3_md", "zhong1_var2_md"], "meaning": "marks end of the piece", "typed": "quzhong"}
       ]
@@ -250,13 +251,15 @@
       "title": "Future or Unknown Characters",
       "rows": [
         {"id": "ryb8cn", "glyph": "md_placeholder", "meaning": "If there's a character that isn't part of the font, this is just a placeholder"},
-        {"id": "rxd6pg", "glyph": "suo3lin2_md", "meaning": "The left hand shifts its pressing position from string to string (often involving diagonal movement across the hui markers or the execution of harmonics), while the right-hand index finger performs a tiao (upward pluck). The resulting timbre is crisp and clear, reminiscent of the sound of a string of hanging bells."},
-        {"id": "r66gg2", "glyph": "dou4_md", "meaning": "As the right hand plucks the string to produce a sound, the left finger moves up sharply in response to the sound and quickly returns to its original position, adding a short and lively embellishment to the attack of the note.", "usage": ["v9k5 {}", "大九勾五 {}"]}
+        {"id": "rc4y6r", "glyph": "dou4_md", "meaning": "As the right hand plucks the string to produce a sound, the left finger moves up sharply in response to the sound and quickly returns to its original position, adding a short and lively embellishment to the attack of the note.", "usage": ["v9k5 {}", "大九勾五 {}"]},
+        {"id": "r4njmw", "glyph": "suo3lin2_md", "meaning": "The left hand shifts its pressing position from string to string (often involving diagonal movement across the hui markers or the execution of harmonics), while the right-hand index finger performs a tiao (upward pluck). The resulting timbre is crisp and clear, reminiscent of the sound of a string of hanging bells."}
       ]
     },
     "miscellaneous-characters": {
       "title": "Miscellaneous Characters",
       "rows": [
+        {"id": "r66gg2", "glyph": "dou4_md", "meaning": "As the right hand plucks the string to produce a sound, the left finger moves up sharply in response to the sound and quickly returns to its original position, adding a short and lively embellishment to the attack of the note.", "usage": ["v9k5 {}", "大九勾五 {}"]},
+        {"id": "rxd6pg", "glyph": "suo3lin2_md", "meaning": "The left hand shifts its pressing position from string to string (often involving diagonal movement across the hui markers or the execution of harmonics), while the right-hand index finger performs a tiao (upward pluck). The resulting timbre is crisp and clear, reminiscent of the sound of a string of hanging bells."},
         {"id": "rzc8b9", "glyph": "zhe2zhu2sheng1_md"},
         {"id": "r72ebp", "glyph": "ying4_geng_md", "meaning": "\"Firmly.\" Similar to {{上}}, but quicker and should have a firmer remaining sound than after a shang movement. [^juni]"},
         {"id": "rckfva", "glyph": "shuang1_md"},
@@ -285,13 +288,6 @@
         {"id": "rxdtkc", "glyph": "he2_md"},
         {"id": "rxb5xz", "glyph": "ci4_md"},
         {"id": "rjrprf", "glyph": "ying4_md", "meaning": "\"Match.\" Denotes the 2 previous notes should produce a matching pitch and played in legato succession."}
-      ]
-    },
-    "sized-to-character-box": {
-      "title": "Sized to Character Box",
-      "description": "These are meant to be written in line, they are sized to a vertical character box. 350x350 pt (out of 1000x1000 pt). I use these in the glossary definitions for example.",
-      "rows": [
-        {"id": "r7rmx7", "glyph": "cuo1_2_md", "meaning": "ex: {{shang}} and {{早}} all have the same size, can write {{shang早}} which makes no sense."}
       ]
     }
   }

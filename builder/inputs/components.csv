@@ -37,12 +37,12 @@ lg_gouti,,,ki,gouti,勾剔,,gōu tī
 lg_dazhai,,,lo,dazhai,打摘,,dǎ zhāi
 lg_li,li4_md,,U,li,历,歴,lì
 xl_cuo,cuo1_md,,C,,撮,,cuō
-xl_dacuo,,,DC,,大撮,,dà cuō
-xl_fancuo,,,FC,,反撮,,fǎn cuō
-xl_tt,,,TT,,双弹,雙彈,shuāng dàn
-xl_ttt,,,TTT,,三弹,三彈,sān dàn
-xl_bo,,,B,,拨 泼,撥 潑,bō
-xl_la,,,L,,剌刺,剌刺,là
+xl_dacuo,,,DC,dacuo,大撮,,dà cuō
+xl_fancuo,,,FC,fancuo,反撮,,fǎn cuō
+xl_tt,shuang1tan2_md,,TT,shuangtan,双弹,雙彈,shuāng tán
+xl_ttt,san1tan2_md,,TTT,santan,三弹,三彈,sān tán
+xl_bo,bo1b_md,,B,bo1,拨 泼,撥 潑,bō
+xl_la,la_md,,L,la,剌刺,剌刺,là
 xl_bola,bo1la4_md,,BL,bola PL pola,拨剌 泼剌 拨刺 泼刺,撥剌 潑剌 撥刺 潑刺,bō là
 mod_chuo,chuo4_md,/,chuo,,绰,綽,chuò
 mod_zhu,,\,zhu,,注,註,zhù
@@ -79,14 +79,14 @@ md_suo,,,suo,,璅,,suǒ
 md_duan,,,duan,,短,,duǎn
 md_bai,,,bei,,背,,bèi
 md_gun,,,gun,,滚 滚甲,滾 滾甲,gǔn
-md_fu2,,,fu,,沸 拂,,fèi
+md_fu2,,,fu,,拂 沸,,fú
 md_zhi4,,,zhi4,,至,,zhì
 md_banfu,,,banfu,bf,半扶,,bàn fú
 md_quanfu,,,quanfu,qf,全扶,,quán fú
 md_diejuan,,,diejuan,dj,叠蠲,疊蠲,dié juān
 md_dayuan,,,dayuan,,打圆,打圓,dǎ yuán
 md_yuanlou,,,yanlou,yl,圆搂 搂圆 龌龊,圓摟 摟圓 齷齪,yuán lǒu
-md_tang,,,tang,,淌,,
+md_tang,,,tang,,淌,,tǎng
 bracket_left_md,,,[,,「 【,,
 cong2_md,,,cong,,从,從,cóng
 qu3_md,,,qu,,曲,曲,qǔ
@@ -103,38 +103,38 @@ la4fu2_md,,,lafu,,剌伏,剌伏,là fú
 bu4dong4_md,,,budong,,不动,不動,bú dòng
 suo3lin2_md,,,suoling,,索铃,索鈴,suǒ líng
 dou4_md,,,dou,,逗,逗,dòu
-an4_2_md,,,,,按丙,,
-an4_3_md,,,,,按乙,,
+an4_2_md,,,an~3,,按丙,,àn
+an4_3_md,,,an~2,,按乙,,àn
 an4_md,,,an,,按 按甲,按,àn
 bracket_right_md,,,],,」 】,,
 ci4_md,,,ci,,次,次,cì
-cuo1_2_md,,,,,撮乙 早,,
+cuo1_2_md,,,cuo~2,,撮乙 早,,cuō
 cuo1_md,,,cuo,,,,
 cuo4_md,,,cuo4,,挫,挫,cuò
 dang4_md,,,dang,,宕,宕,dàng
 dang4nao2_md,,,dangnao,,荡猱,蕩猱,dàng náo
 dang4yin2_md,,,dangyin,,荡吟,蕩吟,dàng yín
 die2_md,,,die,,跌,跌,dié
-die3juan1_3_md,,,diejuan3,dj3,叠蠲丙,疊蠲丙,
-die3juan1_b_md,,,diejuan2,dj2,叠蠲乙,疊蠲乙,
-ding4_2_md,,,,,定乙,定乙,
-dou4_b_md,,,,,豆,頭,
+die3juan1_3_md,,,diejuan~3,dj~3,叠蠲丙,疊蠲丙,dié juān
+die3juan1_b_md,,,diejuan~2,dj~2,叠蠲乙,疊蠲乙,dié juān
+ding4_2_md,,,ding~2,,定乙,定乙,dìng
+dou4_b_md,,,tou2,,,頭 豆,tóu
 dun4_md,,,dun,,顿,頓,dùn
 er4sheng1_md,,,ersheng,,二声,二聲,èr shēng
 fan3_md,,,fan3,,反,反,fǎn
 fang4_md,,,fang,,放,放,fàng
 fang4he2_md,,,fanghe,fh,放合,放合,fàng hé
 fei1_md,,,fei,,飞,飛,fēi
-fu2gun3_md,,,fugun,,拂滚,拂滾,
-fu2li4_md,,,fuli,,拂历,拂歷,
+fu2gun3_md,,,fugun,,拂滚,拂滾,fú gǔn
+fu2li4_md,,,fuli,,拂历,拂歷,fú lì
 gu3_md,,,gu,,鼓,鼓,gǔ
-gun3_b_md,,,,,滚乙,滾乙,
+gun3_b_md,,,gun~2,,滚乙,滾乙,gǔn
 he2_md,,,he,,合,合,hé
 hu3_md,,,hu,,浒,滸,hǔ
 huan3_md,,,huan,,缓,緩,huǎn
 huan4_md,,,huan4,,唤,喚,huàn
-ji2_md,,,,,急乙,急乙,
-jian1gou1_md,,,,,间勾乙,間勾乙,jiàn gōu
+ji2_md,,,ji~2,,急乙,急乙,
+jian1gou1_md,,,jiangou~2,,间勾乙,間勾乙,jiàn gōu
 jian4gou1_md,,,jiangou,,间勾,間勾,jiàn gōu
 jie2la4_md,,,jiela,,截剌,截剌,jié là
 jin3_md,,,jin3,,紧,緊,jǐn
@@ -150,7 +150,7 @@ mo3gou1_lg,,,jk,,抹勾,抹勾,mǒgōu
 nian3_md,,,nian,,捻,捻,niǎn
 pa2_md,,,pa,,琶,琶,pá
 pai1sha1_md,,,paisha,,拍杀,拍殺,pāi shā
-qia1_md,,,qia,,掐,搯,
+qia1_md,,,qia,,掐,搯,qiā
 qia1bo1la4er4sheng1_lg,,,qbl2s,,,,qiā bō là èr shēng
 qia1bo1la4san1sheng1_lg,,,qbl3s,,,,qiā bō là sān shēng
 qia1bo1la4si4sheng1_lg,,,qbl4s,,,,qiā bō là sì shēng
@@ -171,12 +171,12 @@ que4zhuan3_md,,,quezhuan,,却转,却轉,què zhuǎn
 ru4_md,,,ru4,,入,入,rù
 ru4pai1_md,,,rupai,,入拍,入拍,rù pāi
 ruan3_md,,,ruan,,软,軟,ruǎn
-san1sheng1_md,,,sansheng,,三声,三聲,
+san1sheng1_md,,,sansheng,,三声,三聲,sān shēng
 sha1_md,,,sha,,剎,殺,
-sheng1_md,,,sheng,,声,聲,
+sheng1_md,,,sheng,,声,聲,shēng
 shuang1_md,,,shuang,,双,雙,shuāng
 si4sheng1_md,,,sisheng,,四声,四聲,sì shēng
-tan2_xl,,,T,,弹,彈,tán
+tan2_xl,tan2_md,,T,tan,弹,彈,tán
 tong2qi3_md,,,tongqi,,同起,同起,tóngqǐ
 tong2sheng1_md,,,tongsheng,,同声,同聲,tóng shēng
 tuo1_md,,,tuo1,,拖,拖,tuō
@@ -189,7 +189,7 @@ xu1yan3_md,,,xuyan,xy,虚掩,虛掩,xū yǎn
 yang3tuo1_lg,,,hn,yangtuo,仰托,仰托,yǎng tuō
 yin3_md,,,yin3,,引,引,yǐn
 ying4_geng_md,,,ying,,硬,硬,yìng
-ying4_md,,,ying4,,應,,
+ying4_md,,,ying4,,應,,yìng
 you2nao2_md,,,younao,,游猱,遊猱,yóu náo
 yuan2nao2_md,,,yuannao,,圆猱,圓猱,yuán náo
 yuan2suo3_md,,,yuansuo,,圆锁,圓鎖,yuán suǒ
