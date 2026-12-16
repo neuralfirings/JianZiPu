@@ -33,6 +33,10 @@ export function isOpen(p: PathLike): boolean {
 }
 
 /** A compare overlay: the reference dot, the compare glyph, or a reference (`ref<id>`, typed with the Text tool). */
+/** The font's em: a character's square, in the units a glyph box is drawn in. */
+export const EM = 1000;
+/** What the editor's grid and guide go by: the area's box, or the character square (the em). */
+export type Frame = 'area' | 'char';
 export type Overlay = 'dot' | 'ghost' | `ref${number}`;
 /** A reference: characters typed as a guide, translucent blue, never saved, never in undo. */
 export type Reference = { id: number; label: string; item: paper.Group };
@@ -48,6 +52,12 @@ export class Scene {
   ink = new paper.Color('black');
   accent = new paper.Color('#0a5cbf');
   showGrid = false;
+  /** The calligraphy guide (米字格): dashed lines through the middle, down, across and corner to corner. */
+  showCross = false;
+  /** What the grid, the calligraphy guide and Fit go by: the area's box, or the character square, the font's
+   *  1000-unit em centred on the box (a box drawn at its area's size is in the em's units: a 350 box is 350 of
+   *  the 1000, as a lone character sits). */
+  frame: Frame = 'area';
   private history: string[] = [];
   private future: string[] = [];
   private labels: string[] = [];
@@ -78,22 +88,42 @@ export class Scene {
     this.restyle();
   }
 
-  // ---- background: the area box, an optional grid, a tint outside the box when something sticks out
+  // ---- background: the area box, an optional grid and calligraphy guide, a tint outside the box when something sticks out
   drawBox() {
     this.bg.removeChildren();
     const [w, h] = this.box;
     const css = getComputedStyle(document.documentElement);
     const line = css.getPropertyValue('--ov-part').trim() || '#3f6fd8';
+    const guide = css.getPropertyValue('--ov-guide').trim() || '#00000033';
     const paperBg = css.getPropertyValue('--bg-canvas').trim() || '#fff';
-    new paper.Path.Rectangle({ parent: this.bg, point: [0, 0], size: [w, h], fillColor: paperBg, strokeColor: line, strokeWidth: 1, strokeScaling: false });
+    const [fx, fy, fw, fh] = this.frameRect;
+    // the character square: paper of its own, edged like a guide, the area's box inside it
+    if (this.frame === 'char') new paper.Path.Rectangle({ parent: this.bg, name: 'em', point: [fx, fy], size: [fw, fh], fillColor: paperBg, strokeColor: guide, strokeWidth: 1, strokeScaling: false });
+    new paper.Path.Rectangle({ parent: this.bg, name: 'box', point: [0, 0], size: [w, h], fillColor: paperBg, strokeColor: line, strokeWidth: 1, strokeScaling: false });
     if (this.showGrid) {
+      // lines every 10, 50 or 100 units of the frame, counted from its top-left corner
       const step = paper.view.zoom >= 2 ? 10 : paper.view.zoom >= 0.8 ? 50 : 100;
-      for (let x = step; x < w; x += step) new paper.Path.Line({ parent: this.bg, from: [x, 0], to: [x, h], strokeColor: line, strokeWidth: 0.5, strokeScaling: false, opacity: x % 100 === 0 ? 0.7 : 0.3 });
-      for (let y = step; y < h; y += step) new paper.Path.Line({ parent: this.bg, from: [0, y], to: [w, y], strokeColor: line, strokeWidth: 0.5, strokeScaling: false, opacity: y % 100 === 0 ? 0.7 : 0.3 });
+      for (let x = step; x < fw; x += step) new paper.Path.Line({ parent: this.bg, name: 'grid', from: [fx + x, fy], to: [fx + x, fy + fh], strokeColor: line, strokeWidth: 0.5, strokeScaling: false, opacity: x % 100 === 0 ? 0.7 : 0.3 });
+      for (let y = step; y < fh; y += step) new paper.Path.Line({ parent: this.bg, name: 'grid', from: [fx, fy + y], to: [fx + fw, fy + y], strokeColor: line, strokeWidth: 0.5, strokeScaling: false, opacity: y % 100 === 0 ? 0.7 : 0.3 });
+    }
+    if (this.showCross) {
+      // the guide colour (--ov-guide), dashes a fixed size on screen whatever the zoom
+      const dash = [6 / paper.view.zoom, 4 / paper.view.zoom];
+      const [l, t, r, b] = [fx, fy, fx + fw, fy + fh], mx = fx + fw / 2, my = fy + fh / 2;
+      for (const [from, to] of [[[mx, t], [mx, b]], [[l, my], [r, my]], [[l, t], [r, b]], [[r, t], [l, b]]]) {
+        new paper.Path.Line({ parent: this.bg, name: 'cross', from, to, strokeColor: guide, strokeWidth: 1, strokeScaling: false, dashArray: dash });
+      }
     }
     this.glyph.activate();
   }
+  /** The frame as x, y, width, height in the box's units. */
+  get frameRect(): [number, number, number, number] {
+    const [w, h] = this.box;
+    return this.frame === 'char' ? [w / 2 - EM / 2, h / 2 - EM / 2, EM, EM] : [0, 0, w, h];
+  }
+  setFrame(f: Frame) { this.frame = f; this.fit(); }
   setGrid(on: boolean) { this.showGrid = on; this.drawBox(); }
+  setCross(on: boolean) { this.showCross = on; this.drawBox(); }
   setBox(box: Box) { this.box = box; this.drawBox(); }
   setWeight(w: number) { this.weight = w; this.restyle(); }
 
@@ -243,10 +273,10 @@ export class Scene {
   resize(w: number, h: number) { paper.view.viewSize = new paper.Size(w, h); }
   /** Fit the box (plus a margin) into the canvas. */
   fit() {
-    const [w, h] = this.box;
+    const [x, y, w, h] = this.frameRect;
     const vs = paper.view.viewSize;
     paper.view.zoom = Math.min(vs.width / (w * 1.25), vs.height / (h * 1.25));
-    paper.view.center = new paper.Point(w / 2, h / 2);
+    paper.view.center = new paper.Point(x + w / 2, y + h / 2);
     this.drawBox();
     this.onChange();
   }
