@@ -10,17 +10,30 @@ same text becomes the GitHub release notes.
 
 ## [Unreleased]
 
+## [4.000] - 2026-12-16
+
+# JianZiPu Font 4.000
+The biggest update to the JianZiPu Font so far: more than 100 new characters, stacked words up to five rows, 2 × 2 words, three-string strokes, and typing in Chinese that reads hui and string numbers the way a score writes them.
+**Download:** [JianZiPu.ttf](https://jianzipufont.com/JianZiPu.ttf) (also attached below) · **Glossary for this version:** [jianzipufont.com/v4.000](https://jianzipufont.com/v4.000)
+
 ### Added
+
 - A number alone is a hui; with 弦 after it, it is a string: `五弦` is string 5. In ASCII, `S` after a number does what 弦 does: `5S` is string 5, and `Cs54S|s5,4` is `撮名五四弦｜名五，四` (hui 5, string 4).
 - A Latin spelling can end in `~` and a number for a variant of a glyph: `an~2` for 按乙, `an~3` for 按丙 (乙, 丙, 丁… are 2, 3, 4…; 甲 is the plain glyph).
 
-## [4.000] - 2026-12-15
+### Changed
 
-# JianZiPu Font 4.000
-
-The biggest update to the JianZiPu Font so far: more than 100 new characters, stacked words up to five rows, 2 × 2 words, three-string strokes, and typing in Chinese that reads hui and string numbers the way a score writes them.
-
-**Download:** [JianZiPu.ttf](https://jianzipufont.com/JianZiPu.ttf) (also attached below) · **Glossary for this version:** [jianzipufont.com/v4.000](https://jianzipufont.com/v4.000)
+- cuo with fy on the inside of either side (thanks to Nancy Liang)
+- Fix 长 as cháng (thanks to Nancy Liang)
+- glossary typos (jiu & san) (thanks to Nancy Liang)
+- bolder nao (thanks to Nancy Liang)
+- Add: 连 (lián) (thanks to Nancy Liang)
+- minor: copy editing (thanks to Nancy Liang)
+- add: 伏 and 剌伏 (thanks to Nancy Liang)
+- add 不动 (thanks to Nancy Liang)
+- Add: 索铃 (suǒ líng) (thanks to Nancy Liang)
+- Add: 逗 dòu (thanks to Nancy Liang)
+- Tons of new features and new glyphs (thanks to Nancy Liang)
 
 ## New characters
 
