@@ -9,7 +9,7 @@
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
   import { renaming } from '$lib/renaming.svelte';
-  import { glyphEditor as ed } from '$lib/glyphed/editor.svelte';
+  import { glyphEditor as ed, YONG, YONG_SIZE } from '$lib/glyphed/editor.svelte';
   import type { Mode } from '$lib/glyphed/tools';
   import * as I from '$lib/icons';
   import Glyph from './Glyph.svelte';
@@ -80,7 +80,7 @@
     switch (id) {
       case 'trace': return { title: ed.trace ? `Trace ${ed.trace.file.name}` : 'Trace', hidden: !ed.trace, summary: ed.trace ? `${ed.trace.img.width} × ${ed.trace.img.height}px` : '' };
       case 'selection': return { title: 'Selection', summary: sel.kind === 'points' ? `${sel.n} point${sel.n === 1 ? '' : 's'}` : sel.kind === 'shapes' ? `${sel.n} shape${sel.n === 1 ? '' : 's'}` : sel.kind === 'overlay' ? (sel.refs.length && !sel.dot && !sel.ghost ? (sel.refs.length === 1 ? 'reference' : `${sel.refs.length} references`) : 'compare overlay') : `${ed.stats.paths} shapes · ${ed.stats.nodes} points` };
-      case 'compare': return { title: 'Compare', summary: [ed.dot && 'dot', ed.ghostName, ed.ghostSaved && 'last saved'].filter(Boolean).join(' · ') || 'off' };
+      case 'compare': return { title: 'Reference', summary: [ed.dot && 'dot', ed.ghostName, ed.ghostSaved && 'last saved'].filter(Boolean).join(' · ') || 'off' };
       case 'glyph': return { title: 'Glyph', summary: `${areaName ? app.areaLabel(areaName) : 'no area'} · ${ed.box[0]} × ${ed.box[1]}` };
       case 'typing': return { title: 'Typing', badge: glyphErrors || null, warn: !!glyphErrors, summary: typedAs || 'no spelling yet' };
       case 'checks': return { title: 'Checks', badge: checkWarnings || null, warn: !!checkWarnings, summary: checkWarnings ? `${checkWarnings} to look at` : 'all fine' };
@@ -192,6 +192,7 @@
         case 'V': ed.flip('v'); return;
         case 'P': ed.setMode('pencil'); return;
         case 'G': ed.setGrid(!ed.grid); return;
+        case 'M': ed.setCross(!ed.cross); return;
       }
       return;
     }
@@ -337,10 +338,13 @@
       <p class="muted small">Click a shape to pick it: drag it to move it, its box's corners and edges to scale it (⇧ keeps the proportions), ⇧-click to add another. Double-click a shape to see its points.</p>
     {/if}
   {:else if id === 'compare'}
-    <label><input type="checkbox" checked={ed.dot} onchange={(e) => ed.setDot((e.target as HTMLInputElement).checked)} /> Reference dot <span class="muted">(D) · drag it over a stroke</span></label>
-    <div class="f"><span>Line weight</span><input type="number" min="1" max="200" value={ed.referenceWeight} onchange={(e) => ed.setSessionWeight(num(e))} />
-      {#if ed.sessionWeight != null}<button class="sm" onclick={() => ed.setSessionWeight(null)} title="Back to the design's reference weight">Reset</button>{:else}<span class="muted small">design's reference</span>{/if}</div>
-    <p class="muted small">Match the body of main strokes to the reference, not the tapers.</p>
+    <div class="f"><span>Grid by</span><span class="seg"><button class:on={ed.frame === 'area'} onclick={() => ed.setFrame('area')} data-tip="The grid and the 米字格 over the area's box, {ed.box[0]} × {ed.box[1]}">area</button><button class:on={ed.frame === 'char'} onclick={() => ed.setFrame('char')} data-tip="The grid and the 米字格 over a character's square, 1000 × 1000, the box in the middle">character</button></span><span class="muted small">{ed.frame === 'char' ? '1000 × 1000' : `${ed.box[0]} × ${ed.box[1]}`}</span></div>
+    <div class="dotrow"><label data-tip="Drag it over a stroke to compare its weight (D)"><input type="checkbox" checked={ed.dot} onchange={(e) => ed.setDot((e.target as HTMLInputElement).checked)} /> Reference dot</label>
+      <input type="number" min="1" max="200" value={ed.referenceWeight} onchange={(e) => ed.setSessionWeight(num(e))} aria-label="Line weight" data-tip="Line weight: the dot's size and open lines' width, in font units" /> pts
+      {#if ed.sessionWeight != null}<button class="sm" onclick={() => ed.setSessionWeight(null)} data-tip="Back to the design's reference weight">Reset</button>{/if}</div>
+    {@const yongs = ed.refs.filter((r) => r.label === YONG)}
+    <label><input type="checkbox" checked={yongs.length > 0} onchange={(e) => (e.target as HTMLInputElement).checked ? ed.addYong() : ed.removeReferences(yongs.map((r) => r.id))} /> <span class="cjkref">{YONG}</span> at size {YONG_SIZE} <span class="muted">· as a reference</span></label>
+    {#if ed.yongError}<p class="error small">{ed.yongError}</p>{/if}
     <div class="f"><span>Glyph</span>
       <button class="sm" data-gpop-anchor onclick={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); ghostPick = ghostPick ? null : { x: r.left, y: r.bottom + 4 }; }}>{ed.ghostName ?? 'choose…'} <I.Dropdown /></button>
       {#if ed.ghostName}<button class="sm" onclick={() => ed.setGhost(null)} data-tip="No comparison glyph" aria-label="Clear"><I.Close /></button>{/if}
@@ -422,6 +426,7 @@
       {/each}
       <span class="spacer"></span>
       <button class:on={ed.grid} onclick={() => ed.setGrid(!ed.grid)} data-tip="Grid (⇧G)" data-tip-side="right" aria-label="Grid"><I.Grid /></button>
+      <button class:on={ed.cross} onclick={() => ed.setCross(!ed.cross)} data-tip="Calligraphy guide, 米字格 (⇧M)" data-tip-side="right" aria-label="Calligraphy guide"><I.CalligraphyGuide /></button>
       <button onclick={() => (shortcuts = true)} data-tip="Keyboard shortcuts (?)" data-tip-side="right" aria-label="Keyboard shortcuts"><I.Shortcuts /></button>
     </div>
 
@@ -587,7 +592,7 @@
         <tr><td><kbd>V</kbd></td><td>Select</td><td><kbd>P</kbd> / <kbd>⇧P</kbd></td><td>Pen / Pencil</td></tr>
         <tr><td><kbd>R</kbd> / <kbd>O</kbd> / <kbd>T</kbd></td><td>Rectangle / Ellipse / Text</td><td><kbd>H</kbd> / <kbd>Space</kbd></td><td>Hand (pan)</td></tr>
         <tr><td><kbd>Z</kbd></td><td>Zoom (⌥ out)</td><td><kbd>⌘</kbd> + wheel</td><td>Zoom at the pointer</td></tr>
-        <tr><td><kbd>⇧1</kbd> / <kbd>⇧0</kbd> / <kbd>⇧2</kbd></td><td>Fit / 100% / fit selection</td><td><kbd>⇧G</kbd></td><td>Grid</td></tr>
+        <tr><td><kbd>⇧1</kbd> / <kbd>⇧0</kbd> / <kbd>⇧2</kbd></td><td>Fit / 100% / fit selection</td><td><kbd>⇧G</kbd> / <kbd>⇧M</kbd></td><td>Grid / calligraphy guide (米字格)</td></tr>
         <tr><td><kbd>Enter</kbd></td><td>Finish the pen path as a line · make typed text shapes (or a reference) · apply a popover</td><td><kbd>Esc</kbd></td><td>Cancel popover · stop the pen · deselect</td></tr>
         <tr><td><kbd>⌫</kbd></td><td>Delete points or shapes · take off a reference</td><td>arrows</td><td>Nudge 1 unit (⇧ 10)</td></tr>
         <tr><td><kbd>⇧H</kbd> / <kbd>⇧V</kbd></td><td>Flip</td><td><kbd>⌥⇧U S I E</kbd></td><td>Union · Subtract · Intersect · Exclude</td></tr>
@@ -632,6 +637,8 @@
   .refs { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
   .ref { display: inline-flex; align-items: center; }
   .cjkref { font-family: var(--font-cjk); }
+  .dotrow { display: flex; align-items: center; gap: var(--space-2); }
+  .dotrow input[type='number'] { width: 64px; height: 24px; }
   .textbar input.cjk { width: 10em; font-family: var(--font-cjk); font-size: var(--t-panel); }
   .textbar input.cjk.mono { font-family: var(--font-mono); width: 14em; }
   .textbar .error, .textbar .badge-warn { display: inline-flex; align-items: center; gap: var(--space-2); }
