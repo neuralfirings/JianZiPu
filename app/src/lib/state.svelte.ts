@@ -16,6 +16,7 @@ import { isNetworkError } from './net';
 import { renameIn, renameProblem, type RenameImpact } from './rename';
 import { drawDrafts, jzpWords, piecesGlyphs, planDrafts, type PageDraft, type Undrawn } from './glossaryDrafts';
 import { exampleSvg, fitToInk } from './exampleSvg';
+import { drawingOf, drawnAs } from './twins';
 import { changeNote, GlossaryConflict, loadGlossary, loadVersion, publish as publishGlossaryFile, publishedVersion, saveGlossary, type GlossaryDoc, type GlossaryVersion, type Rendered, type Waiting } from './glossaryStore';
 import { changedLayout, changedSections, cleanLayout, cleanRows, emptyLayout, isRowId, renameInRows, rowKey, sectionList, withIds, type GlossaryLayout, type GlossaryRows, type GRow, type Section } from './glossary';
 import * as T from './typing';
@@ -447,7 +448,7 @@ class DesignState {
     const stamp = JSON.stringify(this.typing);
     if (stamp !== this.wordStamp) { this.wordCache.clear(); this.wordStamp = stamp; }
     // a word drawn before stands while each drawing it used is the same
-    const kept = (w: string) => { const c = this.wordCache.get(w); return !!c && Object.entries(c.drew).every(([g, v]) => this.svgs[g] === v); };
+    const kept = (w: string) => { const c = this.wordCache.get(w); return !!c && Object.entries(c.drew).every(([g, v]) => drawingOf(g, this.svgs) === v); };
     const want = [...new Set(words)].filter((w) => !kept(w));
     if (want.length) {
       // the page's font: on a release branch, the released one (origin/main's), not the next font's files here
@@ -457,13 +458,13 @@ class DesignState {
         api.words(this.mainDesign ?? this.design, want, { rows: rel?.rows ?? T.toRecords(this.mainTyping), svgs: {} })   // as the font's own spellings type it
       ]);
       if (res.ok === false || font.ok === false) throw new Error("the glossary's words couldn't be laid out");
-      const fontHas = (g: string) => (rel?.glyphs ? rel.glyphs.has(g) : g in this.mainSvgs);
+      const fontHas = (g: string) => (rel?.glyphs ? rel.glyphs.has(g) : drawnAs(g) in this.mainSvgs);
       want.forEach((w, i) => {
-        const pieces = res.words[i]?.pieces ?? [], used = piecesGlyphs(pieces, this.control).filter((g) => g in this.svgs);
+        const pieces = res.words[i]?.pieces ?? [], used = piecesGlyphs(pieces, this.control).filter((g) => !!drawingOf(g, this.svgs));
         const draft = used.some((g) => !fontHas(g))                      // a glyph drawn here, not in the page's font
           || (res.words[i]?.glyphs ?? []).join(' ') !== (font.words[i]?.glyphs ?? []).join(' ');   // or a spelling the font hasn't got
         const svg = draft ? exampleSvg(pieces, this.svgs, [], this.control) : null;
-        this.wordCache.set(w, { svg: svg ? fitToInk(svg) : null, drew: Object.fromEntries(used.map((g) => [g, this.svgs[g]])) });
+        this.wordCache.set(w, { svg: svg ? fitToInk(svg) : null, drew: Object.fromEntries(used.map((g) => [g, drawingOf(g, this.svgs) ?? ''])) });
       });
     }
     return Object.fromEntries(words.flatMap((w) => { const svg = this.wordCache.get(w)?.svg; return svg ? [[w, svg]] : []; }));

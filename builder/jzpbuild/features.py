@@ -49,8 +49,10 @@ def hui_ch(n: int) -> str:
 PERIOD_SUBS = ["ch_period", "ch_dian", "ch_dian_trad", "ch_hui"]
 HUI_END = "ch_hui"          # 徽
 FEN = "ch_fen"              # 分
-# 弦 絃 after a number: it's a string (名九七弦 = hui 9, string 7, not 9.7)
-XIAN = "[ ch_xian ch_xian_trad ]"
+# 弦 絃 after a number: it's a string (名九七弦 = hui 9, string 7, not 9.7); S does the same in ASCII (s97S)
+STRING_MARK_GLYPHS = ("ch_xian", "ch_xian_trad")
+STRING_MARK_LATIN = "S"
+XIAN = f"[ {' '.join(STRING_MARK_GLYPHS)} {STRING_MARK_LATIN} ]"
 
 # The Builder's spelling preview generates GSUB from an unsaved design and unsaved
 # rows; it sets this for the duration of one call (per thread, so concurrent
@@ -568,11 +570,25 @@ def gen_char_deci_liga_parts() -> list[str]:
 
 
 def gen_string_marks(rows: list[GlyphRow]) -> list[str]:
-    """弦 (絃) after a string's number is consumed: 七弦 = string 7. Defined after the decimal merges,
-    which leave a number before 弦 alone (their ignore rules)."""
-    lines = ["lookup string_marks {"]
-    for x in ("ch_xian", "ch_xian_trad"):
-        lines.append("  " + " ".join(f"sub {g} {x} by {g};" for g in area_glyphs(rows, "string") if g.startswith("md_")))
+    """弦 (絃) after a string's number, or S typed after it, is consumed: 七弦 = 7S = string 7. Defined after
+    the decimal merges, which leave a number before 弦 alone (their ignore rules).
+
+    A number that starts its word is a hui (a lone 5), so 弦 there makes the number's string-only copy
+    (五弦 = 5S = md_5_str, schema.string_twins), which only the string area holds. After another part of
+    the word (名九七弦, k5S) the number is read in its place as before, and keeps its own glyph."""
+    twin = {num: t for t, num in _design().twins.items()}
+    nums = [g for g in area_glyphs(rows, "string") if g.startswith("md_") and g not in twin.values()]
+    lines = []
+    alone = [g for g in nums if g in twin]
+    if alone:
+        lines += ["lookup string_alone {",
+                  # a colon or chord bar is still typed then (they're read after the numbers): :5S and |5S are :5 and |5
+                  f"  ignore sub [ @area_wild colon bar ] [ {' '.join(alone)} ]' {XIAN}';"]
+        lines += [f"  sub {g}' {XIAN}' by {twin[g]};" for g in alone]
+        lines.append("} string_alone;")
+    lines.append("lookup string_marks {")
+    for x in (*STRING_MARK_GLYPHS, STRING_MARK_LATIN):
+        lines.append("  " + " ".join(f"sub {g} {x} by {g};" for g in nums))
     lines.append("} string_marks;")
     return lines
 
@@ -769,6 +785,7 @@ def gen_liga_feature(digit_lookup: bool = True, bracket_lookup: bool = False) ->
         "",
         "  # numbers",
         "  lookup hui_and_commas;",
+        *(["  lookup string_alone; # 五弦 = 5S: a string, not the hui a lone 5 is"] if _design().twins else []),
         "  lookup string_marks; # 七弦",
         "  lookup char_deci_liga_part1;",
         "  lookup char_deci_liga_part2;",

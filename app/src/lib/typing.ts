@@ -35,6 +35,9 @@ export const CSV_FIELDS = ['glyph_name', 'vert_variant', 'common', 'latin', 'lat
 const LATIN_RE = /^[A-Za-z[\]][A-Za-z0-9[\]]*(?:~[0-9]+)?$/;
 const HAN_RE = /^[㐀-鿿豈-﫿\u{20000}-\u{2ffff}]+$/u;
 const RESERVED = new Set(['点', '點', '徽', '。', '，']);
+// after a number they make it the string (五弦 = 5S = string 5), so alone they can't type a glyph (builder features.XIAN)
+const STRING_MARKS = new Set(['弦', '絃', 'S']);
+const STRING_MARK_PROBLEM = 'after a number it marks a string; it can\'t type a glyph';
 // CJK punctuation a Chinese spelling may hold (【 】 《 》 「 」 、 ！ …), not the marks the font reads itself:
 // 。 (a position, with 点 / 徽) and ， ： ｜, which become , : | (builder typing_preview.CHINESE_RE)
 const NOT_SPELLABLE = ['。', '，', '：', '｜'];
@@ -117,9 +120,11 @@ function isPair(t: Typing, a: string, b: string) {
 function formatProblem(f: SpellField, v: string, known?: Set<string>): string | null {
   if (!v) return null;
   if (f === 'latin' || f === 'latin_alt') {
+    if (STRING_MARKS.has(v)) return STRING_MARK_PROBLEM;
     if (!LATIN_RE.test(v)) return /^\d/.test(v) ? 'start with a letter: a leading digit is read as a string or position number' : 'use only letters a–z, A–Z, digits, [ and ], and at the end ~ with a number (an~2)';
   } else if (f === 'simplified' || f === 'traditional') {
     if (RESERVED.has(v)) return 'alone it marks a position; it can\'t type a glyph';
+    if (STRING_MARKS.has(v)) return STRING_MARK_PROBLEM;
     const bad = NOT_SPELLABLE.filter((c) => v.includes(c));
     if (bad.length) return `${bad.join('、')} is read by the font itself (a position, a comma, the vertical colon or the chord bar), so a spelling can't hold it`;
     if (!CHINESE_RE.test(v)) return 'Chinese characters and Chinese punctuation (【 】 《 》…) only';

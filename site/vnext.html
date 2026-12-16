@@ -891,7 +891,7 @@
     <p class="ty-more">Typing in Chrome, Word or a music program: <a href="#apps">Using the font in your apps</a>, below.</p>
 
     <details class="more" id="hui-numbers">
-      <summary>Hui and string numbers: decimals, 半, 十一 to 十三, 徽, 弦 and chords</summary>
+      <summary>Hui and string numbers: decimals, 半, 十一 to 十三, 徽, 弦 (S) and chords</summary>
       <p class="ty-intro">Grey: the same with the numbers in digits, and in ASCII.</p>
       <h5 class="ty-h"><span class="num">1</span>Two digits after a finger make a decimal</h5>
       <p class="ty-rule">But only right after a left-hand finger: after 历 they are two strings.</p>
@@ -927,19 +927,22 @@
         <tr><td class="ty-in"><text>名七<r>点</r>九</text><span class="ty-alt">in Chinese only</span></td><td class="ty-out"><jzp>名七点九</jzp></td><td class="ty-rd">hui&nbsp;7.9</td></tr>
       </tbody></table>
       <h5 class="ty-h"><span class="num">5</span>弦 marks a string</h5>
-      <p class="ty-rule">Two numbers after a finger make a decimal. 弦 after the second makes it the string, even after 徽.</p>
+      <p class="ty-rule">Two numbers after a finger make a decimal. 弦 after the second makes it the string, even after 徽. In ASCII, type <text>S</text> after it. A number alone is a hui; with 弦 or <text>S</text> it is a string.</p>
       <table class="ty"><thead><tr><th>Type</th><th>You get</th><th>Reads as</th></tr></thead><tbody>
         <tr><td class="ty-in"><text>名九七</text><span class="ty-alt"><text>名97</text> · <text>s97</text></span></td><td class="ty-out"><jzp>名九七</jzp></td><td class="ty-rd">hui&nbsp;9.7</td></tr>
-        <tr><td class="ty-in"><text>名九七<r>弦</r></text><span class="ty-alt"><text>名97弦</text> · <text>s9,7</text></span></td><td class="ty-out"><jzp>名九七弦</jzp></td><td class="ty-rd">hui&nbsp;9&nbsp;· string&nbsp;7</td></tr>
+        <tr><td class="ty-in"><text>名九七<r>弦</r></text><span class="ty-alt"><text>名97弦</text> · <text>s97S</text> · <text>s9,7</text></span></td><td class="ty-out"><jzp>名九七弦</jzp></td><td class="ty-rd">hui&nbsp;9&nbsp;· string&nbsp;7</td></tr>
         <tr><td class="ty-in"><text>名九徽七<r>弦</r></text><span class="ty-alt"><text>名9徽7弦</text> · <text>s9,7</text></span></td><td class="ty-out"><jzp>名九徽七弦</jzp></td><td class="ty-rd">hui&nbsp;9&nbsp;· string&nbsp;7</td></tr>
+        <tr><td class="ty-in"><text>五</text><span class="ty-alt"><text>5</text></span></td><td class="ty-out"><jzp>五</jzp></td><td class="ty-rd">hui&nbsp;5</td></tr>
+        <tr><td class="ty-in"><text>五<r>弦</r></text><span class="ty-alt"><text>5弦</text> · <text>5S</text></span></td><td class="ty-out"><jzp>五弦</jzp></td><td class="ty-rd">string&nbsp;5</td></tr>
       </tbody></table>
       <h5 class="ty-h"><span class="num">6</span>Chords: | splits the halves</h5>
       <p class="ty-rule">弦 is optional. Use it, or a comma, when two numbers would otherwise make a decimal.</p>
       <table class="ty"><thead><tr><th>Type</th><th>You get</th><th>Reads as</th></tr></thead><tbody>
         <tr><td class="ty-in"><text>撮名九四六<r>｜</r>二</text><span class="ty-alt"><text>撮名9.46|2</text> · <text>Cs9.4,6|2</text></span></td><td class="ty-out"><jzp>撮名九四六｜二</jzp></td><td class="ty-rd">撮&nbsp;· hui&nbsp;9.4&nbsp;· string&nbsp;6, with open string&nbsp;2</td></tr>
         <tr><td class="ty-in"><text>撮名七五<r>｜</r>二</text><span class="ty-alt"><text>撮名75|2</text> · <text>Cs75|2</text></span></td><td class="ty-out"><jzp>撮名七五｜二</jzp></td><td class="ty-rd">撮&nbsp;· hui&nbsp;7.5, with open string&nbsp;2</td></tr>
-        <tr><td class="ty-in"><text>撮名七五<r>弦</r>｜二</text><span class="ty-alt"><text>撮名75弦|2</text> · <text>Cs7,5|2</text></span></td><td class="ty-out"><jzp>撮名七五弦｜二</jzp></td><td class="ty-rd">撮&nbsp;· hui&nbsp;7&nbsp;· string&nbsp;5, with open string&nbsp;2</td></tr>
+        <tr><td class="ty-in"><text>撮名七五<r>弦</r>｜二</text><span class="ty-alt"><text>撮名75弦|2</text> · <text>Cs75S|2</text> · <text>Cs7,5|2</text></span></td><td class="ty-out"><jzp>撮名七五弦｜二</jzp></td><td class="ty-rd">撮&nbsp;· hui&nbsp;7&nbsp;· string&nbsp;5, with open string&nbsp;2</td></tr>
         <tr><td class="ty-in"><text>撮名七<r>，</r>五｜二</text><span class="ty-alt"><text>撮名7,5|2</text> · <text>Cs7,5|2</text></span></td><td class="ty-out"><jzp>撮名七，五｜二</jzp></td><td class="ty-rd">the same, with a comma</td></tr>
+        <tr><td class="ty-in"><text>撮名五四<r>弦</r>｜名五，四</text><span class="ty-alt"><text>撮名54弦|名5,4</text> · <text>Cs54S|s5,4</text></span></td><td class="ty-out"><jzp>撮名五四弦｜名五，四</jzp></td><td class="ty-rd">撮&nbsp;· hui&nbsp;5&nbsp;· string&nbsp;4, twice</td></tr>
       </tbody></table>
     </details>
 

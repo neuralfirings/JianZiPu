@@ -479,3 +479,9 @@ def test_words_space_vertical_words_as_the_font_does():
     assert xs["md_ming"] == alone["md_ming"] and adv == 1000
     xs, adv = laid("s9k6", "numbersign", "yin")
     assert xs["md_yin"] == alone["md_yin"] and adv == 1000
+
+
+def test_the_glyph_list_leaves_out_the_string_only_copies():
+    # md_5_str (五弦, 5S) is md_5 typed as a string, drawn from md_5's file: not a glyph of its own to list
+    names = {r["glyph"] for r in webserver.glyphs_payload()["glyphs"]}
+    assert "md_5" in names and not any(n.endswith("_str") for n in names)

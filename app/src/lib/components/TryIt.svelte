@@ -11,6 +11,7 @@
   import { anchorNames, wordPage } from '$lib/shape';
   import * as T from '$lib/typing';
   import Glyph from './Glyph.svelte';
+  import { drawingOf } from '$lib/twins';
   import WordCanvas from './WordCanvas.svelte';
   /** `word`: the free-word box under the tiles (the glyph editor leaves it out: its Tester draws words). */
   let { glyph, full = false, word = true }: { glyph: string; full?: boolean; word?: boolean } = $props();
@@ -75,7 +76,7 @@
   <span class="out">
     {#each glyphs as g, i}
       {#if g === '.notdef'}<span class="miss" title="Not in the font yet: it arrives with the next Build">{texts[i]}</span>
-      {:else if app.svgs[g]}<Glyph name={g} size={30} />
+      {:else if drawingOf(g, app.svgs)}<Glyph name={g} size={30} />
       {:else if g === 'blank_colon'}<span class="sym">:</span>
       {:else if g === 'blank_grid'}<span class="sym">:</span>
       {:else}<span class="stray" title="Not a notation glyph: typed letters or a character that didn't match">{texts[i] || g}</span>{/if}
@@ -102,7 +103,7 @@
     <div class="word">
       <WordCanvas elements={w!.pieces.flatMap((p, pi) => { const an = anchorNames(p.elements, app.design!.areas); return p.elements.map((e) => ({ ...e, name: `${pi}:${e.name}`, anchor: an.has(e.name) })); })} width={44} height={70} showBoxes={false} showGlyphs={true} showPage={true} page={wordPage(w!)} fit={false} />
       <span class="brk">
-        {#each w!.glyphs as g, i}{i ? ' ' : ''}<span class:miss={g === '.notdef'}>{w!.texts[i]}</span>→{#if g === '.notdef'}<span class="miss">not in font</span>{:else if app.svgs[g]}<b>{name(g)}</b>{:else}<span class="stray">{g}</span>{/if}{/each}
+        {#each w!.glyphs as g, i}{i ? ' ' : ''}<span class:miss={g === '.notdef'}>{w!.texts[i]}</span>→{#if g === '.notdef'}<span class="miss">not in font</span>{:else if drawingOf(g, app.svgs)}<b>{name(g)}</b>{:else}<span class="stray">{g}</span>{/if}{/each}
         {#if !w!.pieces.some((p) => p.layout)}<span class="muted"> · no word type matched</span>{/if}
       </span>
     </div>

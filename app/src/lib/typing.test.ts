@@ -66,6 +66,19 @@ describe('several spellings in one field', () => {
     expect(cellNote(t, 'lg_tuo', 'latin_alt', 'tuo ggou')?.text).toBe('ggou: already used by lg_gou');
   });
 
+describe('the string marks', () => {
+  it('keeps S, 弦 and 絃 alone for marking a string (五弦, 5S)', () => {
+    const t = base();
+    for (const [field, v] of [['latin', 'S'], ['latin_alt', 'S'], ['simplified', '弦'], ['traditional', '絃']] as const) {
+      const u = structuredClone(t); u.lg_ti[field] = v;
+      expect(issues(u)).toMatchObject([{ kind: 'invalid', glyph: 'lg_ti', field, value: v }]);
+      expect(cellNote(u, 'lg_ti', field, v)?.text).toContain('marks a string');
+    }
+    const ok = structuredClone(t); ok.lg_ti.latin_alt = 'Sti'; ok.lg_ti.simplified = '弦外';
+    expect(issues(ok)).toEqual([]);
+  });
+});
+
   it('takes a variant as ~ and a number at the end of a Latin spelling, nowhere else', () => {
     const t = base(); t.lg_ti.latin_alt = 'ti~2 ti2b~3';
     expect(issues(t)).toEqual([]);

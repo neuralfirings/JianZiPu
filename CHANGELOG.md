@@ -10,6 +10,10 @@ same text becomes the GitHub release notes.
 
 ## [Unreleased]
 
+### Added
+- A number alone is a hui; with 弦 after it, it is a string: `五弦` is string 5. In ASCII, `S` after a number does what 弦 does: `5S` is string 5, and `Cs54S|s5,4` is `撮名五四弦｜名五，四` (hui 5, string 4).
+- A Latin spelling can end in `~` and a number for a variant of a glyph: `an~2` for 按乙, `an~3` for 按丙 (乙, 丙, 丁… are 2, 3, 4…; 甲 is the plain glyph).
+
 ## [4.000] - 2026-12-15
 
 # JianZiPu Font 4.000
