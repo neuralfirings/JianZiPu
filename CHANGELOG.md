@@ -15,6 +15,7 @@ same text becomes the GitHub release notes.
 - A right-hand stroke takes up to three strings, stacked: `U432` is 历 over strings 4, 3 and 2 (was two at most, `U43`).
 - Two colons start a 2 × 2 word: `::cong[zaizuo` puts 从 and 【 in the left column, 再 and 作 in the right, each column read top to bottom. Two or three characters work too.
 - 弦 (絃) after a number marks it as a string: `名九七弦` is 9 hui, string 7, not 9.7, and so is `名九徽七弦` (弦 wins over a point before its number), with the numbers in digits too (`名9徽7弦`). In a chord it closes the first half: `撥大九四六弦|散五` is the same as `Bv9.4,6|05`.
+- A number alone is a hui; with 弦 after it, it is a string: `五弦` is string 5. In ASCII, `S` after a number does what 弦 does: `5S` is string 5, and `Cs54S|s5,4` is `撮名五四弦｜名五，四` (hui 5, string 4).
 - A Latin spelling can end in `~` and a number for a variant of a glyph: `an~2` for 按乙, `an~3` for 按丙 (乙, 丙, 丁… are 2, 3, 4…; 甲 is the plain glyph).
 
 ### Fixed
