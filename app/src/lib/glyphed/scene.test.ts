@@ -379,3 +379,55 @@ describe('compare overlays', () => {
   });
 });
 
+describe('the calligraphy guide (米字格)', () => {
+  const crossLines = () => scene.bg.children.filter((c) => c.name === 'cross') as paper.Path[];
+  it('is off at first; on, four dashed lines through the middle: down, across and corner to corner', () => {
+    expect(crossLines()).toHaveLength(0);
+    scene.setCross(true);
+    const lines = crossLines();
+    expect(lines).toHaveLength(4);
+    const ends = lines.map((l) => [l.firstSegment.point, l.lastSegment.point].map((p) => [p.x, p.y]));
+    expect(ends).toEqual([[[175, 0], [175, 350]], [[0, 175], [350, 175]], [[0, 0], [350, 350]], [[350, 0], [0, 350]]]);
+    for (const l of lines) expect(l.dashArray.length).toBe(2);
+    scene.setCross(false);
+    expect(crossLines()).toHaveLength(0);
+  });
+  it('follows the box, stays under the glyph, and is never saved', () => {
+    scene.loadSvg(SQUARE);
+    scene.setCross(true);
+    scene.setBox([200, 300]);
+    expect(crossLines()[3].firstSegment.point.x).toBe(200);
+    expect(crossLines()[1].firstSegment.point.y).toBe(150);
+    expect(scene.bg.index).toBeLessThan(scene.glyph.index);
+    expect(scene.exportSvg().match(/<path/g)).toHaveLength(1);
+    expect(scene.dirty).toBe(false);
+  });
+});
+
+describe('the character square (grid by character)', () => {
+  const named = (n: string) => scene.bg.children.filter((c) => c.name === n) as paper.Path[];
+  it('draws the 1000 em centred on the box, and the guide over it', () => {
+    expect(scene.frameRect).toEqual([0, 0, 350, 350]);
+    expect(named('em')).toHaveLength(0);
+    scene.setCross(true);
+    scene.setFrame('char');
+    expect(scene.frameRect).toEqual([-325, -325, 1000, 1000]);
+    const em = named('em')[0].bounds;
+    expect([em.x, em.y, em.width, em.height]).toEqual([-325, -325, 1000, 1000]);
+    // the area's box is still drawn, inside it
+    const box = named('box')[0].bounds;
+    expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, 350, 350]);
+    const ends = named('cross').map((l) => [l.firstSegment.point, l.lastSegment.point].map((p) => [p.x, p.y]));
+    expect(ends).toEqual([[[175, -325], [175, 675]], [[-325, 175], [675, 175]], [[-325, -325], [675, 675]], [[675, -325], [-325, 675]]]);
+  });
+  it('counts the grid from the square\'s corner, and Fit shows the whole square', () => {
+    scene.setFrame('char');
+    scene.setGrid(true);
+    const xs = named('grid').map((l) => l.firstSegment.point).filter((p) => p.y === -325).map((p) => p.x);
+    expect(xs.every((x) => (x + 325) % 10 === 0)).toBe(true);
+    expect(Math.max(...xs)).toBeLessThan(675);
+    expect(paper.view.center.x).toBeCloseTo(175);
+    scene.setFrame('area');
+    expect(named('em')).toHaveLength(0);
+  });
+});

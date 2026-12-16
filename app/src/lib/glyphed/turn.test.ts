@@ -96,7 +96,7 @@ describe('editor: Text tool As reference', () => {
     ed.placeText([10, 10]);
     expect(ed.text!.ref).toBe(true);                  // the choice stays for the next text
     ed.endText();
-    ed.selectReference(scene.refs[0].id);               // picked from the Compare panel's list
+    ed.selectReference(scene.refs[0].id);               // picked from the Reference panel's list
     ed.deleteSelection();
     expect(scene.refs).toHaveLength(0);
     expect(scene.paths).toHaveLength(1);
