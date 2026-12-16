@@ -58,8 +58,9 @@ String-only copies (`string_twins`): a number glyph that both the hui area and t
 (md_5) gets a copy, md_5_str, in every area of its own but hui. A number marked as a string (五弦,
 5S) becomes the copy (features.gen_string_marks), so a word of that number alone reads as a string,
 not the hui a lone md_5 is (the hui slot comes first). Each copy is the drawing of its number
-(glyphs.add_string_twins) and matches wherever a gap names the number. Parsing adds them; the
-design file never lists them.
+(glyphs.add_string_twins) and matches wherever a gap names the number, and a word type that needs one
+of its parts (`requires_any`) also takes a lone string, so a copy alone is a word. Parsing adds them;
+the design file never lists them.
 """
 
 from __future__ import annotations
@@ -238,6 +239,13 @@ def parse_design(d: dict) -> Design:
     center = d.get("center", {})
     cx, cy = float(center.get("x", 500)), float(center.get("y", 500))
     layouts = [parse_layout(l, areas, cx, cy, twins_of) for l in d["layouts"]]
+    if twins:
+        # a word that is only a string-only copy (五弦, 5S) is a word wherever a part on its own makes one: its
+        # number alone still reads as a hui (the hui slot comes first), so nothing typed before changes
+        for l in layouts:
+            if l.requires_any:
+                l.requires_any += [e.name for s in l.slots for alt in s.alternatives if len(alt) == 1
+                                   for e in alt if e.area == STRING_AREA and e.name not in l.requires_any]
     design = Design(areas=areas, layouts=layouts, center_x=cx, center_y=cy, raw=d, twins=twins)
     validate(design)
     return design

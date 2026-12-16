@@ -304,15 +304,18 @@ def test_a_gap_that_names_a_number_names_its_copy_too():
     assert gap[0]["when_elem"] == ["md_5"]                                         # the file's own is left alone
 
 
-def test_a_lone_string_takes_the_strings_place_when_the_word_type_recognises_it():
+def test_a_lone_string_only_copy_is_a_word_in_the_strings_place():
+    # the standard word type needs one of its parts (requires_any); with the copies it takes a lone string too,
+    # which only a copy can be alone: a lone number still reads as a hui
     from jzpbuild import webserver
     d = _design_dict()
     std = next(l for l in d["layouts"] if l["name"] == "standard")
-    std["requires_any"] = [*std.get("requires_any", []), "string"]
+    assert "string" not in std["requires_any"]
     sd = schema.parse_design(d)
+    assert "string" in sd.layout("standard").requires_any and "string" not in std["requires_any"]   # the file's own is left alone
     out = webserver.words_payload(sd, ["5S", "5"], runs=[["md_5_str"], ["md_5"]])["words"]
     place = [[(e["glyph"], e["area"], e["x"], e["y"]) for p in w["pieces"] for e in p["elements"]] for w in out]
     assert place == [[("md_5_str", "string", 325.0, 125.0)], [("md_5", "hui", 500.0, 317.5)]]
-    # without it, the word type has no reading for a lone string: the copy isn't placed
-    plain = schema.parse_design(_design_dict())
-    assert webserver.words_payload(plain, ["5S"], runs=[["md_5_str"]])["words"][0]["pieces"][0]["elements"] == []
+    # two numbers are still a hui and a string, not two stacked strings
+    two = webserver.words_payload(sd, ["43"], runs=[["md_4", "md_3"]])["words"][0]
+    assert [e["area"] for p in two["pieces"] for e in p["elements"]] == ["hui", "string"]
