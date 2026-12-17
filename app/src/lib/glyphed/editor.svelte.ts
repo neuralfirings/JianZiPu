@@ -104,8 +104,8 @@ export class GlyphEditor {
   // file
   built = $state<SvgCheck | null>(null);
   error = $state<string | null>(null);
-  /** Why the 永 reference couldn't be added (the Reference panel shows it). */
-  yongError = $state<string | null>(null);
+  /** Why a reference character couldn't be added (the Reference panel shows it). */
+  refCharError = $state<string | null>(null);
   saving = $state(false);
   savedText = $state<string | null>(null);     // SVG text on disk as loaded (null = new glyph)
   savedAt = $state<Date | null>(null);
@@ -263,23 +263,28 @@ export class GlyphEditor {
   rotateSelection(angle: number) { this.tools?.rotateSelection(angle); }
   /** Take references off: these, or all of them. */
   removeReferences(ids?: number[]) { this.scene?.removeReferences(ids); this.tools?.changed(); }
-  /** Add 永 from the base font (TW-Kai) as a reference, 1000 units to the em (the font's own em, what the
-   *  glyph boxes are scaled into), centred on the box and picked: its eight strokes to judge weights by. */
-  async addYong(size = YONG_SIZE) {
+  /** Add a character from the base font (TW-Kai) as a reference (the Reference panel's 永 書 鬱), 1000 units to
+   *  the em (the font's own em, what the glyph boxes are drawn in), its ink centred on the box and picked. */
+  async addCharRef(ch: string, size = REF_SIZE) {
     const s = this.scene; if (!s) return;
-    this.yongError = null;
+    this.refCharError = null;
     let o: BaseOutline;
-    try { o = await api.baseOutline(YONG); } catch (e) { this.yongError = `Could not reach the Builder: ${(e as Error).message}`; return; }
-    if (!o.ok || !o.chars.length) { this.yongError = o.error ?? missingNote([YONG]) ?? 'The base font could not be read.'; return; }
+    try { o = await api.baseOutline(ch); } catch (e) { this.refCharError = `Could not reach the Builder: ${(e as Error).message}`; return; }
+    if (!o.ok || !o.chars.length) { this.refCharError = o.error ?? missingNote([ch]) ?? 'The base font could not be read.'; return; }
     const svg = textSvg(o, size); if (!svg || this.scene !== s) return;
     const item = paper.project.importSVG(svg, { insert: false, expandShapes: true, applyMatrix: true });
     item.position = new paper.Point(this.box[0] / 2, this.box[1] / 2);
-    const ref = s.addReference(await_collect(item), YONG);
+    const ref = s.addReference(await_collect(item), ch);
     item.remove();
     this.tools?.setMode('select');
     this.tools?.clearSelection();
     s.selectOverlay(ref);
     this.tools?.changed();
+  }
+  /** The Reference panel's character buttons: add the character, or take it off when it's there. */
+  toggleCharRef(ch: string) {
+    const ids = this.refs.filter((r) => r.label === ch).map((r) => r.id);
+    if (ids.length) this.removeReferences(ids); else void this.addCharRef(ch);
   }
   /** Pick a reference (from the Reference panel's list). */
   selectReference(id: number) { const s = this.scene, t = this.tools; if (!s || !t) return; t.setMode('select'); t.clearSelection(); s.selectOverlay(`ref${id}`); t.changed(); }
@@ -760,9 +765,10 @@ export class GlyphEditor {
 }
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
-/** The Reference panel's 永 reference: the character with every basic stroke, at the font's em. */
-export const YONG = '永';
-export const YONG_SIZE = 1000;
+/** The Reference panel's characters, added at the font's em: 永 has every basic stroke, 書 many level strokes
+ *  close together, 鬱 a dense character's thinnest. */
+export const REF_CHARS = ['永', '書', '鬱'];
+export const REF_SIZE = 1000;
 import { collectPaths } from './scene';
 const await_collect = collectPaths;
 
