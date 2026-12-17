@@ -133,6 +133,26 @@ describe('editor: the Reference panel\'s characters', () => {
   });
 });
 
+describe('editor: the grid or the calligraphy guide', () => {
+  it('starts with the guide; one at a time, or neither', () => {
+    const ed = new GlyphEditor();
+    expect(ed.guide).toBe('cross');
+    ed.scene = scene;
+    const shown = () => [scene.bg.children.some((c) => c.name === 'grid'), scene.bg.children.some((c) => c.name === 'cross')];
+    ed.setGuide('grid');
+    expect([ed.grid, ed.cross]).toEqual([true, false]);
+    expect(shown()).toEqual([true, false]);
+    ed.setCross(true);                                  // ⇧M: the guide, the grid goes
+    expect(ed.guide).toBe('cross');
+    expect(shown()).toEqual([false, true]);
+    ed.setCross(false);
+    expect(ed.guide).toBe('none');
+    expect(shown()).toEqual([false, false]);
+    ed.setGrid(true);
+    expect(ed.guide).toBe('grid');
+  });
+});
+
 describe('turning shapes and points', () => {
   it('turns picked points about their middle, handles too, as one undo step', () => {
     scene.loadSvg(SQUARE);

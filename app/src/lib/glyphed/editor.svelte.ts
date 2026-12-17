@@ -62,8 +62,8 @@ export class GlyphEditor {
   /** A shape's points are open (a double-click on it); Esc closes them. */
   pointsOpen = $state(false);
   grid = $state(false);
-  /** The calligraphy guide (米字格) over the box. */
-  cross = $state(false);
+  /** The calligraphy guide (米字格) over the box: on when the editor first opens, then as you leave it. */
+  cross = $state(true);
   /** What the grid and the calligraphy guide go by: the area's box, or the character square (the 1000 em). */
   frame = $state<Frame>('area');
   // compare overlays
@@ -210,8 +210,15 @@ export class GlyphEditor {
   closePoints() { this.tools?.setEditing(null); }
   fitSelection() { this.userViewed = true; const b = ops.bounds(this.selection.kind === 'none' ? this.scene?.paths ?? [] : this.tools!.selectedPaths); if (b && this.scene) this.scene.fitRect(b); }
   zoomBy(f: number) { this.userViewed = true; this.scene?.zoomAt(f); this.tools?.drawBox(); }
-  setGrid(on: boolean) { this.grid = on; this.scene?.setGrid(on); }
-  setCross(on: boolean) { this.cross = on; this.scene?.setCross(on); }
+  /** The grid or the calligraphy guide: one at a time, or neither. */
+  get guide(): 'grid' | 'cross' | 'none' { return this.grid ? 'grid' : this.cross ? 'cross' : 'none'; }
+  setGuide(g: 'grid' | 'cross' | 'none') {
+    this.grid = g === 'grid'; this.cross = g === 'cross';
+    if (this.scene) { this.scene.showGrid = this.grid; this.scene.setCross(this.cross); }
+  }
+  /** ⇧G / ⇧M: turning one on turns the other off. */
+  setGrid(on: boolean) { this.setGuide(on ? 'grid' : this.cross ? 'cross' : 'none'); }
+  setCross(on: boolean) { this.setGuide(on ? 'cross' : this.grid ? 'grid' : 'none'); }
   /** Grid and guide by the area's box or by the character square (1000 × 1000); the view fits it. */
   setFrame(f: Frame) { this.frame = f; this.userViewed = false; this.scene?.setFrame(f); this.tools?.drawBox(); }
   wheel(e: WheelEvent) {

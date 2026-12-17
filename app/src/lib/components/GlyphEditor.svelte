@@ -43,6 +43,16 @@
   let thickTotal = $state(4);
   let thickSharp = $state(false);
   let ghostPick = $state<{ x: number; y: number } | null>(null);
+  // the rail's grid and guide menu: where it opens (beside its button), null when closed
+  let guidesAt = $state<{ x: number; y: number } | null>(null);
+  let guidesBtn = $state<HTMLButtonElement | null>(null);
+  let guidesMenu = $state<HTMLDivElement | null>(null);
+  $effect(() => {
+    if (!guidesAt) return;
+    const away = (e: PointerEvent) => { const t = e.target as Node; if (!guidesMenu?.contains(t) && !guidesBtn?.contains(t)) guidesAt = null; };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  });
   let leave = $state<null | { to: string }>(null);
   let importAsk = $state<null | { text: string; box: [number, number] | null; dropped: string[]; strokes: number; fit: boolean; replace: boolean }>(null);
   let shortcuts = $state(false);
@@ -173,7 +183,7 @@
     if (ed.trace) { if (e.key === 'Escape') ed.endTrace(); return; }
     if (ed.text && (e.key === 'Escape' || e.key === 'Enter')) { if (e.key === 'Enter') ed.useText(); else ed.endText(); return; }
     switch (e.key) {
-      case 'Escape': if (popover) cancelPopover(); else if (ghostPick) ghostPick = null; else if (ed.drawing) ed.finishPen(); else if (ed.pointsOpen) ed.closePoints(); else ed.clearSelection(); return;
+      case 'Escape': if (popover) cancelPopover(); else if (guidesAt) guidesAt = null; else if (ghostPick) ghostPick = null; else if (ed.drawing) ed.finishPen(); else if (ed.pointsOpen) ed.closePoints(); else ed.clearSelection(); return;
       case 'Enter': if (popover) applyPopover(); else if (ed.drawing) ed.finishPen(); return;
       case 'Delete': case 'Backspace': e.preventDefault(); ed.deleteSelection(); return;
       case 'ArrowLeft': e.preventDefault(); ed.nudge(e.shiftKey ? -10 : -1, 0); return;
@@ -425,9 +435,9 @@
         {@const Ic = ICON[m]}
         <button class:on={ed.mode === m} onclick={() => ed.setMode(m)} data-tip="{label} ({k})" data-tip-side="right" aria-label={label} disabled={!!ed.trace && m !== 'hand' && m !== 'zoom'}><Ic /><span class="k">{k}</span></button>
       {/each}
+      <!-- the grid or the calligraphy guide: one button, a menu to choose one (or neither) -->
+      <button class:on={ed.grid || ed.cross} bind:this={guidesBtn} onclick={() => { if (guidesAt) { guidesAt = null; return; } const r = guidesBtn!.getBoundingClientRect(); guidesAt = { x: r.right + 6, y: r.top }; }} data-tip={guidesAt ? null : 'Grid or calligraphy guide'} data-tip-side="right" aria-label="Grid or calligraphy guide" aria-haspopup="true" aria-expanded={!!guidesAt}>{#if ed.cross}<I.CalligraphyGuide />{:else}<I.Grid />{/if}</button>
       <span class="spacer"></span>
-      <button class:on={ed.grid} onclick={() => ed.setGrid(!ed.grid)} data-tip="Grid (⇧G)" data-tip-side="right" aria-label="Grid"><I.Grid /></button>
-      <button class:on={ed.cross} onclick={() => ed.setCross(!ed.cross)} data-tip="Calligraphy guide, 米字格 (⇧M)" data-tip-side="right" aria-label="Calligraphy guide"><I.CalligraphyGuide /></button>
       <button onclick={() => (shortcuts = true)} data-tip="Keyboard shortcuts (?)" data-tip-side="right" aria-label="Keyboard shortcuts"><I.Shortcuts /></button>
     </div>
 
@@ -536,6 +546,13 @@
   </div>
 </div>
 
+{#if guidesAt}
+  <div class="float guidesmenu" role="radiogroup" aria-label="Grid or calligraphy guide" bind:this={guidesMenu} style="left: {guidesAt.x}px; top: {guidesAt.y}px">
+    <label><input type="radio" name="guide" checked={ed.guide === 'grid'} onchange={() => { ed.setGuide('grid'); guidesAt = null; }} /> Grid <kbd>⇧G</kbd></label>
+    <label><input type="radio" name="guide" checked={ed.guide === 'cross'} onchange={() => { ed.setGuide('cross'); guidesAt = null; }} /> Calligraphy guide, <span class="cjkref">米字格</span> <kbd>⇧M</kbd></label>
+    <label><input type="radio" name="guide" checked={ed.guide === 'none'} onchange={() => { ed.setGuide('none'); guidesAt = null; }} /> None</label>
+  </div>
+{/if}
 {#if ghostPick}
   <GlyphPopover title="Compare with" glyphs={ghostGlyphs} current={ed.ghostName} anchor={ghostPick} onpick={(g) => { ed.setGhost(g); ghostPick = null; }} onclose={() => (ghostPick = null)} />
 {/if}
@@ -622,6 +639,9 @@
   .rail button { width: 40px; height: 40px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; }
   .rail button.on { background: var(--sel-bg); border-color: var(--link); color: var(--link); }
   .rail .k { font-size: 9px; color: var(--ink-muted); }
+  .guidesmenu { position: fixed; z-index: 50; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+  .guidesmenu label { display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+  .guidesmenu kbd { margin-left: auto; padding-left: var(--space-4); color: var(--ink-muted); }
   .actions { display: flex; align-items: center; gap: var(--space-4); padding: 6px var(--space-5); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
   .actions button { height: 26px; padding: 0 8px; font-size: var(--t-small); }
   .actions button.on { background: var(--sel-bg); border-color: var(--link); color: var(--link); }
