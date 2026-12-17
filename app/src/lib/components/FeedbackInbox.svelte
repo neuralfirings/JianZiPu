@@ -14,6 +14,7 @@
   import { rowChoices, rowNamed, rowUrl } from '$lib/feedbackRows';
   import { draftRow, isDraftId } from '$lib/glossaryDrafts';
   import { app } from '$lib/state.svelte';
+  import FeedbackAlso from './FeedbackAlso.svelte';
   import FeedbackMail from './FeedbackMail.svelte';
   import FeedbackTable from './FeedbackTable.svelte';
   import SearchPick from './SearchPick.svelte';
@@ -254,7 +255,7 @@
 </div>
 {#if fontErr}<div class="banner danger"><span class="ic"><I.Problem /></span><span>{fontErr}</span></div>{/if}
 {#if list && !ready}<div class="banner info"><span class="ic"><I.Info /></span><span>Glossary ID, Example and Comments need three new columns in Supabase: run <code>supabase/012_feedback_table.sql</code> in its SQL editor, then reload.</span></div>{/if}
-{#if mailing}<FeedbackMail list={mailList} picked={pickedShown.length > 0} {font} {nextFont} {family} onclose={() => (mailing = false)} />{/if}
+{#if mailing}<FeedbackMail list={mailList} picked={pickedShown.length > 0} {font} {nextFont} {family} onsave={saveRow} onclose={() => (mailing = false)} />{/if}
 
 {#if app.rowsWithoutId}
   <div class="banner info"><span class="ic"><I.Info /></span><span>{app.rowsWithoutId} glossary {app.rowsWithoutId === 1 ? 'row has' : 'rows have'} no id yet, so Glossary ID can't list {app.rowsWithoutId === 1 ? 'it' : 'them'}: a row gets its id when the glossary is saved.{app.dirty ? ' Save or undo your other changes first.' : ''}</span>
@@ -267,7 +268,7 @@
 {:else if !shown.length}
   <p class="muted">{q.trim() ? `Nothing matches "${q.trim()}" here.${show !== 'all' || kind !== 'all' || from !== 'all' ? ' Try Show: All, All kinds and From: Anyone.' : ''}` : from !== 'all' ? 'Nothing from them with these choices: try Show: All.' : show !== 'all' && same(show, OPEN) ? 'Nothing open: no message is New, Read or Need info.' : show !== 'all' && !show.length ? 'No status ticked in Show.' : 'None.'}</p>
 {:else if view === 'table'}
-  <FeedbackTable list={shown} bind:picked {rows} {family} {nextFamily} page={font.page} onsave={saveRow} onopen={(id) => { const f = list!.find((x) => x.id === id); view = 'inbox'; if (f) void open(f); }} />
+  <FeedbackTable list={shown} all={list} bind:picked {rows} {family} {nextFamily} page={font.page} onsave={saveRow} onopen={(id) => { const f = list!.find((x) => x.id === id); view = 'inbox'; if (f) void open(f); }} />
 {:else}
   <div class="inbox">
     <ul class="msgs" aria-label="Messages">
@@ -342,6 +343,10 @@
                 <button class="quiet sm" onclick={() => (glossaryId = '')}>Clear</button>
               {/if}
             </div>
+            {#if glossaryId}
+              <FeedbackAlso all={list ?? []} f={current} {glossaryId} onsave={saveRow} onopen={(id) => { const x = list?.find((m) => m.id === id); if (x) void open(x); }}
+                onthis={async (p) => { status = p.status ?? status; note = p.note ?? note; await save(); }} />
+            {/if}
             <p class="muted small">A row gets its id when the glossary is saved: one added since isn't listed yet. Working on a new character? Add its row in Glyphs › Glossary (a <code>*</code> for its glyph until it's drawn), save, then choose it here.</p>
             <label class="small">Example <span class="muted">(what to type, in ASCII, 中文 or both: k3 勾三)</span>
               <input id="fb-example" class="mono" bind:value={example} placeholder="k3 勾三" />

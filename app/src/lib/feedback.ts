@@ -97,12 +97,27 @@ export const STATUS_FOR_SENDER: Record<FeedbackStatus, string> = {
 
 /** A mailto: link to write a sender an update on their messages: each one, oldest first, with what it was about and where
  *  it stands. Null when they left no email. */
-export function updateMail(list: Pick<Feedback, 'created_at' | 'status' | 'kind' | 'glossary_row' | 'details' | 'upcoming_id' | 'message' | 'name' | 'email'>[]): string | null {
-  const to = recipientOf(list);
-  return to ? `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(UPDATE_SUBJECT)}&body=${encodeURIComponent(updateText(list))}` : null;
-}
-
 export const UPDATE_SUBJECT = 'Your feedback on the JianZiPu font';
+export const UPDATE_INTRO = 'Thank you for your feedback on the JianZiPu font. Here are some updates to your requests.';
+export const UPDATE_THANKS = 'Thank you again for your help with the font. Let me know if you have any questions or comments.';
+export const UPDATE_SIGN_OFF = ['Best,', 'Nancy'];
+/** Who an update is from, and who gets a copy, until you change them (the address replies go to is the From). */
+export const UPDATE_FROM = 'hi@jianzipufont.com';
+export const UPDATE_BCC = 'hi@jianzipufont.com';
+/** The domain verified in Resend: it sends only from addresses there. */
+export const MAIL_DOMAIN = 'jianzipufont.com';
+/** The address in "Name <a@b.c>" or "a@b.c", or null when it isn't one. */
+export function addressIn(s: string): string | null {
+  const m = s.trim().match(/^(?:[^<>]*<\s*([^<>\s]+@[^<>\s]+\.[^<>\s]+)\s*>|([^<>\s]+@[^<>\s]+\.[^<>\s]+))$/);
+  return m ? (m[1] ?? m[2]) : null;
+}
+/** Whether Resend can send from it: an address at MAIL_DOMAIN. */
+export const fromOurDomain = (from: string) => (addressIn(from) ?? '').toLowerCase().endsWith('@' + MAIL_DOMAIN);
+/** A comma- or space-separated list of addresses: the ones that are addresses, and the words that aren't. */
+export function addressList(s: string): { ok: string[]; bad: string[] } {
+  const parts = s.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+  return { ok: parts.filter((x) => addressIn(x)), bad: parts.filter((x) => !addressIn(x)) };
+}
 /** The address an update goes to: the first email among the messages; null when they left none. */
 export const recipientOf = (list: Pick<Feedback, 'email'>[]) => list.find((f) => (f.email ?? '').trim())?.email?.trim() ?? null;
 /** Everyone the messages are from, by email (case aside), in the order they come. */
@@ -112,16 +127,9 @@ export const recipientsOf = (list: Pick<Feedback, 'email'>[]) => {
   return [...out.values()];
 };
 const nameOf = (list: Pick<Feedback, 'name'>[]) => list.find((f) => (f.name ?? '').trim())?.name?.trim() ?? '';
-const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+export const day = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 const oldestFirst = <T extends Pick<Feedback, 'created_at'>>(list: T[]) => [...list].sort((a, b) => a.created_at.localeCompare(b.created_at));
 const aboutLine = (f: Pick<Feedback, 'kind' | 'glossary_row' | 'details' | 'upcoming_id' | 'message'>) => aboutOf(f) || f.message.trim().split('\n')[0].slice(0, 80);
-
-/** The update as plain text: a line per message, oldest first, with where it stands. */
-function updateText(list: Pick<Feedback, 'created_at' | 'status' | 'kind' | 'glossary_row' | 'details' | 'upcoming_id' | 'message' | 'name'>[]): string {
-  const name = nameOf(list);
-  const lines = oldestFirst(list).map((f) => `- ${aboutLine(f)} (${day(f.created_at)}): ${STATUS_FOR_SENDER[f.status] ?? f.status}`);
-  return [`Hi${name ? ' ' + name : ''},`, '', 'Thank you for your feedback on the JianZiPu font. An update on what you sent:', '', ...lines, '', ''].join('\n');
-}
 
 /** What the update email shows for a message's glossary row and example: the row's name and its link on the font page,
  *  and the example drawn (a PNG on the web, with its size in CSS pixels). */
@@ -164,14 +172,58 @@ export function updateEmail(list: Feedback[], extras: MailExtras = {}): { to: st
       ...(row ? [`  ${row.label} in the ${soon ? "next release's " : ''}glossary: ${row.url}`] : []),
       ...(comments ? comments.split('\n').map((l) => '  ' + l) : [])].join('\n'));
   }
-  const hi = `Hi${name ? ' ' + name : ''},`, intro = 'Thank you for your feedback on the JianZiPu font. Here is where each of your messages stands.';
+  const hi = `Hi${name ? ' ' + name : ''},`;
   const html = `<div style="font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.5;color:${ink};max-width:620px">`
-    + `<p style="margin:0 0 12px">${esc(hi)}</p><p style="margin:0 0 16px">${esc(intro)}</p>${cards.join('')}`
-    + `<p style="margin:16px 0 0">Thank you again for your help with the font.</p></div>`;
-  const text = [hi, '', intro, '', ...texts, '', 'Thank you again for your help with the font.', ''].join('\n');
+    + `<p style="margin:0 0 12px">${esc(hi)}</p><p style="margin:0 0 16px">${esc(UPDATE_INTRO)}</p>${cards.join('')}`
+    + `<p style="margin:16px 0 0">${esc(UPDATE_THANKS)}</p><p style="margin:12px 0 0">${UPDATE_SIGN_OFF.map(esc).join('<br>')}</p></div>`;
+  const text = [hi, '', UPDATE_INTRO, '', ...texts, '', UPDATE_THANKS, '', ...UPDATE_SIGN_OFF, ''].join('\n');
   return { to: recipientOf(list), subject: UPDATE_SUBJECT, html, text };
 }
 
+
+/** The messages grouped by who gets the update: by email (case aside), in the order they come; the messages with no
+ *  email together at the end, under `to: null`. */
+export function byRecipient<T extends Pick<Feedback, 'email'>>(list: T[]): { key: string; to: string | null; list: T[] }[] {
+  const out = new Map<string, { key: string; to: string | null; list: T[] }>();
+  for (const f of list) {
+    const e = (f.email ?? '').trim(), key = e.toLowerCase() || '\u0000none';
+    if (!out.has(key)) out.set(key, { key, to: e || null, list: [] });
+    out.get(key)!.list.push(f);
+  }
+  const none = out.get('\u0000none');
+  out.delete('\u0000none');
+  return [...out.values(), ...(none ? [none] : [])];
+}
+
+/** A line added to your note: on a new line after what's there. */
+export const withNoteLine = (note: string | null, line: string) => ((note ?? '').trim() ? `${(note ?? '').trim()}\n${line}` : line);
+/** The line Send now adds to each message's note. */
+export const emailedLine = (when: Date = new Date()) => `Emailed an update on ${day(when.toISOString())}`;
+/** The line closing a message as a duplicate adds to its note. */
+export const duplicateLine = (of: Pick<Feedback, 'id'>) => `Duplicate of #${shortId(of.id)}`;
+/** The message a note says this one duplicates (its short id), or null. */
+export const duplicateOf = (f: Pick<Feedback, 'note'>) => (f.note ?? '').match(/Duplicate of #([0-9a-f]{6,})/i)?.[1]?.toLowerCase() ?? null;
+/** Closing a message as a duplicate of another: Won't do, and the line in its note. */
+export const closeAsDuplicate = (f: Pick<Feedback, 'note'>, of: Pick<Feedback, 'id'>): FeedbackPatch => ({ status: 'wont_do', note: withNoteLine(f.note, duplicateLine(of)) });
+
+const whoKey = (f: Pick<Feedback, 'email' | 'name'>) => senderOf(f).trim().toLowerCase();
+/** Who else asked for a message's glossary row (`glossaryId`, by default its own): `others`, each other person (by
+ *  email, else name; someone who left neither is one each) with their messages on it; `mine`, the same person's other
+ *  messages on it that aren't closed as duplicates, oldest first. Empty when it has no row. */
+export function alsoAsked(all: Feedback[], f: Feedback, glossaryId: string | null = f.glossary_id): { others: { who: string; list: Feedback[] }[]; mine: Feedback[] } {
+  if (!glossaryId) return { others: [], mine: [] };
+  const me = whoKey(f), same = all.filter((x) => x.id !== f.id && x.glossary_id === glossaryId);
+  const others = new Map<string, { who: string; list: Feedback[] }>();
+  for (const x of same) {
+    const k = whoKey(x);
+    if (k && k === me) continue;
+    const key = k || x.id;
+    if (!others.has(key)) others.set(key, { who: senderOf(x) || 'someone who left no email', list: [] });
+    others.get(key)!.list.push(x);
+  }
+  const mine = me ? same.filter((x) => whoKey(x) === me && !duplicateOf(x)).sort((a, b) => a.created_at.localeCompare(b.created_at)) : [];
+  return { others: [...others.values()], mine };
+}
 
 /** A request's details other than its 中文 and pinyin (where it was seen…), as label/value pairs. */
 export function otherDetails(f: Pick<Feedback, 'details'>): [string, string][] {
@@ -200,6 +252,24 @@ export async function updateFeedback(c: SupabaseClient, id: string, patch: Feedb
     ? 'Supabase\'s feedback table has no glossary ID, example or comments yet: run supabase/012_feedback_table.sql.'
     : /feedback_status/.test(error.message) && patch.status === 'next' ? 'Supabase doesn\'t know the status In next release yet: run supabase/013_feedback_next.sql.' : error.message);
   return data as Feedback;
+}
+
+/** An update to send: from, to one person, a copy to `bcc`, on the messages `ids` (the function checks they are that
+ *  person's). */
+export type UpdateToSend = { from: string; to: string; bcc: string[]; subject: string; html: string; text: string; ids: string[] };
+/** The Edge Function that sends an update through Resend (supabase/functions/send-update), for admins. */
+export const SEND_FUNCTION = 'send-update';
+/** Send an update by email; throws with the reason it wasn't sent. */
+export async function sendUpdate(c: SupabaseClient, mail: UpdateToSend): Promise<void> {
+  const { error } = await c.functions.invoke(SEND_FUNCTION, { body: mail });
+  if (!error) return;
+  const res = (error as { context?: unknown }).context;
+  if (res instanceof Response) {
+    if (res.status === 404) throw new Error(`Supabase has no ${SEND_FUNCTION} function yet: deploy it (supabase functions deploy ${SEND_FUNCTION}), then send again.`);
+    const why = await res.json().then((j: { error?: string }) => j.error, () => null);
+    throw new Error(why ? `Not sent: ${why}` : `Not sent: the ${SEND_FUNCTION} function answered HTTP ${res.status}.`);
+  }
+  throw new Error(`Not sent: couldn't reach the ${SEND_FUNCTION} function (${error.message}).`);
 }
 
 /** A message's pictures as local blob: URLs, path → URL (the bucket is private, and the Builder's

@@ -95,3 +95,5 @@ export { default as Up } from '@lucide/svelte/icons/arrow-up';            // mov
 export { default as Down } from '@lucide/svelte/icons/arrow-down';        // move later in a list
 export { default as Mail } from '@lucide/svelte/icons/mail';              // write an email
 export { default as Copy } from '@lucide/svelte/icons/copy';              // copy to the clipboard
+export { default as People } from '@lucide/svelte/icons/users';           // others asked for the same thing
+export { default as Duplicate } from '@lucide/svelte/icons/copy-x';        // a message that repeats another

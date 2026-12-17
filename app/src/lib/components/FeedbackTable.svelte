@@ -48,17 +48,20 @@
   // show, hide, reorder; or drag a column's heading). The tick at the start of a row selects it for an update email
   // (`picked`, the ids; the heading's tick selects every row shown or none). Glossary ID, Example and Comments (and Status and Your note,
   // when shown) are filled in here and saved as you leave each; the example is drawn in the font chosen above.
-  // ID opens the message in the Inbox.
+  // ID opens the message in the Inbox. Under a Glossary ID: who else asked for that row, and the same person's other
+  // messages on it to close as duplicates (FeedbackAlso.svelte).
   import * as I from '$lib/icons';
   import { hosted } from '$lib/hosted.svelte';
   import { day } from '$lib/pilot.svelte';
   import { pictureBlobs, pinyinOfMessage, shortId, sourceOf, STATUSES, STATUS_LABEL, TYPE_LABEL, zhOfMessage, type Feedback, type FeedbackPatch } from '$lib/feedback';
   import { rowNamed, rowUrl } from '$lib/feedbackRows';
   import { app } from '$lib/state.svelte';
+  import FeedbackAlso from './FeedbackAlso.svelte';
   import SearchPick, { type Choice } from './SearchPick.svelte';
 
-  let { list, rows, family, nextFamily = null, page, onsave, onopen, picked = $bindable([]) }: {
-    list: Feedback[]; rows: Choice[]; family: string | null; nextFamily?: string | null; page: string;
+  let { list, all = list, rows, family, nextFamily = null, page, onsave, onopen, picked = $bindable([]) }: {
+    /** `all`: every message, whatever the menus show, to find who else asked for the same row. */
+    list: Feedback[]; all?: Feedback[]; rows: Choice[]; family: string | null; nextFamily?: string | null; page: string;
     onsave: (id: string, patch: FeedbackPatch) => Promise<void>; onopen: (id: string) => void; picked?: string[];
   } = $props();
 
@@ -205,6 +208,7 @@
                       {#if named}<a href={rowUrl(page, f.glossary_id)} target="_blank" rel="noopener" data-tip="Its row on the font page" aria-label="Its row on the font page"><I.Opens size={14} /></a>{/if}
                       <button class="quiet sm ic" onclick={() => put(f, { glossary_id: null })} data-tip="Clear" aria-label="Clear the glossary row of #{shortId(f.id)}"><I.Close size={14} /></button>
                     </span>
+                    <FeedbackAlso {all} {f} onthis={(p) => onsave(f.id, p)} {onsave} {onopen} />
                   {/if}
                 </div>
               {:else if c.key === 'example'}
