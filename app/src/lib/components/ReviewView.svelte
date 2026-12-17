@@ -29,7 +29,7 @@
   import WordTester from './WordTester.svelte';
   import type { About } from '$lib/sampleWords';
 
-  let { bundle, mode, name, requests = [], onapplied, doneLabel, sides, onexport, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
+  let { bundle, mode, name, requests = [], onapplied, doneLabel, sides, preview = false, onexport, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
     bundle: Bundle; mode: 'owner' | 'import' | 'mine' | 'sent' | 'decide'; name: string;
     /** decide: every Change Request, for a change made on top of an earlier one (it takes that one's change with it). */
     requests?: ChangeRequest[];
@@ -39,6 +39,9 @@
     doneLabel?: string;
     /** owner: what a conflict's two buttons say (default: Use <name>'s / Keep your Builder's). */
     sides?: { theirs: string; mine: string };
+    /** owner: only look (Release's Preview): the changes against your Builder, conflicts with what your Builder
+     *  has now beside them, but no Keep / Skip, picks or Apply. */
+    preview?: boolean;
     onexport?: () => void;
     /** mine: open Send Change Request straight away (Continue from Your Change Requests). */
     send?: boolean;
@@ -376,7 +379,7 @@
             <div class="views">
               {#if v.conflict && !readOnly}
                 <SvgText text={svgOf(v.base)} tone="before" label="Before{m.base.date ? ` (${day(m.base.date)})` : ''}" />
-                <SvgText text={svgOf(v.theirs)} tone="after" label={mode === 'decide' ? 'The request' : `${who} draft`} />
+                <SvgText text={svgOf(v.theirs)} tone="after" label={mode === 'decide' || preview ? 'The request' : `${who} draft`} />
                 <SvgText text={svgOf(v.current)} label="Your Builder now" />
               {:else}
                 <SvgText text={svgOf(v.base ?? v.current)} tone="before" label="Before" />
@@ -386,7 +389,7 @@
             </div>
           {:else if v.kind === 'spelling'}
             <table class="cells">
-              <thead><tr><th></th><th>before</th><th>{readOnly ? 'yours' : mode === 'decide' ? 'request' : 'draft'}</th>{#if v.conflict && !readOnly}<th>your Builder now</th>{/if}</tr></thead>
+              <thead><tr><th></th><th>before</th><th>{readOnly ? 'yours' : mode === 'decide' || preview ? 'request' : 'draft'}</th>{#if v.conflict && !readOnly}<th>your Builder now</th>{/if}</tr></thead>
               <tbody>
                 {#each v.fields as f}
                   <tr class:cf={f.conflict && !readOnly}><th>{FIELD[f.field] ?? f.field}</th><td>{f.base || '—'}</td><td class="new">{f.theirs || '—'}</td>{#if v.conflict && !readOnly}<td>{f.current || '—'}</td>{/if}</tr>
@@ -395,20 +398,20 @@
             </table>
           {:else if v.kind === 'glossary-row'}
             <p class="muted small">{v.status === 'added' ? 'A new row' : v.status === 'deleted' ? 'Taken out' : 'Its definition or example changed'}. Kept or skipped on its own; a new row goes in between the same rows as in the draft.</p>
-            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base ? [v.base] : [] }, { title: readOnly ? 'yours' : mode === 'decide' ? 'request' : 'draft', rows: v.theirs ? [v.theirs] : [] },
+            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base ? [v.base] : [] }, { title: readOnly ? 'yours' : mode === 'decide' || preview ? 'request' : 'draft', rows: v.theirs ? [v.theirs] : [] },
               ...(v.conflict && !readOnly ? [{ title: 'your Builder now', rows: v.current ? [v.current] : [] }] : [])]} />
           {:else if v.kind === 'glossary'}
             <p class="muted small">{[...(v.meta ? metaSummary(v.meta.base, v.meta.theirs) : []), ...(v.whole ? sectionSummary(v.base, v.theirs) : v.order ? ['rows in a new order'] : [])].join(' · ')}. {v.whole ? 'A new or removed subtitle is one item: you keep its rows, title and description whole.' : 'Its rows, added or taken out, are items of their own.'}</p>
             {#if v.meta?.theirs?.description && v.meta.theirs.description !== v.meta.base?.description}
               <div class="desc">{@html markdown(v.meta.theirs.description)}</div>
             {/if}
-            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base }, { title: readOnly ? 'yours' : mode === 'decide' ? 'request' : 'draft', rows: v.theirs },
+            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base }, { title: readOnly ? 'yours' : mode === 'decide' || preview ? 'request' : 'draft', rows: v.theirs },
               ...(v.conflict && !readOnly ? [{ title: 'your Builder now', rows: v.current }] : [])]} />
           {:else if v.kind === 'glossary-footer'}
             <p class="muted small">The footnotes at the foot of the page, one item, kept whole.</p>
             <div class="footdiff">
               <div><span class="muted small">before</span>{#if v.base}<div class="desc">{@html footerHtml(v.base)}</div>{:else}<p class="muted small">none</p>{/if}</div>
-              <div><span class="muted small">{readOnly ? 'yours' : mode === 'decide' ? 'request' : 'draft'}</span>{#if v.theirs}<div class="desc">{@html footerHtml(v.theirs)}</div>{:else}<p class="muted small">none</p>{/if}</div>
+              <div><span class="muted small">{readOnly ? 'yours' : mode === 'decide' || preview ? 'request' : 'draft'}</span>{#if v.theirs}<div class="desc">{@html footerHtml(v.theirs)}</div>{:else}<p class="muted small">none</p>{/if}</div>
             </div>
           {:else if v.kind === 'glossary-titles'}
             <p class="muted small">{titlesSummary(v.base, v.theirs).join(' · ')}. The section titles are one item, kept whole.</p>
@@ -468,7 +471,7 @@
   {#if mode !== 'sent'}
   <div class="head">
     <div>
-      <h2>{mode === 'mine' ? 'Your changes' : mode === 'import' ? `Import ${name}` : mode === 'decide' ? 'The changes' : `${name}'s draft`}</h2>
+      <h2>{mode === 'mine' ? 'Your changes' : mode === 'import' ? `Import ${name}` : mode === 'decide' || preview ? 'The changes' : `${name}'s draft`}</h2>
       <p class="muted">
         saved {day(m.updated)} {hhmm(m.updated)}
         {#if m.base.version || m.base.date}· compared with {fontOf(m.base)}{/if}
@@ -505,11 +508,13 @@
     {:else}
       <div class="seg" role="tablist">
         <button class:on={filter === 'all'} onclick={() => (filter = 'all')}>All {items.length}</button>
-        <button class:on={filter === 'conflicts'} onclick={() => (filter = 'conflicts')}>Conflicts {conflicts.length}</button>
-        <button class:on={filter === 'skipped'} onclick={() => (filter = 'skipped')}>Skipped {skipped.length}</button>
+        <button class:on={filter === 'conflicts'} onclick={() => (filter = 'conflicts')}>{preview ? 'Changed here since' : 'Conflicts'} {conflicts.length}</button>
+        {#if !preview}<button class:on={filter === 'skipped'} onclick={() => (filter = 'skipped')}>Skipped {skipped.length}</button>{/if}
       </div>
-      <button onclick={() => setAll(true)}>Keep all</button>
-      <button onclick={() => setAll(false)}>Skip all</button>
+      {#if !preview}
+        <button onclick={() => setAll(true)}>Keep all</button>
+        <button onclick={() => setAll(false)}>Skip all</button>
+      {/if}
     {/if}
   </div>
   {/if}
@@ -543,11 +548,12 @@
       {#if !sec.items.length}<p class="muted small none">No changes{mode === 'mine' && hide.length ? ' shown' : ''}.</p>{/if}
       {#each sec.items as it (it.id)}
         {@const v = view(it)}
-        <div class="item" class:skip={picks[it.id] === false && !readOnly} class:conflict={it.conflict && !readOnly}>
+        <div class="item" class:skip={picks[it.id] === false && !readOnly && !preview} class:conflict={it.conflict && !readOnly && !preview}>
           <div class="ihead">
             <b class="key">{nameOf(it)}</b>
             <span class="tag {it.status}">{it.status}</span>
-            {#if it.conflict && !readOnly}<span class="pill danger"><I.Problem size={14} />Conflict</span>{/if}
+            {#if it.conflict && preview}<span class="pill info" data-tip="Changed here after the request was sent: below, before, the request's version, and your Builder's now"><I.Info size={14} />changed here since</span>
+            {:else if it.conflict && !readOnly}<span class="pill danger"><I.Problem size={14} />Conflict</span>{/if}
             {#if clashes.has(it.id)}<span class="pill draft" data-tip="Your Builder has changed this too since the request was sent (on main, or by a request you tried). Below: before, the request's version, and yours. Keep or Skip as usual; when the release adds kept changes, you pick which one wins."><I.Warn size={14} />Changed in your Builder too</span>{/if}
             {#if it.kind === 'design'}<span class="muted sum">{it.summary.join(' · ')}</span>{/if}
             {#if (it.kind === 'glyph' || (it.kind === 'design' && it.unit.type === 'member')) && typedAs(it.kind === 'glyph' ? it.key : it.unit.glyph ?? '')}
@@ -580,7 +586,7 @@
                 {/if}
               {/if}
             {/if}
-            {#if !readOnly && !it.conflict}
+            {#if !readOnly && !preview && !it.conflict}
               <div class="seg">
                 <button class:on={picks[it.id] === true} onclick={() => pick(it, true)}>Keep</button>
                 <button class:on={picks[it.id] === false} onclick={() => pick(it, false)}>Skip</button>
@@ -627,7 +633,7 @@
             {@render body(v, it.id)}
           {/if}
 
-          {#if it.conflict && !readOnly}
+          {#if it.conflict && !readOnly && !preview}
             <div class="pickrow">
               <span class="muted">{picks[it.id] === undefined ? 'pick one to apply' : ''}</span>
               <span class="spacer"></span>
@@ -684,7 +690,7 @@
       <span class="spacer"></span>
       <button class="primary" onclick={openSend} disabled={!canSend}><I.Send size={14} /> Send Change Request…</button>
     </div>
-  {:else if !readOnly && items.length}
+  {:else if !readOnly && !preview && items.length}
     <div class="applybar">
       <span>Keeping {keeping.length} of {items.length}{#if unpicked.length} · <b class="warn">{unpicked.length} conflict{unpicked.length === 1 ? '' : 's'} to pick</b>{/if}</span>
       <span class="muted small">{mode === 'owner' ? 'Applied changes become unsaved changes in your Builder. Nothing is written until you Save.' : 'Applied changes go into your draft as unsaved changes.'}</span>

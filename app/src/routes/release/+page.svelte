@@ -28,6 +28,9 @@
    *  from theirs after that is your adjustment (Check and adjust), not one still to add. Kept in this
    *  browser per release, so a reload or a restarted Builder remembers. */
   let settled = $state<string[]>([]);
+  /** A request whose kept changes are shown without copying anything (Preview). */
+  let previewing = $state<ChangeRequest | null>(null);
+  let previewBundle = $derived(previewing ? snapshot(previewing.bundle, app.mainSvgs, keptIds(previewing)).bundle : null);
 
   const g = $derived(st?.git);
   const job = $derived(st?.job);
@@ -118,6 +121,7 @@
 
   /** Bring every kept change in, request by request (oldest first); stop at the first that clashes. */
   function addKept(copied = 0) {
+    previewing = null;
     for (const r of waiting) {
       // (a request in before: what you changed here since stays, only what went back comes in again)
       const todo = missing(r, app.mainSvgs, cur(), requests ?? []).filter((i) => !settled.includes(r.id) || !i.conflict);
@@ -253,9 +257,15 @@
                 {#if left.length}
                   {#if toCopy}<span class="pill draft"><I.Draft size={14} />{toCopy} to copy in</span>{/if}
                   {#if since}<span class="pill info" data-tip="Changed here after the request was sent (by you, or by an earlier request): Copy them in asks which version to keep."><I.Info size={14} />{since} changed here since: pick</span>{/if}
-                {:else}<span class="pill saved"><I.Check size={14} />In this release</span>{#if mine}<span class="muted small" data-tip="You changed these after the request came in. They stay as you saved them.">{mine} changed by you since</span>{/if}{/if}</li>
+                {:else}<span class="pill saved"><I.Check size={14} />In this release</span>{#if mine}<span class="muted small" data-tip="You changed these after the request came in. They stay as you saved them.">{mine} changed by you since</span>{/if}{/if}
+                {#if lefts[r.id]?.length && !resolving}<button class="sm quiet" aria-pressed={previewing?.id === r.id} onclick={() => (previewing = previewing?.id === r.id ? null : r)} data-tip="See these changes beside your Builder's, without copying anything in">{previewing?.id === r.id ? 'Close preview' : 'Preview'}</button>{/if}</li>
             {/each}
           </ul>
+          {#if previewing && previewBundle && !resolving}
+            <div class="banner info"><span class="ic"><I.Info /></span><span>Preview of "{previewing.title}": the changes you kept that your Builder doesn't have as the request does. Nothing is copied in.</span>
+              <span class="spacer"></span><button class="sm" onclick={() => (previewing = null)}>Close preview</button></div>
+            <ReviewView bundle={previewBundle} mode="owner" name={previewing.author_name ?? 'the tester'} preview />
+          {/if}
           {#if resolving}
             <div class="banner draft"><span class="ic"><I.Warn /></span><span>"{resolving.r.title}" and your Builder differ on {resolving.count} change{resolving.count === 1 ? '' : 's'}: they were changed here after the request was sent (by you, or by an earlier request). For each, pick the request's version or your Builder's.</span></div>
             <ReviewView bundle={resolving.bundle} mode="owner" name={resolving.r.author_name ?? 'the tester'} onapplied={resolved} sides={{ theirs: "Use the request's", mine: "Keep your Builder's" }} doneLabel="Done: keep your Builder's" />
