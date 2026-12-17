@@ -9,7 +9,7 @@
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
   import { renaming } from '$lib/renaming.svelte';
-  import { glyphEditor as ed, YONG, YONG_SIZE } from '$lib/glyphed/editor.svelte';
+  import { glyphEditor as ed, REF_CHARS, REF_SIZE } from '$lib/glyphed/editor.svelte';
   import type { Mode } from '$lib/glyphed/tools';
   import * as I from '$lib/icons';
   import Glyph from './Glyph.svelte';
@@ -43,6 +43,16 @@
   let thickTotal = $state(4);
   let thickSharp = $state(false);
   let ghostPick = $state<{ x: number; y: number } | null>(null);
+  // the rail's grid and guide menu: where it opens (beside its button), null when closed
+  let guidesAt = $state<{ x: number; y: number } | null>(null);
+  let guidesBtn = $state<HTMLButtonElement | null>(null);
+  let guidesMenu = $state<HTMLDivElement | null>(null);
+  $effect(() => {
+    if (!guidesAt) return;
+    const away = (e: PointerEvent) => { const t = e.target as Node; if (!guidesMenu?.contains(t) && !guidesBtn?.contains(t)) guidesAt = null; };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  });
   let leave = $state<null | { to: string }>(null);
   let importAsk = $state<null | { text: string; box: [number, number] | null; dropped: string[]; strokes: number; fit: boolean; replace: boolean }>(null);
   let shortcuts = $state(false);
@@ -173,7 +183,7 @@
     if (ed.trace) { if (e.key === 'Escape') ed.endTrace(); return; }
     if (ed.text && (e.key === 'Escape' || e.key === 'Enter')) { if (e.key === 'Enter') ed.useText(); else ed.endText(); return; }
     switch (e.key) {
-      case 'Escape': if (popover) cancelPopover(); else if (ghostPick) ghostPick = null; else if (ed.drawing) ed.finishPen(); else if (ed.pointsOpen) ed.closePoints(); else ed.clearSelection(); return;
+      case 'Escape': if (popover) cancelPopover(); else if (guidesAt) guidesAt = null; else if (ghostPick) ghostPick = null; else if (ed.drawing) ed.finishPen(); else if (ed.pointsOpen) ed.closePoints(); else ed.clearSelection(); return;
       case 'Enter': if (popover) applyPopover(); else if (ed.drawing) ed.finishPen(); return;
       case 'Delete': case 'Backspace': e.preventDefault(); ed.deleteSelection(); return;
       case 'ArrowLeft': e.preventDefault(); ed.nudge(e.shiftKey ? -10 : -1, 0); return;
@@ -342,9 +352,10 @@
     <div class="dotrow"><label data-tip="Drag it over a stroke to compare its weight (D)"><input type="checkbox" checked={ed.dot} onchange={(e) => ed.setDot((e.target as HTMLInputElement).checked)} /> Reference dot</label>
       <input type="number" min="1" max="200" value={ed.referenceWeight} onchange={(e) => ed.setSessionWeight(num(e))} aria-label="Line weight" data-tip="Line weight: the dot's size and open lines' width, in font units" /> pts
       {#if ed.sessionWeight != null}<button class="sm" onclick={() => ed.setSessionWeight(null)} data-tip="Back to the design's reference weight">Reset</button>{/if}</div>
-    {@const yongs = ed.refs.filter((r) => r.label === YONG)}
-    <label><input type="checkbox" checked={yongs.length > 0} onchange={(e) => (e.target as HTMLInputElement).checked ? ed.addYong() : ed.removeReferences(yongs.map((r) => r.id))} /> <span class="cjkref">{YONG}</span> at size {YONG_SIZE} <span class="muted">· as a reference</span></label>
-    {#if ed.yongError}<p class="error small">{ed.yongError}</p>{/if}
+    <div class="f"><span>Characters</span>
+      {#each REF_CHARS as ch}{@const on = ed.refs.some((r) => r.label === ch)}<button class="sm chip cjkref" aria-pressed={on} onclick={() => ed.toggleCharRef(ch)} data-tip={on ? `Take ${ch} off` : `Add ${ch} at size ${REF_SIZE} as a reference`}>{ch}</button>{/each}
+      <span class="muted small">size {REF_SIZE}</span></div>
+    {#if ed.refCharError}<p class="error small">{ed.refCharError}</p>{/if}
     <div class="f"><span>Glyph</span>
       <button class="sm" data-gpop-anchor onclick={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); ghostPick = ghostPick ? null : { x: r.left, y: r.bottom + 4 }; }}>{ed.ghostName ?? 'choose…'} <I.Dropdown /></button>
       {#if ed.ghostName}<button class="sm" onclick={() => ed.setGhost(null)} data-tip="No comparison glyph" aria-label="Clear"><I.Close /></button>{/if}
@@ -424,9 +435,9 @@
         {@const Ic = ICON[m]}
         <button class:on={ed.mode === m} onclick={() => ed.setMode(m)} data-tip="{label} ({k})" data-tip-side="right" aria-label={label} disabled={!!ed.trace && m !== 'hand' && m !== 'zoom'}><Ic /><span class="k">{k}</span></button>
       {/each}
+      <!-- the grid or the calligraphy guide: one button, a menu to choose one (or neither) -->
+      <button class:on={ed.grid || ed.cross} bind:this={guidesBtn} onclick={() => { if (guidesAt) { guidesAt = null; return; } const r = guidesBtn!.getBoundingClientRect(); guidesAt = { x: r.right + 6, y: r.top }; }} data-tip={guidesAt ? null : 'Grid or calligraphy guide'} data-tip-side="right" aria-label="Grid or calligraphy guide" aria-haspopup="true" aria-expanded={!!guidesAt}>{#if ed.cross}<I.CalligraphyGuide />{:else}<I.Grid />{/if}</button>
       <span class="spacer"></span>
-      <button class:on={ed.grid} onclick={() => ed.setGrid(!ed.grid)} data-tip="Grid (⇧G)" data-tip-side="right" aria-label="Grid"><I.Grid /></button>
-      <button class:on={ed.cross} onclick={() => ed.setCross(!ed.cross)} data-tip="Calligraphy guide, 米字格 (⇧M)" data-tip-side="right" aria-label="Calligraphy guide"><I.CalligraphyGuide /></button>
       <button onclick={() => (shortcuts = true)} data-tip="Keyboard shortcuts (?)" data-tip-side="right" aria-label="Keyboard shortcuts"><I.Shortcuts /></button>
     </div>
 
@@ -535,6 +546,13 @@
   </div>
 </div>
 
+{#if guidesAt}
+  <div class="float guidesmenu" role="radiogroup" aria-label="Grid or calligraphy guide" bind:this={guidesMenu} style="left: {guidesAt.x}px; top: {guidesAt.y}px">
+    <label><input type="radio" name="guide" checked={ed.guide === 'grid'} onchange={() => { ed.setGuide('grid'); guidesAt = null; }} /> Grid <kbd>⇧G</kbd></label>
+    <label><input type="radio" name="guide" checked={ed.guide === 'cross'} onchange={() => { ed.setGuide('cross'); guidesAt = null; }} /> Calligraphy guide, <span class="cjkref">米字格</span> <kbd>⇧M</kbd></label>
+    <label><input type="radio" name="guide" checked={ed.guide === 'none'} onchange={() => { ed.setGuide('none'); guidesAt = null; }} /> None</label>
+  </div>
+{/if}
 {#if ghostPick}
   <GlyphPopover title="Compare with" glyphs={ghostGlyphs} current={ed.ghostName} anchor={ghostPick} onpick={(g) => { ed.setGhost(g); ghostPick = null; }} onclose={() => (ghostPick = null)} />
 {/if}
@@ -621,6 +639,9 @@
   .rail button { width: 40px; height: 40px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; }
   .rail button.on { background: var(--sel-bg); border-color: var(--link); color: var(--link); }
   .rail .k { font-size: 9px; color: var(--ink-muted); }
+  .guidesmenu { position: fixed; z-index: 50; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+  .guidesmenu label { display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+  .guidesmenu kbd { margin-left: auto; padding-left: var(--space-4); color: var(--ink-muted); }
   .actions { display: flex; align-items: center; gap: var(--space-4); padding: 6px var(--space-5); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
   .actions button { height: 26px; padding: 0 8px; font-size: var(--t-small); }
   .actions button.on { background: var(--sel-bg); border-color: var(--link); color: var(--link); }
@@ -637,6 +658,7 @@
   .refs { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
   .ref { display: inline-flex; align-items: center; }
   .cjkref { font-family: var(--font-cjk); }
+  .chip.cjkref { font-size: var(--t-body); }
   .dotrow { display: flex; align-items: center; gap: var(--space-2); }
   .dotrow input[type='number'] { width: 64px; height: 24px; }
   .textbar input.cjk { width: 10em; font-family: var(--font-cjk); font-size: var(--t-panel); }

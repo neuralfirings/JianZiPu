@@ -5,9 +5,24 @@ import type { ShapeElement } from './shape';
 
 export type ChainItem = { index: number; rel: Relationship };
 
-/** The relationships positioning `el` on `axis`, in file order (= search order). */
+/** The relationships positioning `el` on `axis`, in file order (= search order). Rules written for its whole slot
+ *  count only for the first part of an option (as the positioning reads them), and not when the part has its own
+ *  from the same base: that one always comes first. */
 export function chainFor(layout: Layout, el: ShapeElement, axis: 'x' | 'y'): ChainItem[] {
-  return layout.relationships.map((rel, index) => ({ index, rel })).filter(({ rel }) => rel.axis === axis && (rel.elem === el.el || rel.elem === el.slot));
+  const first = layout.slots.find((s) => s.name === el.slot)?.alternatives.some((a) => (a[0].includes(':') ? a[0].split(':')[0] : a[0]) === el.el) ?? true;
+  const all = layout.relationships.map((rel, index) => ({ index, rel })).filter(({ rel }) => rel.axis === axis && (rel.elem === el.el || (first && rel.elem === el.slot)));
+  const own = new Set(all.filter(({ rel }) => rel.elem === el.el).map(({ rel }) => rel.base ?? null));
+  return all.filter(({ rel }) => rel.elem === el.el || !own.has(rel.base ?? null));
+}
+
+/** The parts a rule written for a whole slot places (its `elem` is the slot's name): the first part of each of
+ *  the slot's options that has no rule of its own on that axis from the same base, so this one reaches it (the
+ *  positioning tries a part's own rules, then its slot's). Empty for a rule written for one part. */
+export function placedBy(layout: Layout, rel: Relationship): string[] {
+  const slot = layout.slots.find((s) => s.name === rel.elem);
+  if (!slot) return [];
+  const firsts = [...new Set(slot.alternatives.map((a) => (a[0].includes(':') ? a[0].split(':')[0] : a[0])))];
+  return firsts.filter((t) => t === rel.elem || !layout.relationships.some((r) => r !== rel && r.axis === rel.axis && r.elem === t && (r.base ?? null) === (rel.base ?? null)));
 }
 
 /** A gap as a list of entries (a plain number is one "otherwise" entry). */

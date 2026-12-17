@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyRuleEdit, catches, chainFor, combosOf, entriesOf, isOtherwise, normalizeGap, presetsFor, shadowedBy, stepFor, uncovered } from './rules';
+import { applyRuleEdit, catches, chainFor, combosOf, entriesOf, isOtherwise, normalizeGap, placedBy, presetsFor, shadowedBy, stepFor, uncovered } from './rules';
 import type { Design, GapEntry, Layout } from './api';
 import type { RuleEdit } from './editor.svelte';
 
@@ -89,5 +89,40 @@ describe('combosOf / stepFor', () => {
     expect(c.k).toBe(3);
     expect(c.shown).toEqual({ elem: 'b', base: 'y' });
     expect(stepFor(c, 'base', 'x')).toBe(2);
+  });
+});
+
+describe('placedBy: the parts a rule written for a whole slot places', () => {
+  const strings: Layout = {
+    name: 'std', center: {},
+    slots: [{ name: 'right', alternatives: [['right']] },
+      { name: 'string', alternatives: [['string'], ['string_top:string', 'string_bottom:string'], ['string_1:string', 'string_2:string', 'string_3:string']] }],
+    relationships: [
+      { axis: 'y', elem: 'string_top', base: 'right', gap: -70 },
+      { axis: 'y', elem: 'string', base: 'right', gap: -181 },
+      { axis: 'y', elem: 'string_2', base: 'string_1', gap: 0 }
+    ]
+  };
+  it('reaches each option\'s first part without a rule of its own from the same base', () => {
+    expect(placedBy(strings, strings.relationships[1])).toEqual(['string', 'string_1']);
+  });
+  it('is empty for a rule written for one part', () => {
+    expect(placedBy(strings, strings.relationships[0])).toEqual([]);
+    expect(placedBy(strings, strings.relationships[2])).toEqual([]);
+  });
+  it('the Spacing chain: a slot-wide rule for the first part of an option only, and not once it has its own', () => {
+    const el = (name: string) => ({ name, el: name, slot: 'string', area: 'string', instance: 0 }) as unknown as Parameters<typeof chainFor>[1];
+    expect(chainFor(strings, el('string_1'), 'y').map((c) => c.index)).toEqual([1]);
+    expect(chainFor(strings, el('string_2'), 'y').map((c) => c.index)).toEqual([2]);
+    const own: Layout = { ...strings, relationships: [{ axis: 'y', elem: 'string_1', base: 'right', gap: -40 }, ...strings.relationships] };
+    expect(chainFor(own, el('string_1'), 'y').map((c) => c.index)).toEqual([0]);
+    expect(chainFor(own, el('string'), 'y').map((c) => c.index)).toEqual([2]);
+  });
+  it('lets go of a part once it has its own', () => {
+    const own: Layout = { ...strings, relationships: [{ axis: 'y', elem: 'string_1', base: 'right', gap: -40 }, ...strings.relationships] };
+    expect(placedBy(own, own.relationships[2])).toEqual(['string']);
+    // another axis or another base doesn't count
+    const other: Layout = { ...strings, relationships: [{ axis: 'x', elem: 'string_1', base: 'right', gap: 0 }, ...strings.relationships] };
+    expect(placedBy(other, other.relationships[2])).toEqual(['string', 'string_1']);
   });
 });
