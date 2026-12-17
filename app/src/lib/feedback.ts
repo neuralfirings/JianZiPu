@@ -97,7 +97,7 @@ export const STATUS_FOR_SENDER: Record<FeedbackStatus, string> = {
 
 /** A mailto: link to write a sender an update on their messages: each one, oldest first, with what it was about and where
  *  it stands. Null when they left no email. */
-export const UPDATE_SUBJECT = 'Your feedback on the JianZiPu font';
+export const UPDATE_SUBJECT = 'Updates on your JianZiPu Font feedback';
 export const UPDATE_INTRO = 'Thank you for your feedback on the JianZiPu font. Here are some updates to your requests.';
 export const UPDATE_THANKS = 'Thank you again for your help with the font. Let me know if you have any questions or comments.';
 export const UPDATE_SIGN_OFF = ['Best,', 'Nancy'];

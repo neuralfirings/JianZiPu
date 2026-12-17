@@ -3,7 +3,7 @@ import { assert, assertEquals } from 'jsr:@std/assert@1';
 import { addressIn, checkRecipient, LIMITS, parseUpdate, resendBody } from './check.ts';
 
 const id1 = 'e8171032-0000-4000-8000-000000000001', id2 = '64ebf90b-0000-4000-8000-000000000002';
-const good = { from: 'hi@jianzipufont.com', to: 'yo@example.com', bcc: ['hi@jianzipufont.com'], subject: 'Your feedback on the JianZiPu font',
+const good = { from: 'hi@jianzipufont.com', to: 'yo@example.com', bcc: ['hi@jianzipufont.com'], subject: 'Updates on your JianZiPu Font feedback',
   html: '<p>Hi</p>', text: 'Hi\n', ids: [id1, id1] };
 
 Deno.test('addresses, with or without a name', () => {
@@ -43,7 +43,7 @@ Deno.test('Resend is asked to send it, replies to the From address', () => {
   const p = parseUpdate(good);
   assert(p.ok);
   assertEquals(resendBody(p.update), { from: 'hi@jianzipufont.com', to: ['yo@example.com'], bcc: ['hi@jianzipufont.com'], reply_to: 'hi@jianzipufont.com',
-    subject: 'Your feedback on the JianZiPu font', html: '<p>Hi</p>', text: 'Hi\n' });
+    subject: 'Updates on your JianZiPu Font feedback', html: '<p>Hi</p>', text: 'Hi\n' });
   const q = parseUpdate({ ...good, bcc: [] });
   assert(q.ok && !('bcc' in resendBody(q.update)));
 });

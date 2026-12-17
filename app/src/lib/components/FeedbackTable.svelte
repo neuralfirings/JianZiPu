@@ -62,7 +62,9 @@
   let { list, all = list, rows, family, nextFamily = null, page, onsave, onopen, picked = $bindable([]) }: {
     /** `all`: every message, whatever the menus show, to find who else asked for the same row. */
     list: Feedback[]; all?: Feedback[]; rows: Choice[]; family: string | null; nextFamily?: string | null; page: string;
-    onsave: (id: string, patch: FeedbackPatch) => Promise<void>; onopen: (id: string) => void; picked?: string[];
+    onsave: (id: string, patch: FeedbackPatch) => Promise<void>;
+    /** Open message `id` in the Inbox, from row `row` (to come back to). */
+    onopen: (id: string, row: string) => void; picked?: string[];
   } = $props();
 
   let nPicked = $derived(list.filter((f) => picked.includes(f.id)).length);
@@ -154,12 +156,12 @@
     <tbody>
       {#each list as f (f.id)}
         {@const on = picked.includes(f.id)}
-        <tr class:busy={busy === f.id} class:picked={on}>
+        <tr id="fbt-{f.id}" class:busy={busy === f.id} class:picked={on}>
           <td class="pick"><input type="checkbox" checked={on} onchange={(e) => pick(f.id, e.currentTarget.checked)} aria-label="Select #{shortId(f.id)}" /></td>
           {#each shownCols as c (c.key)}
             <td class={c.key}>
               {#if c.key === 'id'}
-                <button class="link mono" onclick={() => onopen(f.id)} data-tip="Open it in the Inbox">#{shortId(f.id)}</button>
+                <button class="link mono" onclick={() => onopen(f.id, f.id)} data-tip="Open it in the Inbox">#{shortId(f.id)}</button>
               {:else if c.key === 'from'}
                 <span class="addr">{f.email || f.name || ''}</span>
               {:else if c.key === 'info'}
@@ -208,7 +210,7 @@
                       {#if named}<a href={rowUrl(page, f.glossary_id)} target="_blank" rel="noopener" data-tip="Its row on the font page" aria-label="Its row on the font page"><I.Opens size={14} /></a>{/if}
                       <button class="quiet sm ic" onclick={() => put(f, { glossary_id: null })} data-tip="Clear" aria-label="Clear the glossary row of #{shortId(f.id)}"><I.Close size={14} /></button>
                     </span>
-                    <FeedbackAlso {all} {f} onthis={(p) => onsave(f.id, p)} {onsave} {onopen} />
+                    <FeedbackAlso {all} {f} onthis={(p) => onsave(f.id, p)} {onsave} onopen={(id) => onopen(id, f.id)} />
                   {/if}
                 </div>
               {:else if c.key === 'example'}
@@ -257,6 +259,7 @@
   .fbt td { padding: var(--space-3); border-bottom: 1px solid var(--border); vertical-align: top; }
   .fbt tr.busy td { opacity: 0.7; }
   .fbt tr.picked td { background: var(--sel-bg); }
+  .fbt tr { scroll-margin-top: 3rem; }
   .fbt .pick { width: 1%; cursor: default; padding-right: 0; }
   .infobox { width: 24rem; display: flex; flex-direction: column; gap: var(--space-2); }
   .mono { font-family: var(--font-mono); }

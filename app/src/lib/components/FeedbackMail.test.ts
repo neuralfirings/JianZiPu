@@ -40,7 +40,7 @@ describe('Email an update', () => {
     expect(invoke).toHaveBeenCalledOnce();
     const [fn, { body }] = invoke.mock.calls[0] as unknown as [string, { body: Record<string, unknown> }];
     expect(fn).toBe('send-update');
-    expect(body).toMatchObject({ from: 'hi@jianzipufont.com', to: 'yo@x.com', bcc: ['hi@jianzipufont.com'], subject: 'Your feedback on the JianZiPu font', ids: [id(1), id(3)] });
+    expect(body).toMatchObject({ from: 'hi@jianzipufont.com', to: 'yo@x.com', bcc: ['hi@jianzipufont.com'], subject: 'Updates on your JianZiPu Font feedback', ids: [id(1), id(3)] });
     expect(body.html).toContain('Dear Yoyo,');
     const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
     expect(onsave.mock.calls).toEqual([[id(1), { note: `asked twice\nEmailed an update on ${today}` }], [id(3), { note: `Emailed an update on ${today}` }]]);
