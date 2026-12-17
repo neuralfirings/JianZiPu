@@ -6,7 +6,7 @@
   import { app } from '$lib/state.svelte';
   import { editor, gapEntryIndex } from '$lib/editor.svelte';
   import { elementLabel, elementNames } from '$lib/shape';
-  import { chainFor, entriesOf, isOtherwise, normalizeGap, uncovered } from '$lib/rules';
+  import { chainFor, entriesOf, isOtherwise, normalizeGap, placedBy, uncovered } from '$lib/rules';
   import type { Layout, Relationship } from '$lib/api';
   import Glyph from './Glyph.svelte';
   import { Hold } from '$lib/hold';
@@ -21,6 +21,13 @@
   let viewed = $derived(editor.viewedRel != null && chain.some((c) => c.index === editor.viewedRel) ? editor.viewedRel : active ?? chain[0]?.index ?? null);
   let rel = $derived(viewed != null ? layout.relationships[viewed] : null);
   let entries = $derived(rel ? entriesOf(rel.gap) : []);
+  // a rule written for the whole slot: this part uses it because it has none of its own from that base
+  let borrowed = $derived(!!rel && rel.elem !== el.el);
+  // the other parts the viewed rule places (a slot-wide rule reaches each option's first part without its own)
+  // each with its id, so the one-string part (String (string)) doesn't read as the slot
+  const withId = (n: string) => { const l = elementLabel(layout, n, areaLabel); return l.endsWith(`(${n})`) ? l : `${l} (${n})`; };
+  let sharedWith = $derived(rel ? placedBy(layout, rel).filter((n) => n !== el.el).map(withId) : []);
+  const list = (xs: string[]) => xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`;
   let baseName = $derived(rel ? editor.baseName(el.name, rel) : null);
   let baseEl = $derived(baseName ? editor.elements.find((e) => e.name === baseName) ?? null : null);
   let baseAreaName = $derived(baseEl?.area ?? (rel?.base && rel.base !== 'prev' ? elementNames(layout).find((x) => x.name === rel!.base)?.area ?? null : null));
@@ -198,6 +205,13 @@
     if (viewed == null) return;
     edit(`${label}: add otherwise`, (l) => { const e = entriesOf(l.relationships[viewed!].gap).map((x) => ({ ...x })); e.push({ value: e.at(-1)?.value ?? 0 }); l.relationships[viewed!].gap = normalizeGap(e); });
   }
+  /** Give this part a rule of its own: a copy of the shared one, just before it (so it wins), then shown. */
+  function ownCopy() {
+    if (viewed == null || !rel) return;
+    const at = viewed;
+    edit(`${label}: a rule of its own from ${pillLabel(rel)}`, (l) => { const r: Relationship = JSON.parse(JSON.stringify(l.relationships[at])); r.elem = el.el; l.relationships.splice(at, 0, r); });
+    editor.viewedRel = at;
+  }
   function removeEntry(i: number) {
     if (viewed == null) return;
     edit(`${label}: remove rule ${i + 1}`, (l) => { const e = entriesOf(l.relationships[viewed!].gap).map((x) => ({ ...x })); e.splice(i, 1); l.relationships[viewed!].gap = e.length ? normalizeGap(e) : 0; });
@@ -229,7 +243,7 @@
         onpointerenter={() => (editor.hoverRel = c.index)} onpointerleave={() => { if (editor.hoverRel === c.index) editor.hoverRel = null; }}
         draggable={!phone.on} ondragstart={() => (dragPill = c.index)} ondragover={(e) => e.preventDefault()} ondrop={() => dropPill(c.index)}
         title={c.index === active ? 'In effect for the preview word' : basePresent(c.rel) ? 'Not in effect: an earlier base wins. Click to look at its rules (the preview drops the parts before it).' : 'Not in effect: this part is not in the word. Click to add it to the preview.'}
-        onclick={() => { if (!skipClick) viewPill(c.index); }}>{#if c.index === active}<I.Current size={12} />{/if}{pillLabel(c.rel)}</button>
+        onclick={() => { if (!skipClick) viewPill(c.index); }}>{#if c.index === active}<I.Current size={12} />{/if}{pillLabel(c.rel)}{#if c.rel.elem !== el.el}<span class="shared" data-tip={`Shared: written for the whole ${elementLabel(layout, c.rel.elem, areaLabel)} slot, not for ${label}`} aria-label="shared"><I.Link size={12} /></span>{/if}</button>
     {/each}
     <span class="addwrap">
       <button class="opt add" onclick={() => (addOpen = !addOpen)} aria-label="Add a base"><I.Plus size={14} /><I.Dropdown size={12} /></button>
@@ -256,6 +270,10 @@
       {/if}
       <button class="tiny" title="Remove this base from the chain" onclick={removeViewed}>remove <I.Close size={12} /></button>
     </div>
+    {#if borrowed}
+      <div class="info shared"><I.Link size={14} /><span><b>Shared rule.</b> It's written for the whole {elementLabel(layout, rel.elem, areaLabel)} slot (<span class="id">{rel.elem}</span>), not for {label}{#if sharedWith.length}, and it also places {list(sharedWith)}{/if}. {label} has no rule of its own from {pillLabel(rel)}, so it uses this one: a change here changes {sharedWith.length ? 'them' : 'every part it places'} too.</span>
+        <button class="tiny" onclick={ownCopy}>Give {label} its own</button></div>
+    {/if}
     {#if viewed !== active}
       <div class="info">Viewing <b>{pillLabel(rel)}</b>: not in effect for the current word. <button class="tiny" onclick={() => viewPill(viewed!)}>show the word it applies to</button></div>
     {/if}
@@ -326,6 +344,11 @@
   .sentence { font-size: var(--t-caption); display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
   .sentence select { height: 20px; font-size: var(--t-caption); padding: 0 2px; }
   .info { font-size: var(--t-caption); border: 1px dashed var(--border); border-radius: var(--radius-md); padding: 4px 8px; color: var(--ink-muted); }
+  /* a shared rule: amber (the draft status colour) with its link icon, in the note and on its base */
+  .info.shared { display: flex; align-items: flex-start; gap: var(--space-3); flex-wrap: wrap; border: 1px solid var(--status-draft); background: var(--status-draft-bg); color: var(--ink); }
+  .info.shared > :global(svg) { color: var(--status-draft); flex-shrink: 0; margin-top: 2px; }
+  .info.shared > span { flex: 1 1 200px; }
+  .opt .shared { display: inline-flex; margin-left: var(--space-2); color: var(--status-draft); }
   .tiny { height: 20px; padding: 0 6px; font-size: var(--t-caption); }
   .rules { display: flex; flex-direction: column; gap: 4px; }
   .rhead, .rr { display: grid; grid-template-columns: 14px 20px 1fr 34px 62px 18px; gap: 4px; align-items: center; }

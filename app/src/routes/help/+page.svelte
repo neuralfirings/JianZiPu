@@ -364,7 +364,7 @@
             <tr><td><kbd>V</kbd> <kbd>P</kbd> <kbd>⇧P</kbd> <kbd>R</kbd> <kbd>O</kbd> <kbd>T</kbd> <kbd>H</kbd> <kbd>Z</kbd></td><td>Select, Pen, Pencil, Rectangle, Ellipse, Text, Hand, Zoom</td></tr>
             <tr><td><kbd>D</kbd> <kbd>G</kbd> <kbd>L</kbd></td><td>Reference dot, compare glyph, last saved</td></tr>
             <tr><td><kbd>⇧1</kbd> / <kbd>⇧0</kbd> / <kbd>⇧2</kbd></td><td>Fit / 100% / fit the selection</td></tr>
-            <tr><td><kbd>⇧G</kbd>, <kbd>⇧M</kbd></td><td>Grid, calligraphy guide (米字格: dashed lines down, across and corner to corner)</td></tr>
+            <tr><td><kbd>⇧G</kbd>, <kbd>⇧M</kbd></td><td>Grid, or calligraphy guide (米字格: dashed lines down, across and corner to corner; on at first): one at a time, also chosen in the menu under the Zoom tool on the left.</td></tr>
             <tr><td><kbd>⌥⌘O</kbd></td><td>Outline lines</td></tr>
             <tr><td>drag just outside a box corner (<kbd>⇧</kbd> 15° steps)</td><td>Turn the picked shapes, points or references</td></tr>
           </tbody>
