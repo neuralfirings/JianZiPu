@@ -242,7 +242,8 @@
         "qia1cuo4er4sheng1_md",
         "qia1bo1la4si4sheng1_lg",
         "qia1bo1la4san1sheng1_lg",
-        "qia1bo1la4er4sheng1_lg"
+        "qia1bo1la4er4sheng1_lg",
+        "lg_pituo"
       ]
     },
     "string": {
@@ -608,6 +609,12 @@
         {
           "gap": [
             {
+              "value": 228,
+              "when_base": [
+                "lg_pituo"
+              ]
+            },
+            {
               "value": 128,
               "when_base": [
                 "lg_dazhai",
@@ -724,6 +731,12 @@
               ]
             },
             {
+              "value": 41,
+              "when_base": [
+                "lg_pituo"
+              ]
+            },
+            {
               "value": 5
             }
           ],
@@ -821,6 +834,12 @@
               ]
             },
             {
+              "value": 22,
+              "when_elem": [
+                "lg_pituo"
+              ]
+            },
+            {
               "value": 60
             }
           ],
@@ -832,6 +851,12 @@
         },
         {
           "gap": [
+            {
+              "value": -17,
+              "when_elem": [
+                "lg_pituo"
+              ]
+            },
             {
               "value": -160,
               "when_elem": [
@@ -1085,7 +1110,79 @@
         {
           "gap": [
             {
-              "value": -181,
+              "value": -70,
+              "when_base": [
+                "lg_li"
+              ]
+            },
+            {
+              "value": -180,
+              "when_base": [
+                "lg_dazhai",
+                "lg_gouti",
+                "lg_ti",
+                "lg_zhai"
+              ]
+            },
+            {
+              "value": -230,
+              "when_base": [
+                "lg_pi",
+                "lg_qiaqi"
+              ]
+            },
+            {
+              "value": -70,
+              "when_base": [
+                "lg_tiao",
+                "lg_tuo",
+                "yang3tuo1_lg"
+              ]
+            },
+            {
+              "value": -385,
+              "when_base": [
+                "lg_mo",
+                "lg_motiao",
+                "lg_yan",
+                "lg_lun",
+                "lg_banlun",
+                "mo3gou1_lg"
+              ]
+            },
+            {
+              "value": -180,
+              "when_base": [
+                "lg_gou",
+                "lg_da"
+              ]
+            },
+            {
+              "value": -180,
+              "when_base": [
+                "lg_ti",
+                "lg_zhai"
+              ]
+            },
+            {
+              "value": -122,
+              "when_base": [
+                "lg_pituo"
+              ]
+            },
+            {
+              "value": -180
+            }
+          ],
+          "axis": "y",
+          "base": "right",
+          "elem": "string_1",
+          "base_edge": "top"
+        },
+        {
+          "gap": [
+            {
+              "value": -180,
               "when_base": [
                 "lg_dazhai",
                 "lg_gouti",
@@ -1134,9 +1231,15 @@
               ]
             },
             {
-              "value": -80,
+              "value": -181,
               "when_base": [
                 "lg_li"
+              ]
+            },
+            {
+              "value": -237,
+              "when_base": [
+                "lg_pituo"
               ]
             },
             {
@@ -1199,6 +1302,12 @@
               ]
             },
             {
+              "value": -122,
+              "when_base": [
+                "lg_pituo"
+              ]
+            },
+            {
               "value": -180
             }
           ],
@@ -1218,6 +1327,12 @@
         },
         {
           "gap": [
+            {
+              "value": -222,
+              "when_base": [
+                "lg_pituo"
+              ]
+            },
             {
               "value": -450,
               "when_base": [
