@@ -680,8 +680,12 @@ HUI_AND_STRING = {
     # 弦 wins over a point before its number: 9, string 7 (not 9.7)
     "名九徽七弦": ["md_ming", "md_9", "md_7"], "名九点七弦": ["md_ming", "md_9", "md_7"],
     "撮名七徽五弦|二": ["xl_cuo", "md_ming", "md_7", "md_5", "blank_bar", "md_2"],
-    # a number alone is a hui; 弦 makes it a string (its string-only copy), and S does what 弦 does
-    "五": ["md_5"], "五弦": ["md_5_str"], "五絃": ["md_5_str"], "5S": ["word_mark", "md_5_str"], "k5S": ["word_mark", "lg_gou", "md_5"], "：五弦": ["blank_colon", "md_5"], "撮名七｜五弦": ["xl_cuo", "md_ming", "md_7", "blank_bar", "md_5"],
+    # a number alone is a string (its string-only copy), as :5 draws it; 弦 there changes nothing, and S does what 弦 does
+    "五": ["md_5_str"], "5": ["word_mark", "md_5_str"], "5 5": ["word_mark", "md_5_str", "space", "word_mark", "md_5_str"],
+    "#5": ["numbersign", "md_5_str"], "5+": ["word_mark", "md_5_str", "advance"], "五弦": ["md_5_str"],
+    "43": ["word_mark", "md_4", "md_3"], "3.5": ["word_mark", "md_3.5"], "3k": ["word_mark", "md_3", "lg_gou"],
+    "3|5": ["word_mark", "md_3", "blank_bar", "md_5"], "13": ["word_mark", "md_13"], "0": ["word_mark", "md_san"],
+    "3_": ["word_mark", "md_3", "blank"], "_5": ["word_mark", "blank", "md_5"],                # a gap in the word: as before "五絃": ["md_5_str"], "5S": ["word_mark", "md_5_str"], "k5S": ["word_mark", "lg_gou", "md_5"], "：五弦": ["blank_colon", "md_5"], "撮名七｜五弦": ["xl_cuo", "md_ming", "md_7", "blank_bar", "md_5"],
     "撮名五四弦｜名五，四": ["xl_cuo", "md_ming", "md_5", "md_4", "blank_bar", "md_ming", "md_5", "md_4"],
     "Cs54S|s5,4": ["word_mark", "xl_cuo", "md_ming", "md_5", "md_4", "blank_bar", "md_ming", "md_5", "md_4"],
     "s54S": ["word_mark", "md_ming", "md_5", "md_4"], "s54": ["word_mark", "md_ming", "md_5.4"],
@@ -712,6 +716,7 @@ def test_the_rules_for_hui_and_xian_are_generated():
     assert "sub @area_left ch_10 ch_2' by md_10.2;" not in fea                      # 十二 is twelve
     assert "sub md_7 ch_xian by md_7;" in fea and "sub md_7 S by md_7;" in fea and "lookup string_marks;" in fea
     assert "sub md_7' [ ch_xian ch_xian_trad S ]' by md_7_str;" in fea and "lookup string_alone;" in fea
+    assert "sub md_7' by md_7_str;" in fea and fea.index("lookup number_alone;") < fea.index("lookup hui_and_commas;")
 
 
 # the same with the numbers in digits (名9徽7弦): it reads like the Chinese, whatever the point or 弦

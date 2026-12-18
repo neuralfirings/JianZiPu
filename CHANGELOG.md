@@ -10,6 +10,10 @@ same text becomes the GitHub release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- **A number alone is a string.** `3` (or `三`) on its own is string 3, drawn where `:3` and `3S` put it, not hui 3. A number with anything else in its word (`43`, `k3`, `3.5`, a chord half) reads as before.
+
 ## [4.000] - 2026-12-17
 
 The biggest update to the JianZiPu Font so far: more than 100 new characters, stacked words up to five rows, 2 × 2 words, three-string strokes, and typing in Chinese that reads hui and string numbers the way a score writes them.
@@ -135,7 +139,7 @@ The biggest update to the JianZiPu Font so far: more than 100 new characters, st
 - **Five-row vertical words.** A vertical word can now have five rows: `:zhi4v7zhangsuo3`. Five rows are taller than a line of text, so give the text more line height.
 - **Three strings in one stroke.** A right-hand stroke takes up to three strings, stacked: `U432` is 历 over strings 4, 3 and 2 (it was two at most, `U43`).
 - **2 × 2 words.** Two colons start a 2 × 2 word: `::cong[zaizuo` puts 从 and 【 in the left column and 再 and 作 in the right, each column read top to bottom. Two or three characters work too.
-- **弦 marks a string.** A number alone is a hui; with 弦 (絃) after it, it is a string: `五弦` is string 5. After a hui, `名九七弦` is hui 9, string 7, not 9.7, and so is `名九徽七弦`. Digits work too (`名9徽7弦`). In a chord it closes the first half: `撥大九四六弦|散五` is the same as `Bv9.4,6|05`.
+- **弦 marks a string.** With 弦 (絃) after it, a number is a string: `五弦` is string 5. After a hui, `名九七弦` is hui 9, string 7, not 9.7, and so is `名九徽七弦`. Digits work too (`名9徽7弦`). In a chord it closes the first half: `撥大九四六弦|散五` is the same as `Bv9.4,6|05`.
 - **`S` does what 弦 does in ASCII.** `5S` is string 5, and `Cs54S|s5,4` is `撮名五四弦｜名五，四` (hui 5, string 4).
 - **Variants with `~`.** A Latin spelling can end in `~` and a number for another form of a character: `an~2` is 按乙, `an~3` is 按丙 (乙, 丙, 丁… are 2, 3, 4…; 甲 is the plain form).
 

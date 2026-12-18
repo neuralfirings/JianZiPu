@@ -573,14 +573,26 @@ def gen_string_marks(rows: list[GlyphRow]) -> list[str]:
     """弦 (絃) after a string's number, or S typed after it, is consumed: 七弦 = 7S = string 7. Defined after
     the decimal merges, which leave a number before 弦 alone (their ignore rules).
 
-    A number that starts its word is a hui (a lone 5), so 弦 there makes the number's string-only copy
-    (五弦 = 5S = md_5_str, schema.string_twins), which only the string area holds. After another part of
-    the word (名九七弦, k5S) the number is read in its place as before, and keeps its own glyph."""
+    A number that starts its word types the number's string-only copy when it is the whole word (五 = 5 =
+    md_5_str, schema.string_twins, which only the string area holds: a lone number is a string, as :5 draws
+    it) or 弦 follows it (五弦 = 5S). After another part of the word (名九七弦, k5S) the number is read in its
+    place as before, and keeps its own glyph."""
     twin = {num: t for t, num in _design().twins.items()}
     nums = [g for g in area_glyphs(rows, "string") if g.startswith("md_") and g not in twin.values()]
     lines = []
     alone = [g for g in nums if g in twin]
     if alone:
+        # a number that is its whole word is a string too (3 = 三 = string 3, as :3 and 3S draw it): nothing of
+        # the word before it, nothing after it (a 3, or 三徽 typed alone is one md_3 by now, so a string too).
+        # 弦 / S after it is string_alone's; a comma or point still there belongs to the word.
+        before = " ".join(["@area_wild", "colon", "bar", "comma", "period", "underscore", "blank", *PERIOD_SUBS, FEN])
+        after = " ".join(["@area_wild", "colon", "bar", "comma", "period", "underscore", "blank", *PERIOD_SUBS, FEN, *STRING_MARK_GLYPHS, STRING_MARK_LATIN])
+        lines += ["lookup number_alone {",
+                  # a comma, point or gap before it is still there too (:suo,3, 0.5, s7_5): the word goes on
+                  f"  ignore sub [ {before} ] [ {' '.join(alone)} ]';",
+                  f"  ignore sub [ {' '.join(alone)} ]' [ {after} ];"]
+        lines += [f"  sub {g}' by {twin[g]};" for g in alone]
+        lines.append("} number_alone;")
         lines += ["lookup string_alone {",
                   # a colon or chord bar is still typed then (they're read after the numbers): :5S and |5S are :5 and |5
                   f"  ignore sub [ @area_wild colon bar ] [ {' '.join(alone)} ]' {XIAN}';"]
@@ -784,6 +796,7 @@ def gen_liga_feature(digit_lookup: bool = True, bracket_lookup: bool = False) ->
         "  lookup l2j_single;",
         "",
         "  # numbers",
+        *(["  lookup number_alone; # 3 = string 3, as :3 draws it (3, = hui 3)"] if _design().twins else []),
         "  lookup hui_and_commas;",
         *(["  lookup string_alone; # 五弦 = 5S: a string, not the hui a lone 5 is"] if _design().twins else []),
         "  lookup string_marks; # 七弦",
