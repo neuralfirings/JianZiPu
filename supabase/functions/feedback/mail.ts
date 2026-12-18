@@ -10,6 +10,9 @@ export type FeedbackContext = {
   reviewUrl: string;
 };
 
+/** The message in the Builder's Review › Feedback (`base`: the Builder, REVIEW_URL): `&id=` and its short id. */
+export const reviewLink = (base: string, id: string) => `${base.replace(/\/+$/, '')}/review?tab=feedback&id=${id.slice(0, 8)}`;
+
 /** "2 · 中 · d · zhōng (1.1. Which Finger to Use)" → "中 (row 2)". */
 export function rowName(row: string): string {
   const [n, zh] = row.split(' · ');
