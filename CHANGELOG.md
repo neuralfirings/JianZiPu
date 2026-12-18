@@ -10,11 +10,7 @@ same text becomes the GitHub release notes.
 
 ## [Unreleased]
 
-### Changed
-
-- **A number alone is a string.** `3` (or `三`) on its own is string 3, drawn where `:3` and `3S` put it, not hui 3. A number with anything else in its word (`43`, `k3`, `3.5`, a chord half) reads as before.
-
-## [4.000] - 2026-12-17
+## [4.000] - 2026-12-18
 
 The biggest update to the JianZiPu Font so far: more than 100 new characters, stacked words up to five rows, 2 × 2 words, three-string strokes, and typing in Chinese that reads hui and string numbers the way a score writes them.
 **Download:** [JianZiPu.ttf](https://jianzipufont.com/JianZiPu.ttf) (also attached below) · **Glossary for this version:** [jianzipufont.com/v4.000](https://jianzipufont.com/v4.000)
@@ -161,6 +157,7 @@ These may affect your documents. Please check older documents after updating, es
 - Add: 索铃 (suǒ líng) (thanks to Nancy Liang)
 - Add: 逗 dòu (thanks to Nancy Liang)
 - Tons of new features and new glyphs (thanks to Nancy Liang)
+- **A number alone is a string.** `3` (or `三`) on its own is string 3, drawn where `:3` and `3S` put it, not hui 3. A number with anything else in its word (`43`, `k3`, `3.5`, a chord half) reads as before.
 
 ### Fixed
 
