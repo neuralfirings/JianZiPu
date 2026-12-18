@@ -55,9 +55,9 @@ relationships for the same (axis, elem), the first whose base is present in
 the word wins.
 
 String-only copies (`string_twins`): a number glyph that both the hui area and the string area hold
-(md_5) gets a copy, md_5_str, in every area of its own but hui. A number marked as a string (五弦,
-5S) becomes the copy (features.gen_string_marks), so a word of that number alone reads as a string,
-not the hui a lone md_5 is (the hui slot comes first). Each copy is the drawing of its number
+(md_5) gets a copy, md_5_str, in every area of its own but hui. A number alone (五, 5) or marked as a
+string (五弦, 5S) becomes the copy (features.gen_string_marks), so a word of that number alone reads as a
+string, not the hui a lone md_5 would be (the hui slot comes first). Each copy is the drawing of its number
 (glyphs.add_string_twins) and matches wherever a gap names the number, and a word type that needs one
 of its parts (`requires_any`) also takes a lone string, so a copy alone is a word. Parsing adds them;
 the design file never lists them.
@@ -240,8 +240,8 @@ def parse_design(d: dict) -> Design:
     cx, cy = float(center.get("x", 500)), float(center.get("y", 500))
     layouts = [parse_layout(l, areas, cx, cy, twins_of) for l in d["layouts"]]
     if twins:
-        # a word that is only a string-only copy (五弦, 5S) is a word wherever a part on its own makes one: its
-        # number alone still reads as a hui (the hui slot comes first), so nothing typed before changes
+        # a word that is only a string-only copy (五, 5S) is a word wherever a part on its own makes one: a bare
+        # md_5 still reads as a hui (the hui slot comes first), so 43 is still hui + string
         for l in layouts:
             if l.requires_any:
                 l.requires_any += [e.name for s in l.slots for alt in s.alternatives if len(alt) == 1
