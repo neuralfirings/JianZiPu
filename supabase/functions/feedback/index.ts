@@ -4,7 +4,7 @@
 // the message in public.feedback (status 'new'), then emails FEEDBACK_TO (or the Builder's admins)
 // through Resend with the pictures attached. Setup and secrets: README.md in this folder.
 import { LIMITS, older, originAllowed, parse, senderHash } from './check.ts';
-import { feedbackMail } from './mail.ts';
+import { feedbackMail, reviewLink } from './mail.ts';
 import { GHOSTS_QUERY, ghostOf, type UpcomingRow } from './ghosts.ts';
 
 const env = (k: string, fallback = '') => Deno.env.get(k) ?? fallback;
@@ -152,8 +152,7 @@ Deno.serve(async (req) => {
       const to = await recipients();
       if (to.length) {
         // REVIEW_URL: the Builder admins review in (the Change Request emails' secret too); online by default
-        const review = env('REVIEW_URL', 'https://builder.jianzipufont.com').replace(/\/$/, '');
-        const m = feedbackMail({ entry: p.entry, pictures: paths.length, reviewUrl: `${review}/review?tab=feedback&f=${id}` });
+        const m = feedbackMail({ entry: p.entry, pictures: paths.length, reviewUrl: reviewLink(env('REVIEW_URL', 'https://builder.jianzipufont.com'), id) });
         const attachments = await Promise.all(p.pictures.map(async (pic, i) => ({
           filename: paths[i].split('/')[1], content: base64(new Uint8Array(await pic.file.arrayBuffer())),
         })));

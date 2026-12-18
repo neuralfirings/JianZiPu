@@ -239,7 +239,7 @@
     {#if !hosted.user || !hosted.isAdmin}
       <!-- not an admin: nothing more -->
     {:else if tab === 'feedback'}
-      <FeedbackInbox focus={page.url.searchParams.get('f')} oncount={(n) => (newFeedback = n)} />
+      <FeedbackInbox focus={page.url.searchParams.get('id') ?? page.url.searchParams.get('f')} oncount={(n) => (newFeedback = n)} />
     {:else}
       <div class="row top">
         <h3>Change Requests</h3>

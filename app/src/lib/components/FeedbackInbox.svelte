@@ -14,7 +14,7 @@
   import { day, hhmm, pilot } from '$lib/pilot.svelte';
   import { aboutOf, allFeedback, hasTableColumns, KIND_LABEL, OPEN, otherDetails, pictureBlobs, senderOf, senders, shortId, STATUSES, STATUS_LABEL, STATUS_PILL, updateFeedback, type Feedback, type FeedbackKind, type FeedbackPatch, type FeedbackStatus } from '$lib/feedback';
   import { fontChoices, loadFont, nextFontOf, STABLE, type FontChoice } from '$lib/feedbackFonts';
-  import { rowChoices, rowNamed, rowUrl } from '$lib/feedbackRows';
+  import { rowChoices, rowNamed, rowOfLink, rowUrl } from '$lib/feedbackRows';
   import { draftRow, isDraftId } from '$lib/glossaryDrafts';
   import { app } from '$lib/state.svelte';
   import FeedbackAlso from './FeedbackAlso.svelte';
@@ -22,7 +22,7 @@
   import FeedbackTable from './FeedbackTable.svelte';
   import SearchPick from './SearchPick.svelte';
 
-  /** `focus`: a message to open (the admins' email links to it: ?tab=feedback&f=<id>). */
+  /** `focus`: a message to open, by its id or short id (the admins' email links to it: ?tab=feedback&id=<short id>). */
   let { focus = null, oncount }: { focus?: string | null; oncount?: (n: number) => void } = $props();
 
   let list = $state<Feedback[] | null>(null);
@@ -174,6 +174,20 @@
   const chooseView = (v: 'inbox' | 'table') => (v === 'table' && fromTable ? void backToTable() : (view = v));
   // the browser's Back from a message opened from the table
   $effect(() => { if (fromTable && view === 'inbox' && !inHistory()) void backToTable(); });
+  // A message sent from a glossary row of the font page names that row in its link (#rmpgt2): it's linked to the row
+  // as Feedback opens (saved, once each), so Glossary ID starts filled in.
+  const linking = new Set<string>();
+  $effect(() => {
+    if (!list || !ready) return;
+    const todo = list.map((f) => ({ f, id: rowOfLink(f) })).filter((x) => x.id && !linking.has(x.f.id));
+    if (!todo.length) return;
+    todo.forEach((x) => linking.add(x.f.id));
+    void (async () => {
+      let n = 0;
+      for (const { f, id } of todo) { try { await saveRow(f.id, { glossary_id: id }); n++; } catch { /* err says why */ } }
+      if (n) pilot.say(`Linked ${n} ${n === 1 ? 'message' : 'messages'} sent from a glossary row to ${n === 1 ? 'its row' : 'their rows'}.`);
+    })();
+  });
   let focused = '';
   $effect(() => {
     // the full id (the email's link), or the short one from a note (6 characters or more)

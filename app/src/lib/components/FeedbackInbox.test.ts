@@ -41,4 +41,21 @@ describe('a message opened from the Table', () => {
     expect((scrolled.mock.contexts[0] as HTMLElement).id).toBe('fbt-11111111-0000-4000-8000-000000000001');
     unmount(c);
   });
+
+  it('opens the message an email links to by its short id, and links messages sent from a glossary row to that row', async () => {
+    const rows = [msg({ id: 'fba21ad6-0000-4000-8000-000000000001', kind: 'row', glossary_id: null, link: 'https://jianzipufont.com/vnext#rmpgt2', email: 'a@x.org' }),
+      msg({ id: '4bfa396e-0000-4000-8000-000000000002', kind: 'row', glossary_id: null, link: 'https://jianzipufont.com/#61' }),
+      msg({ id: '761042fa-0000-4000-8000-000000000003', kind: 'request', glossary_id: null, link: 'https://jianzipufont.com/#rmpgt2' })];
+    const updates: [string, unknown][] = [];
+    let id = '';
+    const q: Record<string, unknown> = {};
+    Object.assign(q, { select: () => q, order: async () => ({ data: rows, error: null }), update: (p: unknown) => { updates.push(['', p]); return q; },
+      eq: (_k: string, v: string) => { id = v; updates[updates.length - 1][0] = v; return q; },
+      single: async () => ({ data: { ...rows.find((r) => r.id === id), ...(updates[updates.length - 1][1] as object) }, error: null }) });
+    hosted.client = { from: () => q } as unknown as SupabaseClient;
+    const c = mount(FeedbackInbox, { target: document.body, props: { focus: 'fba21ad6' } });
+    await vi.waitFor(() => expect(document.querySelector('.fid')?.textContent).toBe('#fba21ad6'));
+    await vi.waitFor(() => expect(updates.filter(([, p]) => 'glossary_id' in (p as object))).toEqual([['fba21ad6-0000-4000-8000-000000000001', { glossary_id: 'rmpgt2' }]]));
+    unmount(c);
+  });
 });
