@@ -447,7 +447,9 @@ def roundtrip(p: Preview, rows: list[GlyphRow]) -> list[dict]:
     shaped = shape(p, [c[2] for c in checks])
     fails = []
     for (glyph, f, v, want), s in zip(checks, shaped):
-        if s["glyphs"] != want:
+        # a number alone types its string-only copy (一 = md_1_str, features.gen_string_marks), drawn as the number
+        twin = [*want[:-1], f"{want[-1]}_str"]
+        if s["glyphs"] != want and not (s["glyphs"] == twin and twin[-1] in p.glyphs):
             fails.append({"glyph": glyph, "field": f, "value": v, "got": s["glyphs"], "texts": s["texts"],
                           "message": f"Typing “{v}” gives {' + '.join(s['glyphs'])}, not {glyph}."})
     return fails
