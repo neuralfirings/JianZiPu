@@ -3,6 +3,7 @@
 import type { WordPiece } from './api';
 import type { SvgMap } from './bundle';
 import { parseSvg } from './svg';
+import { drawingOf } from './twins';
 
 /** An example word as one standalone SVG, as Glyphs › Glossary draws it (GlossaryExample.svelte): each
  *  glyph at its place in the word, the glyphs in `mark` in the font page's red, the rest in ink; the
@@ -10,7 +11,7 @@ import { parseSvg } from './svg';
  *  can reach past its box, so in a browser fitToInk() then frames the ink itself. Its size is in font
  *  units (1000 to the em), as the page's examples are set. Null when nothing in it has a drawing. */
 export function exampleSvg(pieces: WordPiece[], svgs: SvgMap, mark: string[], control: string[] = []): string | null {
-  const els = pieces.flatMap((p) => p.elements).filter((e) => e.glyph && !control.includes(e.glyph) && parseSvg(svgs[e.glyph]));
+  const els = pieces.flatMap((p) => p.elements).filter((e) => e.glyph && !control.includes(e.glyph) && parseSvg(drawingOf(e.glyph, svgs)));
   if (!els.length) return null;
   const x0 = Math.min(...els.map((e) => e.x)), x1 = Math.max(...els.map((e) => e.x + e.size[0]));
   const y0 = Math.min(...els.map((e) => e.y)), y1 = Math.max(...els.map((e) => e.y + e.size[1]));
@@ -19,7 +20,7 @@ export function exampleSvg(pieces: WordPiece[], svgs: SvgMap, mark: string[], co
   // each glyph's drawing scaled into its part's box as <svg viewBox> would (centred, aspect kept), but as a
   // group, so the ink can be measured and nothing is clipped at the box
   const parts = els.map((e) => {
-    const g = parseSvg(svgs[e.glyph])!;
+    const g = parseSvg(drawingOf(e.glyph, svgs))!;
     const [vx, vy, vw, vh] = g.viewBox.split(/[\s,]+/).map(Number);
     const k = Math.min(e.size[0] / vw, e.size[1] / vh);
     const dx = e.x + (e.size[0] - vw * k) / 2 - vx * k, dy = -(e.y + e.size[1]) + (e.size[1] - vh * k) / 2 - vy * k;

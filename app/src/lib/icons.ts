@@ -82,6 +82,7 @@ export { default as ToolText } from '@lucide/svelte/icons/type';
 export { default as ToolHand } from '@lucide/svelte/icons/hand';
 export { default as ToolZoom } from '@lucide/svelte/icons/zoom-in';
 export { default as Grid } from '@lucide/svelte/icons/grid-3x3';
+export { default as CalligraphyGuide } from '@lucide/svelte/icons/square-asterisk'; // the glyph editor's 米字格
 export { default as Shortcuts } from '@lucide/svelte/icons/keyboard';
 export { default as Union } from '@lucide/svelte/icons/squares-unite';
 export { default as Subtract } from '@lucide/svelte/icons/squares-subtract';
@@ -96,3 +97,5 @@ export { default as Up } from '@lucide/svelte/icons/arrow-up';            // mov
 export { default as Down } from '@lucide/svelte/icons/arrow-down';        // move later in a list
 export { default as Mail } from '@lucide/svelte/icons/mail';              // write an email
 export { default as Copy } from '@lucide/svelte/icons/copy';              // copy to the clipboard
+export { default as People } from '@lucide/svelte/icons/users';           // others asked for the same thing
+export { default as Duplicate } from '@lucide/svelte/icons/copy-x';        // a message that repeats another

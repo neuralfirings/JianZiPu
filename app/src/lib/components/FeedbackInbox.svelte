@@ -7,18 +7,22 @@
   // From + Email them an update writes one person an HTML email on their messages (FeedbackMail.svelte).
   // Find looks for a message by its id (#a1b2c3d4, for "dup of …" notes) or its words.
   import * as I from '$lib/icons';
+  import { pushState } from '$app/navigation';
+  import { page } from '$app/state';
+  import { tick } from 'svelte';
   import { hosted } from '$lib/hosted.svelte';
   import { day, hhmm, pilot } from '$lib/pilot.svelte';
   import { aboutOf, allFeedback, hasTableColumns, KIND_LABEL, OPEN, otherDetails, pictureBlobs, senderOf, senders, shortId, STATUSES, STATUS_LABEL, STATUS_PILL, updateFeedback, type Feedback, type FeedbackKind, type FeedbackPatch, type FeedbackStatus } from '$lib/feedback';
   import { fontChoices, loadFont, nextFontOf, STABLE, type FontChoice } from '$lib/feedbackFonts';
-  import { rowChoices, rowNamed, rowUrl } from '$lib/feedbackRows';
+  import { rowChoices, rowNamed, rowOfLink, rowUrl } from '$lib/feedbackRows';
   import { draftRow, isDraftId } from '$lib/glossaryDrafts';
   import { app } from '$lib/state.svelte';
+  import FeedbackAlso from './FeedbackAlso.svelte';
   import FeedbackMail from './FeedbackMail.svelte';
   import FeedbackTable from './FeedbackTable.svelte';
   import SearchPick from './SearchPick.svelte';
 
-  /** `focus`: a message to open (the admins' email links to it: ?tab=feedback&f=<id>). */
+  /** `focus`: a message to open, by its id or short id (the admins' email links to it: ?tab=feedback&id=<short id>). */
   let { focus = null, oncount }: { focus?: string | null; oncount?: (n: number) => void } = $props();
 
   let list = $state<Feedback[] | null>(null);
@@ -145,6 +149,45 @@
       throw e;
     }
   }
+  // A message opened from the Table (its ID, or a link to another message under a Glossary ID): Back to the table, or
+  // the browser's Back, returns to the table at that row. A history entry of its own, with the same address.
+  let fromTable = $state<string | null>(null);
+  const inHistory = () => !!(page.state as { feedbackInbox?: boolean }).feedbackInbox;
+  /** Open message `id` from the table's row `row` (the same message, or one linked under its Glossary ID). */
+  function openFromTable(id: string, row: string) {
+    const f = list?.find((x) => x.id === id);
+    if (!f) return;
+    view = 'inbox';
+    void open(f);
+    if (!inHistory()) pushState('', { feedbackInbox: true });
+    fromTable = row;
+  }
+  async function backToTable() {
+    const row = fromTable;
+    fromTable = null;
+    view = 'table';
+    if (inHistory()) history.back();
+    await tick();
+    if (row) document.getElementById(`fbt-${row}`)?.scrollIntoView({ block: 'center' });
+  }
+  /** Inbox or Table, from the switch: Table after a message opened from it goes back to its row. */
+  const chooseView = (v: 'inbox' | 'table') => (v === 'table' && fromTable ? void backToTable() : (view = v));
+  // the browser's Back from a message opened from the table
+  $effect(() => { if (fromTable && view === 'inbox' && !inHistory()) void backToTable(); });
+  // A message sent from a glossary row of the font page names that row in its link (#rmpgt2): it's linked to the row
+  // as Feedback opens (saved, once each), so Glossary ID starts filled in.
+  const linking = new Set<string>();
+  $effect(() => {
+    if (!list || !ready) return;
+    const todo = list.map((f) => ({ f, id: rowOfLink(f) })).filter((x) => x.id && !linking.has(x.f.id));
+    if (!todo.length) return;
+    todo.forEach((x) => linking.add(x.f.id));
+    void (async () => {
+      let n = 0;
+      for (const { f, id } of todo) { try { await saveRow(f.id, { glossary_id: id }); n++; } catch { /* err says why */ } }
+      if (n) pilot.say(`Linked ${n} ${n === 1 ? 'message' : 'messages'} sent from a glossary row to ${n === 1 ? 'its row' : 'their rows'}.`);
+    })();
+  });
   let focused = '';
   $effect(() => {
     // the full id (the email's link), or the short one from a note (6 characters or more)
@@ -203,8 +246,8 @@
 
 <div class="bar">
   <span class="views" role="group" aria-label="View">
-    <button class="chip sm" aria-pressed={view === 'inbox'} onclick={() => (view = 'inbox')}>Inbox</button>
-    <button class="chip sm" aria-pressed={view === 'table'} onclick={() => (view = 'table')}>Table</button>
+    <button class="chip sm" aria-pressed={view === 'inbox'} onclick={() => chooseView('inbox')}>Inbox</button>
+    <button class="chip sm" aria-pressed={view === 'table'} onclick={() => chooseView('table')}>Table</button>
   </span>
   <div class="showpick muted small" bind:this={showMenu}>Show
     <button id="fb-show" class="sm face" onclick={() => (showing = !showing)} aria-haspopup="true" aria-expanded={showing}>
@@ -254,7 +297,7 @@
 </div>
 {#if fontErr}<div class="banner danger"><span class="ic"><I.Problem /></span><span>{fontErr}</span></div>{/if}
 {#if list && !ready}<div class="banner info"><span class="ic"><I.Info /></span><span>Glossary ID, Example and Comments need three new columns in Supabase: run <code>supabase/012_feedback_table.sql</code> in its SQL editor, then reload.</span></div>{/if}
-{#if mailing}<FeedbackMail list={mailList} picked={pickedShown.length > 0} {font} {nextFont} {family} onclose={() => (mailing = false)} />{/if}
+{#if mailing}<FeedbackMail list={mailList} picked={pickedShown.length > 0} {font} {nextFont} {family} onsave={saveRow} onclose={() => (mailing = false)} />{/if}
 
 {#if app.rowsWithoutId}
   <div class="banner info"><span class="ic"><I.Info /></span><span>{app.rowsWithoutId} glossary {app.rowsWithoutId === 1 ? 'row has' : 'rows have'} no id yet, so Glossary ID can't list {app.rowsWithoutId === 1 ? 'it' : 'them'}: a row gets its id when the glossary is saved.{app.dirty ? ' Save or undo your other changes first.' : ''}</span>
@@ -267,7 +310,7 @@
 {:else if !shown.length}
   <p class="muted">{q.trim() ? `Nothing matches "${q.trim()}" here.${show !== 'all' || kind !== 'all' || from !== 'all' ? ' Try Show: All, All kinds and From: Anyone.' : ''}` : from !== 'all' ? 'Nothing from them with these choices: try Show: All.' : show !== 'all' && same(show, OPEN) ? 'Nothing open: no message is New, Read or Need info.' : show !== 'all' && !show.length ? 'No status ticked in Show.' : 'None.'}</p>
 {:else if view === 'table'}
-  <FeedbackTable list={shown} bind:picked {rows} {family} {nextFamily} page={font.page} onsave={saveRow} onopen={(id) => { const f = list!.find((x) => x.id === id); view = 'inbox'; if (f) void open(f); }} />
+  <FeedbackTable list={shown} all={list} bind:picked {rows} {family} {nextFamily} page={font.page} onsave={saveRow} onopen={openFromTable} />
 {:else}
   <div class="inbox">
     <ul class="msgs" aria-label="Messages">
@@ -298,6 +341,9 @@
       {#if !current}
         <p class="muted">Open a message to read it, see its pictures and set its status.</p>
       {:else}
+        {#if fromTable}
+          <button class="quiet sm back" onclick={backToTable}><I.Back size={14} /> Back to the table</button>
+        {/if}
         <div class="head">
           <span class="tag">{KIND_LABEL[current.kind]}</span>
           <span class="muted small">{day(current.created_at)} {hhmm(current.created_at)}</span>
@@ -342,6 +388,10 @@
                 <button class="quiet sm" onclick={() => (glossaryId = '')}>Clear</button>
               {/if}
             </div>
+            {#if glossaryId}
+              <FeedbackAlso all={list ?? []} f={current} {glossaryId} onsave={saveRow} onopen={(id) => { const x = list?.find((m) => m.id === id); if (x) void open(x); }}
+                onthis={async (p) => { status = p.status ?? status; note = p.note ?? note; await save(); }} />
+            {/if}
             <p class="muted small">A row gets its id when the glossary is saved: one added since isn't listed yet. Working on a new character? Add its row in Glyphs › Glossary (a <code>*</code> for its glyph until it's drawn), save, then choose it here.</p>
             <label class="small">Example <span class="muted">(what to type, in ASCII, 中文 or both: k3 勾三)</span>
               <input id="fb-example" class="mono" bind:value={example} placeholder="k3 勾三" />
@@ -412,6 +462,7 @@
   .text { color: var(--ink-muted); display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .pill.sm { height: 20px; padding: 0 var(--space-3); font-size: var(--t-caption); }
   .detail { border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-panel); padding: var(--space-6); display: flex; flex-direction: column; gap: var(--space-4); min-height: 240px; }
+  .back { align-self: flex-start; }
   .head { display: flex; gap: var(--space-3); align-items: center; }
   .cjk-about { margin: 0; font-family: var(--font-serif); font-size: var(--t-heading); font-weight: 600; }
   .body { margin: 0; white-space: pre-wrap; font-size: var(--t-body); }

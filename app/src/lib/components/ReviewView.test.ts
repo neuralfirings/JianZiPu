@@ -146,4 +146,25 @@ describe('ReviewView', () => {
     app.requests = [];
     unmount(c);
   });
+  it('Release\'s Preview: the changes against your Builder, the one changed here beside yours, but nothing to pick or apply', () => {
+    const font = { md_a: SVG('M0 0h5v5z'), md_b: SVG('M0 0h6v6z') };
+    app.lineSvgs = font;
+    app.design = design; app.typing = {};
+    // md_a: the request changed it, and so did your Builder since (changed here); md_b: only the request
+    app.svgs = { md_a: SVG('M3 3h5v5z'), md_b: SVG('M0 0h6v6z') };
+    const req = makeBundle({ design, typing: {}, svgs: { md_a: SVG('M1 1h5v5z'), md_b: SVG('M1 1h6v6z') }, baseDesign: design, baseTyping: {},
+      baseSvgs: font, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+    const c = mount(ReviewView, { target: document.body, props: { bundle: req, mode: 'owner', name: 'Nancy', preview: true } });
+    flushSync();
+    expect([...document.querySelectorAll('.ihead .key')].map((k) => k.textContent)).toEqual(['md_a', 'md_b']);
+    const pills = [...document.querySelectorAll('.item')].map((it) => [...it.querySelectorAll('.ihead .pill')].map((p) => p.textContent?.trim()));
+    expect(pills).toEqual([['changed here since'], []]);
+    expect(captions().slice(0, 3)).toEqual(['Before', 'The request', 'Your Builder now']);
+    // only looking: no Keep / Skip, no picking a side, no Apply
+    const buttons = [...document.querySelectorAll('button')].map((b) => b.textContent?.trim());
+    for (const t of ['Keep', 'Skip', 'Keep all', 'Skip all', "Use Nancy's", "Keep your Builder's"]) expect(buttons).not.toContain(t);
+    expect(document.querySelector('.applybar')).toBeNull();
+    expect(document.querySelector('.pickrow')).toBeNull();
+    unmount(c);
+  });
 });

@@ -8,7 +8,7 @@ where the settings live. Secrets never go in this repository.
 | Your computer | The local Builder: releases, git (Review works online too) | this repo, `builder/.env` |
 | Supabase | Sign-in, drafts, Change Requests, emails, the font page's feedback | supabase.com dashboard, `supabase/` |
 | Railway | The online Builder at builder.jianzipufont.com (Review too, for admins) | railway.com, `Dockerfile` |
-| Resend | Sends the Change Request and feedback emails | resend.com, `supabase/functions/notify/`, `supabase/functions/feedback/` |
+| Resend | Sends the Change Request and feedback emails, and the update emails from Review › Feedback | resend.com, `supabase/functions/notify/`, `supabase/functions/feedback/`, `supabase/functions/send-update/` |
 | GitHub | Code, tags, releases, the ruleset on main | repository Settings, `.github/workflows/` |
 | Cloudflare Pages | The font page at jianzipufont.com | dash.cloudflare.com, `site/` |
 | EmailOctopus | The "send me the font" email on the font page, and the email list shared with Guqin Tabs | emailoctopus.com, `site/index.html` |
@@ -153,6 +153,12 @@ opens it in the Builder's Review › Feedback (signed in as an admin, online or
 on your computer), with its pictures: link it to its glossary row there, and
 set its status (New, Read, Need info, WIP, Done, Won't do), a ticket link and
 your own note.
+
+To write people back from the Builder (**Email the N selected…** → **Send now**),
+deploy the `send-update` function too: `supabase functions deploy send-update`
+(it uses the same `RESEND_API_KEY`; `supabase/functions/send-update/README.md`).
+It sends from `hi@jianzipufont.com` unless you change From, with a copy to the
+same address, and replies go to it: give that address an inbox or forwarding.
 
 ### Spam check (Cloudflare Turnstile)
 

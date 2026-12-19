@@ -26,3 +26,12 @@ export function rowNamed(rows: GlossaryRows, typing: T.Typing, id: string | null
 
 /** Its link on a font page (the released glossary, or the next release's): the page anchors a row by its id. */
 export const rowUrl = (page: string, id: string) => `${page.replace(/#.*$/, '')}#${id}`;
+
+/** The glossary row a message sent from a row of the font page is about: its link's anchor (the page anchors each row
+ *  by its id, jianzipufont.com/vnext#rmpgt2), for a message not linked to a row yet. Null for any other message, and
+ *  for an old link that anchors a row by its number. */
+export function rowOfLink(f: { kind: string; link: string | null; glossary_id: string | null }): string | null {
+  if (f.kind !== 'row' || f.glossary_id || !f.link) return null;
+  const id = f.link.split('#')[1] ?? '';
+  return isRowId(id) ? id : null;
+}

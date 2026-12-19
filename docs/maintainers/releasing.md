@@ -197,6 +197,11 @@ side. Pick one (**Use the request's** or **Keep your Builder's**), then
 Builder's for every change shown, there is nothing to apply: the button says
 **Done: keep your Builder's**, and it carries on the same way.
 
+**Preview** beside a request shows its changes your Builder doesn't have as
+the request does (the ones to copy in, and the ones changed here since, with
+your Builder's version beside them) without copying anything in. It stays
+there once a request is in, for the ones you changed since.
+
 Only kept changes come in. Skipped ones stay in the tester's draft, to send
 again. A request on top of an earlier one (**On top of** in Review) holds that
 one's change too, like a commit holds its parent's: a glyph 5 long, 5 → 8 in

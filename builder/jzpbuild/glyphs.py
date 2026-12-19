@@ -11,6 +11,7 @@ Codepoints start at 58101 (decimal), assigned in sorted-filename order, which
 keeps every component at the same codepoint as the current font.
 """
 
+import copy
 import xml.etree.ElementTree as ET
 
 import pathops
@@ -146,3 +147,17 @@ def add_component_glyphs(font: TTFont, components_dir=None) -> None:
         xmin = min((x for x, y in glyph.coordinates), default=0) if glyph.numberOfContours else 0
         add_glyph(font, name, glyph, advance=0, lsb=xmin, codepoint=code)
         code += 1
+
+
+def add_string_twins(font: TTFont, twins: dict[str, str]) -> list[str]:
+    """Each string-only copy (schema.string_twins: {copy: number}) as its number's drawing and width,
+    with no code point: only 五弦 / 5S types it. Copies the font has, or whose number it lacks, are
+    skipped. Returns the names added."""
+    glyf, hmtx = font["glyf"], font["hmtx"]
+    added = []
+    for twin, num in twins.items():
+        if twin in glyf.glyphs or num not in glyf.glyphs:
+            continue
+        add_glyph(font, twin, copy.deepcopy(glyf[num]), *hmtx.metrics[num])
+        added.append(twin)
+    return added

@@ -199,9 +199,12 @@ export function snapshot(draft: Bundle, fontSvgs: SvgMap, chosen: string[]): { b
     glossary: baseGlossary, glossaryLayout: baseLayout });
   const svgs: SvgMap = { ...start, ...m.svgWrites };
   for (const n of m.svgDeletes) delete svgs[n];
+  // its base is where it started (`start`), so a glyph it added stays added even once the font has it
+  // (a release branch with the request in): a change you made to that glyph since is then a clash, not
+  // something the request's older drawing quietly comes back over
   const bundle = makeBundle({
     design: m.design, typing: m.typing, svgs, baseDesign: draft.base.design, baseTyping: draft.base.typing,
-    baseSvgs: { ...fontSvgs, ...draft.base.svgs }, base: draft.manifest.base, author: draft.manifest.author,
+    baseSvgs: start, base: draft.manifest.base, author: draft.manifest.author,
     glossary: m.glossary, baseGlossary, glossaryLayout: m.glossaryLayout, baseGlossaryLayout: baseLayout
   });
   keepNewBaseSvgs(bundle, start, fontSvgs);      // a request on top of another: the glyphs that one added

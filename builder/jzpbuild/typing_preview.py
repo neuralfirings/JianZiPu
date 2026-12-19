@@ -38,6 +38,7 @@ from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.ttLib import TTFont
 
 from . import config, features
+from .glyphs import add_string_twins
 from .data import GlyphRow, load_char_to_glyph_name, resolve_char_to_glyph_name
 from .positioning import schema
 
@@ -45,10 +46,14 @@ ROW_FIELDS = ("glyph_name", "vert_variant", "common", "latin", "latin_alt",
               "simplified", "traditional", "pinyin")   # pinyin: not typed
 SPELLING_FIELDS = ("latin", "latin_alt", "simplified", "traditional")
 # letters and digits, starting with a letter (a leading digit reads as a string or position number);
-# [ and ] too (features.spell_latin: bracketleft / bracketright), so 【 】 type through them
-LATIN_RE = re.compile(r"^[A-Za-z\[\]][A-Za-z0-9\[\]]*$")
+# [ and ] too (features.spell_latin: bracketleft / bracketright), so 【 】 type through them; and at the
+# end, ~ and a number for a variant (an~2: 按乙)
+LATIN_RE = re.compile(r"^[A-Za-z\[\]][A-Za-z0-9\[\]]*(?:~[0-9]+)?$")
 HAN_RE = re.compile(r"^[㐀-鿿豈-﫿\U00020000-\U0002ffff]+$")
 RESERVED = {"点", "點", "徽", "。", "，"}
+# after a number they make it the string (五弦 = 5S = string 5), so alone they can't type a glyph (features.XIAN)
+STRING_MARKS = {"弦", "絃", "S"}
+STRING_MARK_PROBLEM = "after a number it marks a string; it can't type a glyph"
 # CJK punctuation a Chinese spelling may hold (【 】 《 》 「 」 、 ！ …), not the marks the font reads
 # itself: 。 (a position, with 点 / 徽), and ， ： ｜, which become , : | (features.gen_c2j_char_symbols)
 NOT_SPELLABLE = {"。", "，", "：", "｜"}
@@ -126,15 +131,21 @@ def issues(rows: list[GlyphRow], known: set | None = None) -> dict:
     for r in rows:
         # each spelling of a field on its own (a field may hold several, space-separated)
         for f, v in [(f, v) for f in ("latin", "latin_alt") for v in r.spells(f)]:
-            if not LATIN_RE.match(v):
+            if v in STRING_MARKS:
+                errors.append({"kind": "invalid", "glyph": r.glyph_name, "field": f, "value": v,
+                               "message": f"“{v}”: {STRING_MARK_PROBLEM}."})
+            elif not LATIN_RE.match(v):
                 why = ("start with a letter: a leading digit is read as a string or position number"
-                       if v[0].isdigit() else "use only letters a–z, A–Z, digits, [ and ]")
+                       if v[0].isdigit() else "use only letters a–z, A–Z, digits, [ and ], and at the end ~ with a number (an~2)")
                 errors.append({"kind": "invalid", "glyph": r.glyph_name, "field": f, "value": v,
                                "message": f"“{v}”: {why}."})
         for f, v in [(f, v) for f in ("simplified", "traditional") for v in r.spells(f)]:
             if v in RESERVED:
                 errors.append({"kind": "invalid", "glyph": r.glyph_name, "field": f, "value": v,
                                "message": f"“{v}” alone marks a position; it can't type a glyph."})
+            elif v in STRING_MARKS:
+                errors.append({"kind": "invalid", "glyph": r.glyph_name, "field": f, "value": v,
+                               "message": f"“{v}”: {STRING_MARK_PROBLEM}."})
             elif not CHINESE_RE.match(v) or NOT_SPELLABLE.intersection(v):
                 bad = NOT_SPELLABLE.intersection(v)
                 why = (f"“{v}”: {'、'.join(sorted(bad))} is read by the font itself (a position, a comma, the vertical "
@@ -344,6 +355,8 @@ class PreviewFonts:
         t0 = time.time()
         font = TTFont(io.BytesIO(self._base_bytes(base_font)))
         drawn = _draw_in(font, sorted(drawings), drawings.get)
+        # a number marked as a string (五弦, 5S) types its string-only copy: a build from before them hasn't got it
+        add_string_twins(font, schema.string_twins({n: a.get("glyphs", []) for n, a in design.get("areas", {}).items()}))
         copied = _copy_chars(font, rows)
         _name_chars(font)                 # a font from before a character was named (分 as ch_fen)
         _add_control_glyphs(font)
@@ -434,7 +447,9 @@ def roundtrip(p: Preview, rows: list[GlyphRow]) -> list[dict]:
     shaped = shape(p, [c[2] for c in checks])
     fails = []
     for (glyph, f, v, want), s in zip(checks, shaped):
-        if s["glyphs"] != want:
+        # a number alone types its string-only copy (一 = md_1_str, features.gen_string_marks), drawn as the number
+        twin = [*want[:-1], f"{want[-1]}_str"]
+        if s["glyphs"] != want and not (s["glyphs"] == twin and twin[-1] in p.glyphs):
             fails.append({"glyph": glyph, "field": f, "value": v, "got": s["glyphs"], "texts": s["texts"],
                           "message": f"Typing “{v}” gives {' + '.join(s['glyphs'])}, not {glyph}."})
     return fails

@@ -1,0 +1,4787 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE score-partwise PUBLIC "-//Recordare//DTD MusicXML 4.0 Partwise//EN" "http://www.musicxml.org/dtds/partwise.dtd">
+<score-partwise version="4.0">
+  <work>
+    <work-title>酒狂</work-title>
+    </work>
+  <identification>
+    <creator type="composer">据《神奇秘谱》1425年
+姚 丙 炎打谱
+许 健记谱</creator>
+    <encoding>
+      <software>MuseScore Studio 4.7.8</software>
+      <encoding-date>2026-12-13</encoding-date>
+      <supports element="accidental" type="yes"/>
+      <supports element="beam" type="yes"/>
+      <supports element="print" attribute="new-page" type="yes" value="yes"/>
+      <supports element="print" attribute="new-system" type="yes" value="yes"/>
+      <supports element="stem" type="yes"/>
+      </encoding>
+    <miscellaneous>
+      <miscellaneous-field name="creationDate">2026-12-13</miscellaneous-field>
+      <miscellaneous-field name="platform">Apple Macintosh</miscellaneous-field>
+      </miscellaneous>
+    </identification>
+  <defaults>
+    <scaling>
+      <millimeters>7</millimeters>
+      <tenths>40</tenths>
+      </scaling>
+    <page-layout>
+      <page-height>1596.57</page-height>
+      <page-width>1233.71</page-width>
+      <page-margins type="even">
+        <left-margin>85.7143</left-margin>
+        <right-margin>85.7143</right-margin>
+        <top-margin>85.7143</top-margin>
+        <bottom-margin>85.7143</bottom-margin>
+        </page-margins>
+      <page-margins type="odd">
+        <left-margin>85.7143</left-margin>
+        <right-margin>85.7143</right-margin>
+        <top-margin>85.7143</top-margin>
+        <bottom-margin>85.7143</bottom-margin>
+        </page-margins>
+      </page-layout>
+    <appearance>
+      <line-width type="light barline">1.8</line-width>
+      <line-width type="heavy barline">5.5</line-width>
+      <line-width type="beam">5</line-width>
+      <line-width type="bracket">4.5</line-width>
+      <line-width type="dashes">1</line-width>
+      <line-width type="enclosure">1</line-width>
+      <line-width type="ending">1.1</line-width>
+      <line-width type="extend">1</line-width>
+      <line-width type="leger">1.6</line-width>
+      <line-width type="pedal">1.1</line-width>
+      <line-width type="octave shift">1.1</line-width>
+      <line-width type="slur middle">2.1</line-width>
+      <line-width type="slur tip">0.5</line-width>
+      <line-width type="staff">1.1</line-width>
+      <line-width type="stem">1</line-width>
+      <line-width type="tie middle">2.1</line-width>
+      <line-width type="tie tip">0.5</line-width>
+      <line-width type="tuplet bracket">1</line-width>
+      <line-width type="wedge">1.2</line-width>
+      <note-size type="cue">70</note-size>
+      <note-size type="grace">70</note-size>
+      <note-size type="grace-cue">49</note-size>
+      </appearance>
+    <music-font font-family="Leland"/>
+    <word-font font-family="Edwin" font-size="10"/>
+    <lyric-font font-family="JianZiPu" font-size="24"/>
+    </defaults>
+  <credit page="1">
+    <credit-type>title</credit-type>
+    <credit-words default-x="616.86" default-y="1510.86" justify="center" valign="top" font-family="TW-Kai" font-size="28">酒狂</credit-words>
+    </credit>
+  <credit page="1">
+    <credit-type>composer</credit-type>
+    <credit-words default-x="1148" default-y="1355.68" justify="right" valign="bottom" font-family="TW-Kai" font-size="14">据《神奇秘谱》1425年
+</credit-words>
+    <credit-words>姚 丙 炎打谱
+</credit-words>
+    <credit-words>许 健记谱</credit-words>
+    </credit>
+  <credit page="1">
+    <credit-type>lyricist</credit-type>
+    <credit-words default-x="85.71" default-y="1355.68" justify="left" valign="bottom" font-family="Georgia" font-size="14">1 = F
+</credit-words>
+    <credit-words font-family="TW-Kai">正调定弦：</credit-words>
+    <credit-words font-family="Georgia">5,, 6,, 1, 2, 3, 5, 6,</credit-words>
+    <credit-words font-family="TW-Kai"> </credit-words>
+    </credit>
+  <part-list>
+    <score-part id="P1">
+      <part-name>Guqin</part-name>
+      <score-instrument id="P1-I1">
+        <instrument-name>Guqin</instrument-name>
+        <instrument-sound>pluck.guqin</instrument-sound>
+        </score-instrument>
+      <midi-device id="P1-I1" port="1"></midi-device>
+      <midi-instrument id="P1-I1">
+        <midi-channel>1</midi-channel>
+        <midi-program>108</midi-program>
+        <volume>78.7402</volume>
+        <pan>0</pan>
+        </midi-instrument>
+      </score-part>
+    </part-list>
+  <part id="P1">
+    <measure number="1" width="599.04">
+      <print>
+        <system-layout>
+          <system-margins>
+            <left-margin>66.79</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <top-system-distance>235.31</top-system-distance>
+          </system-layout>
+        </print>
+      <attributes>
+        <divisions>4</divisions>
+        <key>
+          <fifths>-1</fifths>
+          <mode>major</mode>
+          </key>
+        <clef>
+          <sign>G</sign>
+          <line>2</line>
+          </clef>
+        </attributes>
+      <direction placement="above">
+        <direction-type>
+          <words enclosure="rectangle" relative-y="10" font-size="12">1</words>
+          </direction-type>
+        </direction>
+      <direction placement="above" system="only-top">
+        <direction-type>
+          <metronome parentheses="no" default-y="17.42" relative-y="20">
+            <beat-unit>quarter</beat-unit>
+            <per-minute>82</per-minute>
+            </metronome>
+          </direction-type>
+        <sound tempo="82"/>
+        </direction>
+      <note default-x="73.72" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-38.22" default-y="-40" relative-x="48.32" relative-y="-99.54">
+          <syllabic>single</syllabic>
+          <text>#[#散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="163.13" default-y="-30">
+        <pitch>
+          <step>G</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="22.57" relative-y="-107.7">
+          <syllabic>single</syllabic>
+          <text> #大九挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="249.95" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="1.21" relative-y="-104.79">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      <note default-x="336.77" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-y="-40" relative-x="12.43" relative-y="-100.62">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="423.6" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.4" relative-y="-102.03">
+          <syllabic>single</syllabic>
+          <text> #大七九挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="510.42" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="5.79" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="2" width="396.45">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="27.08" relative-y="-93.46">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="99.32" default-y="-15">
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="27.49" relative-y="-95.96">
+          <syllabic>single</syllabic>
+          <text> #大七抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="229.56" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="247.56" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="26.46" relative-y="-100.57">
+          <syllabic>single</syllabic>
+          <text> #撮大七,六|散,三 </text>
+          </lyric>
+        </note>
+      <note default-x="229.56" default-y="-15">
+        <chord/>
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="247.56" default-y="-15"/>
+        <stem>up</stem>
+        </note>
+      </measure>
+    <measure number="3" width="620.8">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>168.71</system-distance>
+          </system-layout>
+        </print>
+      <note default-x="73.72" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="164.6" default-y="-15">
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大七挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="255.48" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="-3.38" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      <note default-x="346.36" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="437.24" default-y="-10">
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大六四挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="528.12" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="5.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="4" width="431.37">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="103.38" default-y="0">
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大五六抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="239.7" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="257.7" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-39.76" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮大五六,六|散,三 #：从「再作</text>
+          </lyric>
+        </note>
+      <note default-x="239.7" default-y="0">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="257.7" default-y="5"/>
+        <stem>up</stem>
+        </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+        <repeat direction="backward"/>
+        </barline>
+      </measure>
+    <measure number="5" width="439.08">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>168.71</system-distance>
+          </system-layout>
+        </print>
+      <note default-x="73.72" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="136.7" default-y="0">
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大五六挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="199.49" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="1.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      <note default-x="262.65" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="325.63" default-y="-10">
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大六四挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="389.41" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="0.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="6" width="239.18">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="-15">
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大七挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="150.55" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="168.55" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮大七,六|散,三 </text>
+          </lyric>
+        </note>
+      <note default-x="150.55" default-y="-15">
+        <chord/>
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="168.55" default-y="-15"/>
+        <stem>up</stem>
+        </note>
+      </measure>
+    <measure number="7" width="373.9">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="-15">
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大七挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="136.26" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="3.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      <note default-x="201.43" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="264.4" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大七九挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="326.43" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="2.38" relative-y="-97.71">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="8" width="358.28">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>168.71</system-distance>
+          </system-layout>
+        </print>
+      <note default-x="73.72" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="138.37" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #名十挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="235.35" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="253.35" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮名十,六|散,三 </text>
+          </lyric>
+        </note>
+      <note default-x="235.35" default-y="-35">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="253.35" default-y="-35"/>
+        <stem>up</stem>
+        </note>
+      </measure>
+    <measure number="9" width="377.96">
+      <barline location="left">
+        <bar-style>heavy-light</bar-style>
+        <repeat direction="forward"/>
+        </barline>
+      <note default-x="31.36" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-44.94" default-y="-40" relative-x="36.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text>#「 #名十打摘五 </text>
+          </lyric>
+        </note>
+      <note default-x="96.01" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        </note>
+      <note default-x="192.99" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大九历七六 </text>
+          </lyric>
+        </note>
+      <note default-x="236.09" default-y="-30">
+        <pitch>
+          <step>G</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
+        </note>
+      <note default-x="279.19" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #名十掐起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="10" width="315.92">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="77.15" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #名十挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="174.13" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="192.13" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-39.76" default-y="-40" relative-x="54.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮名十,六|散,三 #从【再作</text>
+          </lyric>
+        </note>
+      <note default-x="174.13" default-y="-35">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="192.13" default-y="-35"/>
+        <stem>up</stem>
+        </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+        <repeat direction="backward"/>
+        </barline>
+      </measure>
+    <measure number="11" width="474.66">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>168.71</system-distance>
+          </system-layout>
+        </print>
+      <direction placement="above">
+        <direction-type>
+          <words enclosure="rectangle" relative-y="10">2</words>
+          </direction-type>
+        </direction>
+      <note default-x="73.72" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="136.7" default-y="-30">
+        <pitch>
+          <step>G</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <notations>
+          <slur type="start" bezier-x="16.831069" bezier-y="-10.201163" number="1"/>
+          </notations>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大九挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="196.73" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <notations>
+          <slur type="stop" number="1" bezier-x="-13.4316" bezier-y="-14.385434"/>
+          </notations>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="4.38" relative-y="-99.12">
+          <syllabic>single</syllabic>
+          <text> #:上,七,九 </text>
+          </lyric>
+        </note>
+      <note default-x="262.65" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="325.63" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <notations>
+          <slur type="start" bezier-x="17.174893" bezier-y="-9.746756" number="1"/>
+          </notations>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大七九挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="385.66" default-y="-15">
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <notations>
+          <slur type="stop" number="1" bezier-x="-13.087776" bezier-y="-14.788046"/>
+          </notations>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="4.38" relative-y="-94.88">
+          <syllabic>single</syllabic>
+          <text> #:上,七 </text>
+          </lyric>
+        </note>
+      <note default-x="420.54" default-y="-20" print-object="no">
+        <rest/>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        </note>
+      </measure>
+    <measure number="12" width="218.67">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="-15">
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大七抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="150.55" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="168.55" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮大七,六|散,三 </text>
+          </lyric>
+        </note>
+      <note default-x="150.55" default-y="-15">
+        <chord/>
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="168.55" default-y="-15"/>
+        <stem>up</stem>
+        </note>
+      </measure>
+    <measure number="13" width="358.83">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="-15">
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <notations>
+          <slur type="start" bezier-x="10.21146" bezier-y="-9.49509" number="1"/>
+          </notations>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大七挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="114.26" default-y="-10">
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <notations>
+          <slur type="stop" number="1" bezier-x="-9.341546" bezier-y="-10.35211"/>
+          </notations>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:上,六,四 </text>
+          </lyric>
+        </note>
+      <note default-x="201.43" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="264.4" default-y="-10">
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <notations>
+          <slur type="start" bezier-x="12.295445" bezier-y="-7.249252" number="1"/>
+          </notations>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大六四挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="303.19" default-y="0">
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <notations>
+          <slur type="stop" number="1" bezier-x="-7.257561" bezier-y="-12.290542"/>
+          </notations>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:上,五,六, </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="14" width="345.65">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>168.71</system-distance>
+          </system-layout>
+        </print>
+      <note default-x="73.72" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="136.7" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #名十挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="228.05" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="246.05" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮名十,六|散,三 </text>
+          </lyric>
+        </note>
+      <note default-x="228.05" default-y="-35">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="246.05" default-y="-35"/>
+        <stem>up</stem>
+        </note>
+      </measure>
+    <measure number="15" width="422.09">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="0">
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大五六挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="136.38" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      <note default-x="223.54" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="286.52" default-y="-10">
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大六四挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="347.42" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="16" width="284.43">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="-15">
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大七挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="166.83" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="184.83" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮大七,六|散,三 </text>
+          </lyric>
+        </note>
+      <note default-x="166.83" default-y="-15">
+        <chord/>
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="184.83" default-y="-15"/>
+        <stem>up</stem>
+        </note>
+      </measure>
+    <measure number="17" width="456.1">
+      <print new-page="yes" page-number="2">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <top-system-distance>70</top-system-distance>
+          </system-layout>
+        </print>
+      <note default-x="73.72" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="136.7" default-y="-15">
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大七挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="193.49" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="7.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      <note default-x="262.65" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="325.63" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大七九挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="381.43" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="18" width="265.29">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #名十抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="159.18" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="177.18" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮名十,六|散,三 </text>
+          </lyric>
+        </note>
+      <note default-x="159.18" default-y="-35">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="177.18" default-y="-35"/>
+        <stem>up</stem>
+        </note>
+      </measure>
+    <measure number="19" width="330.78">
+      <barline location="left">
+        <bar-style>heavy-light</bar-style>
+        <repeat direction="forward"/>
+        </barline>
+      <note default-x="31.36" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-44.94" default-y="-40" relative-x="45.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text>#「 #名十打摘五 </text>
+          </lyric>
+        </note>
+      <note default-x="87.16" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        </note>
+      <note default-x="170.87" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大九历七六 </text>
+          </lyric>
+        </note>
+      <note default-x="208.07" default-y="-30">
+        <pitch>
+          <step>G</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
+        </note>
+      <note default-x="245.27" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #名十掐起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="20" width="326.31">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>161.48</system-distance>
+          </system-layout>
+        </print>
+      <note default-x="73.72" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="136.7" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #名十挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="212.01" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="230.01" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-39.76" default-y="-40" relative-x="55.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮名十,六|散,三 #从【再作</text>
+          </lyric>
+        </note>
+      <note default-x="212.01" default-y="-35">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="230.01" default-y="-35"/>
+        <stem>up</stem>
+        </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+        <repeat direction="backward"/>
+        </barline>
+      </measure>
+    <measure number="21" width="467.69">
+      <barline location="left">
+        <bar-style>heavy-light</bar-style>
+        <repeat direction="forward"/>
+        </barline>
+      <direction placement="above">
+        <direction-type>
+          <words enclosure="rectangle" default-y="3.37" relative-y="10">3</words>
+          </direction-type>
+        </direction>
+      <note default-x="86.8" default-y="-60">
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-44.94" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text>#「 #散打五 </text>
+          </lyric>
+        </note>
+      <note default-x="149.78" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大九挑七 </text>
+          </lyric>
+        </note>
+      <note default-x="196.33" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      <note default-x="283.5" default-y="-65">
+        <pitch>
+          <step>G</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打四 </text>
+          </lyric>
+        </note>
+      <note default-x="346.47" default-y="-30">
+        <pitch>
+          <step>G</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大九挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="393.02" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="22" width="258.16">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大八五抹五 </text>
+          </lyric>
+        </note>
+      <note default-x="150.79" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="168.79" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-39.76" default-y="-40" relative-x="55.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮大八五,五|散,三 #从「再作</text>
+          </lyric>
+        </note>
+      <note default-x="150.79" default-y="-35">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="168.79" default-y="-35"/>
+        <stem>up</stem>
+        </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+        <repeat direction="backward"/>
+        </barline>
+      </measure>
+    <measure number="23" width="443.51">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>161.48</system-distance>
+          </system-layout>
+        </print>
+      <barline location="left">
+        <bar-style>heavy-light</bar-style>
+        <repeat direction="forward"/>
+        </barline>
+      <note default-x="95.88" default-y="-80">
+        <pitch>
+          <step>D</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <notations>
+          <slur type="start" bezier-x="12.295445" bezier-y="-7.249252" number="1"/>
+          </notations>
+        <lyric number="1" default-x="-44.94" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text>#「 #中十三半打一 </text>
+          </lyric>
+        </note>
+      <note default-x="134.67" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <notations>
+          <slur type="stop" number="1" bezier-x="-7.257561" bezier-y="-12.290542"/>
+          </notations>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:外,上,十 </text>
+          </lyric>
+        </note>
+      <note default-x="221.84" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散挑三 </text>
+          </lyric>
+        </note>
+      <note default-x="284.81" default-y="-60">
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大九打二 </text>
+          </lyric>
+        </note>
+      <note default-x="347.79" default-y="-60">
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散挑五 </text>
+          </lyric>
+        </note>
+      <note default-x="410.77" default-y="-65">
+        <pitch>
+          <step>G</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <notations>
+          <slur type="start" bezier-x="12.58568" bezier-y="-9.430245" number="1"/>
+          </notations>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #名十三点一打三 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="24" width="277.18">
+      <note default-x="12.5" default-y="-60">
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <notations>
+          <slur type="stop" number="1" bezier-x="-4.562956" bezier-y="-7.997508"/>
+          </notations>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:外,上,十,八 </text>
+          </lyric>
+        </note>
+      <note default-x="99.67" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="204.98" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="234.98" default-y="-45"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-39.76" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮大九,三|散,六 #：从「再作</text>
+          </lyric>
+        </note>
+      <note default-x="216.98" default-y="-50">
+        <chord/>
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="234.98" default-y="-55"/>
+        <stem>up</stem>
+        </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+        <repeat direction="backward"/>
+        </barline>
+      </measure>
+    <measure number="25" width="331.48">
+      <barline location="left">
+        <bar-style>heavy-light</bar-style>
+        <repeat direction="forward"/>
+        </barline>
+      <note default-x="31.36" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #名十打摘五 </text>
+          </lyric>
+        </note>
+      <note default-x="94.34" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #十,五 </text>
+          </lyric>
+        </note>
+      <note default-x="157.31" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大九历七六 </text>
+          </lyric>
+        </note>
+      <note default-x="220.29" default-y="-30">
+        <pitch>
+          <step>G</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #九,六 </text>
+          </lyric>
+        </note>
+      <note default-x="283.27" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #名十掐起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="26" width="368.6">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>161.48</system-distance>
+          </system-layout>
+        </print>
+      <note default-x="73.72" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="136.7" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #名十抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="242.01" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="260.01" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-39.76" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮名十,六|散,三 #：从「再作</text>
+          </lyric>
+        </note>
+      <note default-x="242.01" default-y="-35">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="260.01" default-y="-35"/>
+        <stem>up</stem>
+        </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+        <repeat direction="backward"/>
+        </barline>
+      </measure>
+    <measure number="27" width="413.59">
+      <direction placement="above">
+        <direction-type>
+          <words enclosure="rectangle" default-y="0.57" relative-y="10">4</words>
+          </direction-type>
+        </direction>
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="-30">
+        <pitch>
+          <step>G</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大九挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="132.13" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      <note default-x="219.3" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="282.27" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大七九挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="338.92" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="28" width="269.98">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="-15">
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大七抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="160.45" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="178.46" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮大七,六|散,三 </text>
+          </lyric>
+        </note>
+      <note default-x="160.45" default-y="-15">
+        <chord/>
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="178.46" default-y="-15"/>
+        <stem>up</stem>
+        </note>
+      </measure>
+    <measure number="29" width="439.74">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>161.48</system-distance>
+          </system-layout>
+        </print>
+      <note default-x="73.72" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="136.7" default-y="-15">
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大七挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="175.82" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      <note default-x="262.98" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="325.96" default-y="-10">
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大六四挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="365.08" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="30" width="224.93">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="0">
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大五六抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="150.55" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="168.55" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮大五六,六|散,三 </text>
+          </lyric>
+        </note>
+      <note default-x="150.55" default-y="0">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="168.55" default-y="5"/>
+        <stem>up</stem>
+        </note>
+      </measure>
+    <measure number="31" width="387.49">
+      <barline location="left">
+        <bar-style>heavy-light</bar-style>
+        <repeat direction="forward"/>
+        </barline>
+      <note default-x="31.36" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <notations>
+          <slur type="start" bezier-x="12.369003" bezier-y="-7.293517" number="1"/>
+          </notations>
+        <lyric number="1" default-x="-44.94" default-y="-40" relative-x="25.93" relative-y="-90.93">
+          <syllabic>single</syllabic>
+          <text>#「 #中六四打一 </text>
+          </lyric>
+        </note>
+      <note default-x="70.48" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <notations>
+          <slur type="stop" number="1" bezier-x="-7.3512" bezier-y="-12.334808"/>
+          </notations>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:外,上,五,六 </text>
+          </lyric>
+        </note>
+      <note default-x="157.64" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="220.62" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大五打二 </text>
+          </lyric>
+        </note>
+      <note default-x="283.6" default-y="-60">
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散挑五 </text>
+          </lyric>
+        </note>
+      <note default-x="346.57" default-y="-30">
+        <pitch>
+          <step>G</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <notations>
+          <slur type="start" bezier-x="7.591316" bezier-y="-8.748718" number="1"/>
+          </notations>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #跪六四打三 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="32" width="384.03">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>161.48</system-distance>
+          </system-layout>
+        </print>
+      <note default-x="73.72" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <notations>
+          <slur type="stop" number="1" bezier-x="-4.562956" bezier-y="-7.997508"/>
+          </notations>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:外,上,五,九 </text>
+          </lyric>
+        </note>
+      <note default-x="160.89" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="266.2" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="284.2" default-y="-45"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-39.76" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮大五,三|散,六 #：从「再作</text>
+          </lyric>
+        </note>
+      <note default-x="266.2" default-y="-15">
+        <chord/>
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="284.2" default-y="-15"/>
+        <stem>up</stem>
+        </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+        <repeat direction="backward"/>
+        </barline>
+      </measure>
+    <measure number="33" width="386.91">
+      <barline location="left">
+        <bar-style>heavy-light</bar-style>
+        <repeat direction="forward"/>
+        </barline>
+      <note default-x="31.36" default-y="-10">
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-55.1" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #「#跪五六打摘五 </text>
+          </lyric>
+        </note>
+      <note default-x="94.34" default-y="-10">
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #五点八,五 </text>
+          </lyric>
+        </note>
+      <note default-x="176.75" default-y="10">
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>down</stem>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大五历七六 </text>
+          </lyric>
+        </note>
+      <note default-x="239.72" default-y="5">
+        <pitch>
+          <step>G</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>down</stem>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #五,六 </text>
+          </lyric>
+        </note>
+      <note default-x="302.7" default-y="0">
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #名五六掐起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="34" width="281.22">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="0">
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #跪五六抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="157.89" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="175.89" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮跪五六,六|散,三 </text>
+          </lyric>
+        </note>
+      <note default-x="157.89" default-y="0">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="175.89" default-y="5"/>
+        <stem>up</stem>
+        </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+        <repeat direction="backward"/>
+        </barline>
+      </measure>
+    <measure number="35" width="441.71">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>161.48</system-distance>
+          </system-layout>
+        </print>
+      <barline location="left">
+        <bar-style>heavy-light</bar-style>
+        <repeat direction="forward"/>
+        </barline>
+      <note default-x="95.88" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <notations>
+          <slur type="start" bezier-x="12.295445" bezier-y="-7.249252" number="1"/>
+          </notations>
+        <lyric number="1" default-x="-44.94" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text>#「 #中六四打一 </text>
+          </lyric>
+        </note>
+      <note default-x="134.67" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <notations>
+          <slur type="stop" number="1" bezier-x="-7.257561" bezier-y="-12.290542"/>
+          </notations>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:外,上,五,六 </text>
+          </lyric>
+        </note>
+      <note default-x="221.84" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="284.81" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大五打二 </text>
+          </lyric>
+        </note>
+      <note default-x="347.79" default-y="-60">
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散挑五 </text>
+          </lyric>
+        </note>
+      <note default-x="410.77" default-y="-30">
+        <pitch>
+          <step>G</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <notations>
+          <slur type="start" bezier-x="12.939653" bezier-y="-8.321449" number="1"/>
+          </notations>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #跪六四打三 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="36" width="289.28">
+      <note default-x="12.5" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <notations>
+          <slur type="stop" number="1" bezier-x="-4.834648" bezier-y="-8.473702"/>
+          </notations>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:外,上,五,九 </text>
+          </lyric>
+        </note>
+      <note default-x="99.67" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="204.98" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="222.98" default-y="-45"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-39.76" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮大五,三|散,六 #：从「再作</text>
+          </lyric>
+        </note>
+      <note default-x="204.98" default-y="-15">
+        <chord/>
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="222.98" default-y="-15"/>
+        <stem>up</stem>
+        </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+        <repeat direction="backward"/>
+        </barline>
+      </measure>
+    <measure number="37" width="321.18">
+      <barline location="left">
+        <bar-style>heavy-light</bar-style>
+        <repeat direction="forward"/>
+        </barline>
+      <note default-x="76.86" default-y="-10">
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-44.94" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text>#「 #跪五六打摘五 </text>
+          </lyric>
+        </note>
+      <note default-x="106" default-y="-10">
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        </note>
+      <note default-x="149.72" default-y="10">
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>down</stem>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大五历七六 </text>
+          </lyric>
+        </note>
+      <note default-x="212.69" default-y="5">
+        <pitch>
+          <step>G</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>down</stem>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #五,六 </text>
+          </lyric>
+        </note>
+      <note default-x="275.67" default-y="0">
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #跪五六掐起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="38" width="338.87">
+      <print new-page="yes" page-number="3">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <top-system-distance>70</top-system-distance>
+          </system-layout>
+        </print>
+      <note default-x="73.72" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="136.7" default-y="0">
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #跪五六抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="219.96" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="237.96" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮跪五六,六|散,三 </text>
+          </lyric>
+        </note>
+      <note default-x="219.96" default-y="0">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="237.96" default-y="5"/>
+        <stem>up</stem>
+        </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+        <repeat direction="backward"/>
+        </barline>
+      </measure>
+    <measure number="39" width="430.16">
+      <barline location="left">
+        <bar-style>heavy-light</bar-style>
+        <repeat direction="forward"/>
+        </barline>
+      <note default-x="31.36" default-y="-60">
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-44.94" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text>#「 #散打五 </text>
+          </lyric>
+        </note>
+      <note default-x="94.34" default-y="10">
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大五挑七 </text>
+          </lyric>
+        </note>
+      <note default-x="149.84" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      <note default-x="237.01" default-y="-65">
+        <pitch>
+          <step>G</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打四 </text>
+          </lyric>
+        </note>
+      <note default-x="299.99" default-y="5">
+        <pitch>
+          <step>G</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大五挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="355.49" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="40" width="283.14">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="0">
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大四八抹五 </text>
+          </lyric>
+        </note>
+      <note default-x="158.74" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="176.74" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮大四八,五|散,三 </text>
+          </lyric>
+        </note>
+      <note default-x="158.74" default-y="0">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="176.74" default-y="5"/>
+        <stem>up</stem>
+        </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+        <repeat direction="backward"/>
+        </barline>
+      </measure>
+    <measure number="41" width="457.61">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>158.82</system-distance>
+          </system-layout>
+        </print>
+      <barline location="left">
+        <bar-style>heavy-light</bar-style>
+        <repeat direction="forward"/>
+        </barline>
+      <note default-x="95.88" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-44.94" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text>#「 #中六四打一 </text>
+          </lyric>
+        </note>
+      <note default-x="137.8" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:外,上,五,六 </text>
+          </lyric>
+        </note>
+      <note default-x="224.96" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="287.94" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大五打二 </text>
+          </lyric>
+        </note>
+      <note default-x="350.92" default-y="-60">
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散挑五 </text>
+          </lyric>
+        </note>
+      <note default-x="413.89" default-y="-30">
+        <pitch>
+          <step>G</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <notations>
+          <slur type="start" bezier-x="15.924559" bezier-y="-9.796094" number="1"/>
+          </notations>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #跪六四打三 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="42" width="267.8">
+      <note default-x="12.5" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <notations>
+          <slur type="stop" number="1" bezier-x="-4.562956" bezier-y="-7.997508"/>
+          </notations>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:外,上,五,九 </text>
+          </lyric>
+        </note>
+      <note default-x="99.67" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="174.74" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="192.74" default-y="-45"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮大五,三|散,六 </text>
+          </lyric>
+        </note>
+      <note default-x="174.74" default-y="-15">
+        <chord/>
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="192.74" default-y="-15"/>
+        <stem>up</stem>
+        </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+        <repeat direction="backward"/>
+        </barline>
+      </measure>
+    <measure number="43" width="326.76">
+      <barline location="left">
+        <bar-style>heavy-light</bar-style>
+        <repeat direction="forward"/>
+        </barline>
+      <note default-x="31.36" default-y="-10">
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-44.94" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text>#「 #跪五六打摘五 </text>
+          </lyric>
+        </note>
+      <note default-x="73.27" default-y="-10">
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        </note>
+      <note default-x="136.14" default-y="10">
+        <pitch>
+          <step>A</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>down</stem>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大五历七六 </text>
+          </lyric>
+        </note>
+      <note default-x="199.12" default-y="-30">
+        <pitch>
+          <step>G</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>down</stem>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #五,六 </text>
+          </lyric>
+        </note>
+      <note default-x="262.09" default-y="-10">
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #跪五六掐起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="44" width="368.6">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>158.82</system-distance>
+          </system-layout>
+        </print>
+      <note default-x="73.72" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="136.7" default-y="0">
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #跪五六抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="242.01" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="260.01" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-39.76" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮跪五六,六|散,三 #：从「再作</text>
+          </lyric>
+        </note>
+      <note default-x="242.01" default-y="0">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="260.01" default-y="5"/>
+        <stem>up</stem>
+        </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+        <repeat direction="backward"/>
+        </barline>
+      </measure>
+    <measure number="45" width="413.59">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="0">
+        <pitch>
+          <step>F</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大五六挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="132.13" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      <note default-x="219.3" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="282.27" default-y="-10">
+        <pitch>
+          <step>D</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大六四挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="338.92" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="46" width="269.98">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="-15">
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>down</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大七抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="160.45" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="178.46" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮大七,六|散,三 </text>
+          </lyric>
+        </note>
+      <note default-x="160.45" default-y="-15">
+        <chord/>
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="178.46" default-y="-15"/>
+        <stem>up</stem>
+        </note>
+      </measure>
+    <measure number="47" width="457.95">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>158.82</system-distance>
+          </system-layout>
+        </print>
+      <note default-x="73.72" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="136.7" default-y="-15">
+        <pitch>
+          <step>C</step>
+          <octave>5</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大七挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="184.92" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      <note default-x="272.08" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="335.06" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大七九挑六 </text>
+          </lyric>
+        </note>
+      <note default-x="383.28" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="48" width="242.23">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #名十抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="150.55" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="168.55" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮名十,六|散,三 </text>
+          </lyric>
+        </note>
+      <note default-x="150.55" default-y="-35">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="168.55" default-y="-35"/>
+        <stem>up</stem>
+        </note>
+      </measure>
+    <measure number="49" width="351.98">
+      <barline location="left">
+        <bar-style>heavy-light</bar-style>
+        <repeat direction="forward"/>
+        </barline>
+      <note default-x="31.36" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-44.94" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text>#「 #名十打摘五 </text>
+          </lyric>
+        </note>
+      <note default-x="79.58" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        </note>
+      <note default-x="151.91" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大九历七六 </text>
+          </lyric>
+        </note>
+      <note default-x="214.88" default-y="-30">
+        <pitch>
+          <step>G</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #九,六 </text>
+          </lyric>
+        </note>
+      <note default-x="277.86" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #名十掐起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="50" width="359">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>158.82</system-distance>
+          </system-layout>
+        </print>
+      <note default-x="73.72" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散打三 </text>
+          </lyric>
+        </note>
+      <note default-x="136.7" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #名十抹六 </text>
+          </lyric>
+        </note>
+      <note default-x="242.01" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="260.01" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-39.76" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮名十,六|散,三 #：从「再作</text>
+          </lyric>
+        </note>
+      <note default-x="242.01" default-y="-35">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="260.01" default-y="-35"/>
+        <stem>up</stem>
+        </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+        <repeat direction="backward"/>
+        </barline>
+      </measure>
+    <measure number="51" width="240.41">
+      <barline location="left">
+        <bar-style>heavy-light</bar-style>
+        <repeat direction="forward"/>
+        </barline>
+      <note default-x="31.36" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="49.36" default-y="-45"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-55.1" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #「#散挑七 </text>
+          </lyric>
+        </note>
+      <note default-x="134.99" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="152.99" default-y="-45"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大九打四 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="52" width="452.76">
+      <note default-x="12.5" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散历七六 </text>
+          </lyric>
+        </note>
+      <note default-x="75.48" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <beam number="2">end</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散,六 </text>
+          </lyric>
+        </note>
+      <note default-x="138.45" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>3</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <dot default-x="156.45" default-y="-45"/>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #大九打三 </text>
+          </lyric>
+        </note>
+      <note default-x="207.54" default-y="-20">
+        <pitch>
+          <step>B</step>
+          <alter>-1</alter>
+          <octave>4</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <beam number="2">forward hook</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #名十掐起 </text>
+          </lyric>
+        </note>
+      <note default-x="270.51" default-y="-60">
+        <pitch>
+          <step>A</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散历五四 </text>
+          </lyric>
+        </note>
+      <note default-x="333.49" default-y="-65">
+        <pitch>
+          <step>G</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散,四 </text>
+          </lyric>
+        </note>
+      <note default-x="396.46" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #劈六 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="53" width="321.44">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>158.82</system-distance>
+          </system-layout>
+        </print>
+      <note default-x="73.72" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #中十打一 </text>
+          </lyric>
+        </note>
+      <note default-x="136.7" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-30.91" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #散抹三 </text>
+          </lyric>
+        </note>
+      <note default-x="242.01" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="272.01" default-y="-65"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-39.76" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #撮中十,一|散,三 #：从「再作</text>
+          </lyric>
+        </note>
+      <note default-x="254.01" default-y="-70">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="272.01" default-y="-75"/>
+        <stem>up</stem>
+        </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+        <repeat direction="backward"/>
+        </barline>
+      </measure>
+    <measure number="54" width="194.4">
+      <note default-x="39.15" default-y="-85">
+        <grace/>
+        <pitch>
+          <step>C</step>
+          <octave>3</octave>
+          </pitch>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
+        </note>
+      <note default-x="54.62" default-y="-80">
+        <grace/>
+        <pitch>
+          <step>D</step>
+          <octave>3</octave>
+          </pitch>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
+        </note>
+      <note default-x="71.45" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="89.46" default-y="-45"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-16.42" default-y="-40" relative-x="2.63" relative-y="-97.64">
+          <syllabic>single</syllabic>
+          <text>#散拂一 #:至大九长璅三 </text>
+          </lyric>
+        </note>
+      <note default-x="132.03" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="150.03" default-y="-45"/>
+        <stem>up</stem>
+        </note>
+      </measure>
+    <measure number="55" width="143.43">
+      <note default-x="12.5" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        </note>
+      <note default-x="60.28" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        </note>
+      <note default-x="108.07" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        </note>
+      </measure>
+    <measure number="56" width="230.25">
+      <note default-x="12.5" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        </note>
+      <note default-x="44.36" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        </note>
+      <note default-x="76.21" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <notations>
+          <slur type="start" bezier-x="23.390807" bezier-y="-13.185264" number="1"/>
+          </notations>
+        </note>
+      <note default-x="125.8" default-y="-45">
+        <pitch>
+          <step>D</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="-4.13" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:上,七,九 </text>
+          </lyric>
+        </note>
+      <note default-x="180.66" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <notations>
+          <slur type="stop" number="1" bezier-x="-18.735074" bezier-y="-19.234813"/>
+          </notations>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="3.98" relative-y="-97.64">
+          <syllabic>single</syllabic>
+          <text> #:上,七 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="57" width="162.64">
+      <note default-x="10.63" default-y="-85">
+        <grace/>
+        <pitch>
+          <step>C</step>
+          <octave>3</octave>
+          </pitch>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
+        </note>
+      <note default-x="26.1" default-y="-80">
+        <grace/>
+        <pitch>
+          <step>D</step>
+          <octave>3</octave>
+          </pitch>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
+        </note>
+      <note default-x="39.7" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="57.7" default-y="-35"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-23.69" default-y="-40" relative-x="2.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text>#散拂一#:至大七长璅三</text>
+          </lyric>
+        </note>
+      <note default-x="100.27" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="118.27" default-y="-35"/>
+        <stem>up</stem>
+        </note>
+      </measure>
+    <measure number="58" width="260.2">
+      <print new-system="yes">
+        <system-layout>
+          <system-margins>
+            <left-margin>10.12</left-margin>
+            <right-margin>0</right-margin>
+            </system-margins>
+          <system-distance>158.82</system-distance>
+          </system-layout>
+        </print>
+      <note default-x="73.72" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        </note>
+      <note default-x="129.13" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        </note>
+      <note default-x="166.06" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        </note>
+      <note default-x="221.47" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        </note>
+      </measure>
+    <measure number="59" width="195.34">
+      <note default-x="12.5" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        </note>
+      <note default-x="49.44" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        </note>
+      <note default-x="86.37" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        </note>
+      <note default-x="123.31" default-y="-35">
+        <pitch>
+          <step>F</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>6</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <dot default-x="141.31" default-y="-35"/>
+        <stem>up</stem>
+        <lyric number="1" default-x="-6.72" default-y="-40" relative-x="3.98" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text> #:抓起 </text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="60" width="257.76">
+      <note default-x="10.63" default-y="-80">
+        <grace/>
+        <pitch>
+          <step>D</step>
+          <octave>3</octave>
+          </pitch>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
+        </note>
+      <note default-x="26.1" default-y="-70">
+        <grace/>
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <beam number="2">end</beam>
+        </note>
+      <note default-x="42.93" default-y="-80">
+        <pitch>
+          <step>D</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="1" default-x="-55.1" default-y="-40" relative-x="25.62" relative-y="-96.29">
+          <syllabic>single</syllabic>
+          <text># #散抹三 </text>
+          </lyric>
+        </note>
+      <note default-x="98.34" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">begin</beam>
+        <beam number="2">begin</beam>
+        </note>
+      <note default-x="122.96" default-y="-80">
+        <pitch>
+          <step>D</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <beam number="2">end</beam>
+        <lyric number="1" default-x="-25.48" default-y="-40" relative-x="11.94" relative-y="-103.33">
+          <syllabic>single</syllabic>
+          <text>#打二</text>
+          </lyric>
+        </note>
+      <note default-x="147.58" default-y="-25">
+        <pitch>
+          <step>A</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>3</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <dot default-x="165.58" default-y="-25"/>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <lyric number="1" default-y="-40" relative-x="5.69" relative-y="-103.33">
+          <syllabic>single</syllabic>
+          <text>#：历五四</text>
+          </lyric>
+        </note>
+      <note default-x="194.4" default-y="-30">
+        <pitch>
+          <step>G</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>1</duration>
+        <voice>1</voice>
+        <type>16th</type>
+        <stem>up</stem>
+        <beam number="1">continue</beam>
+        <beam number="2">forward hook</beam>
+        </note>
+      <note default-x="219.03" default-y="-50">
+        <pitch>
+          <step>C</step>
+          <octave>4</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <beam number="1">end</beam>
+        <lyric number="1" default-x="-24.17" default-y="-40" relative-x="25.58" relative-y="-105.03">
+          <syllabic>single</syllabic>
+          <text>#擘六</text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="61" width="189.74">
+      <note default-x="12.5" default-y="-80">
+        <pitch>
+          <step>D</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>2</duration>
+        <voice>1</voice>
+        <type>eighth</type>
+        <stem>up</stem>
+        <lyric number="2" default-x="-25.47" default-y="-122.25" relative-x="26" relative-y="-30">
+          <syllabic>single</syllabic>
+          <text>#中外打一</text>
+          </lyric>
+        </note>
+      <note default-x="49.44" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>4</duration>
+        <voice>1</voice>
+        <type>quarter</type>
+        <stem>up</stem>
+        <lyric number="2" default-x="-24.08" default-y="-122.25" relative-x="30" relative-y="-30">
+          <syllabic>single</syllabic>
+          <text>#外上十</text>
+          </lyric>
+        </note>
+      <note default-x="104.84" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>8</duration>
+        <voice>1</voice>
+        <type>half</type>
+        <stem>up</stem>
+        <lyric number="2" default-x="-24.15" default-y="-122.25" relative-x="23.87" relative-y="-28.29">
+          <syllabic>single</syllabic>
+          <text>#散抹三</text>
+          </lyric>
+        </note>
+      </measure>
+    <measure number="62" width="149.12">
+      <note default-x="12.5" default-y="-70">
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>16</duration>
+        <voice>1</voice>
+        <type>whole</type>
+        <lyric number="1" default-x="10.86" default-y="-40" relative-x="39.91" relative-y="-109.31">
+          <syllabic>single</syllabic>
+          <text> #撮中十,一|散,三+</text>
+          <text font-size="13">正</text>
+          <text font-size="24"> </text>
+          </lyric>
+        </note>
+      <note default-x="24.34" default-y="-70">
+        <chord/>
+        <pitch>
+          <step>F</step>
+          <octave>3</octave>
+          </pitch>
+        <duration>16</duration>
+        <voice>1</voice>
+        <type>whole</type>
+        </note>
+      <barline location="right">
+        <bar-style>light-heavy</bar-style>
+        </barline>
+      </measure>
+    </part>
+  </score-partwise>

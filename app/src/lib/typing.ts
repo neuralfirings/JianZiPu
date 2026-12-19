@@ -20,7 +20,7 @@ export const LABEL: Record<SpellField, string> = {
   simplified: '简体', traditional: '繁體', vert_variant: 'Vertical form', pinyin: 'PinYin'
 };
 export const HELP: Record<SpellField, string> = {
-  latin: 'What you type on an English keyboard: a one-letter shortcut (k) or the pinyin (lun). Letters, digits, [ and ], not starting with a digit. [ also answers to 【 typed in Chinese, ] to 】. Several: separate them with spaces; the first is the main one.',
+  latin: 'What you type on an English keyboard: a one-letter shortcut (k) or the pinyin (lun). Letters, digits, [ and ], not starting with a digit. [ also answers to 【 typed in Chinese, ] to 】. A second glyph with the same sound adds its tone (jin3), a variant ~2, ~3… at the end (an~2 for 按乙). Several: separate them with spaces; the first is the main one.',
   latin_alt: 'Another way to type it (bl for banlun, fy for fanyin). Several: separate them with spaces (bl blun).',
   common: 'Digits and symbols typed the same in any input mode (7, 13+, /). Built into the font\'s number rules; shown, not edited.',
   simplified: 'The character(s) as typed with a simplified-Chinese input method; Chinese punctuation such as 【 】 too. Several: separate them with spaces (牵 牵甲); the first is the main one.',
@@ -30,10 +30,14 @@ export const HELP: Record<SpellField, string> = {
 };
 export const CSV_FIELDS = ['glyph_name', 'vert_variant', 'common', 'latin', 'latin_alt', 'simplified', 'traditional', 'pinyin'] as const;
 
-// letters and digits, starting with a letter; [ and ] too (builder features.spell_latin), so 【 】 type through them
-const LATIN_RE = /^[A-Za-z[\]][A-Za-z0-9[\]]*$/;
+// letters and digits, starting with a letter; [ and ] too (builder features.spell_latin), so 【 】 type through them;
+// and at the end, ~ and a number for a variant (an~2: 按乙)
+const LATIN_RE = /^[A-Za-z[\]][A-Za-z0-9[\]]*(?:~[0-9]+)?$/;
 const HAN_RE = /^[㐀-鿿豈-﫿\u{20000}-\u{2ffff}]+$/u;
 const RESERVED = new Set(['点', '點', '徽', '。', '，']);
+// after a number they make it the string (五弦 = 5S = string 5), so alone they can't type a glyph (builder features.XIAN)
+const STRING_MARKS = new Set(['弦', '絃', 'S']);
+const STRING_MARK_PROBLEM = 'after a number it marks a string; it can\'t type a glyph';
 // CJK punctuation a Chinese spelling may hold (【 】 《 》 「 」 、 ！ …), not the marks the font reads itself:
 // 。 (a position, with 点 / 徽) and ， ： ｜, which become , : | (builder typing_preview.CHINESE_RE)
 const NOT_SPELLABLE = ['。', '，', '：', '｜'];
@@ -116,9 +120,11 @@ function isPair(t: Typing, a: string, b: string) {
 function formatProblem(f: SpellField, v: string, known?: Set<string>): string | null {
   if (!v) return null;
   if (f === 'latin' || f === 'latin_alt') {
-    if (!LATIN_RE.test(v)) return /^\d/.test(v) ? 'start with a letter: a leading digit is read as a string or position number' : 'use only letters a–z, A–Z, digits, [ and ]';
+    if (STRING_MARKS.has(v)) return STRING_MARK_PROBLEM;
+    if (!LATIN_RE.test(v)) return /^\d/.test(v) ? 'start with a letter: a leading digit is read as a string or position number' : 'use only letters a–z, A–Z, digits, [ and ], and at the end ~ with a number (an~2)';
   } else if (f === 'simplified' || f === 'traditional') {
     if (RESERVED.has(v)) return 'alone it marks a position; it can\'t type a glyph';
+    if (STRING_MARKS.has(v)) return STRING_MARK_PROBLEM;
     const bad = NOT_SPELLABLE.filter((c) => v.includes(c));
     if (bad.length) return `${bad.join('、')} is read by the font itself (a position, a comma, the vertical colon or the chord bar), so a spelling can't hold it`;
     if (!CHINESE_RE.test(v)) return 'Chinese characters and Chinese punctuation (【 】 《 》…) only';

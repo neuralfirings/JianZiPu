@@ -569,7 +569,8 @@ def glyph_catalog(text: str, design, svgs: set[str]) -> list[dict]:
     areas_of = {}
     for a in design.areas.values():
         for g in a.glyphs:
-            areas_of.setdefault(g, []).append(a.name)
+            if g not in design.twins:           # a number's string-only copy (五弦) is the number's, not a glyph of its own
+                areas_of.setdefault(g, []).append(a.name)
     catalog = []
     for g in sorted(svgs | set(by_glyph) | set(areas_of)):
         r = by_glyph.get(g, {})

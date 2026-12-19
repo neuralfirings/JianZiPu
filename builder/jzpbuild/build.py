@@ -9,7 +9,8 @@ from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from . import config
 from .base import build_base
 from .genfea import generate
-from .glyphs import add_component_glyphs
+from .glyphs import add_component_glyphs, add_string_twins
+from .data import load_design
 
 
 def build(out_path=None, fea_out=None, verbose=False, classic_pos=False):
@@ -29,6 +30,7 @@ def build(out_path=None, fea_out=None, verbose=False, classic_pos=False):
     svg_count = len(list(config.COMPONENTS_DIR.glob("*.svg")))
     print(f"importing {svg_count} component SVGs from {config.COMPONENTS_DIR} ...")
     add_component_glyphs(font)
+    add_string_twins(font, load_design().twins)    # 五弦 / 5S: a number as a string, never a hui
 
     print("compiling OpenType features ...")
     addOpenTypeFeaturesFromString(font, fea_text)

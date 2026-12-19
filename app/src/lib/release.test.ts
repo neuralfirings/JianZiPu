@@ -76,6 +76,18 @@ describe('release candidate', () => {
     // the change undone, back as it started: it has to come in again
     expect(stillToAdd(missing(r, {}, cur), true)).toBe(true);
   });
+  it('a glyph a request added and you redrew since stays yours once the font has it (同声 came back)', () => {
+    const sent = '<svg>sent</svg>', redrawn = '<svg>redrawn</svg>';
+    const bundle = makeBundle({ design: design(), typing: {}, svgs: { tong2sheng1_md: sent }, baseDesign: design(), baseTyping: {}, baseSvgs: {},
+      base: { commit: 'a', design_hash: 'd', csv_hash: 'c' }, author: {} });
+    const r = req({ bundle, item_ids: ['glyph:tong2sheng1_md'], decisions: { 'glyph:tong2sheng1_md': 'keep' } });
+    // the release branch has it as sent: in
+    expect(missing(r, { tong2sheng1_md: sent }, { design: design(), typing: {}, svgs: { tong2sheng1_md: sent } })).toEqual([]);
+    // redrawn on the release branch (the local Builder's font is what's on disk: the redrawn one)
+    const left = missing(r, { tong2sheng1_md: redrawn }, { design: design(), typing: {}, svgs: { tong2sheng1_md: redrawn } });
+    expect(left.map((i) => [i.id, !!i.conflict])).toEqual([['glyph:tong2sheng1_md', true]]);
+    expect(stillToAdd(left, true)).toBe(false);                          // in before: the redrawing stands
+  });
   it('writes the changelog entry and the commit message with credit', () => {
     const rs = [req({}), req({ id: 'r2', title: 'New glyph 歴', credit: '' })];
     expect(releaseNotes(rs)).toBe('### Changed\n\n- Hui spacing (thanks to Mei Chen)\n- New glyph 歴\n');

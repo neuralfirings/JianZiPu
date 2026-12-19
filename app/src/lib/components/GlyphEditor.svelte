@@ -9,7 +9,7 @@
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
   import { renaming } from '$lib/renaming.svelte';
-  import { glyphEditor as ed } from '$lib/glyphed/editor.svelte';
+  import { glyphEditor as ed, REF_CHARS, REF_SIZE } from '$lib/glyphed/editor.svelte';
   import type { Mode } from '$lib/glyphed/tools';
   import * as I from '$lib/icons';
   import Glyph from './Glyph.svelte';
@@ -43,6 +43,16 @@
   let thickTotal = $state(4);
   let thickSharp = $state(false);
   let ghostPick = $state<{ x: number; y: number } | null>(null);
+  // the rail's grid and guide menu: where it opens (beside its button), null when closed
+  let guidesAt = $state<{ x: number; y: number } | null>(null);
+  let guidesBtn = $state<HTMLButtonElement | null>(null);
+  let guidesMenu = $state<HTMLDivElement | null>(null);
+  $effect(() => {
+    if (!guidesAt) return;
+    const away = (e: PointerEvent) => { const t = e.target as Node; if (!guidesMenu?.contains(t) && !guidesBtn?.contains(t)) guidesAt = null; };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  });
   let leave = $state<null | { to: string }>(null);
   let importAsk = $state<null | { text: string; box: [number, number] | null; dropped: string[]; strokes: number; fit: boolean; replace: boolean }>(null);
   let shortcuts = $state(false);
@@ -80,7 +90,7 @@
     switch (id) {
       case 'trace': return { title: ed.trace ? `Trace ${ed.trace.file.name}` : 'Trace', hidden: !ed.trace, summary: ed.trace ? `${ed.trace.img.width} × ${ed.trace.img.height}px` : '' };
       case 'selection': return { title: 'Selection', summary: sel.kind === 'points' ? `${sel.n} point${sel.n === 1 ? '' : 's'}` : sel.kind === 'shapes' ? `${sel.n} shape${sel.n === 1 ? '' : 's'}` : sel.kind === 'overlay' ? (sel.refs.length && !sel.dot && !sel.ghost ? (sel.refs.length === 1 ? 'reference' : `${sel.refs.length} references`) : 'compare overlay') : `${ed.stats.paths} shapes · ${ed.stats.nodes} points` };
-      case 'compare': return { title: 'Compare', summary: [ed.dot && 'dot', ed.ghostName, ed.ghostSaved && 'last saved'].filter(Boolean).join(' · ') || 'off' };
+      case 'compare': return { title: 'Reference', summary: [ed.dot && 'dot', ed.ghostName, ed.ghostSaved && 'last saved'].filter(Boolean).join(' · ') || 'off' };
       case 'glyph': return { title: 'Glyph', summary: `${areaName ? app.areaLabel(areaName) : 'no area'} · ${ed.box[0]} × ${ed.box[1]}` };
       case 'typing': return { title: 'Typing', badge: glyphErrors || null, warn: !!glyphErrors, summary: typedAs || 'no spelling yet' };
       case 'checks': return { title: 'Checks', badge: checkWarnings || null, warn: !!checkWarnings, summary: checkWarnings ? `${checkWarnings} to look at` : 'all fine' };
@@ -173,7 +183,7 @@
     if (ed.trace) { if (e.key === 'Escape') ed.endTrace(); return; }
     if (ed.text && (e.key === 'Escape' || e.key === 'Enter')) { if (e.key === 'Enter') ed.useText(); else ed.endText(); return; }
     switch (e.key) {
-      case 'Escape': if (popover) cancelPopover(); else if (ghostPick) ghostPick = null; else if (ed.drawing) ed.finishPen(); else if (ed.pointsOpen) ed.closePoints(); else ed.clearSelection(); return;
+      case 'Escape': if (popover) cancelPopover(); else if (guidesAt) guidesAt = null; else if (ghostPick) ghostPick = null; else if (ed.drawing) ed.finishPen(); else if (ed.pointsOpen) ed.closePoints(); else ed.clearSelection(); return;
       case 'Enter': if (popover) applyPopover(); else if (ed.drawing) ed.finishPen(); return;
       case 'Delete': case 'Backspace': e.preventDefault(); ed.deleteSelection(); return;
       case 'ArrowLeft': e.preventDefault(); ed.nudge(e.shiftKey ? -10 : -1, 0); return;
@@ -192,6 +202,7 @@
         case 'V': ed.flip('v'); return;
         case 'P': ed.setMode('pencil'); return;
         case 'G': ed.setGrid(!ed.grid); return;
+        case 'M': ed.setCross(!ed.cross); return;
       }
       return;
     }
@@ -337,10 +348,14 @@
       <p class="muted small">Click a shape to pick it: drag it to move it, its box's corners and edges to scale it (⇧ keeps the proportions), ⇧-click to add another. Double-click a shape to see its points.</p>
     {/if}
   {:else if id === 'compare'}
-    <label><input type="checkbox" checked={ed.dot} onchange={(e) => ed.setDot((e.target as HTMLInputElement).checked)} /> Reference dot <span class="muted">(D) · drag it over a stroke</span></label>
-    <div class="f"><span>Line weight</span><input type="number" min="1" max="200" value={ed.referenceWeight} onchange={(e) => ed.setSessionWeight(num(e))} />
-      {#if ed.sessionWeight != null}<button class="sm" onclick={() => ed.setSessionWeight(null)} title="Back to the design's reference weight">Reset</button>{:else}<span class="muted small">design's reference</span>{/if}</div>
-    <p class="muted small">Match the body of main strokes to the reference, not the tapers.</p>
+    <div class="f"><span>Grid by</span><span class="seg"><button class:on={ed.frame === 'area'} onclick={() => ed.setFrame('area')} data-tip="The grid and the 米字格 over the area's box, {ed.box[0]} × {ed.box[1]}">area</button><button class:on={ed.frame === 'char'} onclick={() => ed.setFrame('char')} data-tip="The grid and the 米字格 over a character's square, 1000 × 1000, the box in the middle">character</button></span><span class="muted small">{ed.frame === 'char' ? '1000 × 1000' : `${ed.box[0]} × ${ed.box[1]}`}</span></div>
+    <div class="dotrow"><label data-tip="Drag it over a stroke to compare its weight (D)"><input type="checkbox" checked={ed.dot} onchange={(e) => ed.setDot((e.target as HTMLInputElement).checked)} /> Reference dot</label>
+      <input type="number" min="1" max="200" value={ed.referenceWeight} onchange={(e) => ed.setSessionWeight(num(e))} aria-label="Line weight" data-tip="Line weight: the dot's size and open lines' width, in font units" /> pts
+      {#if ed.sessionWeight != null}<button class="sm" onclick={() => ed.setSessionWeight(null)} data-tip="Back to the design's reference weight">Reset</button>{/if}</div>
+    <div class="f"><span>Characters</span>
+      {#each REF_CHARS as ch}{@const on = ed.refs.some((r) => r.label === ch)}<button class="sm chip cjkref" aria-pressed={on} onclick={() => ed.toggleCharRef(ch)} data-tip={on ? `Take ${ch} off` : `Add ${ch} at size ${REF_SIZE} as a reference`}>{ch}</button>{/each}
+      <span class="muted small">size {REF_SIZE}</span></div>
+    {#if ed.refCharError}<p class="error small">{ed.refCharError}</p>{/if}
     <div class="f"><span>Glyph</span>
       <button class="sm" data-gpop-anchor onclick={(e) => { const r = (e.currentTarget as HTMLElement).getBoundingClientRect(); ghostPick = ghostPick ? null : { x: r.left, y: r.bottom + 4 }; }}>{ed.ghostName ?? 'choose…'} <I.Dropdown /></button>
       {#if ed.ghostName}<button class="sm" onclick={() => ed.setGhost(null)} data-tip="No comparison glyph" aria-label="Clear"><I.Close /></button>{/if}
@@ -420,8 +435,9 @@
         {@const Ic = ICON[m]}
         <button class:on={ed.mode === m} onclick={() => ed.setMode(m)} data-tip="{label} ({k})" data-tip-side="right" aria-label={label} disabled={!!ed.trace && m !== 'hand' && m !== 'zoom'}><Ic /><span class="k">{k}</span></button>
       {/each}
+      <!-- the grid or the calligraphy guide: one button, a menu to choose one (or neither) -->
+      <button class:on={ed.grid || ed.cross} bind:this={guidesBtn} onclick={() => { if (guidesAt) { guidesAt = null; return; } const r = guidesBtn!.getBoundingClientRect(); guidesAt = { x: r.right + 6, y: r.top }; }} data-tip={guidesAt ? null : 'Grid or calligraphy guide'} data-tip-side="right" aria-label="Grid or calligraphy guide" aria-haspopup="true" aria-expanded={!!guidesAt}>{#if ed.cross}<I.CalligraphyGuide />{:else}<I.Grid />{/if}</button>
       <span class="spacer"></span>
-      <button class:on={ed.grid} onclick={() => ed.setGrid(!ed.grid)} data-tip="Grid (⇧G)" data-tip-side="right" aria-label="Grid"><I.Grid /></button>
       <button onclick={() => (shortcuts = true)} data-tip="Keyboard shortcuts (?)" data-tip-side="right" aria-label="Keyboard shortcuts"><I.Shortcuts /></button>
     </div>
 
@@ -530,6 +546,13 @@
   </div>
 </div>
 
+{#if guidesAt}
+  <div class="float guidesmenu" role="radiogroup" aria-label="Grid or calligraphy guide" bind:this={guidesMenu} style="left: {guidesAt.x}px; top: {guidesAt.y}px">
+    <label><input type="radio" name="guide" checked={ed.guide === 'grid'} onchange={() => { ed.setGuide('grid'); guidesAt = null; }} /> Grid <kbd>⇧G</kbd></label>
+    <label><input type="radio" name="guide" checked={ed.guide === 'cross'} onchange={() => { ed.setGuide('cross'); guidesAt = null; }} /> Calligraphy guide, <span class="cjkref">米字格</span> <kbd>⇧M</kbd></label>
+    <label><input type="radio" name="guide" checked={ed.guide === 'none'} onchange={() => { ed.setGuide('none'); guidesAt = null; }} /> None</label>
+  </div>
+{/if}
 {#if ghostPick}
   <GlyphPopover title="Compare with" glyphs={ghostGlyphs} current={ed.ghostName} anchor={ghostPick} onpick={(g) => { ed.setGhost(g); ghostPick = null; }} onclose={() => (ghostPick = null)} />
 {/if}
@@ -587,7 +610,7 @@
         <tr><td><kbd>V</kbd></td><td>Select</td><td><kbd>P</kbd> / <kbd>⇧P</kbd></td><td>Pen / Pencil</td></tr>
         <tr><td><kbd>R</kbd> / <kbd>O</kbd> / <kbd>T</kbd></td><td>Rectangle / Ellipse / Text</td><td><kbd>H</kbd> / <kbd>Space</kbd></td><td>Hand (pan)</td></tr>
         <tr><td><kbd>Z</kbd></td><td>Zoom (⌥ out)</td><td><kbd>⌘</kbd> + wheel</td><td>Zoom at the pointer</td></tr>
-        <tr><td><kbd>⇧1</kbd> / <kbd>⇧0</kbd> / <kbd>⇧2</kbd></td><td>Fit / 100% / fit selection</td><td><kbd>⇧G</kbd></td><td>Grid</td></tr>
+        <tr><td><kbd>⇧1</kbd> / <kbd>⇧0</kbd> / <kbd>⇧2</kbd></td><td>Fit / 100% / fit selection</td><td><kbd>⇧G</kbd> / <kbd>⇧M</kbd></td><td>Grid / calligraphy guide (米字格)</td></tr>
         <tr><td><kbd>Enter</kbd></td><td>Finish the pen path as a line · make typed text shapes (or a reference) · apply a popover</td><td><kbd>Esc</kbd></td><td>Cancel popover · stop the pen · deselect</td></tr>
         <tr><td><kbd>⌫</kbd></td><td>Delete points or shapes · take off a reference</td><td>arrows</td><td>Nudge 1 unit (⇧ 10)</td></tr>
         <tr><td><kbd>⇧H</kbd> / <kbd>⇧V</kbd></td><td>Flip</td><td><kbd>⌥⇧U S I E</kbd></td><td>Union · Subtract · Intersect · Exclude</td></tr>
@@ -616,6 +639,9 @@
   .rail button { width: 40px; height: 40px; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; }
   .rail button.on { background: var(--sel-bg); border-color: var(--link); color: var(--link); }
   .rail .k { font-size: 9px; color: var(--ink-muted); }
+  .guidesmenu { position: fixed; z-index: 50; display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
+  .guidesmenu label { display: flex; align-items: center; gap: var(--space-2); white-space: nowrap; }
+  .guidesmenu kbd { margin-left: auto; padding-left: var(--space-4); color: var(--ink-muted); }
   .actions { display: flex; align-items: center; gap: var(--space-4); padding: 6px var(--space-5); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
   .actions button { height: 26px; padding: 0 8px; font-size: var(--t-small); }
   .actions button.on { background: var(--sel-bg); border-color: var(--link); color: var(--link); }
@@ -632,6 +658,9 @@
   .refs { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); }
   .ref { display: inline-flex; align-items: center; }
   .cjkref { font-family: var(--font-cjk); }
+  .chip.cjkref { font-size: var(--t-body); }
+  .dotrow { display: flex; align-items: center; gap: var(--space-2); }
+  .dotrow input[type='number'] { width: 64px; height: 24px; }
   .textbar input.cjk { width: 10em; font-family: var(--font-cjk); font-size: var(--t-panel); }
   .textbar input.cjk.mono { font-family: var(--font-mono); width: 14em; }
   .textbar .error, .textbar .badge-warn { display: inline-flex; align-items: center; gap: var(--space-2); }

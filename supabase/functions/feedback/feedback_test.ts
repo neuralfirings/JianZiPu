@@ -1,7 +1,7 @@
 // deno test supabase/functions/feedback
 import { assert, assertEquals, assertMatch, assertStringIncludes } from 'jsr:@std/assert@1';
 import { LIMITS, older, originAllowed, parse, senderHash } from './check.ts';
-import { feedbackMail, rowName } from './mail.ts';
+import { feedbackMail, reviewLink, rowName } from './mail.ts';
 import { GHOSTS_QUERY, ghostOf, type UpcomingRow } from './ghosts.ts';
 
 const form = (fields: Record<string, string>, files: [string, File][] = []) => {
@@ -180,4 +180,8 @@ Deno.test('a ghost row gets only what the page shows, its drawing as a public ad
   assertEquals(ghostOf({ ...row, after: '' }, S)!.after, null);       // the end of its section
   assertMatch(GHOSTS_QUERY, /stage=in\.\(planned,draft,test\)&section=not\.is\.null/);
   assert(!/feedback_id|change_request_id/.test(GHOSTS_QUERY));
+});
+
+Deno.test('the email opens the message in Review by its short id', () => {
+  assertEquals(reviewLink('https://builder.jianzipufont.com/', 'fba21ad6-1234-4000-8000-000000000000'), 'https://builder.jianzipufont.com/review?tab=feedback&id=fba21ad6');
 });

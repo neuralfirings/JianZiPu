@@ -123,6 +123,15 @@
     }
     /* the glossary's row IDs (1, 2, 3… down the page), generated with the tables: a link to the row */
     td.gid, th.gid { white-space: nowrap; }
+    /* on a computer, a section with a Definition column: 中文, ASCII and Example as wide as they need (Example at least
+       15rem, its two halves never narrower than what they hold), so the definition gets the rest of the row */
+    @media (min-width: 760px) {
+      .table:has(td.meaning) > thead > tr > th:nth-child(-n+4) { width: 1%; }
+      .table:has(td.meaning) td.zh, .table:has(td.meaning) td.ascii { padding-right: 1.5rem; }
+      .table:has(td.meaning) td.ex { min-width: 15rem; padding-right: 2rem; }
+      .table:has(td.meaning) td.ex .slip { grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); }
+      .table:has(td.meaning) td.ex txs { white-space: nowrap; }
+    }
     /* the glossary's 中文 cell: simplified · traditional, the pinyin under it, smaller and grey */
     .table td.zh .nw { white-space: nowrap; }
     .table td.zh .sep { color: var(--ink-faint); }
@@ -427,7 +436,7 @@
     @media print { .toc { display: none !important; } body.has-toc .container { margin-left: auto !important; } }
 
     /* "How to type": numbered rules, each a one-line rule and a table of examples (Type | You get | Reads as),
-       a keyboard for the ASCII fingerings, a tip for Chrome and Word; the hui numbers in detail fold out below */
+       a keyboard for the ASCII fingerings; the hui numbers in detail fold out below */
     .ty-intro { color: var(--ink-muted); margin: 0 0 4px; }
     .ty-h { display: flex; align-items: center; gap: 10px; margin: 26px 0 2px; font-size: 1.15rem; padding: 0; border: 0; }
     .ty-h .num { flex: none; width: 1.6em; height: 1.6em; border-radius: 50%; background: var(--ink); color: var(--bg-app); display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem; }
@@ -452,12 +461,21 @@
     .ty-kb-row span.on { border-color: var(--border-strong); background: var(--bg-panel); color: var(--ink-muted); font-weight: 600; }
     .ty-kb-row span b { position: absolute; right: 5px; bottom: 4px; font-family: "CNSKai", "LXGW WenKai TC", serif; font-size: 1.25rem; font-weight: 400; color: var(--ink); }
     .ty-kb-cap { margin: 2px 0 0; text-align: center; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-muted); font-weight: 600; }
-    /* the tip: what the browser or Word can get wrong */
-    .ty-tip { max-width: 760px; margin: 28px 0 12px; padding: 10px 16px; border-left: 4px solid var(--ink); background: var(--well); }
-    .ty-tip-h { margin: 0 0 4px; padding: 0; border: 0; font-size: 1rem; font-weight: 600; }
-    .ty-tip p { margin: 0 0 6px; }
-    .ty-tip p:last-child { margin-bottom: 0; }
     #hui-numbers .ty-h { margin-top: 22px; }
+    /* Using the font in your apps: the settings as steps, the CSS as a block to copy */
+    ol.setup, ul.setup { max-width: 760px; padding-left: 1.5rem; margin: 6px 0 10px; }
+    ol.setup li, ul.setup li { margin-bottom: 6px; }
+    pre.setup-css { max-width: 760px; margin: 6px 0 10px; padding: 10px 14px; background: var(--well); border-radius: 5px; font-size: 0.85rem; white-space: pre-wrap; }
+    /* a sample file to download: its picture beside what it holds */
+    .sample { display: flex; gap: 16px; align-items: flex-start; max-width: 760px; margin: 12px 0 16px; padding: 12px; border: 1px solid var(--hairline); border-radius: 6px; background: var(--bg-panel); }
+    .sample-pic { flex: none; width: 260px; line-height: 0; }
+    .sample-pic img { width: 100%; height: auto; border: 1px solid var(--hairline); border-radius: 3px; background: #fff; }
+    .sample-body p { margin: 0 0 6px; }
+    .sample-title { font-weight: 600; }
+    .sample-links { margin-bottom: 0 !important; }
+    .sample-size { color: var(--ink-muted); font-size: 0.85rem; }
+    @media (max-width: 759.98px) { .sample { flex-direction: column; } .sample-pic { width: 100%; } }
+    pre.setup-css code { font-family: 'Roboto Mono', "Noto Sans SC", "Noto Sans TC", monospace; color: var(--ink); }
     @media (max-width: 759.98px) {
       table.ty th:nth-child(1) { width: 44%; } table.ty th:nth-child(2) { width: 24%; }
       table.ty td { padding: 6px 4px; }
@@ -474,8 +492,6 @@
       .ty-kb-row:nth-child(2) { margin-left: 4px; } .ty-kb-row:nth-child(3) { margin-left: 8px; }
       .ty-kb-row span { padding: 2px 3px; font-size: 0.6rem; }
       .ty-kb-row span b { right: 2px; bottom: 1px; font-size: 0.95rem; }
-      .ty-tip { padding: 10px 12px; }
-      .ty-tip text { line-height: 1.9; }
     }
     .vnext-note { border: 1px dashed var(--border-strong); background: var(--bg-panel); border-radius: 6px; padding: 8px 12px; margin: 8px 0 12px; }
     details.more { margin: 4px 0 8px; }
@@ -802,6 +818,7 @@
       <nav aria-label="Contents">
         <a href="#top">Introduction</a>
         <a href="#how-to-type">How to type</a>
+        <a href="#apps">In your apps</a>
         <a href="#glossary">Glossary</a>
         <!-- glossary nav: the glossary's contents links, generated like the glossary -->
         <a class="sub" href="#glossary-left">Left hand</a>
@@ -874,14 +891,10 @@
       <tr><td class="ty-in"><text><r>撮</r>大九，六<r>｜</r>散三</text><span class="ty-alt"><text><r>C</r>v9,6<r>|</r>03</text></span></td><td class="ty-out"><jzp><r>C</r>v9,6<r>|</r>03</jzp></td><td class="ty-rd">撮&nbsp;· hui&nbsp;9&nbsp;· string&nbsp;6, with open string&nbsp;3</td></tr>
     </tbody></table>
 
-    <div class="ty-tip" id="overlap">
-      <h4 class="ty-tip-h">In Chrome and Word</h4>
-      <p>In Chrome, or wherever characters overlap, type the word in Chinese: <text>带起</text> rather than <text>daiqi</text>. While you type in ASCII, Chrome can redraw only the end of a word. Cutting the text and pasting it back puts it right.</p>
-      <p>Keep each character in one script: <text>勾3</text> or <text>k三</text> may show in a browser but not in Word.</p>
-    </div>
+    <p class="ty-more">Typing in Chrome, Word or a music program: <a href="#apps">Using the font in your apps</a>, below.</p>
 
     <details class="more" id="hui-numbers">
-      <summary>Hui and string numbers: decimals, 半, 十一 to 十三, 徽, 弦 and chords</summary>
+      <summary>Hui and string numbers: decimals, 半, 十一 to 十三, 徽, 弦 (S) and chords</summary>
       <p class="ty-intro">Grey: the same with the numbers in digits, and in ASCII.</p>
       <h5 class="ty-h"><span class="num">1</span>Two digits after a finger make a decimal</h5>
       <p class="ty-rule">But only right after a left-hand finger: after 历 they are two strings.</p>
@@ -917,44 +930,111 @@
         <tr><td class="ty-in"><text>名七<r>点</r>九</text><span class="ty-alt">in Chinese only</span></td><td class="ty-out"><jzp>名七点九</jzp></td><td class="ty-rd">hui&nbsp;7.9</td></tr>
       </tbody></table>
       <h5 class="ty-h"><span class="num">5</span>弦 marks a string</h5>
-      <p class="ty-rule">Two numbers after a finger make a decimal. 弦 after the second makes it the string, even after 徽.</p>
+      <p class="ty-rule">Two numbers after a finger make a decimal. 弦 after the second makes it the string, even after 徽. In ASCII, type <text>S</text> after it. A number alone is a string, with 弦 or <text>S</text> or without.</p>
       <table class="ty"><thead><tr><th>Type</th><th>You get</th><th>Reads as</th></tr></thead><tbody>
         <tr><td class="ty-in"><text>名九七</text><span class="ty-alt"><text>名97</text> · <text>s97</text></span></td><td class="ty-out"><jzp>名九七</jzp></td><td class="ty-rd">hui&nbsp;9.7</td></tr>
-        <tr><td class="ty-in"><text>名九七<r>弦</r></text><span class="ty-alt"><text>名97弦</text> · <text>s9,7</text></span></td><td class="ty-out"><jzp>名九七弦</jzp></td><td class="ty-rd">hui&nbsp;9&nbsp;· string&nbsp;7</td></tr>
+        <tr><td class="ty-in"><text>名九七<r>弦</r></text><span class="ty-alt"><text>名97弦</text> · <text>s97S</text> · <text>s9,7</text></span></td><td class="ty-out"><jzp>名九七弦</jzp></td><td class="ty-rd">hui&nbsp;9&nbsp;· string&nbsp;7</td></tr>
         <tr><td class="ty-in"><text>名九徽七<r>弦</r></text><span class="ty-alt"><text>名9徽7弦</text> · <text>s9,7</text></span></td><td class="ty-out"><jzp>名九徽七弦</jzp></td><td class="ty-rd">hui&nbsp;9&nbsp;· string&nbsp;7</td></tr>
+        <tr><td class="ty-in"><text>五</text><span class="ty-alt"><text>5</text></span></td><td class="ty-out"><jzp>五</jzp></td><td class="ty-rd">string&nbsp;5</td></tr>
+        <tr><td class="ty-in"><text>五<r>弦</r></text><span class="ty-alt"><text>5弦</text> · <text>5S</text></span></td><td class="ty-out"><jzp>五弦</jzp></td><td class="ty-rd">string&nbsp;5</td></tr>
       </tbody></table>
       <h5 class="ty-h"><span class="num">6</span>Chords: | splits the halves</h5>
       <p class="ty-rule">弦 is optional. Use it, or a comma, when two numbers would otherwise make a decimal.</p>
       <table class="ty"><thead><tr><th>Type</th><th>You get</th><th>Reads as</th></tr></thead><tbody>
         <tr><td class="ty-in"><text>撮名九四六<r>｜</r>二</text><span class="ty-alt"><text>撮名9.46|2</text> · <text>Cs9.4,6|2</text></span></td><td class="ty-out"><jzp>撮名九四六｜二</jzp></td><td class="ty-rd">撮&nbsp;· hui&nbsp;9.4&nbsp;· string&nbsp;6, with open string&nbsp;2</td></tr>
         <tr><td class="ty-in"><text>撮名七五<r>｜</r>二</text><span class="ty-alt"><text>撮名75|2</text> · <text>Cs75|2</text></span></td><td class="ty-out"><jzp>撮名七五｜二</jzp></td><td class="ty-rd">撮&nbsp;· hui&nbsp;7.5, with open string&nbsp;2</td></tr>
-        <tr><td class="ty-in"><text>撮名七五<r>弦</r>｜二</text><span class="ty-alt"><text>撮名75弦|2</text> · <text>Cs7,5|2</text></span></td><td class="ty-out"><jzp>撮名七五弦｜二</jzp></td><td class="ty-rd">撮&nbsp;· hui&nbsp;7&nbsp;· string&nbsp;5, with open string&nbsp;2</td></tr>
+        <tr><td class="ty-in"><text>撮名七五<r>弦</r>｜二</text><span class="ty-alt"><text>撮名75弦|2</text> · <text>Cs75S|2</text> · <text>Cs7,5|2</text></span></td><td class="ty-out"><jzp>撮名七五弦｜二</jzp></td><td class="ty-rd">撮&nbsp;· hui&nbsp;7&nbsp;· string&nbsp;5, with open string&nbsp;2</td></tr>
         <tr><td class="ty-in"><text>撮名七<r>，</r>五｜二</text><span class="ty-alt"><text>撮名7,5|2</text> · <text>Cs7,5|2</text></span></td><td class="ty-out"><jzp>撮名七，五｜二</jzp></td><td class="ty-rd">the same, with a comma</td></tr>
+        <tr><td class="ty-in"><text>撮名五四<r>弦</r>｜名五，四</text><span class="ty-alt"><text>撮名54弦|名5,4</text> · <text>Cs54S|s5,4</text></span></td><td class="ty-out"><jzp>撮名五四弦｜名五，四</jzp></td><td class="ty-rd">撮&nbsp;· hui&nbsp;5&nbsp;· string&nbsp;4, twice</td></tr>
       </tbody></table>
     </details>
 
-    <details class="more" id="music-programs">
-      <summary>Using the font in Sibelius, Dorico or MuseScore</summary>
-      <p>There the spacebar moves lyrics to the next note. In ASCII, type the character and press space to move on. In 中文, type <text>#</text> before each character. To put two characters on one note, join them with <text>+</text> in ASCII, or type them one after the other with <text>#</text> in 中文.</p>
-      <ul>
-        <li><text>k7</text> → <jzp>k7</jzp></li>
-        <li><text>#勾七</text> → <jzp>#勾七</jzp></li>
-        <li><text>:fanqi+s9u6</text> → <jzp>:fanqi+s9u6</jzp> two characters, on one note.</li>
-        <li><text>#：泛起#名九挑六</text> → <jzp>#：泛起#名九挑六</jzp> the same, typed in 中文.</li>
-        <li>If a character shows as an empty box, it has no width: in 中文, check that it starts with <text>#</text>.</li>
-      </ul>
-    </details>
+    <h3 id="apps">Using the font in your apps</h3>
+    <p class="ty-intro">Install the JianZiPu Font first: download it above, open the file and choose Install. Then each app needs a setting or two.</p>
 
-    <details class="more" id="word-and-web">
-      <summary>Using the font in Word or on a web page</summary>
-      <ul>
-        <li>In Word, open the Font dialog and set both the Latin text font and the Asian text font to JianZiPu. On its Advanced tab, set Ligatures to Standard Only and tick Kerning for fonts. Without these Word shows the letters you typed.</li>
-        <li>In Word, turn off the AutoCorrect option that capitalises the first letter of a sentence: <text>s</text> and <text>S</text> are different characters.</li>
-        <li>In Word, typing in 中文: press space after each character. Word cannot join <text>#</text> to the character after it. The last character on a line can run past the margin; press Shift+Enter before it.</li>
-        <li>PowerPoint may show the letters you typed, not the notation. Set the notation in Word and paste it into the slide as a picture.</li>
-        <li>On a web page, give the notation <text>word-break: keep-all</text> so Safari keeps a character typed in 中文 whole, and <text>white-space: pre-wrap</text> so extra spaces stay as empty cells. Leave <text>letter-spacing</text> alone: any value turns the notation back into letters.</li>
-      </ul>
-    </details>
+    <h4 class="ty-h" id="music-programs"><span class="num">1</span>In Sibelius, Dorico or MuseScore</h4>
+    <p class="ty-rule">Type the notation as lyrics, with the lyrics' font set to JianZiPu. There the spacebar moves to the next note. In ASCII, type the character and press space to move on. In 中文, type <text>#</text> before each character. To put two characters on one note, join them with <text>+</text> in ASCII, or type them one after the other with <text>#</text> in 中文.</p>
+    <ul class="setup">
+      <li><text>k7</text> → <jzp>k7</jzp></li>
+      <li><text>#勾七</text> → <jzp>#勾七</jzp></li>
+      <li><text>fanqi+s9u6</text> → <jzp>fanqi+s9u6</jzp> two characters, on one note.</li>
+      <li><text>#泛起#名九挑六</text> → <jzp>#泛起#名九挑六</jzp> the same, typed in 中文.</li>
+      <li>If a character doesn't show, or shows as an empty box, it has no width: in 中文, check that it starts with <text>#</text>.</li>
+      <li>If the notation runs into the notes, move the lyrics further below the staff. In MuseScore that is Format › Style › Lyrics; the sample score already has the room.</li>
+      <li><strong>Dorico</strong> doesn't take the lyrics' font from a MusicXML file: after opening one, set Library › Font Styles › <strong>Lyrics Font</strong> to JianZiPu. Dorico also leaves a last line that is half full or less at its own width, so the sample's last line looks squeezed: in Layout Options › Note Spacing, untick <strong>Only justify final system in flow when more than 50% full</strong>.</li>
+    </ul>
+    <p class="ty-rule" id="lyric-slurs"><strong>A slur under notation typed in 中文?</strong> Sibelius and Dorico draw a small slur under a lyric with more than one East Asian character, to show it is sung on one note, and a character typed in 中文 is several. Notation typed in ASCII never gets one. To turn the slurs off:</p>
+    <ul class="setup">
+      <li><strong>Sibelius:</strong> Appearance › House Style › Engraving Rules, on the Text page, untick <strong>Draw slurs between East Asian characters</strong>. <strong>Sibelius First</strong>, the free version, has no Engraving Rules: type in ASCII there.</li>
+      <li><strong>Dorico:</strong> Library › Engraving Options, on the Lyrics page, set <strong>Elision slurs for East Asian lyrics</strong> to <strong>Do not show</strong>. Or select the lyrics (Edit › Filter › Lyrics selects them all) and, in the Properties panel's Lyrics group, switch on <strong>Show East Asian elision slur</strong> and leave its box unticked. The Properties way works in <strong>Dorico SE</strong>, the free version, too. More in <a href="https://www.steinberg.help/r/dorico-elements/6.2/en/dorico/topics/notation_reference/notation_reference_lyrics/notation_reference_lyrics_elision_slurs_c.html">Dorico's help on elision slurs</a>.</li>
+      <li><strong>MuseScore</strong> draws no slur.</li>
+    </ul>
+    <div class="sample">
+      <a class="sample-pic" href="./samples/JianZiPu-Font-in-MuseScore.mscz" download><img src="./samples/musescore.png" width="380" height="451" alt="The sample score in MuseScore: four lines of notes with the notation under each and, above it, a label with what was typed. Simple notes and two on one note; three errors; their fixes; a vertical character and a 2 × 2 one." loading="lazy"></a>
+      <div class="sample-body">
+        <p class="sample-title">A sample score</p>
+        <p>A character typed in ASCII and in 中文, two characters on one note, the three most common mistakes and how to fix each, then a vertical character and a 2 × 2 one. The label above each note says what was typed. Install the font first.</p>
+        <p class="sample-links"><a href="./samples/JianZiPu-Font-in-MuseScore.mscz" download>Download for MuseScore 4.7 or newer</a> <span class="sample-size">.mscz, 52 KB</span><br>
+          <a href="./samples/JianZiPu-Font-in-XML.musicxml" download>Download as MusicXML</a> <span class="sample-size">for Sibelius, Dorico or an older MuseScore, 8 KB</span></p>
+      </div>
+    </div>
+
+    <div class="sample">
+      <a class="sample-pic" href="./samples/JianZiPu-Font-Jiu-Kuang.pdf"><img src="./samples/jiukuang.png" width="720" height="537" alt="The first page of 酒狂 Jiu Kuang in MuseScore: its title and credits, then the first measures, with the notation in the JianZiPu Font under each note." loading="lazy"></a>
+      <div class="sample-body">
+        <p class="sample-title">A whole piece: 酒狂 Jiu Kuang</p>
+        <p>Jiu Kuang from 《神奇秘谱》 (1425), 打谱 by 姚丙炎 Yao Bingyan, 记谱 by 许健 Xu Jian, with the notation under each note in the JianZiPu Font. Three pages, every 减字 typed as a lyric.</p>
+        <p class="sample-links"><a href="./samples/JianZiPu-Font-Jiu-Kuang.pdf">Open the PDF</a> <span class="sample-size">3 pages, 112 KB</span><br>
+          <a href="./samples/JianZiPu-Font-Jiu-Kuang.mscz" download>Download for MuseScore 4.7 or newer</a> <span class="sample-size">.mscz, 90 KB</span><br>
+          <a href="./samples/JianZiPu-Font-Jiu-Kuang.musicxml" download>Download as MusicXML</a> <span class="sample-size">for Sibelius, Dorico or an older MuseScore, 153 KB</span></p>
+      </div>
+    </div>
+
+    <h4 class="ty-h" id="browsers"><span class="num">2</span>In a browser</h4>
+    <ul class="setup">
+      <li id="overlap"><strong>Chrome and Edge:</strong> if characters overlap while you type, type the word in 中文: <text>带起</text> rather than <text>daiqi</text>. While you type in ASCII, Chrome can redraw only the end of a word. Cutting the text and pasting it back puts it right.</li>
+      <li><strong>Safari, and every browser on an iPhone or iPad</strong> (they all use Safari's engine): a page can split a character typed in 中文 at the end of a line. On your own page, <text>word-break: keep-all</text> (below) keeps it whole.</li>
+    </ul>
+
+    <h4 class="ty-h" id="web"><span class="num">3</span>On your own web page</h4>
+    <p class="ty-rule">Load the font with <text>@font-face</text>, then give the notation these styles:</p>
+    <pre class="setup-css"><code>@font-face { font-family: "JianZiPu"; src: url("JianZiPu.ttf"); }
+.jzp {
+  font-family: "JianZiPu";
+  word-break: keep-all;     /* Safari keeps a character typed in 中文 whole */
+  white-space: pre-wrap;    /* each extra space stays an empty cell */
+  font-kerning: normal;     /* kerning puts the parts in place */
+}</code></pre>
+    <ul class="setup">
+      <li>Leave out <text>letter-spacing</text>, <text>word-spacing</text> and <text>text-align: justify</text>. Any letter-spacing turns the notation back into letters, and the other two stretch the spaces that hold the cells apart.</li>
+      <li>Never use <text>word-break: break-all</text> or <text>overflow-wrap: anywhere</text>: they break a line inside a character typed in ASCII.</li>
+      <li>Leave out <text>text-transform</text>, <text>font-variant-ligatures: none</text> and <text>text-rendering: optimizeSpeed</text>. The first changes the letters, the other two can turn off the ligatures.</li>
+    </ul>
+
+    <h4 class="ty-h" id="word"><span class="num">4</span>In Word</h4>
+    <ol class="setup">
+      <li>Select the text and open the Font dialog (Ctrl+D, or ⌘D on a Mac). Set both <strong>Latin text font</strong> (what you type in ASCII) and <strong>Asian text font</strong> (what you type in 中文) to JianZiPu; with only one of them set, half the notation shows as plain text. If you see only one font box, add Chinese in File › Options › Language.</li>
+      <li>On the Font dialog's <strong>Advanced</strong> tab, set <strong>Ligatures</strong> to <strong>Standard Only</strong> and tick <strong>Kerning for fonts</strong>. The ligatures turn what you type into the notation and kerning puts its parts in place; without them Word shows the letters you typed. To keep these settings for every new document, click <strong>Set As Default</strong> (<strong>Default…</strong> on a Mac).</li>
+      <li>Turn off the AutoCorrect capitals: File › Options › Proofing › AutoCorrect Options (on a Mac, Tools › AutoCorrect), then untick <strong>Capitalize first letter of sentences</strong> and <strong>Capitalize first letter of table cells</strong>. Capitals are other characters: <text>u</text> is 挑 and <text>U</text> is 历. Untick <strong>Replace text as you type</strong> too, or a lone <text>i</text> 剔 becomes <text>I</text>.</li>
+      <li>Typed in 中文, put a space or <text>+</text> after each character, the last on a line too: either one gives the character its width. Word can start a new line at a space. Word can't join a <text>#</text> to the character after it.</li>
+      <li>Keep each character in one script: <text>勾3</text> or <text>k三</text> may show in a browser but not in Word.</li>
+      <li>A character typed in 中文 at the end of a line can run past the margin: press Shift+Enter before it. Typed in ASCII it wraps by itself.</li>
+    </ol>
+    <div class="sample">
+      <a class="sample-pic" href="./samples/JianZiPu-Font-in-Word.docx" download><img src="./samples/word.png" width="720" height="526" alt="A page of the sample Word document: a table of examples, each typed in ASCII and in 中文, with the notation it gives and a note." loading="lazy"></a>
+      <div class="sample-body">
+        <p class="sample-title">A sample Word document</p>
+        <p>The settings above already made, a Notation style to apply to your own text, and the basic ideas a table at a time, each example typed in ASCII and in 中文: how a character is built, the keyboard, spacing with space, + and #, hui and string numbers, signs, chords and words. Install the font first.</p>
+        <p class="sample-links"><a href="./samples/JianZiPu-Font-in-Word.docx" download>Download the Word document</a> <span class="sample-size">.docx, 15 KB</span></p>
+      </div>
+    </div>
+
+    <h4 class="ty-h" id="other-apps"><span class="num">5</span>Other apps</h4>
+    <ul class="setup">
+      <li><strong>PowerPoint</strong> may show the letters you typed, not the notation: set the notation in Word and paste it into the slide as a picture.</li>
+      <li><strong>Google Docs</strong> and other online editors can't use a font you install. Paste the notation in as a picture, or use the preview at the top of this page: its Download SVG and Download PNG save what you typed.</li>
+      <li>Not tried yet: Pages and Keynote, LibreOffice, InDesign, Firefox.<span class="fb-on" hidden> If you use one of them, <button type="button" class="fb-link" data-fb-site>tell me</button> how it went.</span></li>
+    </ul>
 
     <h3 id="glossary">Glossary</h3>
     <p>Every glyph in the font, with its spellings and an example. Search by letter, pinyin, character or meaning.<span class="fb-on" hidden> See a mistake? Tell me with <svg class="fb-inline" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.45455 19L2 22.5V4C2 3.44772 2.44772 3 3 3H21C21.5523 3 22 3.44772 22 4V18C22 18.5523 21.5523 19 21 19H6.45455ZM4 18.3851L5.76282 17H20V5H4V18.3851ZM11 13H13V15H11V13ZM11 7H13V12H11V7Z"/></svg> on its row. Missing a character? <button type="button" class="fb-link" data-fb-request>Request it</button>.</span></p>

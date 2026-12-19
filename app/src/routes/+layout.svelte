@@ -7,6 +7,7 @@
   import * as I from '$lib/icons';
   import { installTooltips } from '$lib/tooltip';
   import { loadWebfonts } from '$lib/webfonts';
+  import { useLocalIcons } from '$lib/favicon';
   import { installPhone, openedAnyway, phone, screenOnPhone, screenTitle } from '$lib/phone.svelte';
   import NeedsComputer from '$lib/components/NeedsComputer.svelte';
   import { page } from '$app/state';
@@ -59,6 +60,7 @@
   onMount(() => {
     void start();
     loadWebfonts();
+    useLocalIcons();
     const offTips = installTooltips();
     const offPhone = installPhone();
     // a phone's keyboard: while a field has it, the tabs and Save bar step aside, and (iOS, which

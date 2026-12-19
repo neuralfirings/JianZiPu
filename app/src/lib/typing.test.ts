@@ -64,6 +64,28 @@ describe('several spellings in one field', () => {
     expect(issues(t)).toMatchObject([{ kind: 'invalid', glyph: 'lg_ti', field: 'simplified', value: 'a' }]);
     t.lg_ti.simplified = '剔';
     expect(cellNote(t, 'lg_tuo', 'latin_alt', 'tuo ggou')?.text).toBe('ggou: already used by lg_gou');
+  });
+
+describe('the string marks', () => {
+  it('keeps S, 弦 and 絃 alone for marking a string (五弦, 5S)', () => {
+    const t = base();
+    for (const [field, v] of [['latin', 'S'], ['latin_alt', 'S'], ['simplified', '弦'], ['traditional', '絃']] as const) {
+      const u = structuredClone(t); u.lg_ti[field] = v;
+      expect(issues(u)).toMatchObject([{ kind: 'invalid', glyph: 'lg_ti', field, value: v }]);
+      expect(cellNote(u, 'lg_ti', field, v)?.text).toContain('marks a string');
+    }
+    const ok = structuredClone(t); ok.lg_ti.latin_alt = 'Sti'; ok.lg_ti.simplified = '弦外';
+    expect(issues(ok)).toEqual([]);
+  });
+});
+
+  it('takes a variant as ~ and a number at the end of a Latin spelling, nowhere else', () => {
+    const t = base(); t.lg_ti.latin_alt = 'ti~2 ti2b~3';
+    expect(issues(t)).toEqual([]);
+    for (const bad of ['ti~', '~2', 'ti~x', 't~2b', 'ti~2~3']) {
+      t.lg_ti.latin_alt = bad;
+      expect(issues(t)).toMatchObject([{ kind: 'invalid', glyph: 'lg_ti', field: 'latin_alt', value: bad }]);
+    }
     expect(cellNote(t, 'lg_tuo', 'traditional', '托 托甲')).toEqual({ level: 'free', text: '2 spellings, all free' });
     expect(cellNote(t, 'lg_tuo', 'simplified', '托 a')?.text).toContain('a: Chinese characters');
     expect(cellNote(t, 'lg_tuo', 'latin_alt', 'h')?.level).toBe('warn');            // already its Latin Entry

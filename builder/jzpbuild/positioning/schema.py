@@ -53,6 +53,14 @@ makes `gap` an absolute position. `gap` is a number or an ordered list of
 first match wins, so put the unconditional entry last. Among several
 relationships for the same (axis, elem), the first whose base is present in
 the word wins.
+
+String-only copies (`string_twins`): a number glyph that both the hui area and the string area hold
+(md_5) gets a copy, md_5_str, in every area of its own but hui. A number alone (五, 5) or marked as a
+string (五弦, 5S) becomes the copy (features.gen_string_marks), so a word of that number alone reads as a
+string, not the hui a lone md_5 would be (the hui slot comes first). Each copy is the drawing of its number
+(glyphs.add_string_twins) and matches wherever a gap names the number, and a word type that needs one
+of its parts (`requires_any`) also takes a lone string, so a copy alone is a word. Parsing adds them;
+the design file never lists them.
 """
 
 from __future__ import annotations
@@ -167,6 +175,7 @@ class Design:
     center_x: float
     center_y: float
     raw: dict
+    twins: dict[str, str] = field(default_factory=dict)    # string-only copy -> its number (string_twins)
 
     def layout(self, name: str) -> Layout:
         for l in self.layouts:
@@ -184,6 +193,32 @@ class Design:
 
 # ---------------------------------------------------------------- parsing
 
+STRING_TWIN_SUFFIX = "_str"
+HUI_AREA, STRING_AREA = "hui", "string"
+
+
+def string_twins(areas: dict[str, list[str]]) -> dict[str, str]:
+    """{copy: number} for every glyph both the hui and the string area hold (md_5 -> md_5_str), from the
+    areas as {name: member glyphs}. A design without those two areas has none."""
+    hui = set(areas.get(HUI_AREA) or [])
+    return {g + STRING_TWIN_SUFFIX: g for g in (areas.get(STRING_AREA) or []) if g in hui}
+
+
+def _with_twins(gap: object, twins_of: dict[str, list[str]]) -> object:
+    """A gap list whose conditions name a number matches its string-only copy too (new dicts: the design
+    file's own stay as they are)."""
+    if not isinstance(gap, list):
+        return gap
+    out = []
+    for e in gap:
+        e = dict(e)
+        for k in ("when_base", "when_elem"):
+            if isinstance(e.get(k), list):
+                e[k] = list(e[k]) + [t for g in e[k] for t in twins_of.get(g, []) if t not in e[k]]
+        out.append(e)
+    return out
+
+
 def parse_design(d: dict) -> Design:
     if d.get("version") != 2:
         raise DesignError(f"design.json version must be 2, got {d.get('version')!r}")
@@ -193,15 +228,31 @@ def parse_design(d: dict) -> Design:
         areas[name] = Area(name=name, size=(float(size[0]), float(size[1])),
                            glyphs=list(a.get("glyphs", [])), label=a.get("label", ""),
                            advance=int(a.get("advance", 0)))
+    twins = string_twins({n: a.glyphs for n, a in areas.items()})
+    for twin, num in twins.items():
+        for a in areas.values():
+            if a.name != HUI_AREA and num in a.glyphs and twin not in a.glyphs:
+                a.glyphs.append(twin)
+    twins_of: dict[str, list[str]] = {}
+    for twin, num in twins.items():
+        twins_of.setdefault(num, []).append(twin)
     center = d.get("center", {})
     cx, cy = float(center.get("x", 500)), float(center.get("y", 500))
-    layouts = [parse_layout(l, areas, cx, cy) for l in d["layouts"]]
-    design = Design(areas=areas, layouts=layouts, center_x=cx, center_y=cy, raw=d)
+    layouts = [parse_layout(l, areas, cx, cy, twins_of) for l in d["layouts"]]
+    if twins:
+        # a word that is only a string-only copy (五, 5S) is a word wherever a part on its own makes one: a bare
+        # md_5 still reads as a hui (the hui slot comes first), so 43 is still hui + string
+        for l in layouts:
+            if l.requires_any:
+                l.requires_any += [e.name for s in l.slots for alt in s.alternatives if len(alt) == 1
+                                   for e in alt if e.area == STRING_AREA and e.name not in l.requires_any]
+    design = Design(areas=areas, layouts=layouts, center_x=cx, center_y=cy, raw=d, twins=twins)
     validate(design)
     return design
 
 
-def parse_layout(l: dict, areas: dict[str, Area], cx: float, cy: float) -> Layout:
+def parse_layout(l: dict, areas: dict[str, Area], cx: float, cy: float,
+                 twins_of: dict[str, list[str]] | None = None) -> Layout:
     slots = []
     for s in l["slots"]:
         alts = [[ElementSpec.parse(t) for t in alt] for alt in s["alternatives"]]
@@ -209,7 +260,7 @@ def parse_layout(l: dict, areas: dict[str, Area], cx: float, cy: float) -> Layou
         slots.append(Slot(name=s["name"], alternatives=alts, optional=bool(s.get("optional", False)),
                           repeat=(int(rep[0]), int(rep[1])) if rep else None,
                           requires=list(s.get("requires", []))))
-    rels = [Relationship(axis=r["axis"], elem=r["elem"], base=r.get("base"), gap=r["gap"],
+    rels = [Relationship(axis=r["axis"], elem=r["elem"], base=r.get("base"), gap=_with_twins(r["gap"], twins_of or {}),
                          base_edge=r.get("base_edge"), elem_edge=r.get("elem_edge"), raw=r)
             for r in l.get("relationships", [])]
     c = l.get("center", {}) or {}

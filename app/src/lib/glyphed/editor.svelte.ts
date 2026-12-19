@@ -2,13 +2,14 @@
 // Paper's objects are not reactive; `sync()` copies what the panels show
 // into runes after every change.
 import paper from 'paper';
-import { Scene, isOpen, ghostColor, type Box, type PathLike } from './scene';
+import { Scene, isOpen, ghostColor, type Box, type Frame, type PathLike } from './scene';
 import { Tools, type Mode } from './tools';
 import * as ops from './ops';
 import { loadImage, thresholdImage, traceCanvas, TRACE_DEFAULTS, type TraceOptions } from './trace';
 import { defaultTextSize, jzpMissingNote, jzpSvg, missingNote, scaledSvg, textSvg } from './text';
 import { api, type BaseOutline, type SvgCheck } from '$lib/api';
 import { app } from '$lib/state.svelte';
+import { drawingOf } from '$lib/twins';
 import { hosted } from '$lib/hosted.svelte';
 import { sha256 } from '$lib/sha256';
 
@@ -61,6 +62,10 @@ export class GlyphEditor {
   /** A shape's points are open (a double-click on it); Esc closes them. */
   pointsOpen = $state(false);
   grid = $state(false);
+  /** The calligraphy guide (米字格) over the box: on when the editor first opens, then as you leave it. */
+  cross = $state(true);
+  /** What the grid and the calligraphy guide go by: the area's box, or the character square (the 1000 em). */
+  frame = $state<Frame>('area');
   // compare overlays
   dot = $state(false);
   ghostName = $state<string | null>(null);
@@ -88,7 +93,7 @@ export class GlyphEditor {
   private textSize: number | null = null;
   /** The last "As reference" choice in this session: the next text starts with it. */
   private textRef = false;
-  /** The references typed (Text tool, As reference), listed for the Compare panel. */
+  /** The references typed (Text tool, As reference), listed for the Reference panel. */
   refs = $state<{ id: number; label: string }[]>([]);
   /** Each glyph's references while the Builder is open, so they're there again when you come back to it. */
   private refStore = new Map<string, string>();
@@ -99,6 +104,8 @@ export class GlyphEditor {
   // file
   built = $state<SvgCheck | null>(null);
   error = $state<string | null>(null);
+  /** Why a reference character couldn't be added (the Reference panel shows it). */
+  refCharError = $state<string | null>(null);
   saving = $state(false);
   savedText = $state<string | null>(null);     // SVG text on disk as loaded (null = new glyph)
   savedAt = $state<Date | null>(null);
@@ -118,6 +125,8 @@ export class GlyphEditor {
     this.savedText = svg; this.savedAt = null; this.error = null; this.conflictDisk = null; this.built = null;
     this.loadedHash = svg ? await sha16(svg) : null;
     this.scene = new Scene(canvas, box, this.referenceWeight);
+    // the grid, the guide and the frame stay as they were for the glyph before
+    this.scene.showGrid = this.grid; this.scene.showCross = this.cross; this.scene.frame = this.frame;
     this.tools = new Tools(this.scene);
     this.scene.onChange = () => this.sync();
     this.tools.onChange = () => this.sync();
@@ -201,7 +210,17 @@ export class GlyphEditor {
   closePoints() { this.tools?.setEditing(null); }
   fitSelection() { this.userViewed = true; const b = ops.bounds(this.selection.kind === 'none' ? this.scene?.paths ?? [] : this.tools!.selectedPaths); if (b && this.scene) this.scene.fitRect(b); }
   zoomBy(f: number) { this.userViewed = true; this.scene?.zoomAt(f); this.tools?.drawBox(); }
-  setGrid(on: boolean) { this.grid = on; this.scene?.setGrid(on); }
+  /** The grid or the calligraphy guide: one at a time, or neither. */
+  get guide(): 'grid' | 'cross' | 'none' { return this.grid ? 'grid' : this.cross ? 'cross' : 'none'; }
+  setGuide(g: 'grid' | 'cross' | 'none') {
+    this.grid = g === 'grid'; this.cross = g === 'cross';
+    if (this.scene) { this.scene.showGrid = this.grid; this.scene.setCross(this.cross); }
+  }
+  /** ⇧G / ⇧M: turning one on turns the other off. */
+  setGrid(on: boolean) { this.setGuide(on ? 'grid' : this.cross ? 'cross' : 'none'); }
+  setCross(on: boolean) { this.setGuide(on ? 'cross' : this.grid ? 'grid' : 'none'); }
+  /** Grid and guide by the area's box or by the character square (1000 × 1000); the view fits it. */
+  setFrame(f: Frame) { this.frame = f; this.userViewed = false; this.scene?.setFrame(f); this.tools?.drawBox(); }
   wheel(e: WheelEvent) {
     if (!this.scene) return;
     e.preventDefault();
@@ -251,7 +270,30 @@ export class GlyphEditor {
   rotateSelection(angle: number) { this.tools?.rotateSelection(angle); }
   /** Take references off: these, or all of them. */
   removeReferences(ids?: number[]) { this.scene?.removeReferences(ids); this.tools?.changed(); }
-  /** Pick a reference (from the Compare panel's list). */
+  /** Add a character from the base font (TW-Kai) as a reference (the Reference panel's 永 書 鬱), 1000 units to
+   *  the em (the font's own em, what the glyph boxes are drawn in), its ink centred on the box and picked. */
+  async addCharRef(ch: string, size = REF_SIZE) {
+    const s = this.scene; if (!s) return;
+    this.refCharError = null;
+    let o: BaseOutline;
+    try { o = await api.baseOutline(ch); } catch (e) { this.refCharError = `Could not reach the Builder: ${(e as Error).message}`; return; }
+    if (!o.ok || !o.chars.length) { this.refCharError = o.error ?? missingNote([ch]) ?? 'The base font could not be read.'; return; }
+    const svg = textSvg(o, size); if (!svg || this.scene !== s) return;
+    const item = paper.project.importSVG(svg, { insert: false, expandShapes: true, applyMatrix: true });
+    item.position = new paper.Point(this.box[0] / 2, this.box[1] / 2);
+    const ref = s.addReference(await_collect(item), ch);
+    item.remove();
+    this.tools?.setMode('select');
+    this.tools?.clearSelection();
+    s.selectOverlay(ref);
+    this.tools?.changed();
+  }
+  /** The Reference panel's character buttons: add the character, or take it off when it's there. */
+  toggleCharRef(ch: string) {
+    const ids = this.refs.filter((r) => r.label === ch).map((r) => r.id);
+    if (ids.length) this.removeReferences(ids); else void this.addCharRef(ch);
+  }
+  /** Pick a reference (from the Reference panel's list). */
   selectReference(id: number) { const s = this.scene, t = this.tools; if (!s || !t) return; t.setMode('select'); t.clearSelection(); s.selectOverlay(`ref${id}`); t.changed(); }
 
   // ---- copy, cut and paste (⌘C ⌘X ⌘V; the component listens for the clipboard events)
@@ -542,7 +584,7 @@ export class GlyphEditor {
           if (r.ok) words = r.words; else error = (r as { error?: string }).error ?? "The words couldn't be laid out.";
         } catch (e) { error = `Could not reach the Builder: ${(e as Error).message}`; }
         if (asked !== this.textAsked || !this.text) return;
-        const out = jzpSvg(words, (g) => app.preview[g] ?? app.svgs[g], app.control);
+        const out = jzpSvg(words, (g) => drawingOf(g, app.preview, app.svgs), app.control);
         this.textOutline = null; this.textJzpSvg = out.svg;
         this.text = { ...this.text, busy: false, error, note: jzpMissingNote(out.missing), ready: !!out.svg };
         this.showTextPreview();
@@ -730,6 +772,10 @@ export class GlyphEditor {
 }
 
 const r1 = (v: number) => Math.round(v * 10) / 10;
+/** The Reference panel's characters, added at the font's em: 永 has every basic stroke, 書 many level strokes
+ *  close together, 鬱 a dense character's thinnest. */
+export const REF_CHARS = ['永', '書', '鬱'];
+export const REF_SIZE = 1000;
 import { collectPaths } from './scene';
 const await_collect = collectPaths;
 

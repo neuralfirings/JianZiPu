@@ -21,6 +21,7 @@ from .data import (
     GlyphRow, load_components, load_char_to_glyph_name_rows, load_design,
     resolve_char_to_glyph_name,
 )
+from .positioning.emit import EMPTY_PARTS
 from .validate import validate_or_raise
 
 # ---------------------------------------------------------------------------
@@ -48,8 +49,10 @@ def hui_ch(n: int) -> str:
 PERIOD_SUBS = ["ch_period", "ch_dian", "ch_dian_trad", "ch_hui"]
 HUI_END = "ch_hui"          # 徽
 FEN = "ch_fen"              # 分
-# 弦 絃 after a number: it's a string (名九七弦 = hui 9, string 7, not 9.7)
-XIAN = "[ ch_xian ch_xian_trad ]"
+# 弦 絃 after a number: it's a string (名九七弦 = hui 9, string 7, not 9.7); S does the same in ASCII (s97S)
+STRING_MARK_GLYPHS = ("ch_xian", "ch_xian_trad")
+STRING_MARK_LATIN = "S"
+XIAN = f"[ {' '.join(STRING_MARK_GLYPHS)} {STRING_MARK_LATIN} ]"
 
 # The Builder's spelling preview generates GSUB from an unsaved design and unsaved
 # rows; it sets this for the duration of one call (per thread, so concurrent
@@ -201,6 +204,8 @@ def gen_classes(rows: list[GlyphRow]) -> list[str]:
         f"  @area_to_md_for_vert_to =   [ {' '.join(p[1] for p in vert_pairs)} ];",
         "",
         f"  @area_wild = [ {' '.join(all_component_glyphs(rows))} ];",
+        "  # the parts with ink, which get a small width each (positioning/emit.py, ink_box)",
+        f"  @ink_part = [ {' '.join(g for g in all_component_glyphs(rows) if g not in EMPTY_PARTS)} ];",
         "",
     ]
     vertical_only = vertical_only_glyphs()
@@ -283,11 +288,14 @@ def gen_s2j_single() -> list[str]:
 
 
 BRACKETS = {"[": "bracketleft", "]": "bracketright"}
+# ~ marks a variant at the end of a spelling (an~2 is 按乙, an~3 按丙: the number follows the heavenly stem in
+# its 简体, 甲 being the plain one); with its digit it goes in l2j_digit_liga, ahead of the number lookups
+LATIN_MARKS = {**BRACKETS, "~": "asciitilde"}
 
 
 def spell_latin(key: str) -> str:
-    """'zhi4' -> 'z h i four' (letters stay letters, digits and [ ] become glyph names)."""
-    return " ".join(DIGIT[int(c)] if c.isdigit() else BRACKETS.get(c, c) for c in key)
+    """'zhi4' -> 'z h i four' (letters stay letters, digits, [ ] and ~ become glyph names)."""
+    return " ".join(DIGIT[int(c)] if c.isdigit() else LATIN_MARKS.get(c, c) for c in key)
 
 
 def latin_entries(rows: list[GlyphRow]) -> dict[str, str]:
@@ -562,11 +570,37 @@ def gen_char_deci_liga_parts() -> list[str]:
 
 
 def gen_string_marks(rows: list[GlyphRow]) -> list[str]:
-    """弦 (絃) after a string's number is consumed: 七弦 = string 7. Defined after the decimal merges,
-    which leave a number before 弦 alone (their ignore rules)."""
-    lines = ["lookup string_marks {"]
-    for x in ("ch_xian", "ch_xian_trad"):
-        lines.append("  " + " ".join(f"sub {g} {x} by {g};" for g in area_glyphs(rows, "string") if g.startswith("md_")))
+    """弦 (絃) after a string's number, or S typed after it, is consumed: 七弦 = 7S = string 7. Defined after
+    the decimal merges, which leave a number before 弦 alone (their ignore rules).
+
+    A number that starts its word types the number's string-only copy when it is the whole word (五 = 5 =
+    md_5_str, schema.string_twins, which only the string area holds: a lone number is a string, as :5 draws
+    it) or 弦 follows it (五弦 = 5S). After another part of the word (名九七弦, k5S) the number is read in its
+    place as before, and keeps its own glyph."""
+    twin = {num: t for t, num in _design().twins.items()}
+    nums = [g for g in area_glyphs(rows, "string") if g.startswith("md_") and g not in twin.values()]
+    lines = []
+    alone = [g for g in nums if g in twin]
+    if alone:
+        # a number that is its whole word is a string too (3 = 三 = string 3, as :3 and 3S draw it): nothing of
+        # the word before it, nothing after it (a 3, or 三徽 typed alone is one md_3 by now, so a string too).
+        # 弦 / S after it is string_alone's; a comma or point still there belongs to the word.
+        before = " ".join(["@area_wild", "colon", "bar", "comma", "period", "underscore", "blank", *PERIOD_SUBS, FEN])
+        after = " ".join(["@area_wild", "colon", "bar", "comma", "period", "underscore", "blank", *PERIOD_SUBS, FEN, *STRING_MARK_GLYPHS, STRING_MARK_LATIN])
+        lines += ["lookup number_alone {",
+                  # a comma, point or gap before it is still there too (:suo,3, 0.5, s7_5): the word goes on
+                  f"  ignore sub [ {before} ] [ {' '.join(alone)} ]';",
+                  f"  ignore sub [ {' '.join(alone)} ]' [ {after} ];"]
+        lines += [f"  sub {g}' by {twin[g]};" for g in alone]
+        lines.append("} number_alone;")
+        lines += ["lookup string_alone {",
+                  # a colon or chord bar is still typed then (they're read after the numbers): :5S and |5S are :5 and |5
+                  f"  ignore sub [ @area_wild colon bar ] [ {' '.join(alone)} ]' {XIAN}';"]
+        lines += [f"  sub {g}' {XIAN}' by {twin[g]};" for g in alone]
+        lines.append("} string_alone;")
+    lines.append("lookup string_marks {")
+    for x in (*STRING_MARK_GLYPHS, STRING_MARK_LATIN):
+        lines.append("  " + " ".join(f"sub {g} {x} by {g};" for g in nums))
     lines.append("} string_marks;")
     return lines
 
@@ -762,7 +796,9 @@ def gen_liga_feature(digit_lookup: bool = True, bracket_lookup: bool = False) ->
         "  lookup l2j_single;",
         "",
         "  # numbers",
+        *(["  lookup number_alone; # 3 = string 3, as :3 draws it (3, = hui 3)"] if _design().twins else []),
         "  lookup hui_and_commas;",
+        *(["  lookup string_alone; # 五弦 = 5S: a string, not the hui a lone 5 is"] if _design().twins else []),
         "  lookup string_marks; # 七弦",
         "  lookup char_deci_liga_part1;",
         "  lookup char_deci_liga_part2;",

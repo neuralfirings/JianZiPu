@@ -4,7 +4,8 @@ vi.mock('esm-potrace-wasm', () => ({ init: async () => {}, potrace: async () => 
 import paper from 'paper';
 import { Scene, collectPaths, type PathLike } from './scene';
 import { Tools } from './tools';
-import { GlyphEditor } from './editor.svelte';
+import { GlyphEditor, REF_CHARS, REF_SIZE } from './editor.svelte';
+import { api } from '$lib/api';
 
 const SQUARE = '<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><path d="M10 10h100v100h-100z" fill="black"/></svg>';
 const GHOST = '<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><path d="M200 200h100v20h-100z" fill="black"/></svg>';
@@ -96,10 +97,59 @@ describe('editor: Text tool As reference', () => {
     ed.placeText([10, 10]);
     expect(ed.text!.ref).toBe(true);                  // the choice stays for the next text
     ed.endText();
-    ed.selectReference(scene.refs[0].id);               // picked from the Compare panel's list
+    ed.selectReference(scene.refs[0].id);               // picked from the Reference panel's list
     ed.deleteSelection();
     expect(scene.refs).toHaveLength(0);
     expect(scene.paths).toHaveLength(1);
+  });
+});
+
+describe('editor: the Reference panel\'s characters', () => {
+  it('adds 永 書 鬱 from the base font at size 1000, centred on the box; a second click takes it off', async () => {
+    expect(REF_CHARS).toEqual(['永', '書', '鬱']);
+    expect(REF_SIZE).toBe(1000);
+    const ed = new GlyphEditor();
+    ed.scene = scene; ed.tools = new Tools(scene); ed.name = 'md_x';
+    ed.tools.onChange = () => ed.sync(); scene.onChange = () => ed.sync();
+    scene.loadSvg(SQUARE);
+    // a character whose ink is 800 × 900 font units (upm 1000)
+    const asked: string[] = [];
+    const spy = vi.spyOn(api, 'baseOutline').mockImplementation(async (t: string) => { asked.push(t); return { ok: true, upm: 1000, chars: [{ char: t, d: 'M100 -850h800v900h-800z', advance: 1000 }], missing: [] }; });
+    await ed.addCharRef('書');
+    expect(asked).toEqual(['書']);
+    expect(scene.refs.map((x) => x.label)).toEqual(['書']);
+    expect(r(scene.refs[0].item.bounds)).toEqual([-225, -275, 800, 900]);   // full size, its middle on the box's (175, 175)
+    expect(ed.selection).toMatchObject({ kind: 'overlay', refs: ['書'] });
+    expect(scene.dirty).toBe(false);
+    expect(scene.exportSvg().match(/<path/g)).toHaveLength(1);
+    ed.toggleCharRef('書');
+    expect(scene.refs).toHaveLength(0);
+    ed.toggleCharRef('鬱');
+    await vi.waitFor(() => expect(scene.refs.map((x) => x.label)).toEqual(['鬱']));
+    spy.mockResolvedValue({ ok: true, upm: 1000, chars: [], missing: ['永'], font: 'TW-Kai-98' });
+    await ed.addCharRef('永');
+    expect(ed.refCharError).toMatch(/TW-Kai has no 永/);
+    spy.mockRestore();
+  });
+});
+
+describe('editor: the grid or the calligraphy guide', () => {
+  it('starts with the guide; one at a time, or neither', () => {
+    const ed = new GlyphEditor();
+    expect(ed.guide).toBe('cross');
+    ed.scene = scene;
+    const shown = () => [scene.bg.children.some((c) => c.name === 'grid'), scene.bg.children.some((c) => c.name === 'cross')];
+    ed.setGuide('grid');
+    expect([ed.grid, ed.cross]).toEqual([true, false]);
+    expect(shown()).toEqual([true, false]);
+    ed.setCross(true);                                  // ⇧M: the guide, the grid goes
+    expect(ed.guide).toBe('cross');
+    expect(shown()).toEqual([false, true]);
+    ed.setCross(false);
+    expect(ed.guide).toBe('none');
+    expect(shown()).toEqual([false, false]);
+    ed.setGrid(true);
+    expect(ed.guide).toBe('grid');
   });
 });
 
