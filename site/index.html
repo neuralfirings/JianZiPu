@@ -534,7 +534,7 @@
       cursor: pointer; line-height: 0; }
     tr:hover .fb-row, .fb-row:focus-visible { opacity: 1; color: var(--link); border-color: var(--border); background: var(--bg-field); }
     tr.fb-picked { --bs-table-bg: var(--target); background-color: var(--target); }
-    .fb-link { background: none; border: 0; padding: 0; color: var(--link); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .fb-link { font: inherit; background: none; border: 0; padding: 0; color: var(--link); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .fb-inline { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.15em; color: var(--ink-muted); }
     /* in the sticky bar: beside Download, quieter than it */
     /* a release candidate's page (?rc=3.400-rc.2): the note under the title, and the rows whose glyphs are new in it */
@@ -725,7 +725,7 @@
       <div class="title-row">
         <span class="seal" aria-hidden="true">减字谱</span>
         <h1>JianZiPu Font</h1>
-        <small class="v2-link"><a href="https://guqintabs.com/jianzipu/v2/index.html">looking for v2?</a></small>
+        <small class="v2-link"><a href="/vnext">Test vNext</a></small>
       </div>
       
       <p>The JianZiPu font system is designed for rendering traditional Chinese guqin notation 减字谱 or JianZiPu. The font supports Chinese characters and ASCII input.</p>
@@ -5191,7 +5191,7 @@
     });
   </script>
   <script type="text/plain" data-late>
-    // The released version (site/version.json, written by each release): "Version 3.200 · Release notes · Older versions".
+    // The released version (site/version.json, written by each release): "Version 3.200 · Release notes · Older versions · Next version".
     fetch('./version.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null))
       .then((v) => {
         if (!v || !v.version) return;
@@ -5199,7 +5199,8 @@
         for (const el of [document.getElementById('font-version'), document.getElementById('font-version-top')]) {
           el.append(`${v.rc ? 'Release candidate' : 'Version'} ${v.version}` + (v.date ? `, ${new Date(v.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })}` : '') + ' · ');
           if (v.notes_url) { el.append(link(v.notes_url, 'Release notes'), ' · '); }
-          el.append(link('https://github.com/neuralfirings/JianZiPu/releases', 'Older versions'));
+          el.append(link('https://github.com/neuralfirings/JianZiPu/releases', 'Older versions'), ' · ',
+            Object.assign(document.createElement('a'), { href: '/vnext', textContent: 'Next version' }));
         }
       })
       .catch(() => {});
