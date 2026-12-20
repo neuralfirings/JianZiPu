@@ -235,4 +235,5 @@
   .cells th, .cells td { border: 1px solid var(--border); padding: 2px 8px; text-align: left; }
   .lines { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .link { border: 0; background: none; color: var(--link); padding: 0; height: auto; text-align: left; }
+  .modal > .link { align-self: flex-start; }
 </style>
