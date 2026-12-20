@@ -252,7 +252,7 @@ def test_the_local_server_runs_one_release_step_at_a_time(monkeypatch):
         if r.job["state"] == "done":
             break
         threading.Event().wait(0.02)
-    assert r.job["result"] == {"branch": "release/3.200"} and r.job["log"] == ["fetching"]
+    assert r.job["result"] == {"branch": "release/3.200"} and r.job["log"] == ["fetching", "done"]
     assert r.start("publish", lambda log: (_ for _ in ()).throw(ReleaseError("not merged"))) == (True, None)
     for _ in range(100):
         if r.job["state"] == "done":

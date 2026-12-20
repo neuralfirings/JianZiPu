@@ -485,7 +485,7 @@ class ReleaseRunner:
         def run():
             try:
                 job["result"] = fn(log)
-                print(f"release {action}: done", flush=True)
+                log("done")                          # on the screen's log too, not only the server's output
             except release.ReleaseError as e:
                 job["error"] = str(e)
                 print(f"release {action} failed: {e}", flush=True)
