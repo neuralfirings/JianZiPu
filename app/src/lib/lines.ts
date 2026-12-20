@@ -60,6 +60,12 @@ export function choosable(lines: Partial<Record<LineName, LineInfo>>, on: LineNa
   return LINE_NAMES.map((n) => lines[n]).filter((l): l is LineInfo =>
     !!l && (l.line !== 'candidate' || on === 'candidate' || !candidateReleased(l, lines.stable)));
 }
+/** What each line is, under the line picker (the update dialog, the banner's arrow menu). */
+export const LINE_HELP: Record<LineName, string> = {
+  stable: 'The released font, as people use it.',
+  candidate: 'The release being tried out before it comes out: only fixes go in.',
+  next: "Changes kept for the next release. New drafts start here, so your changes go on top of everyone else's."
+};
 /** A new draft starts on Next when there is one: builders contribute to the next release. */
 export const newDraftLine = (lines: Partial<Record<LineName, LineInfo>>): LineName => (lines.next ? 'next' : 'stable');
 

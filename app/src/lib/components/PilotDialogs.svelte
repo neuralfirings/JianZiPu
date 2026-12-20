@@ -11,7 +11,7 @@
   import SvgText from './SvgText.svelte';
   import GlossaryRowsDiff from './GlossaryRowsDiff.svelte';
   import { metaSummary, titlesSummary } from '$lib/glossary';
-  import { choosable, lineTitle, lineWithDate, type LineName } from '$lib/lines';
+  import { choosable, LINE_HELP, lineTitle, lineWithDate, type LineName } from '$lib/lines';
 
   const close = () => { pilot.dialog = null; pilot.line = null; };
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -67,11 +67,6 @@
     const said = parts.join('; ');
     pilot.say(`${moving ? `Your draft is on ${toTitle} now.` : "Your draft has the font's updates now."}${said ? ` ${said[0].toUpperCase()}${said.slice(1)}.` : ''}`, { undo: true });
   }
-  const LINE_HELP: Record<LineName, string> = {
-    stable: 'The released font, as people use it.',
-    candidate: 'The release being tried out before it comes out: only fixes go in.',
-    next: "Changes kept for the next release. New drafts start here, so your changes go on top of everyone else's."
-  };
   // "the 21 Oct font your draft started from"
   const started = $derived(`the ${app.draftBase?.version.date ? `${day(app.draftBase.version.date)} ` : ''}font your draft started from`);
   const what = (i: Item) => (i.kind === 'design' ? i.label : i.kind === 'spelling' ? `${i.key} spellings` : i.kind === 'glossary' || i.kind === 'glossary-row' ? `the glossary's ${glossaryWhat(i)}` : i.kind === 'glossary-titles' ? "the glossary's section titles" : i.kind === 'glossary-footer' ? "the glossary's footnotes" : `glyph ${i.key}`);
