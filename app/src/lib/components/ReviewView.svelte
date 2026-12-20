@@ -29,7 +29,7 @@
   import WordTester from './WordTester.svelte';
   import type { About } from '$lib/sampleWords';
 
-  let { bundle, mode, name, requests = [], onapplied, doneLabel, sides, preview = false, onexport, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
+  let { bundle, mode, name, requests = [], onapplied, doneLabel, sides, preview = false, onexport, empty = null, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
     bundle: Bundle; mode: 'owner' | 'import' | 'mine' | 'sent' | 'decide'; name: string;
     /** decide: every Change Request, for a change made on top of an earlier one (it takes that one's change with it). */
     requests?: ChangeRequest[];
@@ -43,6 +43,8 @@
      *  has now beside them, but no Keep / Skip, picks or Apply. */
     preview?: boolean;
     onexport?: () => void;
+    /** What to say when there's nothing to show (Release's What it adds: "Nothing saved since…"). */
+    empty?: string | null;
     /** mine: open Send Change Request straight away (Continue from Your Change Requests). */
     send?: boolean;
     /** decide: the saved decisions to start from, and what Save decisions hands back. */
@@ -528,7 +530,7 @@
     <p class="empty">Nothing new: everything in your draft is in the font now.</p>
   {/if}
   {#if !items.length}
-    <p class="empty">{mode === 'sent' ? 'Everything in this request is already in the font.' : mode === 'mine' ? 'No changes yet: your draft is the same as the font.' : 'Nothing to apply: the Builder already has every change in this draft.'}</p>
+    <p class="empty">{empty ?? (mode === 'sent' ? 'Everything in this request is already in the font.' : mode === 'mine' ? 'No changes yet: your draft is the same as the font.' : 'Nothing to apply: the Builder already has every change in this draft.')}</p>
   {/if}
 
   {#each sections as sec}

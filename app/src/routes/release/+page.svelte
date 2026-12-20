@@ -15,7 +15,8 @@
   import { candidatePage, offerCandidate, previewPage, publishCandidate } from '$lib/glossaryStore';
   import ReviewView from '$lib/components/ReviewView.svelte';
   import RequestStatusPill from '$lib/components/RequestStatus.svelte';
-  import { loadLineInfo, lineWithDate, publishLine, type LineInfo } from '$lib/lines';
+  import { fromPayload, loadLineInfo, lineWithDate, publishLine, type LineInfo } from '$lib/lines';
+  import { makeBundle, type Bundle } from '$lib/bundle';
 
   let st = $state<ReleaseStatus | null>(null);
   let err = $state<string | null>(null);
@@ -51,6 +52,24 @@
   let notInNext = $derived(forNxt.filter((r) => r.status === 'in_review'));
   /** What Add to Next commits: the files saved on next and not committed yet. */
   let nextAdds = $derived(nextChanges(g?.dirty ?? [], (n) => n in app.svgs));
+  /** See the changes: Next's last commit (git, through the server) beside what the Builder has now, as Review
+   *  shows a draft: drawings before / after, spellings in a table, areas and spacing. Read-only. */
+  let addsView = $state<Bundle | null>(null);
+  let loadingAdds = $state(false);
+  async function seeAdds() {
+    if (addsView) { addsView = null; return; }
+    loadingAdds = true; err = null;
+    try {
+      const p = await api.releaseLine('next');
+      if (!p.ok) throw new Error(p.error ?? "Next's last commit couldn't be read");
+      const was = fromPayload(p);
+      addsView = makeBundle({ design: app.design!, typing: app.typing, svgs: app.svgs, baseDesign: was.design, baseTyping: was.typing, baseSvgs: was.svgs,
+        base: { line: 'next', commit: p.commit, version: null, date: p.date, design_hash: p.design_hash, csv_hash: p.csv_hash }, author: { name: 'You' } });
+    } catch (e) { err = `The changes can't be shown: ${(e as Error).message}`; }
+    loadingAdds = false;
+  }
+  // what's saved moves on (a Save, Add to Next, a switch): the view shows it afresh when opened again
+  $effect(() => { void g?.next?.commit; void g?.dirty?.length; void app.design; addsView = null; });
   /** The requests copied into the line you're on: Next on the branch next, else the release. */
   let taking = $derived(onNext ? forNxt : forRel);
   /** Where `settled` is remembered: this release, or Next. */
@@ -390,7 +409,14 @@
                   {#each nextAdds as c (c.file)}<li>{#if c.glyph}<a href="/glyphs/{encodeURIComponent(c.glyph)}/edit">{c.label}</a>{:else}{c.label}{/if}</li>{/each}
                   {#if app.dirty}<li>{app.unsavedCount} unsaved change{app.unsavedCount === 1 ? '' : 's'}, saved first</li>{/if}
                 </ul>
+                {#if nextAdds.length || app.dirty}
+                  <div class="row"><button class="sm" onclick={seeAdds} disabled={loadingAdds} aria-expanded={!!addsView}>{loadingAdds ? 'Reading Next…' : addsView ? 'Hide the changes' : 'See the changes'}</button>
+                    <span class="muted small">Next's last commit beside what your Builder has now, as Review shows a draft.</span></div>
+                {/if}
               </div>
+              {#if addsView}
+                <div class="addsview"><ReviewView bundle={addsView} mode="sent" name="Add to Next" empty="Nothing changed since Next's last commit." /></div>
+              {/if}
             {:else}
               <p class="muted small">Nothing saved since Next's last commit{#if g?.next?.unpushed}, but that commit isn't on GitHub yet: Add to Next pushes it{:else}: Add to Next has nothing to add{/if}.</p>
             {/if}
@@ -501,6 +527,8 @@
   .spacer { flex: 1; }
   .row { display: flex; gap: var(--space-4); align-items: center; flex-wrap: wrap; }
   .adds { margin: var(--space-2) 0; }
+  .adds .row { margin-top: var(--space-2); }
+  .addsview { margin: var(--space-3) 0 var(--space-4); }
   .adds p, .adds ul { margin: 0; }
   .adds ul { padding-left: var(--space-6); }
   .steps { margin: 0; padding-left: var(--space-6); display: flex; flex-direction: column; gap: var(--space-5); }
