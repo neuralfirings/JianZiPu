@@ -184,7 +184,9 @@
   <button onclick={() => { pilot.review = null; goto('/review'); }}>Import a draft (.zip)…</button>
   <button onclick={() => (dialog = 'glossary')} title="The glossary on jianzipufont.com as it would be with your draft's changes, and what it would leave out">Check the glossary…</button>
   {#if hosted.isAdmin}<button disabled title="Releases are made in the Builder on your own computer">Make a release… (only on your own computer)</button>{/if}
-  <button onclick={() => { pilot.line = null; pilot.dialog = 'update'; }}>{app.fontMoved ? `${app.bringLabel}…` : `Your draft's line: ${lineTitle(app.line ?? { line: app.lineName, version: null })}…`}</button>
+  {#if app.fontMoved}<button onclick={() => { pilot.line = null; pilot.dialog = 'update'; }}>{app.bringLabel}…</button>{/if}
+  <!-- the other line picked already: on Stable or a candidate, Next (where new drafts start); on Next, Stable -->
+  <button onclick={() => { pilot.line = app.lineName !== 'next' && app.lines.next ? 'next' : app.lineName === 'next' ? 'stable' : null; pilot.dialog = 'update'; }}>Change line… (yours: {lineTitle(app.line ?? { line: app.lineName, version: null })})</button>
   <button onclick={() => (feedback = true)}>Send feedback…</button>
   <button onclick={() => (pilot.dialog = 'welcome')}>Welcome note</button>
   <hr />
