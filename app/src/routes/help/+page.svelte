@@ -492,6 +492,7 @@
 
         <h3 id="messages-layouts">Layouts and areas</h3>
         <dl class="panels messages">
+          <dt>“<em>glyph</em> isn't in an area yet, so its words draw empty”</dt><dd>Under the Tester's words: the font places a glyph only by its area (its box and the word types that use it), and this one is in none, as a new glyph is at first. Add it to one with <strong>+ Add to area…</strong> in the glyph editor's Glyph panel, or in <a href="/layouts">Layouts</a> › Area Properties, then save the design.</dd>
           <dt>“Not placed: <em>part</em> has no vertical rule in this shape”</dt><dd>Nothing tells the part where to sit in this word, so it's drawn at 0 in a red dashed box. Select it and add a rule in Spacing. If it already has one, look at the rule's rows: when none matches the glyphs in this word and there's no “otherwise” row, the rule doesn't apply. Add an otherwise row, or one for these glyphs.</dd>
           <dt>“<em>n</em> skipped” / “Why <em>n</em> shapes are skipped”</dt><dd>Some combinations of parts get no positioning rule, so the font won't place those words. The list gives the reason for each; usually “no rule row for … and no "otherwise"”: add an otherwise row to that rule.</dd>
           <dt>“no unconditional last entry; words whose glyphs match no entry are not positioned”</dt><dd>In Font budget: a spacing rule has only rows for particular glyphs. Add an otherwise row.</dd>
