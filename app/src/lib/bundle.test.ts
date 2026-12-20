@@ -265,6 +265,17 @@ describe('updating a draft to a newer font', () => {
     const take = applyMerge(items, { ...defaultKeep(items), 'glyph:md_7': true }, mine);
     expect(take.svgWrites).toEqual({ md_7: SVG('M1 1h40v40z') });
   });
+  it('brings in a glyph only the other line has, moving there (Stable to Next)', () => {
+    const stable = { design: design(), typing: {}, svgs: { ...baseSvgs } };
+    const next = { design: design(), typing: {}, svgs: { ...baseSvgs, chuo_md: SVG('M2 2h9v9z') } };
+    const mine = { design: design(), typing: {}, svgs: { ...baseSvgs } };
+    const items = fontUpdateItems(stable, next, mine);
+    expect(items.map((i) => [i.id, i.status, i.conflict])).toEqual([['glyph:chuo_md', 'added', false]]);
+    expect(applyMerge(items, defaultKeep(items), mine).svgWrites).toEqual({ chuo_md: SVG('M2 2h9v9z') });
+    // and back: Next to Stable takes it out
+    const back = fontUpdateItems(next, stable, { ...mine, svgs: next.svgs });
+    expect(back.map((i) => [i.id, i.status])).toEqual([['glyph:chuo_md', 'deleted']]);
+  });
   it('drops changes the font already has', () => {
     const base = { design: design(), typing: {}, svgs: { md_7: baseSvgs.md_7 } };
     const font = { design: design(), typing: {}, svgs: { ...baseSvgs, md_7: SVG('M9 9h1v1z') } };

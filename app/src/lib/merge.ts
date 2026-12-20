@@ -314,7 +314,10 @@ export function designSummary(current: Design, file: Design): string[] {
  *  `defaultKeep`, everything the draft didn't change comes in and conflicts keep the draft's. */
 export function fontUpdateItems(base: Current, font: Current, mine: Current): Item[] {
   // `base.svgs` holds the original of every glyph the draft changed or deleted (Bundle.base.svgs)
-  const names = new Set([...Object.keys(base.svgs), ...Object.keys(mine.svgs).filter((n) => !svgSame(mine.svgs[n], font.svgs[n]))]);
+  // and a glyph only the font has: on its own line the draft shows it already, but moving to another line (Stable
+  // to Next) it's new to both the base and the draft, and comes in
+  const names = new Set([...Object.keys(base.svgs), ...Object.keys(mine.svgs).filter((n) => !svgSame(mine.svgs[n], font.svgs[n])),
+    ...Object.keys(font.svgs).filter((n) => !(n in base.svgs) && !(n in mine.svgs))]);
   const added: string[] = [], changed: string[] = [], deleted: string[] = [];
   const baseSvgs: SvgMap = {}, fontSvgs: SvgMap = {};
   for (const n of names) {
