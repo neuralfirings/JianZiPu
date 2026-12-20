@@ -1,7 +1,7 @@
 // The published glossary's own drafts: its rows whose glyphs aren't in the released font yet. The font
 // page can't type them, so at Publish the Builder draws each one (its example, laid out by the design
 // here, from the drawings here) and stores the pictures beside the published glossary (drafts.json in
-// the public `glossary` bucket). The page shows each as a faded Draft row in its place, under Coming next,
+// the public `glossary` bucket). The next release's page (site/vnext.html; index.html leaves them out) shows each as a faded Draft row in its place, under Coming next,
 // until a release brings its glyph and the row is typed like the rest.
 import * as T from './typing';
 import { exampleSvg } from './exampleSvg';

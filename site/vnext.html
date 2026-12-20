@@ -697,7 +697,9 @@
        Empty: no feedback buttons or links. -->
   <script>window.FEEDBACK_URL = 'https://lpezoqdnhtwvokzdfduf.supabase.co/functions/v1/feedback';
     // Cloudflare Turnstile's site key for the feedback form (supabase/functions/feedback/README.md); empty: no spam check
-    window.TURNSTILE_SITEKEY = '';</script>
+    window.TURNSTILE_SITEKEY = '';
+    // the glossary's draft rows (characters on their way, drawn by the Builder): on the next release's page, vnext.html, only
+    window.JZP_DRAFTS = true;</script>
   <!-- The glossary is kept online, apart from the font: admins edit it in the Builder (Glyphs > Glossary) and
        Publish glossary stores it where this page loads it from (supabase/010_glossary.sql, the public `glossary`
        bucket). The tables written into this file are the copy for readers without JavaScript and for search
@@ -5086,7 +5088,8 @@
         return fetch(g.files + 'drafts.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
           if (j && j.hints && typeof j.hints === 'object') draftHints = j.hints;
           if (j && j.words && typeof j.words === 'object') { draftWords = j.words; drawWords(); }
-          return (j && Array.isArray(j.drafts) ? j.drafts : []).map(function (d) {
+          // the draft rows show on the next release's page only (window.JZP_DRAFTS: vnext.html)
+          return (window.JZP_DRAFTS && j && Array.isArray(j.drafts) ? j.drafts : []).map(function (d) {
             // its drawing travels in the file: an image of its own
             d.drawing = d.svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg) : null;
             d.stage = 'draft'; d.glyphs = d.glyphs || [];

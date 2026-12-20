@@ -162,11 +162,12 @@ your own edits in Glyphs › Glossary ──Save──▶ a glossary version (no
 - **Rows that wait become drafts.** A row can name a glyph the released font
   hasn't got: one you drew in your own draft, or one kept from a Change Request
   before its release. The page can't type it, so publishing draws it: each
-  waiting row goes on the page as a faded **Draft (not live yet)** row, with its
+  waiting row goes on the next release's page (`/vnext`; jianzipufont.com itself
+  leaves them out) as a faded **Draft (not live yet)** row, with its
   words and a picture of its example, drawn from the glyphs in your Builder
   (`drafts.json` in the `glossary` bucket). A glyph that's only in a kept Change
   Request is drawn alone, from the request's file. Visitors can comment on a
-  draft: to ask for comments, send them `https://jianzipufont.com/#coming`,
+  draft: to ask for comments, send them `https://jianzipufont.com/vnext#coming`,
   which opens the page with **Show only these** on, listing just the drafts.
   Once a release has the glyph, the row is typed like the rest, by
   itself. A row whose glyph your Builder can't draw is listed in the box and

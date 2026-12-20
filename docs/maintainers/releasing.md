@@ -494,28 +494,36 @@ until the release.
 
 ## The next release's page (vnext)
 
-When the font page needs to change with a release (new rules it explains, examples only the next
-font draws right), the new page waits in `site/vnext.html` and `site/index.html` stays as it is.
-`vnext.html` draws its examples with the newest release candidate's font while there is one
-newer than the released font, and its Download gives that font (step 10 of Build candidate).
-Otherwise it uses `site/JianZiPu-vnext.ttf`, a font built from main
-(`cd builder && python3 -m jzpbuild -o ../site/JianZiPu-vnext.ttf`; rebuild it when the font's
-inputs change), and its Download buttons give the released font. It is the page for the next
-major version, so its heading says so (v4). It is kept out of search
-results (`noindex`, and `X-Robots-Tag` in `site/_headers`). `python3 -m jzpbuild.glossary` updates
-the glossary tables in both pages, and `tests/test_glossary.py` checks both.
+There are two font pages. `site/index.html` (jianzipufont.com) is the released font's page: it
+draws with `site/JianZiPu.ttf` and shows no drafts. `site/vnext.html` (jianzipufont.com/vnext)
+is the next release's page: it shows the glossary's draft rows (characters on their way, under
+Coming next, where visitors comment on them; `window.JZP_DRAFTS = true` at the top of the page
+turns them on) and draws with the newest release candidate's font while there is one newer than
+the released font, its Download giving that font (step 10 of Build candidate). Otherwise it uses
+`site/JianZiPu-vnext.ttf`, a font built from main (`cd builder && python3 -m jzpbuild -o
+../site/JianZiPu-vnext.ttf`; rebuild it when the font's inputs change), and its Download buttons
+give the released font. It is kept out of search results (`noindex`, and `X-Robots-Tag` in
+`site/_headers`). `python3 -m jzpbuild.glossary` updates the glossary tables in both pages, and
+`tests/test_glossary.py` checks both.
 
-After the release is published, open a pull request that moves `vnext.html` into `index.html`:
-copy it over, put back the `@font-face` for `./JianZiPu.ttf` (vnext's is in a `<noscript>`, its
-script picks the font: take out that script's font part, `JZP_FONT`/`JZP_OFFER`, and the
-candidate branch of the Download script), point the SVG/PNG download's `fetch` back at `./JianZiPu.ttf`,
-take out the `noindex` meta, the `.vnext-note` paragraph and its CSS and the `<title>` change, and
-delete `vnext.html`, `JianZiPu-vnext.ttf` and their lines in `_headers`.
+The two pages share their code: a change to the page's text or scripts goes in both. When the
+next release changes the page a lot (new rules it explains, examples only the next font draws
+right), make the change in `vnext.html` only, and after the release is published open a pull
+request that copies it into `index.html` with what makes it the released page put back:
+
+- the `@font-face` for `./JianZiPu.ttf` (vnext's is in a `<noscript>`, its script picks the font:
+  take out that script's font part, `JZP_FONT`/`JZP_OFFER`, and the candidate branch of the
+  Download script), and the SVG/PNG download's `fetch` pointed back at `./JianZiPu.ttf`;
+- `window.JZP_DRAFTS = false`;
+- no `noindex` meta, `.vnext-note` paragraph and its CSS, or `<title>` change.
+
+`vnext.html`, `JianZiPu-vnext.ttf` and their lines in `_headers` stay: the next release's page
+is always there.
 
 ## Characters on their way
 
-The font page's glossary shows characters on their way into the font as faded
-**Draft (not live yet)** rows under Coming next, so guqin experts can see
+The next release's page (`/vnext`) shows characters on their way into the font as faded
+**Draft (not live yet)** rows under Coming next (the released font's page doesn't), so guqin experts can see
 what's coming and comment before a release. They're glossary rows like any
 other: a row whose glyph isn't in the released font waits, and **Publish
 glossary** draws it (`drafts.json` beside `published.json` in the public
@@ -525,9 +533,9 @@ glossary** draws it (`drafts.json` beside `published.json` in the public
 | --- | --- | --- |
 | a request | A visitor presses **Request a character** (中文, pinyin, meaning, where seen, photo, email). You get an email; it's in Review › Feedback as a **Character request**. | nothing |
 | a glossary row | In Glyphs › Glossary, add its row: a custom row (+ Add an entry's Advanced) with a `*` for its glyph until it's drawn. **Save** gives it its id (`r7kq2m`). | once the glossary is published, the row as you wrote it, its Output the `*` (a custom row names no glyph, so it doesn't wait for one) |
-| a draft | A tester draws the glyph and sends it with its row in a Change Request; you keep it in Review (or draw it yourself and put the glyph in the row). **Review and publish…** › **Publish glossary**. | a faded **Draft (not live yet)** row with its example as the font will set it; visitors can comment |
-| in a candidate | **Build candidate** puts the glyph in the candidate's font: its glossary page (`?rc=3.300-rc.1`) and `/vnext` draw the row with it. | the same draft on jianzipufont.com |
-| released | **Publish** writes the published glossary for the new font. | the real row |
+| a draft | A tester draws the glyph and sends it with its row in a Change Request; you keep it in Review (or draw it yourself and put the glyph in the row). **Review and publish…** › **Publish glossary**. | on `/vnext`, a faded **Draft (not live yet)** row with its example as the font will set it; visitors can comment |
+| in a candidate | **Build candidate** puts the glyph in the candidate's font: its glossary page (`?rc=3.300-rc.1`) and `/vnext` draw the row with it. | the same draft on `/vnext`, drawn in the candidate's font |
+| released | **Publish** writes the published glossary for the new font. | the real row, on jianzipufont.com too |
 
 What you do by hand, all in Review › Feedback (online or on your computer):
 
