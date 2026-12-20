@@ -384,7 +384,7 @@
             <p class="muted">Builds the font to check it, commits the saved design on <code>next</code> and pushes it. The requests become In Next, and their authors get an email.</p>
             {#if nextAdds.length || notInNext.length || app.dirty}
               <div class="adds">
-                <p class="small"><strong>What it adds</strong>{#if g?.next?.commit} (since Next's last commit, <code>{g.next.commit}</code>){/if}:</p>
+                <p class="small"><strong>What it adds</strong>{#if g?.next?.commit}{' '}(since Next's last commit, <code>{g.next.commit}</code>){/if}:</p>
                 <ul class="small">
                   {#each notInNext as r (r.id)}<li>Change Request: {r.title}</li>{/each}
                   {#each nextAdds as c (c.file)}<li>{#if c.glyph}<a href="/glyphs/{encodeURIComponent(c.glyph)}/edit">{c.label}</a>{:else}{c.label}{/if}</li>{/each}
