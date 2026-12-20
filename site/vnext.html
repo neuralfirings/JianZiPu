@@ -544,7 +544,7 @@
       cursor: pointer; line-height: 0; }
     tr:hover .fb-row, .fb-row:focus-visible { opacity: 1; color: var(--link); border-color: var(--border); background: var(--bg-field); }
     tr.fb-picked { --bs-table-bg: var(--target); background-color: var(--target); }
-    .fb-link { background: none; border: 0; padding: 0; color: var(--link); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+    .fb-link { font: inherit; background: none; border: 0; padding: 0; color: var(--link); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
     .fb-inline { display: inline-block; width: 1.05em; height: 1.05em; vertical-align: -0.15em; color: var(--ink-muted); }
     /* in the sticky bar: beside Download, quieter than it */
     /* a release candidate's page (?rc=3.400-rc.2): the note under the title, and the rows whose glyphs are new in it */
@@ -780,9 +780,9 @@
       <div class="title-row">
         <span class="seal" aria-hidden="true">减字谱</span>
         <h1>JianZiPu Font <span class="vnext-badge">vNext</span></h1>
-        <small class="v2-link"><a href="https://guqintabs.com/jianzipu/v2/index.html">looking for v2?</a></small>
+        <small class="v2-link"><a href="./">Looking for the released font?</a></small>
       </div>
-      <p class="vnext-note" id="vnext-note">A preview of the next release: the examples on this page, and Download, use the font that release will have, with its newest changes. It may still change before the release: tell us what you find with Give Feedback. <a href="./">The page for the released font</a></p>
+      <p class="vnext-note" id="vnext-note"><span id="vnext-lead">A preview of the next release: the examples on this page, and Download, use the font that release will have, with its newest changes.</span> It may still change before the release<span class="fb-on" hidden>: tell us what you find with <button type="button" class="fb-link" data-fb-site>Give Feedback</button></span>.</p>
       
       <p>The JianZiPu font system is designed for rendering traditional Chinese guqin notation 减字谱 or JianZiPu. The font supports Chinese characters and ASCII input.</p>
 
@@ -5744,11 +5744,10 @@
         const label = link.querySelector('.download-name');
         if (label) label.textContent = ' ' + rc.tag;
         link.title = 'Download the release candidate, ' + name;
-        const note = document.getElementById('vnext-note');
-        if (note) {
+        const lead = document.getElementById('vnext-lead');
+        if (lead) {
           const n = (rc.tag.match(/-rc\.(\d+)$/) || [])[1];
-          note.textContent = `A preview of version ${rc.version}: the examples on this page use its release candidate${n ? ' ' + n : ''} (${rc.tag}), and Download gets that font. It may still change before the release: tell us what you find with Give Feedback. `;
-          note.append(Object.assign(document.createElement('a'), { href: './', textContent: 'The page for the released font' }));
+          lead.textContent = `A preview of version ${rc.version}: the examples on this page use its release candidate${n ? ' ' + n : ''} (${rc.tag}), and Download gets that font.`;
         }
         return;
       }

@@ -624,6 +624,8 @@ request that copies it into `index.html` with what makes it the released page pu
   them, and the candidate branch of the Download script), and the SVG/PNG download's `fetch`
   pointed back at `./JianZiPu.ttf`;
 - `window.JZP_DRAFTS = false`;
+- the title row's link back to "Test vNext" (to `/vnext`; vnext's is "Looking for the released font?", to `./`),
+  and "Next version" after Older versions in the version line;
 - no `noindex` meta, `.vnext-note` paragraph, vNext badge (`.vnext-badge`) and their CSS, `<title>` change, or
   Download script branch that gives `JianZiPu-vnext.ttf`.
 
