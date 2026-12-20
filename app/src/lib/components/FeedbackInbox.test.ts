@@ -58,4 +58,32 @@ describe('a message opened from the Table', () => {
     await vi.waitFor(() => expect(updates.filter(([, p]) => 'glossary_id' in (p as object))).toEqual([['fba21ad6-0000-4000-8000-000000000001', { glossary_id: 'rmpgt2' }]]));
     unmount(c);
   });
+
+  it('sets the status of every selected row at once', async () => {
+    localStorage.setItem('jzp.feedback.view', 'table');
+    const rows = [msg({ id: '11111111-0000-4000-8000-000000000001' }), msg({ id: '22222222-0000-4000-8000-000000000002', status: 'new' }),
+      msg({ id: '33333333-0000-4000-8000-000000000003', status: 'need_info' })];
+    const updates: [string, unknown][] = [];
+    let id = '';
+    const q: Record<string, unknown> = {};
+    Object.assign(q, { select: () => q, order: async () => ({ data: rows, error: null }), update: (p: unknown) => { updates.push(['', p]); return q; },
+      eq: (_k: string, v: string) => { id = v; updates[updates.length - 1][0] = v; return q; },
+      single: async () => ({ data: { ...rows.find((r) => r.id === id), ...(updates[updates.length - 1][1] as object) }, error: null }) });
+    hosted.client = { from: () => q } as unknown as SupabaseClient;
+    const c = mount(FeedbackInbox, { target: document.body, props: {} });
+    await vi.waitFor(() => expect(document.querySelectorAll('tbody tr').length).toBe(3));
+    expect(document.querySelector('#fbt-bulk')).toBeNull();             // nothing selected: no Set status
+    (document.querySelector('th.pick input') as HTMLInputElement).click();   // select all
+    flushSync();
+    expect(document.querySelector('label[for="fbt-bulk"]')!.textContent).toBe('Set status of the 3 selected');
+    const sel = document.querySelector('#fbt-bulk') as HTMLSelectElement;
+    sel.value = 'new';
+    sel.dispatchEvent(new Event('change'));
+    flushSync();
+    button('Set').click();
+    // the one already New is left alone
+    await vi.waitFor(() => expect(updates).toEqual([['11111111-0000-4000-8000-000000000001', { status: 'new' }], ['33333333-0000-4000-8000-000000000003', { status: 'new' }]]));
+    await vi.waitFor(() => expect([...document.querySelectorAll('td.status select')].map((s) => (s as HTMLSelectElement).value)).toEqual(['new', 'new', 'new']));
+    unmount(c);
+  });
 });
