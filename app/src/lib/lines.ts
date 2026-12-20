@@ -22,6 +22,9 @@ export type LineInfo = {
   date: string | null; design_hash: string; csv_hash: string;
   /** In the bucket: the line's files (`<line>/<commit>.json`) and font (`<line>/<commit>.ttf`, or none). */
   data?: string; ttf?: string | null;
+  /** The glyphs drawn in the line's font (with a font): the font page tells a draft row Next's font has already
+   *  ("Draft (vNext)") from one it hasn't. Only in what was put online since. */
+  glyphs?: string[];
 };
 /** A line's files, as the app holds the font's: the design, the spellings and every drawing. */
 export type LineData = { design: Design; typing: T.Typing; svgs: SvgMap };
@@ -86,7 +89,8 @@ export const fromPayload = (p: Pick<LinePayload, 'design' | 'glyphs' | 'svgs'>):
 /** What `latest.json` says for a line put online from the local server's files. */
 export function lineInfo(line: Exclude<LineName, 'stable'>, p: LinePayload, version: string | null, hasFont: boolean): LineInfo {
   return { line, commit: p.commit, version: line === 'next' ? null : version, date: p.date, design_hash: p.design_hash, csv_hash: p.csv_hash,
-    data: `${line}/${p.commit}.json`, ttf: hasFont ? `${line}/${p.commit}.ttf` : null };
+    data: `${line}/${p.commit}.json`, ttf: hasFont ? `${line}/${p.commit}.ttf` : null,
+    ...(hasFont ? { glyphs: p.glyphs.filter((g) => g.svg).map((g) => g.glyph).sort() } : {}) };
 }
 
 async function put(c: SupabaseClient, path: string, body: Blob, type: string, cache = '60') {

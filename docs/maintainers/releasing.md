@@ -639,6 +639,7 @@ glossary** draws it (`drafts.json` beside `published.json` in the public
 | a request | A visitor presses **Request a character** (中文, pinyin, meaning, where seen, photo, email). You get an email; it's in Review › Feedback as a **Character request**. | nothing |
 | a glossary row | In Glyphs › Glossary, add its row: a custom row (+ Add an entry's Advanced) with a `*` for its glyph until it's drawn. **Save** gives it its id (`r7kq2m`). | once the glossary is published, the row as you wrote it, its Output the `*` (a custom row names no glyph, so it doesn't wait for one) |
 | a draft | A tester draws the glyph and sends it with its row in a Change Request; you keep it in Review (or draw it yourself and put the glyph in the row). **Review and publish…** › **Publish glossary**. | on `/vnext`, a faded **Draft (not live yet)** row with its example as the font will set it; visitors can comment |
+| in Next | **Add to Next** puts the glyph in Next and Next's font online (or **Put Next online**). | the same draft row on `/vnext`, its badge **Draft (vNext)**: the font `/vnext` draws with and its Download give have the glyph |
 | in a candidate | **Build candidate** puts the glyph in the candidate's font: its glossary page (`?rc=3.300-rc.1`) and `/vnext` draw the row with it. | the same draft on `/vnext`, drawn in the candidate's font |
 | released | **Publish** writes the published glossary for the new font. | the real row, on jianzipufont.com too |
 

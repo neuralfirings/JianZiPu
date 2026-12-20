@@ -55,14 +55,17 @@ describe('the lines online', () => {
       puts.push({ path, type: o.contentType, cache: o.cacheControl });
       return { error: null };
     } }) } };
-    const p = { ref: 'release/3.400', commit: 'abc', date: '2026-12-11', version: '3.400', design: {}, design_hash: 'd', csv_hash: 'c', glyphs: [], svgs: {}, font: true } as unknown as LinePayload;
+    const p = { ref: 'release/3.400', commit: 'abc', date: '2026-12-11', version: '3.400', design: {}, design_hash: 'd', csv_hash: 'c',
+      glyphs: [{ glyph: 'yin1_md', svg: true }, { glyph: 'md_7', svg: true }, { glyph: 'not_drawn', svg: false }], svgs: {}, font: true } as unknown as LinePayload;
     const got = await publishLine(c as never, 'candidate', p, new Blob(['ttf']), '3.400-rc.1');
     expect(got).toEqual(lineInfo('candidate', p, '3.400-rc.1', true));
     expect(got.version).toBe('3.400-rc.1');
+    expect(got.glyphs).toEqual(['md_7', 'yin1_md']);       // what its font has drawn, for the font page's draft rows
     expect(puts.map((x) => x.path)).toEqual(['candidate/abc.json', 'candidate/abc.ttf', 'candidate/latest.json']);
     expect(puts.map((x) => x.cache)).toEqual(['31536000', '31536000', '60']);
     // Next has no version, and without a font no ttf
     expect(lineInfo('next', p, '3.400', false)).toMatchObject({ version: null, ttf: null, data: 'next/abc.json' });
+    expect(lineInfo('next', p, null, false).glyphs).toBeUndefined();
     const none = { storage: { from: () => ({ upload: async () => ({ error: { message: 'Bucket not found' } }) }) } };
     await expect(publishLine(none as never, 'next', p, null)).rejects.toThrow(/run supabase\/014_next\.sql/);
   });
