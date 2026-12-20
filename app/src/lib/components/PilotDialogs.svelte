@@ -187,9 +187,11 @@
             {/each}
           </div>
         {/if}
+        {#if items.length}
+          <button class="link" onclick={() => (seeing = !seeing)} aria-expanded={seeing}>{#if seeing}<I.Unfolded size={14} />{:else}<I.Folded size={14} />{/if} See the changes</button>
+        {/if}
         {#if changes}<div class="changes"><ReviewView bundle={changes} mode="sent" name={toTitle} after={toTitle} empty="Nothing to show: the changes are in what your draft already has." /></div>{/if}
         <div class="row end">
-          {#if items.length}<button onclick={() => (seeing = !seeing)} aria-expanded={seeing}>{seeing ? 'Hide the changes' : 'See the changes'}</button>{/if}
           <button onclick={() => { if (!moving) dismissUpdate(hosted.user?.id, app.latestRelease); pilot.line = null; close(); }}>{moving ? 'Cancel' : 'Not now'}</button>
           <button class="primary" disabled={loading || !!loadError} onclick={update}>{moving ? `Move to ${toTitle}` : items.length ? `Bring ${toTitle} in` : 'Done'}</button>
         </div>

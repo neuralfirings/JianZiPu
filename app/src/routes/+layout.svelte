@@ -353,7 +353,7 @@
       <span><b>{app.updateTitle}:</b>
         {updateSummary(updates)}. Your draft doesn't have {app.newRelease && app.line?.version ? 'it' : 'them'} yet.</span>
       <span class="spacer"></span>
-      <button onclick={() => (pilot.dialog = 'changes')}>See the changes</button>
+      <button class="seelink" onclick={() => (pilot.dialog = 'changes')}>See the changes</button>
       <button onclick={() => dismissUpdate(hosted.user?.id, app.latestRelease)}>Not now</button>
       <span class="split">
         <button class="primary" onclick={() => pickLine(null)}>{app.bringLabel}…</button>
@@ -516,6 +516,8 @@
   .status button.pill { cursor: pointer; }
   .pill-wrap { position: relative; margin-right: var(--space-5); }
   .split { position: relative; display: inline-flex; }
+  .seelink { border: 0; background: none; padding: 0; height: auto; color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+  .seelink:hover { background: none; text-decoration-thickness: 2px; }
   .split > button:first-child:not(:only-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
   .split .caret { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid color-mix(in srgb, currentColor 35%, transparent); padding: 0 var(--space-3); }
   .versions { position: absolute; right: 0; top: 100%; margin-top: 6px; z-index: var(--z-popover); width: 320px; padding: var(--space-2); display: flex; flex-direction: column; }
