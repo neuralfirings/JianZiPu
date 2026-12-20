@@ -29,7 +29,7 @@
   import WordTester from './WordTester.svelte';
   import type { About } from '$lib/sampleWords';
 
-  let { bundle, mode, name, requests = [], onapplied, doneLabel, sides, preview = false, onexport, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
+  let { bundle, mode, name, requests = [], onapplied, doneLabel, sides, preview = false, onexport, empty = null, after = null, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
     bundle: Bundle; mode: 'owner' | 'import' | 'mine' | 'sent' | 'decide'; name: string;
     /** decide: every Change Request, for a change made on top of an earlier one (it takes that one's change with it). */
     requests?: ChangeRequest[];
@@ -43,6 +43,10 @@
      *  has now beside them, but no Keep / Skip, picks or Apply. */
     preview?: boolean;
     onexport?: () => void;
+    /** What to say when there's nothing to show (Release's What it adds: "Nothing saved since…"). */
+    empty?: string | null;
+    /** The second column's title in the spelling and glossary tables (default: yours / request / draft). */
+    after?: string | null;
     /** mine: open Send Change Request straight away (Continue from Your Change Requests). */
     send?: boolean;
     /** decide: the saved decisions to start from, and what Save decisions hands back. */
@@ -56,10 +60,10 @@
   /** What the draft is compared with: the app now, or (mine) what the draft started from. */
   let current = $derived.by(() => {
     if (mode !== 'mine' && mode !== 'sent' && mode !== 'decide') return { design: app.design!, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout };
-    return { design: bundle.base.design, typing: bundle.base.typing, svgs: startSvgs(bundle, app.mainSvgs), glossary: bundle.base.glossary ?? app.mainGlossary, glossaryLayout: bundle.base.glossaryLayout ?? app.mainLayout };
+    return { design: bundle.base.design, typing: bundle.base.typing, svgs: startSvgs(bundle, app.lineSvgs), glossary: bundle.base.glossary ?? app.mainGlossary, glossaryLayout: bundle.base.glossaryLayout ?? app.mainLayout };
   });
   /** mine: the draft on top of the tester's Change Requests; `ahead` is what changed since each (what Send offers). */
-  let st = $derived(mode === 'mine' ? stacked(bundle, app.requests, app.mainSvgs, { glossary: !app.glossaryDirect }) : null);
+  let st = $derived(mode === 'mine' ? stacked(bundle, app.requests, app.lineSvgs, { glossary: !app.glossaryDirect }) : null);
   let ahead = $derived(st ? new Map(diffBundle(st.bundle, st.base).map((i) => [i.id, i])) : new Map<string, Item>());
   /** Every change against where the draft started; in mine, one changed since it was sent shows what changed since. */
   let items = $derived.by(() => {
@@ -75,6 +79,7 @@
   /** Where a held change is now, for its badge: "Sent Dec 10", "Kept", "In the 3.400 candidate", "Released in 3.400". */
   function heldWhere(r: ChangeRequest, id: string): string {
     if (r.status === 'in_candidate') return r.release ? `In the ${r.release} candidate` : 'In a release candidate';
+    if (r.status === 'in_next') return 'In Next';
     if (r.status === 'released') return r.release ? `Released in ${r.release}` : 'In the glossary';
     if (r.status === 'in_review') return r.decisions[id] === 'keep' ? 'Kept' : 'In review';
     return `Sent ${day(r.created_at)}`;
@@ -93,8 +98,9 @@
     const kept = r.status === 'in_review' && r.decisions[id] === 'keep';
     const where = r.status === 'sent' ? `was sent ${day(r.created_at)} and is waiting for review`
       : r.status === 'in_review' ? (kept ? 'is being reviewed, and the maintainer kept this change' : 'is being reviewed')
+      : r.status === 'in_next' ? 'is in Next, the line the next release is made from'
       : r.status === 'in_candidate' ? `is in the ${r.release ?? 'next'} release candidate` : `was released in ${r.release ?? 'the font'}`;
-    const stop = r.status === 'released' ? '' : kept || r.status === 'in_candidate' ? ' Reverting here won\'t take it out of the release.' : ' Reverting here won\'t stop its review.';
+    const stop = r.status === 'released' ? '' : kept || r.status === 'in_next' || r.status === 'in_candidate' ? ' Reverting here won\'t take it out of the release.' : ' Reverting here won\'t stop its review.';
     return `This reverts ${what} in your draft only. “${r.title}” ${where}, and keeps what you sent.${stop} The revert is a change on top of it, which you can send in a new Change Request.`;
   }
   const rejectMail = (r: ChangeRequest, what: string) =>
@@ -114,7 +120,7 @@
     // sent, decide: a glyph changed on top of an earlier request (the font's, the earlier request's, this one's)
     const t = onTop(it);
     if (it.kind !== 'glyph' || !t) return null;
-    const vs = [{ title: '', svg: app.mainSvgs[it.key] }, { title: t.title, svg: startSvgs(bundle, app.mainSvgs)[it.key] }, { title: 'This request', svg: it.theirs }];
+    const vs = [{ title: '', svg: app.lineSvgs[it.key] }, { title: t.title, svg: startSvgs(bundle, app.lineSvgs)[it.key] }, { title: 'This request', svg: it.theirs }];
     const same = (a?: string, b?: string) => (a ?? '').replace(/\s+$/, '') === (b ?? '').replace(/\s+$/, '');
     const kept = vs.filter((v, i) => i === 0 || !same(v.svg, vs[i - 1].svg));
     if (kept.length <= 2) return null;
@@ -143,6 +149,7 @@
   let open = $state<Record<string, boolean>>({});
 
   const readOnly = $derived(mode === 'mine' || mode === 'sent');
+  const afterLabel = $derived(after ?? (readOnly ? 'yours' : mode === 'decide' || preview ? 'request' : 'draft'));
   const who = $derived(mode === 'owner' ? `${name}'s` : mode === 'mine' || mode === 'sent' ? 'Your' : 'The draft’s');
   /** decide: the request's changes your Builder has changed too since the request was sent (main, or a
    *  request you tried), compared three ways (before, the request's, your Builder now). Keep / Skip
@@ -151,7 +158,7 @@
     if (mode !== 'decide' || !app.design) return new Map<string, Item>();
     const cur = { design: app.design, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout };
     // a change on top of an earlier request isn't a clash where your Builder is as that request started
-    const now = throughEarlier(diffBundle(bundle, cur), bundle, bundle.manifest.onTop, requests, app.mainSvgs, cur);
+    const now = throughEarlier(diffBundle(bundle, cur), bundle, bundle.manifest.onTop, requests, app.lineSvgs, cur);
     return new Map(now.filter((i) => i.conflict).map((i) => [i.id, i]));
   });
   /** What an item shows: in decide, its three-way version when your Builder changed it too. */
@@ -164,8 +171,8 @@
    *  fold away at the bottom until the font's updates are brought into the draft. */
   // a change since a request (even back to the font's, undoing what was sent) isn't done: it's to send, on top of that request
   let inFont = $derived.by(() => {
-    if (mode !== 'mine' || !app.mainDesign) return new Set<string>();
-    const s = inTheFont(items, bundle, { design: app.mainDesign, typing: app.mainTyping, svgs: app.mainSvgs, glossary: app.mainGlossary, glossaryLayout: app.mainLayout });
+    if (mode !== 'mine' || !app.lineDesign) return new Set<string>();
+    const s = inTheFont(items, bundle, { design: app.lineDesign, typing: app.lineTyping, svgs: app.lineSvgs, glossary: app.mainGlossary, glossaryLayout: app.mainLayout });
     for (const i of items) if (since(i)) s.delete(i.id);
     return s;
   });
@@ -389,7 +396,7 @@
             </div>
           {:else if v.kind === 'spelling'}
             <table class="cells">
-              <thead><tr><th></th><th>before</th><th>{readOnly ? 'yours' : mode === 'decide' || preview ? 'request' : 'draft'}</th>{#if v.conflict && !readOnly}<th>your Builder now</th>{/if}</tr></thead>
+              <thead><tr><th></th><th>before</th><th>{afterLabel}</th>{#if v.conflict && !readOnly}<th>your Builder now</th>{/if}</tr></thead>
               <tbody>
                 {#each v.fields as f}
                   <tr class:cf={f.conflict && !readOnly}><th>{FIELD[f.field] ?? f.field}</th><td>{f.base || '—'}</td><td class="new">{f.theirs || '—'}</td>{#if v.conflict && !readOnly}<td>{f.current || '—'}</td>{/if}</tr>
@@ -398,20 +405,20 @@
             </table>
           {:else if v.kind === 'glossary-row'}
             <p class="muted small">{v.status === 'added' ? 'A new row' : v.status === 'deleted' ? 'Taken out' : 'Its definition or example changed'}. Kept or skipped on its own; a new row goes in between the same rows as in the draft.</p>
-            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base ? [v.base] : [] }, { title: readOnly ? 'yours' : mode === 'decide' || preview ? 'request' : 'draft', rows: v.theirs ? [v.theirs] : [] },
+            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base ? [v.base] : [] }, { title: afterLabel, rows: v.theirs ? [v.theirs] : [] },
               ...(v.conflict && !readOnly ? [{ title: 'your Builder now', rows: v.current ? [v.current] : [] }] : [])]} />
           {:else if v.kind === 'glossary'}
             <p class="muted small">{[...(v.meta ? metaSummary(v.meta.base, v.meta.theirs) : []), ...(v.whole ? sectionSummary(v.base, v.theirs) : v.order ? ['rows in a new order'] : [])].join(' · ')}. {v.whole ? 'A new or removed subtitle is one item: you keep its rows, title and description whole.' : 'Its rows, added or taken out, are items of their own.'}</p>
             {#if v.meta?.theirs?.description && v.meta.theirs.description !== v.meta.base?.description}
               <div class="desc">{@html markdown(v.meta.theirs.description)}</div>
             {/if}
-            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base }, { title: readOnly ? 'yours' : mode === 'decide' || preview ? 'request' : 'draft', rows: v.theirs },
+            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base }, { title: afterLabel, rows: v.theirs },
               ...(v.conflict && !readOnly ? [{ title: 'your Builder now', rows: v.current }] : [])]} />
           {:else if v.kind === 'glossary-footer'}
             <p class="muted small">The footnotes at the foot of the page, one item, kept whole.</p>
             <div class="footdiff">
               <div><span class="muted small">before</span>{#if v.base}<div class="desc">{@html footerHtml(v.base)}</div>{:else}<p class="muted small">none</p>{/if}</div>
-              <div><span class="muted small">{readOnly ? 'yours' : mode === 'decide' || preview ? 'request' : 'draft'}</span>{#if v.theirs}<div class="desc">{@html footerHtml(v.theirs)}</div>{:else}<p class="muted small">none</p>{/if}</div>
+              <div><span class="muted small">{afterLabel}</span>{#if v.theirs}<div class="desc">{@html footerHtml(v.theirs)}</div>{:else}<p class="muted small">none</p>{/if}</div>
             </div>
           {:else if v.kind === 'glossary-titles'}
             <p class="muted small">{titlesSummary(v.base, v.theirs).join(' · ')}. The section titles are one item, kept whole.</p>
@@ -475,7 +482,7 @@
       <p class="muted">
         saved {day(m.updated)} {hhmm(m.updated)}
         {#if m.base.version || m.base.date}· compared with {fontOf(m.base)}{/if}
-        {#if mode === 'owner' && app.main?.date}· your Builder is on {day(app.main.date)}{/if}
+        {#if mode === 'owner' && app.line?.date}· your Builder is on {day(app.line.date)}{/if}
         {#if m.note}<br />“{m.note}”{/if}
       </p>
     </div>
@@ -526,7 +533,7 @@
     <p class="empty">Nothing new: everything in your draft is in the font now.</p>
   {/if}
   {#if !items.length}
-    <p class="empty">{mode === 'sent' ? 'Everything in this request is already in the font.' : mode === 'mine' ? 'No changes yet: your draft is the same as the font.' : 'Nothing to apply: the Builder already has every change in this draft.'}</p>
+    <p class="empty">{empty ?? (mode === 'sent' ? 'Everything in this request is already in the font.' : mode === 'mine' ? 'No changes yet: your draft is the same as the font.' : 'Nothing to apply: the Builder already has every change in this draft.')}</p>
   {/if}
 
   {#each sections as sec}
@@ -653,7 +660,7 @@
       </button></h3>
       <div class="banner saved">
         <span class="ic"><I.Check /></span>
-        <span>{done.length === 1 ? 'This change is' : 'These changes are'} in {fontName(app.main)}. Bring the font's updates into your draft and {done.length === 1 ? 'it leaves' : 'they leave'} this list.</span>
+        <span>{done.length === 1 ? 'This change is' : 'These changes are'} in {fontName(app.line)}. Bring the font's updates into your draft and {done.length === 1 ? 'it leaves' : 'they leave'} this list.</span>
         {#if app.fontMoved}<button class="sm" onclick={() => (pilot.dialog = 'update')}>{app.bringLabel}…</button>{/if}
       </div>
       {#if doneOpen}

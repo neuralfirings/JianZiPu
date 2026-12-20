@@ -13,7 +13,7 @@ import { verticalOnlyGlyphs } from './vertical';
 
 export const TABLE = 'change_requests';
 
-export type RequestStatus = 'sent' | 'in_review' | 'in_candidate' | 'released' | 'declined' | 'withdrawn';
+export type RequestStatus = 'sent' | 'in_review' | 'in_next' | 'in_candidate' | 'released' | 'declined' | 'withdrawn';
 export type Decision = 'keep' | 'skip';
 export type ChangeRequest = {
   id: string; author: string; title: string; notes: string; credit: string;
@@ -25,12 +25,12 @@ export type ChangeRequest = {
 };
 
 export const STATUS_LABEL: Record<RequestStatus, string> = {
-  sent: 'Sent', in_review: 'In review', in_candidate: 'In a release candidate',
+  sent: 'Sent', in_review: 'In review', in_next: 'In Next', in_candidate: 'In a release candidate',
   released: 'Released', declined: 'Declined', withdrawn: 'Withdrawn'
 };
 /** The pill each status shows (app.css .pill.*): colour + icon + word. */
 export const STATUS_PILL: Record<RequestStatus, 'info' | 'draft' | 'saved' | 'danger' | ''> = {
-  sent: 'info', in_review: 'info', in_candidate: 'draft', released: 'saved', declined: 'danger', withdrawn: ''
+  sent: 'info', in_review: 'info', in_next: 'draft', in_candidate: 'draft', released: 'saved', declined: 'danger', withdrawn: ''
 };
 export const OPEN: RequestStatus[] = ['sent', 'in_review'];
 
@@ -212,11 +212,13 @@ export function snapshot(draft: Bundle, fontSvgs: SvgMap, chosen: string[]): { b
 }
 
 /** What a build of a request's changes needs (POST /api/build): the font plus only those changes. */
-export function buildInputs(b: Bundle, fontSvgs: SvgMap): BuildInputs {
+/** What a build of a request needs: its glyphs on top of the font it's on (`fontSvgs`: its line's), sent as what differs
+ *  from the server's own files (`serverSvgs`: Stable), so a glyph only the line changed is built as the line has it. */
+export function buildInputs(b: Bundle, fontSvgs: SvgMap, serverSvgs: SvgMap = fontSvgs): BuildInputs {
   // a request on top of another builds with the glyphs that one added (its base has them; the font hasn't)
   const svgs: SvgMap = { ...fontSvgs, ...Object.fromEntries(Object.entries(b.base.svgs).filter(([n]) => !(n in fontSvgs))), ...b.svgs };
   for (const n of b.manifest.svgs.deleted) delete svgs[n];
-  const d = diffSvgs(fontSvgs, svgs);
+  const d = diffSvgs(serverSvgs, svgs);
   return { design: b.design, rows: T.toRecords(b.typing), svgs: Object.fromEntries([...d.added, ...d.changed].map((n) => [n, svgs[n]])), deleted: d.deleted };
 }
 
@@ -340,6 +342,14 @@ export async function setStatus(c: SupabaseClient, ids: string[], status: Reques
   if (release) patch.release = release;
   if (status === 'released') patch.released_at = new Date().toISOString();
   const { error } = await c.from(TABLE).update(patch).in('id', ids);
+  if (error) throw new Error(/status_check/.test(error.message) && status === 'in_next'
+    ? 'Supabase doesn\'t know the status In Next yet: run supabase/014_next.sql.' : error.message);
+}
+
+/** Admin: put requests in a release (Start release, Add to this release), or take them out (null). */
+export async function setRelease(c: SupabaseClient, ids: string[], release: string | null) {
+  if (!ids.length) return;
+  const { error } = await c.from(TABLE).update({ release }).in('id', ids);
   if (error) throw new Error(error.message);
 }
 

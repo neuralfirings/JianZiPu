@@ -32,6 +32,7 @@
   function outcome(r: ChangeRequest): string {
     const n = r.item_ids.length, kept = keptIds(r).length;
     if (r.status === 'released') return r.release ? `${kept} of ${plural(n, 'change')} in v${r.release}` : `${kept} of ${plural(n, 'change')} kept in the glossary`;
+    if (r.status === 'in_next') return `${kept} of ${plural(n, 'change')} in Next, for the next release`;
     if (r.status === 'in_candidate') return `${kept} of ${plural(n, 'change')} in the v${r.release} release candidate`;
     if (r.status === 'in_review' && Object.keys(r.decisions).length) return `${kept} of ${plural(n, 'change')} kept so far`;
     return plural(n, 'change');

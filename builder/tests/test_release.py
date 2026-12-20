@@ -54,7 +54,7 @@ def no_tests(log):
 
 
 def candidate(repo, notes="- wider hui", **kw):
-    kw = {"build": fake_build, "tests": no_tests, **kw}
+    kw = {"build": fake_build, "tests": no_tests, "next_font": no_build, **kw}
     return release.candidate(notes, "3.200: Hui spacing (Mei)", repo=repo, log=lambda _: None, today="2026-10-21", **kw)
 
 
@@ -211,7 +211,8 @@ def test_a_release_from_start_to_publish(repo):
     sh(repo, "push", "origin", "main")
     sh(repo, "switch", "release/3.200")
     p = release.publish(repo=repo, log=lambda _: None)
-    assert p == {"tag": "v3.200", "version": "3.200", "release_url": "https://github.com/neuralfirings/JianZiPu/releases/tag/v3.200"}
+    assert p == {"tag": "v3.200", "version": "3.200", "release_url": "https://github.com/neuralfirings/JianZiPu/releases/tag/v3.200",
+                 "next": {"merged": False, "why": "there's no Next yet"}}
     assert sh(repo, "rev-list", "-n", "1", "v3.200") == sh(repo, "rev-parse", "origin/main")
     assert release.current_branch(repo) == "main"
     with pytest.raises(ReleaseError, match="already released"):
@@ -251,7 +252,7 @@ def test_the_local_server_runs_one_release_step_at_a_time(monkeypatch):
         if r.job["state"] == "done":
             break
         threading.Event().wait(0.02)
-    assert r.job["result"] == {"branch": "release/3.200"} and r.job["log"] == ["fetching"]
+    assert r.job["result"] == {"branch": "release/3.200"} and r.job["log"] == ["fetching", "done"]
     assert r.start("publish", lambda log: (_ for _ in ()).throw(ReleaseError("not merged"))) == (True, None)
     for _ in range(100):
         if r.job["state"] == "done":
@@ -445,3 +446,227 @@ def test_a_candidate_takes_the_published_glossary_and_writes_the_page_from_it(re
     assert release.scope(files, "release/3.200", release.glossary_only("origin/main", "HEAD", repo=repo)) == []
     # no Supabase address on the page, nothing published, no network: the copy in the repository stays
     assert release.pull_glossary(repo, log=lambda _: None) is False
+
+
+# --- Next: the line the next release is made from ---------------------------------------------------
+
+def no_build(*_):
+    pass
+
+
+def test_next_may_change_font_files_but_not_code():
+    files = ["builder/inputs/design.json", "builder/VERSION", "app/src/x.ts", "CHANGELOG.md"]
+    assert release.scope(files, "next") == ["app/src/x.ts"]
+    assert release.scope(files, "nextish") == ["builder/inputs/design.json", "builder/VERSION"]
+
+
+def test_add_to_next_then_a_release_made_from_it(repo):
+    assert release.status(repo)["next"] is None
+    assert release.next_start(repo=repo, log=lambda _: None)["branch"] == "next"
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": 2}\n')       # Copy them in + Save
+    r = release.next_add("Next: Hui spacing", repo=repo, log=lambda _: None, build=no_build)
+    assert sh(repo, "log", "-1", "--format=%s") == "Next: Hui spacing"
+    assert sh(repo, "rev-parse", "origin/next") == sh(repo, "rev-parse", "HEAD") and r["commit"]
+    st = release.status(repo)["next"]
+    assert st["ahead"] == 1 and st["subject"] == "Next: Hui spacing" and not st["unpushed"]
+    assert r["added"]
+    again = release.next_add("Next: again", repo=repo, log=lambda _: None, build=lambda *_: pytest.fail("built"))
+    assert not again["added"] and again["commit"] == r["commit"]
+
+    # code lands on main meanwhile; the next Add to Next merges it in first
+    sh(repo, "switch", "main")
+    queue(repo, "auto colon")
+    release.next_start(repo=repo, log=lambda _: None)
+    assert (repo / "builder" / "jzpbuild" / "x.py").read_text() == "x = 'auto colon'\n"
+    assert (repo / "builder" / "inputs" / "design.json").read_text() == '{"v": 2}\n'
+    # code never goes into next on its own
+    (repo / "builder" / "jzpbuild" / "x.py").write_text("x = 5\n")
+    with pytest.raises(ReleaseError, match="Next carries only font files.*x.py"):
+        release.next_add("Next: code", repo=repo, log=lambda _: None, build=no_build)
+    sh(repo, "checkout", "--", ".")
+
+    # a release starts from next, with main's code
+    sh(repo, "switch", "main")
+    assert release.start("3.200", repo=repo, log=lambda _: None) == {"branch": "release/3.200"}
+    assert (repo / "builder" / "inputs" / "design.json").read_text() == '{"v": 2}\n'
+    assert sh(repo, "diff", "--name-only", "origin/main...HEAD").splitlines() == ["builder/inputs/design.json"]
+    assert candidate(repo)["tag"] == "v3.200-rc.1"
+
+
+def test_a_switch_to_next_or_a_release_that_clashes_with_main_merges_nothing(repo):
+    release.next_start(repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "next"}\n')
+    release.next_add("Next: one", repo=repo, log=lambda _: None, build=no_build)
+    # main's design moved another way (a release that was adjusted after it left next)
+    sh(repo, "switch", "main")
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "main"}\n')
+    sh(repo, "commit", "-am", "released design")
+    sh(repo, "push", "origin", "main")
+    before = sh(repo, "rev-parse", "next")
+    with pytest.raises(ReleaseError, match="design.json changed on both"):
+        release.next_start(repo=repo, log=lambda _: None)
+    assert sh(repo, "rev-parse", "HEAD") == before and not release.dirty_files(repo)
+    sh(repo, "switch", "main")
+    with pytest.raises(ReleaseError, match="changed on both"):
+        release.start("3.200", repo=repo, log=lambda _: None)
+    assert release.current_branch(repo) == "main"
+    assert not sh(repo, "branch", "--list", "release/3.200")
+
+
+def test_a_release_with_no_next_starts_from_main(repo):
+    release.start("3.200", repo=repo, log=lambda _: None)
+    assert sh(repo, "rev-parse", "HEAD") == sh(repo, "rev-parse", "origin/main")
+
+
+def test_next_stays_the_open_release_plus_what_is_held_for_the_one_after(repo):
+    # CR1 in Next, then release 3.200 starts from it
+    release.next_start(repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "cr1"}\n')
+    release.next_add("Next: CR1", repo=repo, log=lambda _: None, build=no_build)
+    release.start("3.200", repo=repo, log=lambda _: None)
+    assert release.status(repo)["open_releases"] == ["3.200"]
+    # CR6 comes in, held for the release after: into Next, not the candidate
+    release.next_start(repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "cr6.txt").write_text("held\n")
+    release.next_add("Next: CR6", repo=repo, log=lambda _: None, build=no_build)
+    assert release.switch("release/3.200", repo=repo, log=lambda _: None) == {"branch": "release/3.200"}
+    assert not (repo / "builder" / "inputs" / "cr6.txt").exists()
+    # a fix on the candidate reaches Next when it's built
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "cr1 fixed"}\n')
+    r = candidate(repo)
+    assert r["next"]["merged"] and release.current_branch(repo) == "release/3.200"
+    nxt = lambda f: sh(repo, "show", f"origin/next:builder/inputs/{f}")
+    assert nxt("design.json") == '{"v": "cr1 fixed"}' and nxt("cr6.txt") == "held"
+    assert sh(repo, "rev-parse", "next") == sh(repo, "rev-parse", "origin/next")
+    assert release.scope(sh(repo, "diff", "--name-only", "origin/main...origin/next").splitlines(), "next") == []
+    # published: main into Next again (code that landed on main meanwhile comes too)
+    sh(repo, "push", "origin", "release/3.200:main")
+    sh(repo, "switch", "main")
+    sh(repo, "merge", "--ff-only", "origin/main")
+    queue(repo, "auto colon")
+    sh(repo, "switch", "release/3.200")
+    p = release.publish(repo=repo, log=lambda _: None, next_font=no_build)
+    assert p["next"]["merged"]
+    assert sh(repo, "show", "origin/next:builder/jzpbuild/x.py") == "x = 'auto colon'" and nxt("cr6.txt") == "held"
+    assert release.status(repo)["open_releases"] == []
+    # the release after starts from Next, with CR6 in it
+    release.start("3.300", repo=repo, log=lambda _: None)
+    assert (repo / "builder" / "inputs" / "cr6.txt").read_text() == "held\n"
+
+
+def test_a_candidate_whose_fix_clashes_with_next_is_still_built_and_leaves_next_as_it_was(repo):
+    release.next_start(repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "cr1"}\n')
+    release.next_add("Next: CR1", repo=repo, log=lambda _: None, build=no_build)
+    release.start("3.200", repo=repo, log=lambda _: None)
+    release.next_start(repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "cr6"}\n')
+    release.next_add("Next: CR6", repo=repo, log=lambda _: None, build=no_build)
+    before = sh(repo, "rev-parse", "origin/next")
+    release.switch("release/3.200", repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "cr1 fixed"}\n')
+    r = candidate(repo)
+    assert r["tag"] == "v3.200-rc.1" and r["next"] == {"merged": False, "clash": ["builder/inputs/design.json"]}
+    assert sh(repo, "rev-parse", "origin/next") == before == sh(repo, "rev-parse", "next")
+    assert not release.dirty_files(repo) and len(sh(repo, "worktree", "list").splitlines()) == 1     # the scratch one is gone
+
+
+def test_switch_goes_only_to_a_release_branch(repo):
+    with pytest.raises(ReleaseError, match="isn't a release branch"):
+        release.switch("main", repo=repo, log=lambda _: None)
+    with pytest.raises(ReleaseError, match="no branch"):
+        release.switch("release/3.900", repo=repo, log=lambda _: None)
+
+
+def test_a_lines_files_and_font_for_the_online_builder(repo, tmp_path, monkeypatch):
+    monkeypatch.setattr(release, "NEXT_FONT", tmp_path / "cache" / "next.ttf")
+    (repo / "builder" / "inputs" / "svg").mkdir()
+    (repo / "builder" / "inputs" / "svg" / "lg_gou.svg").write_text("<svg>gou</svg>\n")
+    (repo / "builder" / "inputs" / "components.csv").write_text(CSV_HEAD + "lg_gou,,,k,,勾,,gōu\n")
+    sh(repo, "add", "-A")
+    sh(repo, "commit", "-m", "inputs")
+    sh(repo, "push", "origin", "main")
+    release.next_start(repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "svg" / "lg_tiao.svg").write_text("<svg>tiao</svg>\n")
+    built = lambda repo_, out, log: out.write_bytes(b"next font")
+    release.next_add("Next: tiao", repo=repo, log=lambda _: None, build=built)
+    f = release.line_files("next", repo)
+    assert f["commit"] == sh(repo, "rev-parse", "next") and f["version"] == "3.100"
+    assert f["svgs"] == {"lg_gou": "<svg>gou</svg>\n", "lg_tiao": "<svg>tiao</svg>\n"}      # as on disk, last newline kept
+    assert f["csv"] == (repo / "builder" / "inputs" / "components.csv").read_text() and f["design"] == '{"v": 1}\n'
+    assert release.line_font("next", repo) == b"next font"
+    # a candidate's merge into Next builds Next's font again, from the merged files
+    release.start("3.200", repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "fix"}\n')
+    seen = {}
+    def tree_font(tree, out, commit, log):
+        seen["design"] = (tree / "builder" / "inputs" / "design.json").read_text()
+        out.write_bytes(b"merged font")
+    candidate(repo, next_font=tree_font)
+    assert seen["design"] == '{"v": "fix"}\n' and release.line_font("next", repo) == b"merged font"
+    assert release.line_font("release/3.200", repo).startswith(b"font from")       # the candidate's own
+    # Next moves on without a font build here: there's no font for it until one is built
+    release.next_start(repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "x.json").write_text("{}\n")
+    release.next_add("Next: x", repo=repo, log=lambda _: None, build=no_build)
+    assert release.line_font("next", repo) is None
+    with pytest.raises(ReleaseError, match="isn't Next"):
+        release.line_files("main", repo)
+
+
+def test_the_line_payload_hashes_like_the_base_and_lists_glyphs_like_the_catalog(monkeypatch):
+    from jzpbuild import webserver
+    design = (webserver.config.DESIGN_JSON).read_text(encoding="utf-8")
+    text = webserver._read_csv_text()
+    monkeypatch.setattr(release, "line_files", lambda ref: {"ref": ref, "commit": "c" * 40, "date": "2026-12-12T10:00:00+00:00",
+                                                             "version": "3.301", "design": design, "csv": text, "svgs": {"lg_gou": "<svg/>"}})
+    monkeypatch.setattr(release, "line_font", lambda ref: None)
+    p = webserver.line_payload("next")
+    base = webserver.base_payload()
+    assert p["design_hash"] == base["design_hash"] and p["csv_hash"] == base["csv_hash"]
+    gou = next(g for g in p["glyphs"] if g["glyph"] == "lg_gou")
+    assert gou["svg"] and gou == next(g for g in webserver.glyphs_payload()["glyphs"] if g["glyph"] == "lg_gou")
+    assert p["font"] is False and p["svgs"] == {"lg_gou": "<svg/>"}
+
+
+def test_switch_to_next_brings_saved_font_files_along(repo):
+    """Changes kept in Review before switching come along to Next: edits, new glyphs, and a glyph Next has."""
+    release.next_start(repo=repo, log=lambda _: None)
+    svg = repo / "builder" / "inputs" / "svg"
+    svg.mkdir(parents=True, exist_ok=True)
+    (svg / "yin.svg").write_text("<svg>next</svg>\n")
+    release.next_add("Next: yin", repo=repo, log=lambda _: None, build=no_build)
+    sh(repo, "switch", "main")
+    svg.mkdir(parents=True, exist_ok=True)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "kept"}\n')
+    (svg / "chuo.svg").write_text("<svg>new</svg>\n")
+    (svg / "yin.svg").write_text("<svg>kept</svg>\n")      # untracked on main, on next already
+    logs = []
+    assert release.next_start(repo=repo, log=logs.append)["branch"] == "next"
+    assert (repo / "builder" / "inputs" / "design.json").read_text() == '{"v": "kept"}\n'
+    assert (svg / "chuo.svg").read_text() == "<svg>new</svg>\n" and (svg / "yin.svg").read_text() == "<svg>kept</svg>\n"
+    assert sorted(release.dirty_files(repo)) == ["builder/inputs/design.json", "builder/inputs/svg/chuo.svg",
+                                                  "builder/inputs/svg/yin.svg"]
+    assert any("brought the 3 saved files along" in l for l in logs)
+    assert not sh(repo, "stash", "list")
+
+
+def test_switch_to_next_with_code_not_committed_stops(repo):
+    (repo / "builder" / "jzpbuild" / "x.py").write_text("x = 9\n")
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "kept"}\n')
+    with pytest.raises(ReleaseError, match="brings only font files along: builder/jzpbuild/x.py"):
+        release.next_start(repo=repo, log=lambda _: None)
+    assert release.current_branch(repo) == "main" and not sh(repo, "stash", "list")
+
+
+def test_switch_to_next_whose_saved_changes_clash_leaves_next_clean(repo):
+    release.next_start(repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "next"}\n')
+    release.next_add("Next: one", repo=repo, log=lambda _: None, build=no_build)
+    sh(repo, "switch", "main")
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "kept"}\n')
+    (repo / "builder" / "inputs" / "chuo.svg").write_text("<svg>new</svg>\n")
+    with pytest.raises(ReleaseError, match=r"clash with what Next has \(builder/inputs/design.json\).*stash"):
+        release.next_start(repo=repo, log=lambda _: None)
+    assert release.current_branch(repo) == "next" and not release.dirty_files(repo)
+    assert len(sh(repo, "stash", "list").splitlines()) == 1

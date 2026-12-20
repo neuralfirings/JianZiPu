@@ -559,7 +559,7 @@
     .gh-badge { display: inline-flex; align-items: center; font-size: 0.75rem; font-weight: 600; line-height: 1; border-radius: 999px; padding: 4px 9px; border: 1px solid currentColor; white-space: nowrap; }
     .gh-badge.planned { color: var(--gh-planned); background: var(--gh-planned-bg); border-style: dashed; }
     .gh-badge.draft { color: var(--gh-draft); background: var(--gh-draft-bg); }
-    .gh-badge.test { color: var(--gh-test); background: var(--gh-test-bg); }
+    .gh-badge.test, .gh-badge.draft.in-next { color: var(--gh-test); background: var(--gh-test-bg); }
     .gh-note { font-size: 0.875rem; color: var(--ink-muted); }
     .gh-acts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; font-size: 0.95rem; }
     .gh-dl { display: inline-flex; gap: 6px; align-items: center; background: var(--ink); color: var(--bg-panel); border-radius: 4px; padding: 4px 12px; text-decoration: none; font-weight: 600; }
@@ -4639,7 +4639,7 @@
         } else if (comment) {
           var drawn = !!g.drawing;
           $('fb-title').textContent = 'Comment on ' + g.zh.split(' · ')[0];
-          $('fb-sub').textContent = (g.stage === 'planned' ? 'A character on its way into the font.' : g.stage === 'test' ? 'In the test font for ' + g.release + '.' : 'Its draft design.')
+          $('fb-sub').textContent = (g.stage === 'planned' ? 'A character on its way into the font.' : g.stage === 'test' ? 'In the test font for ' + g.release + '.' : g.inNext ? 'Its draft design, in the vNext font.' : 'Its draft design.')
             + ' Comments come to me; they aren\'t shown on the page.';
           $('fb-msg-label').textContent = drawn ? 'What would you change?' : 'Your comment';
           $('fb-msg').placeholder = drawn ? 'e.g. The hook is too long. In my score it stops level with the bottom of the character.' : 'e.g. In my score it\'s written a little differently. Here is a photo.';
@@ -4803,7 +4803,8 @@
       // the glossary on this page has the character itself.
       var STAGE = {
         planned: function () { return 'Planned'; },
-        draft: function () { return 'Draft (not live yet)'; },   // a drawing to comment on: not in the font you download yet
+        // a drawing to comment on: not in the font you download yet, or (inNext) in Next's, which this page draws with
+        draft: function (g) { return g.inNext ? 'Draft (vNext)' : 'Draft (not live yet)'; },
         test: function (g) { return 'In release ' + g.release; },
       };
       // a word's drawing sized in ems from its <svg> width and height (its viewBox without them);
@@ -4867,7 +4868,7 @@
         });
       }
       function ghostRow(g) {
-        var tr = el('tr', 'ghost ' + g.stage); tr.id = 'coming-' + g.id;
+        var tr = el('tr', 'ghost ' + g.stage + (g.inNext ? ' in-next' : '')); tr.id = 'coming-' + g.id;
         // no number yet (the rows are numbered once it's in the font): a link to this row instead (Lucide's link icon)
         var link = tr.appendChild(el('td', 'gid')).appendChild(el('a', 'gh-link'));
         link.href = '#coming-' + g.id;
@@ -4909,7 +4910,7 @@
         slip.appendChild(el('span', 'ex-arrow', g.drawing ? '→' : ''));
         slip.appendChild(el('div', 'ex-out')).appendChild(ghostPicture(g));
         var m = tr.appendChild(el('td', 'meaning'));
-        m.appendChild(el('span', 'gh-badge ' + g.stage, STAGE[g.stage](g)));
+        m.appendChild(el('span', 'gh-badge ' + g.stage + (g.inNext ? ' in-next' : ''), STAGE[g.stage](g)));
         if (g.meaning) m.appendChild(withNotes(el('span', 'gh-def'), g.meaning));
         if (g.note) m.appendChild(el('span', 'gh-note', g.note));
         if (g.stage === 'test' && g.testFont) {
@@ -5023,7 +5024,8 @@
           j.replaceWith(s);
         });
       }
-      var ownDrafts = (window.JZP_GLOSSARY || Promise.resolve(null)).then(function (g) {
+      var ownDrafts = Promise.all([window.JZP_GLOSSARY || Promise.resolve(null), window.JZP_FONT || Promise.resolve(null)]).then(function (got) {
+        var g = got[0], inFont = got[1] && got[1].nextGlyphs ? got[1].nextGlyphs : [];
         if (!g || g.rc || !g.files) return [];
         return fetch(g.files + 'drafts.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
           if (j && j.hints && typeof j.hints === 'object') draftHints = j.hints;
@@ -5033,6 +5035,8 @@
             // its drawing travels in the file: an image of its own
             d.drawing = d.svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg) : null;
             d.stage = 'draft'; d.glyphs = d.glyphs || [];
+            // Next's font (the one this page draws with) has every glyph it's drawn with: Draft (vNext)
+            d.inNext = d.glyphs.length > 0 && d.glyphs.every(function (n) { return inFont.indexOf(n) >= 0; });
             return d;
           });
         });

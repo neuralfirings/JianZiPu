@@ -1,6 +1,6 @@
 // App state with glyph files in the undo history (Review → Apply), local Save of merged glyph
 // files, and the hosted draft: load on top of the font, save, "saved elsewhere", builds, update.
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Design } from './api';
 import * as T from './typing';
 
@@ -38,7 +38,7 @@ vi.mock('./drafts', async () => {
     saveRequestDraft: vi.fn(async () => {})
   };
 });
-const hosted = vi.hoisted(() => ({ isHosted: false, isAdmin: false, client: {}, user: { id: 'u1', name: 'Mei', email: 'mei@example.com' } as { id: string; name: string; email: string } | null, signedOut: false, firstName: 'Mei' }));
+const hosted = vi.hoisted(() => ({ isHosted: false, isAdmin: false, client: {}, config: null as null | { supabase_url: string }, user: { id: 'u1', name: 'Mei', email: 'mei@example.com' } as { id: string; name: string; email: string } | null, signedOut: false, firstName: 'Mei' }));
 vi.mock('./hosted.svelte', () => ({ hosted }));
 // the glossary kept online (supabase/010_glossary.sql): versions, newest last; a save only on top of the newest
 const online = vi.hoisted(() => ({ versions: [] as { id: number; created_at: string; author: string; note: string; published_at: string | null; rows: unknown; layout: unknown }[], published: [] as unknown[] }));
@@ -75,6 +75,7 @@ beforeEach(() => {
   store.draft = null;
   hosted.isHosted = false;
   hosted.isAdmin = false;
+  hosted.config = null;
   online.versions = [];
   online.published = [];
   serve();
@@ -189,7 +190,7 @@ describe('hosted draft', () => {
     app.edit('Area left: resize', (d) => { d.areas.left.size = [380, 350]; });
     app.edit('Page center', (d) => { d.center.x = 510; });
     const b = app.bundle();
-    const items = diffBundle(b, { design: b.base.design, typing: b.base.typing, svgs: app.mainSvgs });
+    const items = diffBundle(b, { design: b.base.design, typing: b.base.typing, svgs: app.lineSvgs });
     const area = items.filter((i) => i.id === 'design:area:left');
     app.applyChanges('Undo: Area · Left hand', revertItems(area, { design: app.design!, typing: app.typing, svgs: app.svgs }));
     expect(app.design!.areas.left.size).toEqual([350, 350]);
@@ -204,7 +205,7 @@ describe('hosted draft', () => {
     const { snapshot } = await import('./requests');
     app.edit('Area left: resize', (d) => { d.areas.left.size = [380, 350]; });
     app.edit('Page center', (d) => { d.center.x = 510; });
-    const { bundle, itemIds } = snapshot(app.bundle(), app.mainSvgs, ['design:area:left']);
+    const { bundle, itemIds } = snapshot(app.bundle(), app.lineSvgs, ['design:area:left']);
     app.requests = [{ id: 'r1', title: 'Wider left', status: 'sent', item_ids: itemIds, decisions: {}, created_at: '2026-10-20T10:00:00Z', bundle } as never];
     let st = app.stacked();
     expect(diffBundle(st.bundle, st.base).map((i) => i.id)).toEqual(['design:center']);     // only what wasn't sent
@@ -604,9 +605,9 @@ describe('{{u}} words drawn for the glossary', () => {
     // md_an is in this branch's files (a kept Change Request's new glyph), and typed by its spellings,
     // but the released font (origin/main's) has neither: the page can't write "an" yet
     app.svgs = { ...app.svgs, md_an: SVG('M5 5h10v10z') };
-    app.mainSvgs = { ...app.mainSvgs, md_an: app.svgs.md_an };
+    app.lineSvgs = { ...app.lineSvgs, md_an: app.svgs.md_an };
     app.typing = { ...app.typing, md_an: { ...T.empty(), latin: 'an' } };
-    app.mainTyping = { ...app.mainTyping, md_an: app.typing.md_an };
+    app.lineTyping = { ...app.lineTyping, md_an: app.typing.md_an };
     api.words.mockImplementation(async (_d: unknown, words: string[], typed: { rows: Record<string, string>[] }) => {
       const knows = typed.rows.some((r) => r.glyph_name === 'md_an');
       return { ok: true, words: words.map((w) => ({ word: w, glyphs: w === 'an' && knows ? ['md_an'] : w === 'an' ? ['a', 'n'] : ['md_ming'], advance: 0, pieces: [piece(w === 'an' && knows ? 'md_an' : 'md_ming')] })) };
@@ -615,5 +616,107 @@ describe('{{u}} words drawn for the glossary', () => {
     api.released.mockResolvedValueOnce({ ok: true, release: true, rows: [{ glyph_name: 'md_ming', latin: 's' }], glyphs: ['md_ming'] } as never);
     app.typing = { ...app.typing, md_an: { ...app.typing.md_an, simplified: '安' } };     // (new spellings: drawn afresh)
     expect(Object.keys(await app.drawnWords(['an', 'ming']))).toEqual(['an']);
+  });
+});
+
+describe('the lines a draft can be on (lib/lines.ts)', () => {
+  // Next online: md_7 redrawn and the left area wider than Stable (the server's files)
+  const nextDesign = () => { const d = design(); d.areas.left.size = [400, 350]; return d; };
+  const nextInfo = { line: 'next', commit: 'n1', version: null, date: '2026-12-10T10:00:00Z', design_hash: 'dn', csv_hash: 'c0', data: 'next/n1.json', ttf: null };
+  const NEXT_7 = SVG('M1 1h30v30z');
+  function online(next: unknown = nextInfo) {
+    hosted.isHosted = true;
+    hosted.config = { supabase_url: 'https://x.supabase.co' };
+    app.lineData = {};
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.includes('/lines/next/latest.json')) return next ? new Response(JSON.stringify(next)) : new Response('', { status: 400 });
+      if (url.endsWith('/lines/next/n1.json'))
+        return new Response(JSON.stringify({ design: nextDesign(), glyphs: [{ glyph: 'md_ming', svg: true, areas: ['left'], latin: 'ming' }, { glyph: 'md_7', svg: true, areas: [] }], svgs: { ...disk, md_7: NEXT_7 } }));
+      return new Response('', { status: 400 });
+    }));
+  }
+  afterEach(() => { vi.unstubAllGlobals(); app.lineData = {}; });
+
+  it('starts a new draft on Next, and a build sends what differs from the server (Stable)', async () => {
+    online();
+    await app.load();
+    expect(app.lineName).toBe('next');
+    expect(app.lineError).toBeNull();
+    expect(app.design!.areas.left.size).toEqual([400, 350]);
+    expect(app.svgs.md_7).toBe(NEXT_7);
+    expect(app.fontMoved).toBe(false);
+    expect(Object.keys(app.buildInputs()!.svgs ?? {})).toEqual(['md_7']);   // only Next has it: the server doesn't
+    expect(app.bundle().svgs).toEqual({});                             // the draft itself changed nothing on Next
+  });
+
+  it('starts on Stable while there is no Next online', async () => {
+    online(null);
+    await app.load();
+    expect(app.lineName).toBe('stable');
+    expect(app.svgs.md_7).toBe(disk.md_7);
+  });
+
+  it("moves a draft from Next to Stable, keeping the draft's own changes, in one undo step", async () => {
+    online();
+    await app.load();
+    app.applyChanges('Glyph md_ming', { svgWrites: { md_ming: SVG('M0 0h50v50z') } });
+    await app.save();
+    const items = app.fontUpdate('stable');
+    expect(items.map((i) => [i.id, i.conflict])).toEqual([['glyph:md_7', false], ['design:area:left', false]]);
+    await app.updateToFont(items, Object.fromEntries(items.map((i) => [i.id, true])), 'Move my draft to Stable', 'stable');
+    expect(app.lineName).toBe('stable');
+    expect(app.svgs.md_7).toBe(disk.md_7);                     // what only Next had went out
+    expect(app.design!.areas.left.size).toEqual([350, 350]);
+    expect(app.svgs.md_ming).toBe(SVG('M0 0h50v50z'));         // the draft's own stayed
+    expect(app.fontMoved).toBe(false);
+    expect(app.bundle().manifest.base.line).toBe('stable');
+    app.undo();
+    expect(app.lineName).toBe('next');
+    expect(app.svgs.md_7).toBe(NEXT_7);
+  });
+
+  it('a stored draft stays on its line, and says when Next has moved', async () => {
+    online();
+    await app.load();
+    app.applyChanges('Glyph md_ming', { svgWrites: { md_ming: SVG('M0 0h50v50z') } });
+    await app.save();
+    online({ ...nextInfo, commit: 'n2', design_hash: 'dn2', data: 'next/n1.json' });
+    await app.load();
+    expect(app.lineName).toBe('next');
+    expect(app.fontMoved).toBe(true);
+    expect(app.movedShort).toBe('Next moved');
+    expect(app.bringLabel).toBe('Bring Next into my draft');
+    expect(app.newRelease).toBe(false);
+  });
+
+  it("shows what a line changed since the draft started, as Review shows a draft", async () => {
+    online(null);
+    await app.load();                                             // a draft on Stable
+    app.applyChanges('Glyph md_ming', { svgWrites: { md_ming: SVG('M0 0h50v50z') } });
+    await app.save();
+    online();
+    await app.load();
+    await app.loadLine('next');
+    const b = app.lineChanges('next')!;
+    expect(b.manifest.svgs).toEqual({ added: [], changed: ['md_7'], deleted: [] });   // Next's md_7; md_ming is the draft's own, not Next's
+    expect(b.svgs.md_7).toBe(NEXT_7);
+    expect(b.design.areas.left.size).toEqual([400, 350]);
+    expect(b.base.design.areas.left.size).toEqual([350, 350]);
+    expect(app.lineChanges('candidate')).toBeNull();              // not loaded (none online)
+  });
+
+  it('hears that Next moved while the draft is open, without a reload', async () => {
+    online();
+    await app.load();
+    expect(await app.refreshLines()).toBe(false);                 // nothing new
+    expect(app.fontMoved).toBe(false);
+    online({ ...nextInfo, commit: 'n2', csv_hash: 'c2', data: 'next/n1.json' });
+    expect(await app.refreshLines()).toBe(true);
+    expect(app.lines.next?.commit).toBe('n2');
+    expect(app.fontMoved).toBe(true);
+    expect(app.lineData.next?.design).toBeTruthy();               // its files loaded again, for the banner's list
+    online(null);                                                 // Next didn't answer: left as it was
+    expect(await app.refreshLines()).toBe(false);
+    expect(app.lines.next?.commit).toBe('n2');
   });
 });

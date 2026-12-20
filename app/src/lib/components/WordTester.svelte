@@ -120,6 +120,13 @@
   });
   const elementsOf = (w: WordPayload['words'][number]) =>
     w.pieces.flatMap((p, pi) => { const an = anchorNames(p.elements, app.design!.areas); return p.elements.map((e) => ({ ...e, name: `${pi}:${e.name}`, anchor: an.has(e.name) })); });
+  /** Glyphs the words use that are in no area: the layout model can't place them, so their words come out empty. */
+  let noArea = $derived.by(() => {
+    const areas = Object.values(d?.areas ?? {});
+    const used = new Set((result?.words ?? []).flatMap((w) => w.glyphs));
+    // only glyphs with spellings (letters, spaces and marks are in no area and need none)
+    return [...used].filter((g) => g in app.typing && !areas.some((a) => a.glyphs.includes(g))).sort();
+  });
   function random() {
     const all = Object.values(SAMPLE_SETS).flat();
     text = Array.from({ length: 8 }, () => all[Math.floor(Math.random() * all.length)]).join(' ');
@@ -158,6 +165,11 @@
     </div></div>
   {:else}
     {@render strip(result, true)}
+  {/if}
+  {#if noArea.length}
+    {@const one = noArea.length === 1}
+    <p class="banner info noarea"><span class="ic"><I.Info /></span><span><span class="mono">{noArea.join(', ')}</span> {one ? "isn't" : "aren't"} in an area yet, so {one ? 'its words draw' : 'their words draw'} empty: the font places a glyph only by its area.
+      Add {one ? 'it' : 'them'} to one with <strong>+ Add to area…</strong> in the glyph editor's Glyph panel, or in Layouts › Area Properties.</span></p>
   {/if}
   {#if pick && result?.words[pick.wi]}
     {@const pw = result.words[pick.wi]}
@@ -203,6 +215,7 @@
 {/snippet}
 
 <style>
+  .noarea { margin: var(--space-2) 0 0; }
   .wt { display: flex; flex-direction: column; gap: var(--space-4); min-width: 0; }
   .row { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
   .row input[type=text] { flex: 1; min-width: 140px; font-family: var(--font-mono); }

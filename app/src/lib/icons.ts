@@ -43,6 +43,8 @@ export { default as Search } from '@lucide/svelte/icons/search';   // a search b
 export { default as Less } from '@lucide/svelte/icons/chevron-up';
 export { default as Prev } from '@lucide/svelte/icons/chevron-left';
 export { default as Next } from '@lucide/svelte/icons/chevron-right';
+/** The line the next release is made from (Release › Add to Next, a request In Next). */
+export { default as Line } from '@lucide/svelte/icons/git-branch';
 
 // status: always next to a word (design system: colour + icon + word)
 export { default as Check } from '@lucide/svelte/icons/check';

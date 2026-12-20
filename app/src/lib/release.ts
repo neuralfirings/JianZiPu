@@ -12,12 +12,41 @@ export function nextVersion(v: string | null | undefined): string {
   return minor >= 1000 ? `${Number(m[1]) + 1}.000` : `${m[1]}.${String(minor).padStart(3, '0')}`;
 }
 
-/** Requests with kept changes that belong in this release: reviewed ones not in a release yet,
- *  and ones already in this release's candidate. Oldest first, the order they're applied in. */
+const oldestFirst = (a: ChangeRequest, b: ChangeRequest) => a.created_at.localeCompare(b.created_at);
+
+/** A kept request not in a candidate yet: In review, or In Next. Its `release` says which release it's in
+ *  (set by Start release for what's in Next then, or by Add to this release); none: held for a later one. */
+const waitingKept = (r: ChangeRequest) => keptIds(r).length > 0 && (r.status === 'in_review' || r.status === 'in_next');
+
+/** Requests with kept changes that belong in this release: the ones in Next when it started, the ones you
+ *  added to it, and the ones in its candidate. Oldest first, the order they're applied in. */
 export function forRelease(reqs: ChangeRequest[], version: string): ChangeRequest[] {
-  return reqs
-    .filter((r) => keptIds(r).length && (r.status === 'in_review' || (r.status === 'in_candidate' && r.release === version)))
-    .sort((a, b) => a.created_at.localeCompare(b.created_at));
+  return reqs.filter((r) => r.release === version && (waitingKept(r) || r.status === 'in_candidate')).sort(oldestFirst);
+}
+
+/** Kept requests that aren't in this release: held for the one after (in Next, or not added anywhere yet). */
+export function heldBack(reqs: ChangeRequest[], version: string): ChangeRequest[] {
+  return reqs.filter((r) => waitingKept(r) && r.release !== version).sort(oldestFirst);
+}
+
+/** What Start release puts in the release: every request in Next (the branch is made from it), but those another
+ *  open release has. */
+export function inNextNow(reqs: ChangeRequest[], open: string[] = []): ChangeRequest[] {
+  return reqs.filter((r) => r.status === 'in_next' && !(r.release && open.includes(r.release)));
+}
+
+/** Requests with kept changes that Add to Next takes: reviewed ones not in Next yet, and ones in it already
+ *  (they show as in; a change that went back since comes in again). Not one you added to an open release:
+ *  that comes into Next with its candidate. Oldest first. */
+export function forNext(reqs: ChangeRequest[]): ChangeRequest[] {
+  return reqs.filter((r) => keptIds(r).length && (r.status === 'in_next' || (r.status === 'in_review' && !r.release))).sort(oldestFirst);
+}
+
+/** The commit message for Add to Next: "Next: <request titles>", then a line per request as a candidate's has. */
+export function nextMessage(reqs: ChangeRequest[]): string {
+  const titles = reqs.map((r) => r.title.trim()).filter(Boolean);
+  if (!titles.length) return 'Next: design changes';
+  return [`Next: ${titles.join('; ')}`, '', ...reqs.map((r) => `- ${r.title.trim()} (${r.author_name ?? 'a tester'}, ${keptIds(r).length} of ${r.item_ids.length} kept)`)].join('\n');
 }
 
 /** A request's kept changes that the Builder doesn't have yet (empty: all in). A change made on top of an
@@ -83,4 +112,22 @@ export function unreleasedLines(text: string | null | undefined): string[] {
 export function commitMessage(version: string, reqs: ChangeRequest[]): string {
   const head = `${version}: changes from ${reqs.length} Change Request${reqs.length === 1 ? '' : 's'}`;
   return [head, '', ...reqs.map((r) => `- ${r.title.trim()} (${r.author_name ?? 'a tester'}, ${keptIds(r).length} of ${r.item_ids.length} kept)`)].join('\n');
+}
+
+/** The files a release branch and Next carry (release.py's FONT_PATHS). Switch to Next brings these along when
+ *  they're saved and not committed; anything else (code) has to be committed or put aside first. */
+const FONT_PATHS = ['builder/inputs/', 'builder/VERSION', 'site/JianZiPu.ttf', 'site/version.json'];
+export const notFontFiles = (dirty: string[]) => dirty.filter((f) => !FONT_PATHS.some((p) => f === p || (p.endsWith('/') && f.startsWith(p))));
+
+/** What Add to Next commits: the files under builder/inputs saved but not committed (`git status`), each said as
+ *  what it is: a glyph's drawing (`glyph`, its name), the spellings, the design. Anything else isn't Next's. */
+export type NextChange = { file: string; label: string; glyph?: string; gone?: boolean };
+export function nextChanges(dirty: string[], exists: (glyph: string) => boolean = () => true): NextChange[] {
+  return dirty.filter((f) => f.startsWith('builder/inputs/')).sort().map((file) => {
+    const svg = /^builder\/inputs\/svg\/(.+)\.svg$/.exec(file);
+    if (svg) return exists(svg[1]) ? { file, label: `The drawing of ${svg[1]}`, glyph: svg[1] } : { file, label: `${svg[1]}'s drawing, removed`, gone: true };
+    if (file.endsWith('/components.csv')) return { file, label: 'Spellings (components.csv)' };
+    if (file.endsWith('/design.json')) return { file, label: 'The design: areas, word types and spacing (design.json)' };
+    return { file, label: file.slice('builder/inputs/'.length) };
+  });
 }
