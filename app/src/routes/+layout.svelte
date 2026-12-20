@@ -95,12 +95,17 @@
     window.addEventListener('keydown', onKey);
     const onClick = () => { menu = false; person = false; pill = false; versions = false; };
     window.addEventListener('click', onClick);
+    // online: has the draft's line moved (Next after an Add to Next)? Coming back to the tab, and every 5 minutes
+    const lookAgain = () => { if (document.visibilityState === 'visible') app.refreshLines(); };
+    document.addEventListener('visibilitychange', lookAgain);
+    const linesTimer = setInterval(lookAgain, 5 * 60_000);
     return () => {
       offTips(); offPhone();
       document.removeEventListener('focusin', onFocusIn); document.removeEventListener('focusout', onFocusOut);
       vv?.removeEventListener('resize', onViewport);
       window.removeEventListener('keydown', onKey); window.removeEventListener('click', onClick);
       document.removeEventListener('visibilitychange', onHide); window.removeEventListener('beforeunload', onUnload);
+      document.removeEventListener('visibilitychange', lookAgain); clearInterval(linesTimer);
     };
   });
 

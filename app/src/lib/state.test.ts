@@ -688,4 +688,19 @@ describe('the lines a draft can be on (lib/lines.ts)', () => {
     expect(app.bringLabel).toBe('Bring Next into my draft');
     expect(app.newRelease).toBe(false);
   });
+
+  it('hears that Next moved while the draft is open, without a reload', async () => {
+    online();
+    await app.load();
+    expect(await app.refreshLines()).toBe(false);                 // nothing new
+    expect(app.fontMoved).toBe(false);
+    online({ ...nextInfo, commit: 'n2', csv_hash: 'c2', data: 'next/n1.json' });
+    expect(await app.refreshLines()).toBe(true);
+    expect(app.lines.next?.commit).toBe('n2');
+    expect(app.fontMoved).toBe(true);
+    expect(app.lineData.next?.design).toBeTruthy();               // its files loaded again, for the banner's list
+    online(null);                                                 // Next didn't answer: left as it was
+    expect(await app.refreshLines()).toBe(false);
+    expect(app.lines.next?.commit).toBe('n2');
+  });
 });

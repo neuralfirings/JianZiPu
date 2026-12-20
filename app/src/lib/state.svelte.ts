@@ -161,6 +161,24 @@ class DesignState {
     const d = await loadLineData(url, info);
     this.lineData = { ...this.lineData, [n]: { ...d, commit: info.commit } };
   }
+  /** Hosted: look again at where Next and the candidate are (their latest.json, a small public file), so a draft
+   *  open in a tab hears that its line moved without a reload: the update banner then offers it. Stable moves only
+   *  with a deploy, which reloads the app. Quiet on failure: the next look tries again. */
+  async refreshLines(): Promise<boolean> {
+    const url = hosted.config?.supabase_url;
+    if (!hosted.isHosted || !url || this.loading) return false;
+    try {
+      const [candidate, next] = await Promise.all([loadLineInfo(url, 'candidate'), loadLineInfo(url, 'next')]);
+      // a line that didn't answer (null) is left as it was: a failed fetch isn't a line taken down
+      const now = { candidate, next } as const;
+      const moved = (['candidate', 'next'] as const).filter((n) => now[n] && now[n]!.commit !== this.lines[n]?.commit);
+      if (!moved.length) return false;
+      this.lines = { ...this.lines, ...Object.fromEntries(moved.map((n) => [n, now[n]!])) };
+      for (const n of moved) if (this.lineData[n]) { const { [n]: _, ...rest } = this.lineData; this.lineData = rest; }
+      if (moved.includes(this.lineName as 'next')) await this.loadLine(this.lineName);
+      return true;
+    } catch { return false; }
+  }
   /** What the draft started from; null until loaded (and in local mode). */
   draftBase = $state<DraftBase | null>(null);
   /** The stored draft's updated_at as last loaded or saved here (null: no draft yet). */
