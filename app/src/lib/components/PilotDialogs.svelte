@@ -32,7 +32,6 @@
   // ---- update to the font
   let items = $state<Item[]>([]);
   let keep = $state<Record<string, boolean>>({});
-  let showAuto = $state(false);
   // the line the dialog brings in: the draft's own (its updates), or another one chosen above (moving the draft)
   const target = $derived<LineName>(pilot.line ?? app.lineName);
   const moving = $derived(target !== app.lineName);
@@ -151,7 +150,7 @@
             {auto.length} {auto.length === 1 ? 'is' : 'are'} in things you didn't change: they come in on their own.
             {#if conflicts.length}{conflicts.length} {conflicts.length === 1 ? 'is something' : 'are things'} you both changed: choose <b>Keep mine</b> or <b>Take the font's</b>.{/if}</p>
         {/if}
-        <p class="muted">Your own changes stay in your draft. From then on, Your changes lists what your draft does differently from the font as it is now.</p>
+        <p class="muted">Your own changes stay in your draft. From then on, Your changes lists what your draft does differently from the font as it is now. Want a copy first? <button class="link" onclick={() => (pilot.dialog = 'export')}>Export my draft</button>.</p>
         {#if conflicts.length}
           <div class="conflicts">
             {#each conflicts as it (it.id)}
@@ -188,18 +187,11 @@
             {/each}
           </div>
         {/if}
-        {#if auto.length}
-          <button class="link" onclick={() => (showAuto = !showAuto)}>{#if showAuto}<I.Unfolded size={14} />{:else}<I.Folded size={14} />{/if} {plural(auto.length, 'change')} that come in on their own</button>
-          {#if showAuto}<ul class="auto">{#each auto as it}<li>{what(it)}{#if it.kind === 'design'} <span class="muted">· {it.summary.join(', ')}</span>{/if}</li>{/each}</ul>{/if}
-        {/if}
-        {#if items.length}
-          <button class="link" onclick={() => (seeing = !seeing)} aria-expanded={seeing}>{#if seeing}<I.Unfolded size={14} />{:else}<I.Folded size={14} />{/if} See the changes: each drawing before and after, the spellings in a table</button>
-          {#if changes}<div class="changes"><ReviewView bundle={changes} mode="sent" name={toTitle} after={toTitle} empty="Nothing to show: the changes are in what your draft already has." /></div>{/if}
-        {/if}
+        {#if changes}<div class="changes"><ReviewView bundle={changes} mode="sent" name={toTitle} after={toTitle} empty="Nothing to show: the changes are in what your draft already has." /></div>{/if}
         <div class="row end">
-          <button onclick={() => (pilot.dialog = 'export')}>Export my draft first</button>
+          {#if items.length}<button onclick={() => (seeing = !seeing)} aria-expanded={seeing}>{seeing ? 'Hide the changes' : 'See the changes'}</button>{/if}
           <button onclick={() => { if (!moving) dismissUpdate(hosted.user?.id, app.latestRelease); pilot.line = null; close(); }}>{moving ? 'Cancel' : 'Not now'}</button>
-          <button class="primary" disabled={loading || !!loadError} onclick={update}>{moving ? `Move to ${toTitle}` : items.length ? 'Bring them in' : 'Done'}</button>
+          <button class="primary" disabled={loading || !!loadError} onclick={update}>{moving ? `Move to ${toTitle}` : items.length ? `Bring ${toTitle} in` : 'Done'}</button>
         </div>
       {/if}
     </div>
@@ -241,5 +233,4 @@
   .cells th, .cells td { border: 1px solid var(--border); padding: 2px 8px; text-align: left; }
   .lines { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .link { border: 0; background: none; color: var(--link); padding: 0; height: auto; text-align: left; }
-  .auto { margin: 0; padding-left: 20px; font-size: var(--t-small); }
 </style>

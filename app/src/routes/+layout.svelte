@@ -353,8 +353,8 @@
       <span><b>{app.updateTitle}:</b>
         {updateSummary(updates)}. Your draft doesn't have {app.newRelease && app.line?.version ? 'it' : 'them'} yet.</span>
       <span class="spacer"></span>
+      <button onclick={() => (pilot.dialog = 'changes')}>See the changes</button>
       <button onclick={() => dismissUpdate(hosted.user?.id, app.latestRelease)}>Not now</button>
-      <button class="quiet" onclick={() => (pilot.dialog = 'changes')}>See the changes</button>
       <span class="split">
         <button class="primary" onclick={() => pickLine(null)}>{app.bringLabel}…</button>
         {#if lineChoices.length > 1}
