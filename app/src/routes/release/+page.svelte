@@ -9,7 +9,7 @@
   import { hosted } from '$lib/hosted.svelte';
   import { applyMerge, type Item } from '$lib/merge';
   import { day, pilot } from '$lib/pilot.svelte';
-  import { commitMessage, forNext, forRelease, heldBack, inNextNow, loadIn, missing, nextMessage, nextVersion, releaseNotes, saveIn, stillToAdd } from '$lib/release';
+  import { commitMessage, forNext, nextChanges, forRelease, heldBack, inNextNow, loadIn, missing, nextMessage, nextVersion, releaseNotes, saveIn, stillToAdd } from '$lib/release';
   import { allRequests, keptIds, setRelease, setStatus, snapshot, type ChangeRequest } from '$lib/requests';
   import { app } from '$lib/state.svelte';
   import { candidatePage, offerCandidate, previewPage, publishCandidate } from '$lib/glossaryStore';
@@ -49,6 +49,8 @@
   let otherOpen = $derived((g?.open_releases ?? []).filter((v) => v !== g?.release));
   /** Kept in Review, not in Next yet. */
   let notInNext = $derived(forNxt.filter((r) => r.status === 'in_review'));
+  /** What Add to Next commits: the files saved on next and not committed yet. */
+  let nextAdds = $derived(nextChanges(g?.dirty ?? [], (n) => n in app.svgs));
   /** The requests copied into the line you're on: Next on the branch next, else the release. */
   let taking = $derived(onNext ? forNxt : forRel);
   /** Where `settled` is remembered: this release, or Next. */
@@ -380,6 +382,18 @@
             {#if app.dirty}<div class="row"><button onclick={() => app.save()}>Save {app.unsavedCount} change{app.unsavedCount === 1 ? '' : 's'}</button></div>{/if}</li>
           <li><h4>Add to Next</h4>
             <p class="muted">Builds the font to check it, commits the saved design on <code>next</code> and pushes it. The requests become In Next, and their authors get an email.</p>
+            {#if nextAdds.length || notInNext.length || app.dirty}
+              <div class="adds">
+                <p class="small"><strong>What it adds</strong>{#if g?.next?.commit} (since Next's last commit, <code>{g.next.commit}</code>){/if}:</p>
+                <ul class="small">
+                  {#each notInNext as r (r.id)}<li>Change Request: {r.title}</li>{/each}
+                  {#each nextAdds as c (c.file)}<li>{#if c.glyph}<a href="/glyphs/{encodeURIComponent(c.glyph)}/edit">{c.label}</a>{:else}{c.label}{/if}</li>{/each}
+                  {#if app.dirty}<li>{app.unsavedCount} unsaved change{app.unsavedCount === 1 ? '' : 's'}, saved first</li>{/if}
+                </ul>
+              </div>
+            {:else}
+              <p class="muted small">Nothing saved since Next's last commit{#if g?.next?.unpushed}, but that commit isn't on GitHub yet: Add to Next pushes it{:else}: Add to Next has nothing to add{/if}.</p>
+            {/if}
             <div class="row"><button class="primary" onclick={addToNext} disabled={running || !admin || !!waiting.length}>Add to Next</button>
               {#if waiting.length}<span class="muted small">Copy in the changes you kept first.</span>{/if}</div></li>
         </ol>
@@ -486,6 +500,9 @@
   .top { align-items: center; }
   .spacer { flex: 1; }
   .row { display: flex; gap: var(--space-4); align-items: center; flex-wrap: wrap; }
+  .adds { margin: var(--space-2) 0; }
+  .adds p, .adds ul { margin: 0; }
+  .adds ul { padding-left: var(--space-6); }
   .steps { margin: 0; padding-left: var(--space-6); display: flex; flex-direction: column; gap: var(--space-5); }
   .steps > li { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-5); background: var(--bg-panel); display: flex; flex-direction: column; gap: var(--space-3); }
   .steps > li::marker { font-family: var(--font-mono); color: var(--ink-muted); }

@@ -113,3 +113,16 @@ export function commitMessage(version: string, reqs: ChangeRequest[]): string {
   const head = `${version}: changes from ${reqs.length} Change Request${reqs.length === 1 ? '' : 's'}`;
   return [head, '', ...reqs.map((r) => `- ${r.title.trim()} (${r.author_name ?? 'a tester'}, ${keptIds(r).length} of ${r.item_ids.length} kept)`)].join('\n');
 }
+
+/** What Add to Next commits: the files under builder/inputs saved but not committed (`git status`), each said as
+ *  what it is: a glyph's drawing (`glyph`, its name), the spellings, the design. Anything else isn't Next's. */
+export type NextChange = { file: string; label: string; glyph?: string; gone?: boolean };
+export function nextChanges(dirty: string[], exists: (glyph: string) => boolean = () => true): NextChange[] {
+  return dirty.filter((f) => f.startsWith('builder/inputs/')).sort().map((file) => {
+    const svg = /^builder\/inputs\/svg\/(.+)\.svg$/.exec(file);
+    if (svg) return exists(svg[1]) ? { file, label: `The drawing of ${svg[1]}`, glyph: svg[1] } : { file, label: `${svg[1]}'s drawing, removed`, gone: true };
+    if (file.endsWith('/components.csv')) return { file, label: 'Spellings (components.csv)' };
+    if (file.endsWith('/design.json')) return { file, label: 'The design: areas, word types and spacing (design.json)' };
+    return { file, label: file.slice('builder/inputs/'.length) };
+  });
+}

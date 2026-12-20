@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Design } from './api';
 import { makeBundle } from './bundle';
-import { commitMessage, forNext, forRelease, heldBack, inNextNow, missing, nextMessage, nextVersion, releaseNotes, stillToAdd, unreleasedLines } from './release';
+import { commitMessage, forNext, forRelease, heldBack, inNextNow, missing, nextMessage, nextVersion, releaseNotes, stillToAdd, unreleasedLines, nextChanges } from './release';
 import type { ChangeRequest } from './requests';
 import { applyMerge } from './merge';
 
@@ -125,5 +125,16 @@ describe('changes queued for the next release', () => {
     const todo = missing(r2, {}, cur, [r1, r2]);
     expect(todo.map((i) => i.conflict)).toEqual([false]);
     expect(applyMerge(todo, { 'design:area:hui': true }, cur).design.areas.hui.size).toEqual([370, 350]);
+  });
+});
+
+describe('what Add to Next adds', () => {
+  it('says each saved file as what it is, and leaves out anything outside the font inputs', () => {
+    const got = nextChanges(['site/index.html', 'builder/inputs/svg/yin1_md.svg', 'builder/inputs/components.csv', 'builder/inputs/design.json', 'builder/inputs/svg/old_md.svg'],
+      (g) => g !== 'old_md');
+    expect(got.map((c) => c.label)).toEqual(['Spellings (components.csv)', 'The design: areas, word types and spacing (design.json)',
+      "old_md's drawing, removed", 'The drawing of yin1_md']);
+    expect(got.find((c) => c.glyph)?.glyph).toBe('yin1_md');
+    expect(nextChanges([])).toEqual([]);
   });
 });
