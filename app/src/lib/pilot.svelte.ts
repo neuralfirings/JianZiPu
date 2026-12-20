@@ -2,7 +2,7 @@
 // screen shows, the owner's "reviewed" marks (this browser only), and the .zip download.
 import { toZip, zipName, type Bundle } from './bundle';
 
-export type PilotDialog = 'welcome' | 'export' | 'import' | 'discard' | 'update' | null;
+export type PilotDialog = 'welcome' | 'export' | 'import' | 'discard' | 'update' | 'changes' | null;
 export type ReviewSource =
   | { kind: 'zip'; name: string }
   | { kind: 'draft'; name: string; uid: string; stamp: string }

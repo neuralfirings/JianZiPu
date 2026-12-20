@@ -60,6 +60,8 @@
    *  never touched at the line's file) beside the line now. Read-only. */
   let seeing = $state(false);
   const changes = $derived(seeing ? app.lineChanges(target) : null);
+  /** The banner's See the changes: what the draft's line changed, the view alone. */
+  const lineChanges = $derived(pilot.dialog === 'changes' ? app.lineChanges() : null);
   let auto = $derived(items.filter((i) => !i.conflict));
   const toTitle = $derived(lineTitle(app.lines[target] ?? { line: target, version: null }));
   async function update() {
@@ -80,7 +82,7 @@
 
 {#if pilot.dialog}
   <div class="modal-bg" role="presentation" onclick={close}>
-    <div class="modal" class:wide={pilot.dialog === 'update' && !!changes} role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && close()}>
+    <div class="modal" class:wide={(pilot.dialog === 'update' && !!changes) || pilot.dialog === 'changes'} role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && close()}>
       {#if pilot.dialog === 'welcome'}
         <h3>Welcome, {hosted.firstName || 'and thank you'}</h3>
         <p>Thank you for testing the JianZiPu Font Builder. Three things to know:</p>
@@ -113,6 +115,15 @@
           <button onclick={close}>Cancel</button>
           <button class="danger" onclick={discard}>Discard my draft</button>
         </div>
+      {:else if pilot.dialog === 'changes'}
+        <h3>What {lineTitle(app.line ?? { line: app.lineName, version: null })} changed since your draft started</h3>
+        {#if lineChanges}
+          <ReviewView bundle={lineChanges} mode="sent" name={lineTitle(app.line ?? { line: app.lineName, version: null })} after={lineTitle(app.line ?? { line: app.lineName, version: null })}
+            empty="Nothing to show: the changes are in what your draft already has." />
+        {:else}
+          <p class="muted">Loading…</p>
+        {/if}
+        <div class="row end"><button onclick={close}>Close</button></div>
       {:else if pilot.dialog === 'update'}
         <h3>{moving ? `Move your draft to ${toTitle}` : app.lineName === 'next' ? 'Bring Next into your draft' : app.newRelease && app.line?.version ? `Bring ${app.line.version} into your draft` : "Bring the font's updates into your draft"}</h3>
         {#if lineChoices.length > 1}
