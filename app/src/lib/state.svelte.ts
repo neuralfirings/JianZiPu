@@ -1215,6 +1215,19 @@ class DesignState {
     );
   }
 
+  /** What a line changed since the draft started, as a bundle for ReviewView (the update dialog's See the changes):
+   *  the same comparison as fontUpdate, the draft's base (a glyph it never touched at the line's file) beside the line
+   *  now. Null until the line's files are loaded. */
+  lineChanges(to: LineName = this.lineName): Bundle | null {
+    const t = this.lineData[to], info = this.lines[to];
+    if (!this.design || !t?.design || !info) return null;
+    const b = this.bundle();
+    return makeBundle({ design: t.design, typing: t.typing, svgs: t.svgs, baseDesign: b.base.design, baseTyping: b.base.typing,
+      baseSvgs: { ...this.lineSvgs, ...b.base.svgs },
+      base: { line: to, commit: info.commit, version: info.version ?? null, date: info.date, design_hash: info.design_hash, csv_hash: info.csv_hash },
+      author: { name: lineTitle(info) } });
+  }
+
   /** Bring the font's changes into the draft (kept items), rebase it on the font now, and save.
    *  One undo step. Returns how many of the font's changes came in and how many of mine were kept. */
   async updateToFont(items: Item[], keep: Record<string, boolean>, label: string, to: LineName = this.lineName) {

@@ -9,11 +9,12 @@
   import { day, dismissUpdate, downloadZip, fontName, hhmm, markWelcomed, pilot } from '$lib/pilot.svelte';
   import { glossaryWhat, updateSummary } from '$lib/merge';
   import SvgText from './SvgText.svelte';
+  import ReviewView from './ReviewView.svelte';
   import GlossaryRowsDiff from './GlossaryRowsDiff.svelte';
   import { metaSummary, titlesSummary } from '$lib/glossary';
   import { choosable, LINE_HELP, lineTitle, lineWithDate, type LineName } from '$lib/lines';
 
-  const close = () => { pilot.dialog = null; pilot.line = null; };
+  const close = () => { pilot.dialog = null; pilot.line = null; seeing = false; };
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   let counts = $derived(pilot.dialog === 'discard' || pilot.dialog === 'export' ? app.draftCounts : null);
   const latest = $derived(fontName(app.line));    // "3.200", or "the font of 21 Oct": where Discard starts again
@@ -54,6 +55,11 @@
     }).finally(() => (loading = false));
   });
   let conflicts = $derived(items.filter((i) => i.conflict));
+  /** See the changes: what the line changed since the draft started, as Review shows a draft (drawings before /
+   *  after, spellings in a table, areas and spacing). The same comparison as the items: the draft's base (a glyph it
+   *  never touched at the line's file) beside the line now. Read-only. */
+  let seeing = $state(false);
+  const changes = $derived(seeing ? app.lineChanges(target) : null);
   let auto = $derived(items.filter((i) => !i.conflict));
   const toTitle = $derived(lineTitle(app.lines[target] ?? { line: target, version: null }));
   async function update() {
@@ -74,7 +80,7 @@
 
 {#if pilot.dialog}
   <div class="modal-bg" role="presentation" onclick={close}>
-    <div class="modal" role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && close()}>
+    <div class="modal" class:wide={pilot.dialog === 'update' && !!changes} role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && close()}>
       {#if pilot.dialog === 'welcome'}
         <h3>Welcome, {hosted.firstName || 'and thank you'}</h3>
         <p>Thank you for testing the JianZiPu Font Builder. Three things to know:</p>
@@ -175,6 +181,10 @@
           <button class="link" onclick={() => (showAuto = !showAuto)}>{#if showAuto}<I.Unfolded size={14} />{:else}<I.Folded size={14} />{/if} {plural(auto.length, 'change')} that come in on their own</button>
           {#if showAuto}<ul class="auto">{#each auto as it}<li>{what(it)}{#if it.kind === 'design'} <span class="muted">· {it.summary.join(', ')}</span>{/if}</li>{/each}</ul>{/if}
         {/if}
+        {#if items.length}
+          <button class="link" onclick={() => (seeing = !seeing)} aria-expanded={seeing}>{#if seeing}<I.Unfolded size={14} />{:else}<I.Folded size={14} />{/if} See the changes: each drawing before and after, the spellings in a table</button>
+          {#if changes}<div class="changes"><ReviewView bundle={changes} mode="sent" name={toTitle} after={toTitle} empty="Nothing to show: the changes are in what your draft already has." /></div>{/if}
+        {/if}
         <div class="row end">
           <button onclick={() => (pilot.dialog = 'export')}>Export my draft first</button>
           <button onclick={() => { if (!moving) dismissUpdate(hosted.user?.id, app.latestRelease); pilot.line = null; close(); }}>{moving ? 'Cancel' : 'Not now'}</button>
@@ -203,7 +213,9 @@
 
 <style>
   .modal-bg { padding: var(--space-6); }
+  .changes { border-top: 1px solid var(--border); padding-top: var(--space-4); }
   .modal { padding: var(--space-7); width: 100%; max-width: 600px; max-height: 90vh; overflow: auto; display: flex; flex-direction: column; gap: var(--space-5); }
+  .modal.wide { max-width: 1000px; }
   h3 { margin: 0; font-size: var(--t-panel); font-weight: 600; }
   p { margin: 0; line-height: 1.5; }
   .three { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: var(--space-4); line-height: 1.5; }

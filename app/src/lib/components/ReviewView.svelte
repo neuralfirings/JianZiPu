@@ -29,7 +29,7 @@
   import WordTester from './WordTester.svelte';
   import type { About } from '$lib/sampleWords';
 
-  let { bundle, mode, name, requests = [], onapplied, doneLabel, sides, preview = false, onexport, empty = null, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
+  let { bundle, mode, name, requests = [], onapplied, doneLabel, sides, preview = false, onexport, empty = null, after = null, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}) }: {
     bundle: Bundle; mode: 'owner' | 'import' | 'mine' | 'sent' | 'decide'; name: string;
     /** decide: every Change Request, for a change made on top of an earlier one (it takes that one's change with it). */
     requests?: ChangeRequest[];
@@ -45,6 +45,8 @@
     onexport?: () => void;
     /** What to say when there's nothing to show (Release's What it adds: "Nothing saved since…"). */
     empty?: string | null;
+    /** The second column's title in the spelling and glossary tables (default: yours / request / draft). */
+    after?: string | null;
     /** mine: open Send Change Request straight away (Continue from Your Change Requests). */
     send?: boolean;
     /** decide: the saved decisions to start from, and what Save decisions hands back. */
@@ -147,6 +149,7 @@
   let open = $state<Record<string, boolean>>({});
 
   const readOnly = $derived(mode === 'mine' || mode === 'sent');
+  const afterLabel = $derived(after ?? (readOnly ? 'yours' : mode === 'decide' || preview ? 'request' : 'draft'));
   const who = $derived(mode === 'owner' ? `${name}'s` : mode === 'mine' || mode === 'sent' ? 'Your' : 'The draft’s');
   /** decide: the request's changes your Builder has changed too since the request was sent (main, or a
    *  request you tried), compared three ways (before, the request's, your Builder now). Keep / Skip
@@ -393,7 +396,7 @@
             </div>
           {:else if v.kind === 'spelling'}
             <table class="cells">
-              <thead><tr><th></th><th>before</th><th>{readOnly ? 'yours' : mode === 'decide' || preview ? 'request' : 'draft'}</th>{#if v.conflict && !readOnly}<th>your Builder now</th>{/if}</tr></thead>
+              <thead><tr><th></th><th>before</th><th>{afterLabel}</th>{#if v.conflict && !readOnly}<th>your Builder now</th>{/if}</tr></thead>
               <tbody>
                 {#each v.fields as f}
                   <tr class:cf={f.conflict && !readOnly}><th>{FIELD[f.field] ?? f.field}</th><td>{f.base || '—'}</td><td class="new">{f.theirs || '—'}</td>{#if v.conflict && !readOnly}<td>{f.current || '—'}</td>{/if}</tr>
@@ -402,20 +405,20 @@
             </table>
           {:else if v.kind === 'glossary-row'}
             <p class="muted small">{v.status === 'added' ? 'A new row' : v.status === 'deleted' ? 'Taken out' : 'Its definition or example changed'}. Kept or skipped on its own; a new row goes in between the same rows as in the draft.</p>
-            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base ? [v.base] : [] }, { title: readOnly ? 'yours' : mode === 'decide' || preview ? 'request' : 'draft', rows: v.theirs ? [v.theirs] : [] },
+            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base ? [v.base] : [] }, { title: afterLabel, rows: v.theirs ? [v.theirs] : [] },
               ...(v.conflict && !readOnly ? [{ title: 'your Builder now', rows: v.current ? [v.current] : [] }] : [])]} />
           {:else if v.kind === 'glossary'}
             <p class="muted small">{[...(v.meta ? metaSummary(v.meta.base, v.meta.theirs) : []), ...(v.whole ? sectionSummary(v.base, v.theirs) : v.order ? ['rows in a new order'] : [])].join(' · ')}. {v.whole ? 'A new or removed subtitle is one item: you keep its rows, title and description whole.' : 'Its rows, added or taken out, are items of their own.'}</p>
             {#if v.meta?.theirs?.description && v.meta.theirs.description !== v.meta.base?.description}
               <div class="desc">{@html markdown(v.meta.theirs.description)}</div>
             {/if}
-            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base }, { title: readOnly ? 'yours' : mode === 'decide' || preview ? 'request' : 'draft', rows: v.theirs },
+            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base }, { title: afterLabel, rows: v.theirs },
               ...(v.conflict && !readOnly ? [{ title: 'your Builder now', rows: v.current }] : [])]} />
           {:else if v.kind === 'glossary-footer'}
             <p class="muted small">The footnotes at the foot of the page, one item, kept whole.</p>
             <div class="footdiff">
               <div><span class="muted small">before</span>{#if v.base}<div class="desc">{@html footerHtml(v.base)}</div>{:else}<p class="muted small">none</p>{/if}</div>
-              <div><span class="muted small">{readOnly ? 'yours' : mode === 'decide' || preview ? 'request' : 'draft'}</span>{#if v.theirs}<div class="desc">{@html footerHtml(v.theirs)}</div>{:else}<p class="muted small">none</p>{/if}</div>
+              <div><span class="muted small">{afterLabel}</span>{#if v.theirs}<div class="desc">{@html footerHtml(v.theirs)}</div>{:else}<p class="muted small">none</p>{/if}</div>
             </div>
           {:else if v.kind === 'glossary-titles'}
             <p class="muted small">{titlesSummary(v.base, v.theirs).join(' · ')}. The section titles are one item, kept whole.</p>

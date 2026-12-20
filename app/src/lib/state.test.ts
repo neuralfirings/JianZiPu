@@ -689,6 +689,22 @@ describe('the lines a draft can be on (lib/lines.ts)', () => {
     expect(app.newRelease).toBe(false);
   });
 
+  it("shows what a line changed since the draft started, as Review shows a draft", async () => {
+    online(null);
+    await app.load();                                             // a draft on Stable
+    app.applyChanges('Glyph md_ming', { svgWrites: { md_ming: SVG('M0 0h50v50z') } });
+    await app.save();
+    online();
+    await app.load();
+    await app.loadLine('next');
+    const b = app.lineChanges('next')!;
+    expect(b.manifest.svgs).toEqual({ added: [], changed: ['md_7'], deleted: [] });   // Next's md_7; md_ming is the draft's own, not Next's
+    expect(b.svgs.md_7).toBe(NEXT_7);
+    expect(b.design.areas.left.size).toEqual([400, 350]);
+    expect(b.base.design.areas.left.size).toEqual([350, 350]);
+    expect(app.lineChanges('candidate')).toBeNull();              // not loaded (none online)
+  });
+
   it('hears that Next moved while the draft is open, without a reload', async () => {
     online();
     await app.load();

@@ -422,7 +422,7 @@
                 {/if}
               </div>
               {#if addsView}
-                <div class="addsview"><ReviewView bundle={addsView} mode="sent" name="Add to Next" empty="Nothing changed since Next's last commit." /></div>
+                <div class="addsview"><ReviewView bundle={addsView} mode="sent" name="Add to Next" after="now" empty="Nothing changed since Next's last commit." /></div>
               {/if}
             {:else}
               <p class="muted small">Nothing saved since Next's last commit{#if g?.next?.unpushed}, but that commit isn't on GitHub yet: Add to Next pushes it{:else}: Add to Next has nothing to add{/if}.</p>
