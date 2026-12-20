@@ -8,6 +8,21 @@
 
   <title>JianZiPu Font: next release preview</title>
 
+  <!-- the tab icon (the next release's: red 古 in a dotted frame, drawn by app/scripts/favicons.mjs). On your own
+       computer (localhost, 127.0.0.1) it's the black copy (-local), so the tab is easy to tell from the live page's. -->
+  <link rel="icon" href="./vnext-favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="./vnext-favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="./vnext-favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="./vnext-apple-touch-icon.png">
+  <script>
+    (function (h) {
+      if (!(h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || /\.localhost$/.test(h))) return;
+      document.querySelectorAll('link[rel="icon"], link[rel="apple-touch-icon"]').forEach(function (l) {
+        l.setAttribute('href', l.getAttribute('href').replace(/(\.(?:png|ico))$/, '-local$1'));
+      });
+    })(location.hostname);
+  </script>
+
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
   
   <link rel="preconnect" href="https://fonts.googleapis.com">
