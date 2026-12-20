@@ -2,7 +2,6 @@
 // flips, centering and fitting, clean-up. Each edits the scene; the caller
 // (or the op itself) commits one undo step.
 import paper from 'paper';
-import { offset as paperOffset } from 'paperjs-offset';
 import { collectPaths, isOpen, type PathLike, type Scene } from './scene';
 
 export type BoolOp = 'unite' | 'subtract' | 'intersect' | 'exclude';
@@ -95,7 +94,7 @@ export function thicken(scene: Scene, items: PathLike[], distance: number, sharp
     if (isOpen(it)) { out.push(it); continue; }
     const idx = it.index;
     let r: PathLike;
-    try { r = paperOffset(it, distance, { join: sharp ? 'miter' : 'round', insert: false } as any) as PathLike; }
+    try { r = it.offset(distance, { join: sharp ? 'miter' : 'round', insert: false }) as PathLike; }
     catch { out.push(it); continue; }
     it.remove();
     if (r.isEmpty()) { r.remove(); continue; }
