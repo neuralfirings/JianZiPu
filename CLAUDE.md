@@ -33,6 +33,7 @@ cd builder && python3 -m pytest tests/test_positioning.py tests/test_glyphs.py t
 cd app && npm run help:shots          # retake the Help page screenshots (static/help/*.jpg) from a running Builder; BASE=http://127.0.0.1:<port> for another port
 cd app && npm run help:export         # write the public help from the help page: site/help/index.html, site/help.md, site/llms.txt, app/static/llms.txt (CI checks they're current)
 cd app && npm run phone:check         # every phone screen at 390 px with touch, against a running Builder (BASE=…; CI runs it)
+cd app && npm run favicons            # redraw the tab icons from scripts/favicon-gu.png: the font page (red 古), vnext (dotted frame), the Builder (a brush across 古), each with a black -local copy for localhost
 cd app && npm test                    # Vitest unit tests (rules, shapes, gaps, panels store, glyph editor scene/ops/tools, typing, cmap, draft bundle/merge, app state)
 deno test supabase/functions/notify supabase/functions/feedback supabase/functions/send-update   # the Change Request emails (events + templates); the font page's feedback (checks + email); Review › Feedback's update emails (checks)
 ```
