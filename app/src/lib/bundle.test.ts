@@ -276,6 +276,16 @@ describe('updating a draft to a newer font', () => {
     const back = fontUpdateItems(next, stable, { ...mine, svgs: next.svgs });
     expect(back.map((i) => [i.id, i.status])).toEqual([['glyph:chuo_md', 'deleted']]);
   });
+  it('sees no change in an area whose keys are only in another order', () => {
+    const font = { design: design(), typing: {}, svgs: { ...baseSvgs } };
+    const mine = { design: design(), typing: {}, svgs: { ...baseSvgs } };
+    const { label, ...rest } = mine.design.areas.hui;
+    mine.design.areas.hui = { ...rest, label } as typeof label & never;
+    expect(Object.keys(mine.design.areas.hui)[0]).not.toBe(Object.keys(font.design.areas.hui)[0]);
+    expect(fontUpdateItems(font, font, mine)).toEqual([]);
+    const b = makeBundle({ design: mine.design, typing: {}, svgs: mine.svgs, baseDesign: font.design, baseTyping: {}, baseSvgs: font.svgs, base: null as never, author: {} });
+    expect(diffBundle(b, font)).toEqual([]);
+  });
   it('drops changes the font already has', () => {
     const base = { design: design(), typing: {}, svgs: { md_7: baseSvgs.md_7 } };
     const font = { design: design(), typing: {}, svgs: { ...baseSvgs, md_7: SVG('M9 9h1v1z') } };

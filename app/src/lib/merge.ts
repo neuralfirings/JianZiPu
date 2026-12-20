@@ -42,7 +42,11 @@ export type GlossaryFooterItem = Base & { kind: 'glossary-footer'; key: 'footer'
 export type Item = GlyphItem | SpellingItem | DesignItem | GlossaryItem | GlossaryRowItem | GlossaryTitlesItem | GlossaryFooterItem;
 export type Current = { design: Design; typing: T.Typing; svgs: SvgMap; glossary?: GlossaryRows; glossaryLayout?: GlossaryLayout };
 
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+/** JSON with each object's keys sorted: the same area written {label, size} or {size, label} is the same area
+ *  (design.json from git and a draft saved by another version of the Builder can order keys differently). */
+const canon = (v: unknown): string => JSON.stringify(v ?? null, (_, x) =>
+  x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x);
+export const same = (a: unknown, b: unknown) => canon(a) === canon(b);
 
 /** What a glossary item changes, in words: a row's name (ji2_md, 带起); a subtitle's title (a new or
  *  removed one, or its title, example or description), or "the order of" it. */
@@ -86,7 +90,7 @@ export function glossaryItems(bundle: Bundle, cur: Pick<Current, 'glossary' | 'g
   // which would make every subtitle new and hide its rows from the other comparisons)
   const curRows = cur.glossary ?? baseRows, curLay = cur.glossary === undefined && cur.glossaryLayout === undefined ? baseLay : cur.glossaryLayout;
   const metaOf = (l: GlossaryLayout | undefined, k: string) => l?.sections[k];
-  const differ = (a: unknown, b: unknown) => JSON.stringify(a ?? null) !== JSON.stringify(b ?? null);
+  const differ = (a: unknown, b: unknown) => !same(a, b);
   // rows by what they say, their ids aside: a draft from before rows had ids, or one whose row was made anew, isn't a change
   const plain = (x: GRow | GRow[] | undefined) => (Array.isArray(x) ? x.map((r) => sansId(r)) : sansId(x));
   const rowDiffer = (a: GRow | GRow[] | undefined, b: GRow | GRow[] | undefined) => differ(plain(a), plain(b));

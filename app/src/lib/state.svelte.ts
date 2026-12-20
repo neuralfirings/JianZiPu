@@ -9,7 +9,7 @@ import { api, type BuildInputs, type Design, type GlyphRow, type Stats, type Wor
 import { BundleError, diffSvgs, isEmptyBundle, makeBundle, type BaseVersion, type Bundle, type SvgMap } from './bundle';
 import { deleteDraft, DraftConflict, draftStamp, loadDraft, loadRequestDraft, saveDraft, saveRequestDraft } from './drafts';
 import { hosted } from './hosted.svelte';
-import { applyMerge, fontUpdateItems, glossaryItems, unitOf, type Item } from './merge';
+import { applyMerge, fontUpdateItems, glossaryItems, same, unitOf, type Item } from './merge';
 import { day, fontOf, pilot } from './pilot.svelte';
 import { allRequests, keptGlossary, myRequests, openRequestOf, stacked, type ChangeRequest, type RequestDraft } from './requests';
 import { isNetworkError } from './net';
@@ -1112,7 +1112,7 @@ class DesignState {
     const b = this.bundle(), s = b.manifest.svgs;
     const units = (d: Design) => ({ center: d.center, glyph_weight: d.glyph_weight, test_sets: d.test_sets, ...Object.fromEntries(Object.entries(d.areas).map(([k, v]) => ['area:' + k, v])), ...Object.fromEntries(d.layouts.map((l) => ['layout:' + l.name, l])) } as Record<string, unknown>);
     const a = units(b.base.design), c = units(b.design);
-    const design = [...new Set([...Object.keys(a), ...Object.keys(c)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(c[k])).length;
+    const design = [...new Set([...Object.keys(a), ...Object.keys(c)])].filter((k) => !same(a[k], c[k])).length;
     return { glyphs: s.added.length + s.changed.length + s.deleted.length, spellings: T.changedGlyphs(b.base.typing, b.typing).length, design,
       glossary: new Set([...(b.glossary ? changedSections(b.base.glossary ?? {}, b.glossary) : []),
         ...(b.glossaryLayout ? changedLayout(b.base.glossaryLayout ?? b.glossaryLayout, b.glossaryLayout) : [])]).size };
