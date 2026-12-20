@@ -20,6 +20,8 @@
 
   let st = $state<ReleaseStatus | null>(null);
   let err = $state<string | null>(null);
+  /** The step the last button ran (its log and error show under that button), null for the screen's other actions. */
+  let here = $state<string | null>(null);
   let version = $state('');
   let requests = $state<ChangeRequest[] | null>(null);
   let notes = $state('');
@@ -60,7 +62,7 @@
   let loadingAdds = $state(false);
   async function seeAdds() {
     if (addsView) { addsView = null; return; }
-    loadingAdds = true; err = null;
+    loadingAdds = true; err = null; here = null;
     try {
       const p = await api.releaseLine('next');
       if (!p.ok) throw new Error(p.error ?? "Next's last commit couldn't be read");
@@ -128,7 +130,7 @@
   }
 
   async function offerLast(tag: string) {
-    offering = true; err = null;
+    offering = true; err = null; here = null;
     try {
       await offer(tag);
       pilot.say(`${tag} is on ${previewPage()} now, to try and download.`);
@@ -147,6 +149,7 @@
   $effect(() => { if (admin && nextOnline === undefined) void loadNextOnline(); });
   /** Put a line's files and font online, so builders online can move their drafts onto it. Says what it did. */
   async function putOnline(which: 'next' | 'candidate', ref: string, version: string | null = null): Promise<string> {
+    if (!hosted.client) throw new Error('sign in as an admin on Review first');
     const p = await api.releaseLine(ref);
     if (!p.ok) throw new Error(p.error ?? `${ref} couldn't be read`);
     const font = await api.releaseLineFont(ref);
@@ -160,7 +163,7 @@
     catch (e) { err = `Next moved, but it isn't online yet (Put Next online tries again): ${(e as Error).message}`; return ''; }
   }
   async function putNextOnline() {
-    puttingNext = true; err = null;
+    puttingNext = true; err = null; here = null;
     try { pilot.say(`Next is online for builders${await putOnline('next', 'next')}.`); }
     catch (e) { err = `Next isn't online: ${(e as Error).message}`; }
     puttingNext = false;
@@ -168,7 +171,7 @@
 
   /** Run one step on the server, then follow its log until it's done. */
   async function step(s: ReleaseStep, body: Parameters<typeof api.release>[1] = {}) {
-    err = null;
+    err = null; here = s;
     const r = await api.release(s, body);
     if (!r.ok) { err = r.error; return null; }
     st = r;
@@ -221,13 +224,13 @@
 
   /** A kept request held back goes into this release after all (an important fix): Copy them in brings it. */
   async function addToRelease(rs: ChangeRequest[]) {
-    err = null;
+    err = null; here = null;
     try { await setRelease(hosted.client!, rs.map((r) => r.id), rel); requests = null; }
     catch (e) { err = `Not added to the release: ${(e as Error).message}`; }
   }
   /** Take a request added to this release back out, before its changes are in. */
   async function leaveOut(r: ChangeRequest) {
-    err = null;
+    err = null; here = null;
     try { await setRelease(hosted.client!, [r.id], null); requests = null; }
     catch (e) { err = `Not left out: ${(e as Error).message}`; }
   }
@@ -268,7 +271,7 @@
   let publishing = $state(false);
   /** Publish the saved glossary from here, so the candidate takes it (rows kept for this release's glyphs). */
   async function publishGlossary() {
-    publishing = true; err = null;
+    publishing = true; err = null; here = null;
     try {
       const r = await app.renderGlossary();
       if (!r.ok) throw new Error(r.error ?? "the glossary couldn't be written for the page");
@@ -384,7 +387,7 @@
       On <code>{g?.branch}</code> · font version {g?.version ?? '—'}{#if g?.tags.length} · latest tags {g.tags.slice(0, 3).join(', ')}{/if}
       {#if g?.dirty.length} · <span class="warn">{g.dirty.length} file{g.dirty.length === 1 ? '' : 's'} not committed</span>{/if}
     </p>
-    {#if err}<div class="banner danger" role="alert"><span class="ic"><I.Problem /></span><span>{err}</span></div>{/if}
+    {#if err && !here}<div class="banner danger" role="alert"><span class="ic"><I.Problem /></span><span>{err}</span></div>{/if}
     {#if !admin}
       <div class="banner info"><span class="ic"><I.Info /></span><span>Sign in as an admin on <a href="/review">Review</a> to see the Change Requests that go into a release.</span></div>
     {/if}
@@ -425,7 +428,8 @@
               <p class="muted small">Nothing saved since Next's last commit{#if g?.next?.unpushed}, but that commit isn't on GitHub yet: Add to Next pushes it{:else}: Add to Next has nothing to add{/if}.</p>
             {/if}
             <div class="row"><button class="primary" onclick={addToNext} disabled={running || !admin || !!waiting.length}>Add to Next</button>
-              {#if waiting.length}<span class="muted small">Copy in the changes you kept first.</span>{/if}</div></li>
+              {#if waiting.length}<span class="muted small">Copy in the changes you kept first.</span>{/if}</div>
+            {@render stepOut(['next-start', 'next-add'])}</li>
         </ol>
       {:else}
         <div class="row">
@@ -433,6 +437,7 @@
           {#each otherOpen as v (v)}<button onclick={() => switchTo(v)} disabled={running || !!g?.dirty.length}>Switch to release {v}</button>{/each}
           {#if admin && requests}<span class="muted small">{notInNext.length ? `${notInNext.length} reviewed request${notInNext.length === 1 ? '' : 's'} with kept changes not in Next yet.` : 'Every kept change is in Next.'}</span>{/if}
         </div>
+        {@render stepOut(['next-start', 'switch'])}
         {#if app.dirty}<p class="muted small">Save first: Switch to Next brings saved changes along.</p>
         {:else if blocksNext.length}<p class="muted small">Commit (or put aside) {blocksNext.slice(0, 3).join(', ')}{blocksNext.length > 3 ? ` and ${blocksNext.length - 3} more` : ''} first: Switch to Next brings only font files along.</p>
         {:else if g?.dirty.length}<p class="muted small">{g.dirty.length} saved font file{g.dirty.length === 1 ? '' : 's'} not committed (changes kept in Review): Switch to Next brings {g.dirty.length === 1 ? 'it' : 'them'} along, for Add to Next.</p>{/if}
@@ -454,6 +459,7 @@
             <label>Version <input id="rel-version" class="ver" bind:value={version} pattern={'\\d+\\.\\d{3}'} /></label>
             <button class={otherOpen.length ? '' : 'primary'} onclick={startRelease} disabled={running || !!g?.dirty.length || !admin}>Start release {version}</button>
           </div>
+          {@render stepOut(['start', 'switch'])}
           {#if !admin}<p class="muted small">Needs the admin sign-in: the requests in Next go into the release when it starts.</p>{/if}
           {#if g?.dirty.length}<p class="muted small">Save and commit (or put aside) your changes first: a release starts from a clean copy.</p>{/if}
         {/if}
@@ -502,6 +508,7 @@
           <button class="primary" onclick={buildCandidate} disabled={!onRelease || running || !admin || !!waiting.length}>Build candidate</button>
           {#if waiting.length}<span class="muted small">Copy in the changes you kept first.</span>{/if}
         </div>
+        {@render stepOut(['candidate'])}
         {#if g?.candidates.length}{@const last = g.candidates[g.candidates.length - 1].replace(/^v/, '')}
           <p class="small">The last candidate's glossary page, with its new glyphs marked: <a href={candidateUrl ?? candidatePage(last)} target="_blank" rel="noopener">{candidateUrl ?? candidatePage(last)}</a>. Send it to people who should try the candidate.</p>
           <p class="small">The preview page, <a href={previewPage()} target="_blank" rel="noopener">{previewPage()}</a>, draws with the newest candidate's font and its Download gives that font{offered === last ? `: ${last} is there now` : ''}. Each candidate is put there when it's built.
@@ -513,10 +520,11 @@
         <h3>Publish</h3>
         <p class="muted">When testers are happy with the last candidate, merge its pull request on GitHub. Then Publish tags main as v{rel}; GitHub publishes the release with the font attached, the site serves the new font, the hosted Builder redeploys, and the requests become Released.</p>
         <button class="primary" onclick={publish} disabled={running || !g?.candidates.length || !admin}>Publish v{rel}</button>
+        {@render stepOut(['publish'])}
       </li>
     </ol>
 
-    {#if job?.log.length}
+    {#if job?.log.length && !here}
       <details open={running}>
         <summary>{running ? 'Working…' : `Last step: ${job.action}${job.error ? ' (failed)' : ''}`}</summary>
         <pre class="log">{job.log.join('\n')}</pre>
@@ -524,6 +532,18 @@
     {/if}
   {/if}
 </div>
+
+{#snippet stepOut(steps: string[])}
+  {#if here && steps.includes(here)}
+    {#if err}<div class="banner danger" role="alert"><span class="ic"><I.Problem /></span><span>{err}</span></div>{/if}
+    {#if job?.log.length && job.action === here}
+      <details class="steplog" open>
+        <summary>{running ? 'Working…' : job.error ? 'Failed: the log' : 'Done: the log'}</summary>
+        <pre class="log">{job.log.join('\n')}</pre>
+      </details>
+    {/if}
+  {/if}
+{/snippet}
 
 <style>
   .page { padding: var(--space-7) max(var(--space-6), env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: var(--space-5); max-width: 1020px; }
@@ -533,6 +553,7 @@
   .spacer { flex: 1; }
   .row { display: flex; gap: var(--space-4); align-items: center; flex-wrap: wrap; }
   .adds { margin: var(--space-2) 0; }
+  .steplog { margin-top: var(--space-3); }
   .adds .row { margin-top: var(--space-2); }
   .addsview { margin: var(--space-3) 0 var(--space-4); }
   .adds p, .adds ul { margin: 0; }
