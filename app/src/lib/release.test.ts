@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Design } from './api';
 import { makeBundle } from './bundle';
-import { commitMessage, forNext, forRelease, heldBack, inNextNow, missing, nextMessage, nextVersion, releaseNotes, stillToAdd, unreleasedLines, nextChanges } from './release';
+import { commitMessage, forNext, forRelease, heldBack, inNextNow, missing, nextMessage, nextVersion, releaseNotes, stillToAdd, unreleasedLines, nextChanges, notFontFiles } from './release';
 import type { ChangeRequest } from './requests';
 import { applyMerge } from './merge';
 
@@ -136,5 +136,11 @@ describe('what Add to Next adds', () => {
       "old_md's drawing, removed", 'The drawing of yin1_md']);
     expect(got.find((c) => c.glyph)?.glyph).toBe('yin1_md');
     expect(nextChanges([])).toEqual([]);
+  });
+});
+
+describe('notFontFiles', () => {
+  it('leaves out what Switch to Next brings along', () => {
+    expect(notFontFiles(['builder/inputs/svg/a.svg', 'builder/inputs/design.json', 'builder/VERSION', 'app/src/x.ts', 'builder/VERSION.bak'])).toEqual(['app/src/x.ts', 'builder/VERSION.bak']);
   });
 });

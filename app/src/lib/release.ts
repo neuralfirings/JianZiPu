@@ -114,6 +114,11 @@ export function commitMessage(version: string, reqs: ChangeRequest[]): string {
   return [head, '', ...reqs.map((r) => `- ${r.title.trim()} (${r.author_name ?? 'a tester'}, ${keptIds(r).length} of ${r.item_ids.length} kept)`)].join('\n');
 }
 
+/** The files a release branch and Next carry (release.py's FONT_PATHS). Switch to Next brings these along when
+ *  they're saved and not committed; anything else (code) has to be committed or put aside first. */
+const FONT_PATHS = ['builder/inputs/', 'builder/VERSION', 'site/JianZiPu.ttf', 'site/version.json'];
+export const notFontFiles = (dirty: string[]) => dirty.filter((f) => !FONT_PATHS.some((p) => f === p || (p.endsWith('/') && f.startsWith(p))));
+
 /** What Add to Next commits: the files under builder/inputs saved but not committed (`git status`), each said as
  *  what it is: a glyph's drawing (`glyph`, its name), the spellings, the design. Anything else isn't Next's. */
 export type NextChange = { file: string; label: string; glyph?: string; gone?: boolean };

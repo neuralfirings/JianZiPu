@@ -627,3 +627,46 @@ def test_the_line_payload_hashes_like_the_base_and_lists_glyphs_like_the_catalog
     gou = next(g for g in p["glyphs"] if g["glyph"] == "lg_gou")
     assert gou["svg"] and gou == next(g for g in webserver.glyphs_payload()["glyphs"] if g["glyph"] == "lg_gou")
     assert p["font"] is False and p["svgs"] == {"lg_gou": "<svg/>"}
+
+
+def test_switch_to_next_brings_saved_font_files_along(repo):
+    """Changes kept in Review before switching come along to Next: edits, new glyphs, and a glyph Next has."""
+    release.next_start(repo=repo, log=lambda _: None)
+    svg = repo / "builder" / "inputs" / "svg"
+    svg.mkdir(parents=True, exist_ok=True)
+    (svg / "yin.svg").write_text("<svg>next</svg>\n")
+    release.next_add("Next: yin", repo=repo, log=lambda _: None, build=no_build)
+    sh(repo, "switch", "main")
+    svg.mkdir(parents=True, exist_ok=True)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "kept"}\n')
+    (svg / "chuo.svg").write_text("<svg>new</svg>\n")
+    (svg / "yin.svg").write_text("<svg>kept</svg>\n")      # untracked on main, on next already
+    logs = []
+    assert release.next_start(repo=repo, log=logs.append)["branch"] == "next"
+    assert (repo / "builder" / "inputs" / "design.json").read_text() == '{"v": "kept"}\n'
+    assert (svg / "chuo.svg").read_text() == "<svg>new</svg>\n" and (svg / "yin.svg").read_text() == "<svg>kept</svg>\n"
+    assert sorted(release.dirty_files(repo)) == ["builder/inputs/design.json", "builder/inputs/svg/chuo.svg",
+                                                  "builder/inputs/svg/yin.svg"]
+    assert any("brought the 3 saved files along" in l for l in logs)
+    assert not sh(repo, "stash", "list")
+
+
+def test_switch_to_next_with_code_not_committed_stops(repo):
+    (repo / "builder" / "jzpbuild" / "x.py").write_text("x = 9\n")
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "kept"}\n')
+    with pytest.raises(ReleaseError, match="brings only font files along: builder/jzpbuild/x.py"):
+        release.next_start(repo=repo, log=lambda _: None)
+    assert release.current_branch(repo) == "main" and not sh(repo, "stash", "list")
+
+
+def test_switch_to_next_whose_saved_changes_clash_leaves_next_clean(repo):
+    release.next_start(repo=repo, log=lambda _: None)
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "next"}\n')
+    release.next_add("Next: one", repo=repo, log=lambda _: None, build=no_build)
+    sh(repo, "switch", "main")
+    (repo / "builder" / "inputs" / "design.json").write_text('{"v": "kept"}\n')
+    (repo / "builder" / "inputs" / "chuo.svg").write_text("<svg>new</svg>\n")
+    with pytest.raises(ReleaseError, match=r"clash with what Next has \(builder/inputs/design.json\).*stash"):
+        release.next_start(repo=repo, log=lambda _: None)
+    assert release.current_branch(repo) == "next" and not release.dirty_files(repo)
+    assert len(sh(repo, "stash", "list").splitlines()) == 1

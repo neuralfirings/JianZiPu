@@ -52,7 +52,12 @@ screen's **Next** section:
 
 1. **Switch to Next.** The Builder fetches from GitHub, switches to `next`
    (making it from main the first time), and merges main into it, so it has
-   today's code. Your copy must be clean.
+   today's code. Font files saved and not committed (changes you kept in
+   Review before switching) come along: they're put aside, and brought back
+   on `next`. Anything else not committed (code) stops the switch. If what you
+   bring clashes with Next (Next already has some of it), Next is left as it
+   was and your files stay in `git stash`: Keep them again in Review on Next,
+   Save, then `git stash drop`.
 2. **Copy them in**: the same step as a release's ([step 2](#2-add-the-changes-you-kept-in-review)),
    over the requests that are In review with kept changes. A request already In
    Next shows **In Next**.
@@ -772,6 +777,11 @@ such as new typing rules, also need a Build before a preview shows them.
 
 **"Save or put aside your changes first".** Start needs a clean copy. Run
 `git status`, then commit or `git stash` what's there.
+
+**"On Next now, but your saved changes clash with what Next has".** Switch to
+Next brought saved font files along and Next already had some of the same
+lines. Next is as it was and the files are in `git stash`: Keep the changes
+again in Review (it now compares with Next's files), Save, then `git stash drop`.
 
 **"v3.300-rc.N isn't on main yet".** Either the pull request isn't merged, or it
 was squashed or rebased. If it was squashed, first check that main has exactly

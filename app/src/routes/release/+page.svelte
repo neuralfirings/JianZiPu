@@ -9,7 +9,7 @@
   import { hosted } from '$lib/hosted.svelte';
   import { applyMerge, type Item } from '$lib/merge';
   import { day, pilot } from '$lib/pilot.svelte';
-  import { commitMessage, forNext, nextChanges, forRelease, heldBack, inNextNow, loadIn, missing, nextMessage, nextVersion, releaseNotes, saveIn, stillToAdd } from '$lib/release';
+  import { commitMessage, forNext, nextChanges, notFontFiles, forRelease, heldBack, inNextNow, loadIn, missing, nextMessage, nextVersion, releaseNotes, saveIn, stillToAdd } from '$lib/release';
   import { allRequests, keptIds, setRelease, setStatus, snapshot, type ChangeRequest } from '$lib/requests';
   import { app } from '$lib/state.svelte';
   import { candidatePage, offerCandidate, previewPage, publishCandidate } from '$lib/glossaryStore';
@@ -52,6 +52,8 @@
   let notInNext = $derived(forNxt.filter((r) => r.status === 'in_review'));
   /** What Add to Next commits: the files saved on next and not committed yet. */
   let nextAdds = $derived(nextChanges(g?.dirty ?? [], (n) => n in app.svgs));
+  /** Off Next: what stops Switch to Next (code not committed); saved font files come along. */
+  let blocksNext = $derived(notFontFiles(g?.dirty ?? []));
   /** See the changes: Next's last commit (git, through the server) beside what the Builder has now, as Review
    *  shows a draft: drawings before / after, spellings in a table, areas and spacing. Read-only. */
   let addsView = $state<Bundle | null>(null);
@@ -181,7 +183,9 @@
   }
 
   async function switchToNext() {
-    if (await step('next-start')) pilot.say(`On Next now, with main's code merged in. Copy the kept changes in, Save, then Add to Next.`);
+    const along = (g?.dirty.length ?? 0) > 0;
+    if (await step('next-start')) pilot.say(along ? `On Next now, with main's code merged in and your saved changes brought along: check them under What it adds, then Add to Next.`
+      : `On Next now, with main's code merged in. Copy the kept changes in, Save, then Add to Next.`);
   }
 
   /** Commit the saved design on next and push it; the requests in it become In Next (their authors get an email). */
@@ -425,11 +429,13 @@
         </ol>
       {:else}
         <div class="row">
-          <button class={onRelease ? '' : 'primary'} onclick={switchToNext} disabled={running || !!g?.dirty.length}>Switch to Next</button>
+          <button class={onRelease ? '' : 'primary'} onclick={switchToNext} disabled={running || !!blocksNext.length || app.dirty}>Switch to Next</button>
           {#each otherOpen as v (v)}<button onclick={() => switchTo(v)} disabled={running || !!g?.dirty.length}>Switch to release {v}</button>{/each}
           {#if admin && requests}<span class="muted small">{notInNext.length ? `${notInNext.length} reviewed request${notInNext.length === 1 ? '' : 's'} with kept changes not in Next yet.` : 'Every kept change is in Next.'}</span>{/if}
         </div>
-        {#if g?.dirty.length}<p class="muted small">Save and commit (or put aside) your changes first: switching needs a clean copy.</p>{/if}
+        {#if app.dirty}<p class="muted small">Save first: Switch to Next brings saved changes along.</p>
+        {:else if blocksNext.length}<p class="muted small">Commit (or put aside) {blocksNext.slice(0, 3).join(', ')}{blocksNext.length > 3 ? ` and ${blocksNext.length - 3} more` : ''} first: Switch to Next brings only font files along.</p>
+        {:else if g?.dirty.length}<p class="muted small">{g.dirty.length} saved font file{g.dirty.length === 1 ? '' : 's'} not committed (changes kept in Review): Switch to Next brings {g.dirty.length === 1 ? 'it' : 'them'} along, for Add to Next.</p>{/if}
       {/if}
     </section>
 

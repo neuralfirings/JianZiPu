@@ -221,11 +221,54 @@ def _fetch(repo: Path, log: Log, tags: bool = False):
 
 
 def next_start(repo: Path = REPO, log: Log = print) -> dict:
-    """Switch to `next` (made from main the first time), up to date with GitHub and with main's code merged in."""
-    if current_branch(repo) != NEXT and dirty_files(repo):
-        raise ReleaseError("Save or put aside your changes first: switching to Next needs a clean copy.")
-    if dirty_files(repo):
+    """Switch to `next` (made from main the first time), up to date with GitHub and with main's code merged in.
+    Font files saved and not committed (changes kept in Review before switching) come along: they're put
+    aside, and brought back on next. Anything else not committed (code) stops the switch."""
+    if current_branch(repo) == NEXT and dirty_files(repo):
         raise ReleaseError("Next has changes that aren't committed: Add them to Next, or put them aside, first.")
+    dirty = dirty_files(repo)
+    other = [f for f in dirty if not _under(f, FONT_PATHS)]
+    if other:
+        raise ReleaseError("Save and commit (or put aside) these first, switching to Next brings only font files along: "
+                           + ", ".join(other[:6]) + (f" and {len(other) - 6} more" if len(other) > 6 else ""))
+    if not dirty:
+        return _next_start(repo, log)
+    was = current_branch(repo)
+    git("stash", "push", "--include-untracked", "-m", f"Switch to Next: saved changes from {was}", "--", *dirty, repo=repo)
+    log(f"put aside {len(dirty)} saved file{'s' if len(dirty) != 1 else ''} to bring to Next")
+    try:
+        out = _next_start(repo, log)
+    except Exception:
+        if current_branch(repo) != was:
+            git("switch", was, repo=repo, check=False)
+        git("stash", "pop", repo=repo, check=False)
+        raise
+    # a new file here may already be on next (a glyph Next has, kept again from a draft): git won't bring
+    # back an untracked file over one, so next's copy makes way and the saved one shows as a change to it
+    new = git("ls-tree", "-r", "--name-only", "stash@{0}^3", repo=repo, check=False).splitlines() \
+        if _ref("stash@{0}^3", repo) else []
+    for f in new:
+        if (repo / f).exists():
+            (repo / f).unlink()
+    r = subprocess.run(["git", "stash", "pop"], cwd=repo, capture_output=True, text=True)
+    if r.returncode != 0:
+        clash = git("diff", "--name-only", "--diff-filter=U", repo=repo, check=False).splitlines()
+        # leave next as it was (the stash keeps everything): the files the pop touched, and the new ones it brought
+        git("reset", "-q", "--merge", repo=repo, check=False)
+        git("checkout", "HEAD", "--", *FONT_PATHS[:1], repo=repo, check=False)
+        for f in new:
+            if (repo / f).exists() and not git("ls-files", "--", f, repo=repo, check=False):
+                (repo / f).unlink()
+        raise ReleaseError("On Next now, but your saved changes clash with what Next has"
+                           + (f" ({', '.join(clash[:6])})" if clash else "")
+                           + ", likely because Next already has some of them. They're kept in git's stash and Next is left"
+                           " as it was: Keep them again in Review (it now compares with Next's files, so only what's new"
+                           " shows), Save, then git stash drop.")
+    log(f"brought the {len(dirty)} saved file{'s' if len(dirty) != 1 else ''} along")
+    return out
+
+
+def _next_start(repo: Path, log: Log) -> dict:
     _fetch(repo, log)
     remote = _ref(f"refs/remotes/origin/{NEXT}", repo)
     if _ref(f"refs/heads/{NEXT}", repo):
