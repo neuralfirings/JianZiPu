@@ -26,6 +26,7 @@ PAGE = """<!DOCTYPE html>
     window.TURNSTILE_SITEKEY = '0x4AAA';</script>
 </head>
 <body>
+  <h1>JianZiPu Font <span class="vnext-badge">vNext</span></h1>
   <p class="vnext-note" id="vnext-note">A preview of the next release. <a href="./">The page for the released font</a></p>
   <nav><!-- glossary nav: contents --><a href="#glossary-1a">old</a><!-- /glossary nav --></nav>
   <!-- glossary all: generated --><table><tr id="1"></tr></table><!-- /glossary all -->
@@ -43,7 +44,7 @@ def test_a_frozen_page_talks_to_nothing_and_says_which_version_it_is():
     assert "window.FEEDBACK_URL = ''" in out and "window.EO_FORM_ID = ''" in out and "window.TURNSTILE_SITEKEY = ''" in out
     assert "supabase" not in out and "dc6d7afe" not in out
     assert "JianZiPu-vnext.ttf" not in out and out.count("./JianZiPu.ttf") == 2
-    assert "vnext-note" not in out
+    assert "vnext-note" not in out and "vnext-badge" not in out and "<h1>JianZiPu Font</h1>" in out
     assert "<title>JianZiPu Font 3.301</title>" in out
     assert out.count('name="robots"') == 1 and '<link rel="canonical" href="https://jianzipufont.com/">' in out
     assert 'This is the page for JianZiPu 3.301, released 13 Nov 2026, as it was' in out

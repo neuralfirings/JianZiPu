@@ -501,8 +501,8 @@ Coming next, where visitors comment on them; `window.JZP_DRAFTS = true` at the t
 turns them on) and draws with the newest release candidate's font while there is one newer than
 the released font, its Download giving that font (step 10 of Build candidate). Otherwise it uses
 `site/JianZiPu-vnext.ttf`, a font built from main (`cd builder && python3 -m jzpbuild -o
-../site/JianZiPu-vnext.ttf`; rebuild it when the font's inputs change), and its Download buttons
-give the released font. It is kept out of search results (`noindex`, and `X-Robots-Tag` in
+../site/JianZiPu-vnext.ttf`; rebuild it when the font's inputs change), and Download gives that
+font as `JianZiPu-vNext.ttf`. Its heading carries a **vNext** badge. It is kept out of search results (`noindex`, and `X-Robots-Tag` in
 `site/_headers`). `python3 -m jzpbuild.glossary` updates the glossary tables in both pages, and
 `tests/test_glossary.py` checks both.
 
@@ -515,7 +515,8 @@ request that copies it into `index.html` with what makes it the released page pu
   take out that script's font part, `JZP_FONT`/`JZP_OFFER`, and the candidate branch of the
   Download script), and the SVG/PNG download's `fetch` pointed back at `./JianZiPu.ttf`;
 - `window.JZP_DRAFTS = false`;
-- no `noindex` meta, `.vnext-note` paragraph and its CSS, or `<title>` change.
+- no `noindex` meta, `.vnext-note` paragraph, vNext badge (`.vnext-badge`) and their CSS, `<title>` change, or
+  Download script branch that gives `JianZiPu-vnext.ttf`.
 
 `vnext.html`, `JianZiPu-vnext.ttf` and their lines in `_headers` stay: the next release's page
 is always there.
