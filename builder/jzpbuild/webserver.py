@@ -62,9 +62,15 @@ API (all JSON):
   GET  /site/…                     the font page (site/) as jianzipufont.com serves it, to preview a branch's
                                    page (a pull request's Railway preview, or builder.jianzipufont.com for main)
   GET  /api/release/status         local only: {git: branch, version, candidates, dirty…, job: the last step's log}
-  POST /api/release/start          local only: {version} -> branch release/<version> from origin/main
-  POST /api/release/candidate      local only: {notes, message} -> commit, build into site/, tag vX-rc.N, push
-  POST /api/release/publish        local only: {} -> after the release PR is merged, tag vX on main
+  GET  /api/release/line?ref=next  local only: a line's files (Next, release/<v>) for the online Builder's line picker;
+                                   /api/release/line.ttf?ref=… its font
+  POST /api/release/next-start     local only: {} -> switch to the branch next, with main merged in
+  POST /api/release/next-add       local only: {message} -> commit the saved design on next once it builds, push
+  POST /api/release/start          local only: {version} -> branch release/<version> from origin/next (or main)
+  POST /api/release/switch         local only: {branch} -> back to a release branch you started
+  POST /api/release/candidate      local only: {notes, message} -> commit, build into site/, tag vX-rc.N, push,
+                                   then merge the release branch into next
+  POST /api/release/publish        local only: {} -> after the release PR is merged, tag vX on main, merge main into next
 """
 
 from __future__ import annotations
@@ -479,7 +485,7 @@ class ReleaseRunner:
         def run():
             try:
                 job["result"] = fn(log)
-                print(f"release {action}: done", flush=True)
+                log("done")                          # on the screen's log too, not only the server's output
             except release.ReleaseError as e:
                 job["error"] = str(e)
                 print(f"release {action} failed: {e}", flush=True)
@@ -555,11 +561,10 @@ def _read_csv_text() -> str:
     return config.COMPONENTS_CSV.read_text(encoding="utf-8-sig")
 
 
-def glyphs_payload() -> dict:
-    text = _read_csv_text()
+def glyph_catalog(text: str, design, svgs: set[str]) -> list[dict]:
+    """Each glyph with its spellings (components.csv `text`), its areas (`design`, a schema.Design) and
+    whether it has a drawing (`svgs`): what GET /api/glyphs lists, and a line's files (GET /api/release/line)."""
     rows = list(csv.DictReader(io.StringIO(text)))
-    design = data.load_design()
-    svgs = {p.stem for p in config.COMPONENTS_DIR.glob("*.svg")}
     by_glyph = {r["glyph_name"].strip(): r for r in rows}
     areas_of = {}
     for a in design.areas.values():
@@ -571,6 +576,13 @@ def glyphs_payload() -> dict:
         r = by_glyph.get(g, {})
         catalog.append({"glyph": g, "svg": g in svgs, "areas": areas_of.get(g, []), "row": g in by_glyph,
                         **{k: (r.get(k) or "").strip() for k in CSV_FIELDS if k != "glyph_name"}})
+    return catalog
+
+
+def glyphs_payload() -> dict:
+    text = _read_csv_text()
+    rows = list(csv.DictReader(io.StringIO(text)))
+    catalog = glyph_catalog(text, data.load_design(), {p.stem for p in config.COMPONENTS_DIR.glob("*.svg")})
     return {"fields": CSV_FIELDS, "glyphs": catalog, "control": sorted(config.CONTROL_GLYPHS),
             "order": [r["glyph_name"].strip() for r in rows], "hash": _hash(text),
             "glossary_sections": glossary_sections(), "glossary_groups": glossary_groups(), "glossary_footer": glossary_footer(),
@@ -671,6 +683,17 @@ def rows_to_csv(rows: list[dict], order_from: str) -> str:
     for r in recs:
         w.writerow(r)
     return buf.getvalue()
+
+
+def line_payload(ref: str) -> dict:
+    """A line's font inputs from a branch here (Next, a release branch), the way the online Builder reads a line:
+    hashed like GET /api/base, spellings as GET /api/glyphs lists them, every drawing."""
+    f = release.line_files(ref)
+    design = schema.parse_design(json.loads(f["design"]))
+    return {"ok": True, "ref": ref, "commit": f["commit"], "date": f["date"], "version": f["version"],
+            "design": json.loads(f["design"]), "design_hash": _hash(f["design"]), "csv_hash": _hash(f["csv"]),
+            "glyphs": glyph_catalog(f["csv"], design, set(f["svgs"])), "svgs": f["svgs"],
+            "font": release.line_font(ref) is not None}
 
 
 def base_payload() -> dict:
@@ -1161,6 +1184,17 @@ class Handler(SimpleHTTPRequestHandler):
                 if SETTINGS.hosted:
                     return self._json({"ok": False, "error": "Releases are made from the Builder on your own computer."}, 403)
                 return self._json(RELEASE.status())
+            if path in ("/api/release/line", "/api/release/line.ttf"):   # a line's files, to put online
+                if SETTINGS.hosted:
+                    return self._json({"ok": False, "error": "Releases are made from the Builder on your own computer."}, 403)
+                ref = (parse_qs(urlparse(self.path).query).get("ref") or [""])[0]
+                try:
+                    if path.endswith(".ttf"):
+                        body = release.line_font(ref)
+                        return self._font_bytes(body) if body else self._json({"ok": False, "error": f"No font built for {ref} here."}, 404)
+                    return self._json(line_payload(ref))
+                except release.ReleaseError as e:
+                    return self._json({"ok": False, "error": str(e)}, 400)
             if path == "/api/build/status":
                 owner = self._owner()
                 if owner is None:
@@ -1205,9 +1239,13 @@ class Handler(SimpleHTTPRequestHandler):
             if owner is None:
                 return self._json({"ok": False, "error": "Sign in first.", "auth": True}, 401)
             body = self._body()
-            if path in ("/api/release/start", "/api/release/candidate", "/api/release/publish"):
+            if path in ("/api/release/next-start", "/api/release/next-add", "/api/release/switch", "/api/release/start",
+                        "/api/release/candidate", "/api/release/publish"):
                 action = path.rsplit("/", 1)[1]
                 steps = {
+                    "next-start": lambda log: release.next_start(log=log),
+                    "next-add": lambda log: release.next_add(str(body.get("message", "")), log=log),
+                    "switch": lambda log: release.switch(str(body.get("branch", "")), log=log),
                     "start": lambda log: release.start(str(body.get("version", "")), log=log),
                     "candidate": lambda log: release.candidate(str(body.get("notes", "")), str(body.get("message", "")), log=log),
                     "publish": lambda log: release.publish(log=log),

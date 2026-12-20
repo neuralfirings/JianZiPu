@@ -1,7 +1,7 @@
 // Which email a change to change_requests sends (pure, so notify_test.ts can check it).
 // The Database Webhook posts {type, table, record, old_record} on insert and update.
 
-export type Status = 'sent' | 'in_review' | 'in_candidate' | 'released' | 'declined' | 'withdrawn';
+export type Status = 'sent' | 'in_review' | 'in_next' | 'in_candidate' | 'released' | 'declined' | 'withdrawn';
 export type RequestRow = {
   id: string; author: string; title: string; notes: string; credit: string; item_ids: string[];
   status: Status; decisions: Record<string, 'keep' | 'skip'>; reply: string; release: string | null; created_at: string;

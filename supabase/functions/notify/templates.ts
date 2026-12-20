@@ -103,6 +103,8 @@ export function statusChanged(c: Context): Mail {
       paras: [`The maintainer looked at "${r.title}" and kept ${of} so far. You can go on changing them in your draft: what you change from now on goes in a new request, on top of this one.`] },
     declined: { subject: `Not taken this time: ${r.title}`, heading: 'Your Change Request was not taken',
       paras: [`The maintainer decided not to take the changes in "${r.title}" this time. They are still in your draft, so you can keep working on them and send them again.`] },
+    in_next: { subject: `In Next: ${r.title}`, heading: 'Your changes are in Next',
+      paras: [`${of} from "${r.title}" are in Next, the line the next release is made from. They go into the next release candidate with it${r.credit ? `, credited to ${r.credit}` : ''}.`] },
     in_candidate: { subject: `In the v${r.release} release candidate: ${r.title}`, heading: `Your changes are in the v${r.release} release candidate`,
       paras: [`${of} from "${r.title}" are in the release candidate for JianZiPu v${r.release}, a test version of the next font. If you try it and something looks wrong, say so with Feedback in the Builder.`] },
     // kept glossary changes only: they went into the glossary (kept apart from the font), so there's no font version

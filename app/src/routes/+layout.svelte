@@ -18,6 +18,7 @@
   import RenameDialog from '$lib/components/RenameDialog.svelte';
   import { renaming } from '$lib/renaming.svelte';
   import { updateSummary } from '$lib/merge';
+  import { choosable, LINE_HELP, lineTitle, lineWithDate } from '$lib/lines';
   import PilotDialogs from '$lib/components/PilotDialogs.svelte';
   import SignIn from '$lib/components/SignIn.svelte';
   import ContactDialog from '$lib/components/ContactDialog.svelte';
@@ -31,6 +32,10 @@
   let menu = $state(false);
   let person = $state(false);
   let pill = $state(false);
+  /** The arrow beside the update banner's Bring button: the other versions to base the draft on. */
+  let versions = $state(false);
+  const lineChoices = $derived(hosted.isHosted ? choosable(app.lines, app.lineName) : []);
+  function pickLine(line: string | null) { versions = false; menu = false; pill = false; pilot.line = line as typeof pilot.line; pilot.dialog = 'update'; }
   let dialog = $state<'import' | 'export' | 'glossary' | null>(null);
   let showChanges = $state(false);
   let feedback = $state(false);
@@ -88,14 +93,19 @@
       }
     };
     window.addEventListener('keydown', onKey);
-    const onClick = () => { menu = false; person = false; pill = false; };
+    const onClick = () => { menu = false; person = false; pill = false; versions = false; };
     window.addEventListener('click', onClick);
+    // online: has the draft's line moved (Next after an Add to Next)? Coming back to the tab, and every 5 minutes
+    const lookAgain = () => { if (document.visibilityState === 'visible') app.refreshLines(); };
+    document.addEventListener('visibilitychange', lookAgain);
+    const linesTimer = setInterval(lookAgain, 5 * 60_000);
     return () => {
       offTips(); offPhone();
       document.removeEventListener('focusin', onFocusIn); document.removeEventListener('focusout', onFocusOut);
       vv?.removeEventListener('resize', onViewport);
       window.removeEventListener('keydown', onKey); window.removeEventListener('click', onClick);
       document.removeEventListener('visibilitychange', onHide); window.removeEventListener('beforeunload', onUnload);
+      document.removeEventListener('visibilitychange', lookAgain); clearInterval(linesTimer);
     };
   });
 
@@ -183,7 +193,8 @@
   <button onclick={() => { pilot.review = null; goto('/review'); }}>Import a draft (.zip)…</button>
   <button onclick={() => (dialog = 'glossary')} title="The glossary on jianzipufont.com as it would be with your draft's changes, and what it would leave out">Check the glossary…</button>
   {#if hosted.isAdmin}<button disabled title="Releases are made in the Builder on your own computer">Make a release… (only on your own computer)</button>{/if}
-  <button onclick={() => (pilot.dialog = 'update')} disabled={!app.fontMoved}>{app.fontMoved ? `${app.bringLabel}…` : "Your draft has the font's latest updates"}</button>
+  <!-- one way in for every version: the dialog's chips pick Stable, a candidate or Next (yours first) -->
+  <button onclick={() => pickLine(null)}>Bring in a version… <span class="muted">(yours: {lineTitle(app.line ?? { line: app.lineName, version: null })})</span></button>
   <button onclick={() => (feedback = true)}>Send feedback…</button>
   <button onclick={() => (pilot.dialog = 'welcome')}>Welcome note</button>
   <hr />
@@ -211,16 +222,17 @@
       {#if hosted.isHosted && hosted.user}
         <span class="pill-wrap">
           <button class="pill draft" onclick={(e) => { e.stopPropagation(); pill = !pill; }} title="Only you see your draft. The font itself doesn't change.">
-            <I.Draft size={14} />Your draft{#if updates.length && pilot.updateDismissed}<span class="moved"> · {app.newRelease && app.main?.version ? `${app.main.version} is out` : 'font updated'}</span>{/if}
+            <I.Draft size={14} />Your draft{#if updates.length && pilot.updateDismissed}<span class="moved"> · {app.movedShort}</span>{/if}
           </button>
           {#if pill}
             <div class="pop float" role="dialog" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && (pill = false)}>
               <strong>Your draft</strong>
               <p>Only you see it. Your builds use it. The font itself doesn't change.</p>
-              <p class="muted">{#if app.draftBase}Compared with {app.referenceFont}{/if}{#if app.lastSaved} · last saved {hhmm(app.lastSaved)}{/if}</p>
+              <p class="muted">{#if app.draftBase}On <b>{lineTitle(app.line ?? { line: app.lineName, version: null })}</b>, compared with {app.referenceFont}{/if}{#if app.lastSaved} · last saved {hhmm(app.lastSaved)}{/if}
+                <button class="quiet sm" onclick={() => { pill = false; pilot.line = null; pilot.dialog = 'update'; }}>Change line…</button></p>
               {#if updates.length && pilot.updateDismissed}
-                <p><b>{app.newRelease && app.main?.version ? `JianZiPu ${app.main.version} is out` : 'The font was updated'}:</b> {updateSummary(updates)}. Your draft doesn't have {app.newRelease && app.main?.version ? 'it' : 'them'} yet.</p>
-                <button class="sm primary" onclick={() => { pill = false; pilot.dialog = 'update'; }}>{app.newRelease && app.main?.version ? `Bring ${app.main.version} into my draft…` : 'Bring the updates into my draft…'}</button>
+                <p><b>{app.updateTitle}:</b> {updateSummary(updates)}. Your draft doesn't have {app.newRelease && app.line?.version ? 'it' : 'them'} yet.</p>
+                <button class="sm primary" onclick={() => { pill = false; pilot.line = null; pilot.dialog = 'update'; }}>{app.bringLabel}…</button>
               {/if}
               {#if counts}<p>Your changes: {plural(counts.glyphs, 'glyph')} · {plural(counts.spellings, 'spelling')} · {plural(counts.design, 'design item')}{#if counts.glossary} · {plural(counts.glossary, 'glossary section')}{/if}</p>{/if}
               <div class="row">
@@ -338,12 +350,39 @@
   {#if updates.length && !pilot.updateDismissed}
     <div class="banner info">
       <span class="ic"><I.Info /></span>
-      <span><b>{app.newRelease && app.main?.version ? `JianZiPu ${app.main.version} is out` : `The font was updated${app.main?.date ? ` on ${day(app.main.date)}` : ''}`}:</b>
-        {updateSummary(updates)}. Your draft doesn't have {app.newRelease && app.main?.version ? 'it' : 'them'} yet.</span>
+      <span><b>{app.updateTitle}:</b>
+        {updateSummary(updates)}. Your draft doesn't have {app.newRelease && app.line?.version ? 'it' : 'them'} yet.</span>
       <span class="spacer"></span>
+      <button class="seelink" onclick={() => (pilot.dialog = 'changes')}>See the changes</button>
       <button onclick={() => dismissUpdate(hosted.user?.id, app.latestRelease)}>Not now</button>
-      <button class="primary" onclick={() => (pilot.dialog = 'update')}>{app.newRelease && app.main?.version ? `Bring ${app.main.version} into my draft…` : 'Bring the updates into my draft…'}</button>
+      <span class="split">
+        <button class="primary" onclick={() => pickLine(null)}>{app.bringLabel}…</button>
+        {#if lineChoices.length > 1}
+          <button class="primary caret" aria-label="Bring in another version" data-tip="Another version: Next, Stable…" aria-haspopup="menu" aria-expanded={versions}
+            onclick={(e) => { e.stopPropagation(); versions = !versions; }}><I.Dropdown /></button>
+          {#if versions}
+            <div class="versions float" role="menu" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && (versions = false)}>
+              {#each lineChoices as l (l.line)}
+                <button role="menuitem" onclick={() => pickLine(l.line)}>
+                  <span><b>{lineWithDate(l)}</b>{#if l.line === app.lineName} <span class="tag">yours</span>{/if}</span>
+                  <span class="muted">{l.line === app.lineName ? 'Bring its updates into your draft. ' : 'Move your draft here. '}{LINE_HELP[l.line]}</span>
+                </button>
+              {/each}
+            </div>
+          {/if}
+        {/if}
+      </span>
     </div>
+  {/if}
+  {#if hosted.isHosted && app.lineEnded}
+    <div class="banner info"><span class="ic"><I.Info /></span>
+      <span><b>{app.line?.version?.replace(/-rc\.\d+$/, '')} is released.</b> Your draft is on its release candidate, which won't change any more. Move it to Stable (the release) or Next (the one after).</span>
+      <span class="spacer"></span>
+      <button class="primary" onclick={() => { pilot.line = app.lines.next ? 'next' : 'stable'; pilot.dialog = 'update'; }}>Move my draft…</button>
+    </div>
+  {/if}
+  {#if hosted.isHosted && app.lineError}
+    <div class="banner draft"><span class="ic"><I.Warn /></span><span>{app.lineError}</span></div>
   {/if}
   {#if app.draftRestored}
     <div class="banner draft"><span class="ic"><I.Unsaved /></span>
@@ -476,6 +515,15 @@
   .status .pill { cursor: default; }
   .status button.pill { cursor: pointer; }
   .pill-wrap { position: relative; margin-right: var(--space-5); }
+  .split { position: relative; display: inline-flex; }
+  .seelink { border: 0; background: none; padding: 0; height: auto; color: var(--link); text-decoration: underline; text-underline-offset: 2px; }
+  .seelink:hover { background: none; text-decoration-thickness: 2px; }
+  .split > button:first-child:not(:only-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+  .split .caret { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 1px solid color-mix(in srgb, currentColor 35%, transparent); padding: 0 var(--space-3); }
+  .versions { position: absolute; right: 0; top: 100%; margin-top: 6px; z-index: var(--z-popover); width: 320px; padding: var(--space-2); display: flex; flex-direction: column; }
+  .versions button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; height: auto; padding: var(--space-3) var(--space-4); border: 0; background: none; text-align: left; white-space: normal; }
+  .versions button:hover, .versions button:focus-visible { background: var(--bg-hover); }
+  .versions .muted { font-size: var(--t-small); line-height: 16px; }
   .pill.draft:hover { filter: brightness(.97); }
   .local { margin-right: var(--space-5); white-space: nowrap; }
   .moved { opacity: .8; }

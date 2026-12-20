@@ -46,7 +46,7 @@
 <script lang="ts">
   // Review › Feedback › Table: the messages the menus leave, a row each, with the columns you choose (Columns:
   // show, hide, reorder; or drag a column's heading). The tick at the start of a row selects it for an update email
-  // (`picked`, the ids; the heading's tick selects every row shown or none). Glossary ID, Example and Comments (and Status and Your note,
+  // (`picked`, the ids; the heading's tick selects every row shown or none), and for Set status, which changes them all at once. Glossary ID, Example and Comments (and Status and Your note,
   // when shown) are filled in here and saved as you leave each; the example is drawn in the font chosen above.
   // ID opens the message in the Inbox. Under a Glossary ID: who else asked for that row, and the same person's other
   // messages on it to close as duplicates (FeedbackAlso.svelte).
@@ -112,6 +112,27 @@
     try { await onsave(f.id, patch); } finally { busy = null; }
   }
   const text = (e: Event) => ((e.currentTarget as HTMLInputElement | HTMLTextAreaElement).value.trim() || null);
+
+  // Set status: every selected row shown gets the status chosen, one save each (a row whose status it is already is
+  // left alone). Rows the Show menu then hides drop out of the table, as a status changed in a cell does.
+  let bulk = $state<Feedback['status'] | ''>('');
+  let bulkBusy = $state(0);
+  let bulkErr = $state('');
+  async function setStatus() {
+    const s = bulk;
+    if (!s) return;
+    const todo = list.filter((f) => picked.includes(f.id) && f.status !== s);
+    bulkErr = '';
+    bulkBusy = todo.length;
+    let failed = 0;
+    for (const f of todo) {
+      try { await onsave(f.id, { status: s }); } catch { failed++; }
+      bulkBusy--;
+    }
+    bulkBusy = 0;
+    bulk = '';
+    if (failed) bulkErr = `${failed} of ${todo.length} didn't save: try them again.`;
+  }
 </script>
 
 <div class="tools">
@@ -134,7 +155,18 @@
       </div>
     {/if}
   </div>
-  <span class="muted small">{list.length} {list.length === 1 ? 'message' : 'messages'}{nPicked ? `, ${nPicked} selected` : ''}{busy ? ' · saving…' : ''}</span>
+  <span class="muted small">{list.length} {list.length === 1 ? 'message' : 'messages'}{nPicked ? `, ${nPicked} selected` : ''}{busy && !bulkBusy ? ' · saving…' : ''}</span>
+  {#if nPicked}
+    <span class="bulk">
+      <label for="fbt-bulk" class="small">Set status of the {nPicked} selected</label>
+      <select id="fbt-bulk" bind:value={bulk} disabled={!!bulkBusy}>
+        <option value="">Choose…</option>
+        {#each STATUSES as s}<option value={s}>{STATUS_LABEL[s]}</option>{/each}
+      </select>
+      <button class="sm" onclick={setStatus} disabled={!bulk || !!bulkBusy}>{bulkBusy ? `Saving… ${bulkBusy} to go` : 'Set'}</button>
+    </span>
+  {/if}
+  {#if bulkErr}<span class="small err" role="alert"><I.Warn size={14} />{bulkErr}</span>{/if}
 </div>
 
 <div class="scroll">
@@ -243,7 +275,9 @@
 </div>
 
 <style>
-  .tools { display: flex; gap: var(--space-4); align-items: center; }
+  .tools { display: flex; gap: var(--space-4); align-items: center; flex-wrap: wrap; }
+  .bulk { display: inline-flex; gap: var(--space-2); align-items: center; }
+  .err { color: var(--status-danger); display: inline-flex; gap: var(--space-1); align-items: center; }
   .cols { position: relative; }
   .colmenu { position: absolute; z-index: 30; top: calc(100% + 4px); left: 0; width: 20rem; padding: var(--space-3) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); }
   .colmenu p { margin: 0; }

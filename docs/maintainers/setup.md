@@ -47,6 +47,7 @@ where the settings live. Secrets never go in this repository.
    | `011_feedback_wip.sql` | WIP becomes only a status: drops 009's trigger that made a coming character when a request was set to WIP |
    | `012_feedback_table.sql` | Review › Feedback's Table view: a message's glossary row (`glossary_id`, replacing the link to a coming character), its `example` and the `comments` for the update email |
    | `013_feedback_next.sql` | the status `next` (In next release), and PNG pictures in the public `glossary` bucket (`mail/`, the update email's examples) |
+   | `014_next.sql` | the Change Request status `in_next` (In Next: the Release screen's Add to Next), and the public `lines` bucket: Next and the release candidate as the online Builder's drafts see them, admins write (releasing.md, "The lines online") |
    | `009_upcoming.sql` | the retired coming characters (the font page's old ghost rows): the `upcoming` table, statuses `wip` and `done`, the public `upcoming` bucket. and a trigger that 011 drops. Still run it, for the statuses; the Builder no longer writes the table or the bucket, which hold only old data |
    | `010_glossary.sql` | the glossary, kept apart from the font: the `glossary_versions` table (every save a version; admins write, signed-in people read) and the public `glossary` bucket the font page loads the published glossary from |
 
@@ -212,12 +213,21 @@ what's left, until it's replaced after the next release.
    Rulesets are free on public repositories. This makes the
    [scope rules](releasing.md#scope-rules) hold without anyone having to
    remember them.
-2. **The `font-files` label** (it exists already). An admin adds it to a code
+2. **A ruleset on `next`.** Another branch ruleset, targeting `next` (the line
+   the next release is made from, [releasing.md](releasing.md#next)):
+   - Block force pushes, and restrict deletions.
+   - Don't require pull requests: the Release screen's **Add to Next** pushes to
+     it as you. The `scope` workflow checks every push to `next` and fails if
+     it carries code; a failure shows on the commit in GitHub.
+
+   The first Add to Next makes the branch; add the ruleset then (a ruleset can
+   name a branch before it exists, too).
+3. **The `font-files` label** (it exists already). An admin adds it to a code
    pull request that must change font files on purpose.
-3. **Merges.** Leave "Allow merge commits" on in Settings → General → Pull
+4. **Merges.** Leave "Allow merge commits" on in Settings → General → Pull
    Requests, because release pull requests need it
    ([releasing.md](releasing.md#6-merge-the-pull-request)).
-4. **Actions.** `release.yml` publishes releases with the workflow's own token
+5. **Actions.** `release.yml` publishes releases with the workflow's own token
    (`permissions: contents: write`). No secret is needed.
 
 ## Cloudflare Pages (jianzipufont.com)

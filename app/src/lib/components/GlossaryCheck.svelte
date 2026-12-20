@@ -35,8 +35,8 @@
     try {
       // online: the font as it is now with all of the draft's changes, the way a release would take them
       // (a column the draft is older than comes from the font, not as the draft's empty one)
-      const merged = hosted.isHosted && app.mainDesign
-        ? withChanges(app.bundle(), { design: app.mainDesign, typing: app.mainTyping, svgs: app.mainSvgs, glossary: app.mainGlossary, glossaryLayout: app.mainLayout }) : null;
+      const merged = hosted.isHosted && app.lineDesign
+        ? withChanges(app.bundle(), { design: app.lineDesign, typing: app.lineTyping, svgs: app.lineSvgs, glossary: app.mainGlossary, glossaryLayout: app.mainLayout }) : null;
       res = await api.glossaryCheck(T.toRecords(merged?.typing ?? app.typing), merged?.design ?? app.design, app.extraSvgs, merged?.glossary ?? app.glossary, merged?.glossaryLayout ?? app.glossaryLayout);
       if (!res.ok && !res.error) err = 'The check failed.';
       // the font the examples were typed in: a new build since the last check replaces it

@@ -9,13 +9,15 @@
   import { day, dismissUpdate, downloadZip, fontName, hhmm, markWelcomed, pilot } from '$lib/pilot.svelte';
   import { glossaryWhat, updateSummary } from '$lib/merge';
   import SvgText from './SvgText.svelte';
+  import ReviewView from './ReviewView.svelte';
   import GlossaryRowsDiff from './GlossaryRowsDiff.svelte';
   import { metaSummary, titlesSummary } from '$lib/glossary';
+  import { choosable, LINE_HELP, lineTitle, lineWithDate, type LineName } from '$lib/lines';
 
-  const close = () => (pilot.dialog = null);
+  const close = () => { pilot.dialog = null; pilot.line = null; seeing = false; };
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   let counts = $derived(pilot.dialog === 'discard' || pilot.dialog === 'export' ? app.draftCounts : null);
-  const latest = $derived(fontName(app.main));    // "3.200", or "the font of 21 Oct": where Discard starts again
+  const latest = $derived(fontName(app.line));    // "3.200", or "the font of 21 Oct": where Discard starts again
 
   function exportZip() {
     downloadZip(app.bundle());
@@ -30,23 +32,47 @@
   // ---- update to the font
   let items = $state<Item[]>([]);
   let keep = $state<Record<string, boolean>>({});
-  let showAuto = $state(false);
+  // the line the dialog brings in: the draft's own (its updates), or another one chosen above (moving the draft)
+  const target = $derived<LineName>(pilot.line ?? app.lineName);
+  const moving = $derived(target !== app.lineName);
+  const lineChoices = $derived(hosted.isHosted ? choosable(app.lines, app.lineName) : []);
+  let loading = $state(false);
+  let loadError = $state<string | null>(null);
   $effect(() => {
     if (pilot.dialog !== 'update') return;
-    const its = app.fontUpdate();
-    items = its;
-    keep = Object.fromEntries(its.map((i) => [i.id, !i.conflict]));   // conflicts: Keep mine
+    const to = target;
+    loadError = null;
+    loading = !app.lineData[to];
+    app.loadLine(to).then(() => {
+      if (pilot.dialog !== 'update' || (pilot.line ?? app.lineName) !== to) return;
+      const its = app.fontUpdate(to);
+      items = its;
+      keep = Object.fromEntries(its.map((i) => [i.id, !i.conflict]));   // conflicts: Keep mine
+    }, (e) => {
+      items = [];
+      loadError = (e as Error).message;
+    }).finally(() => (loading = false));
   });
   let conflicts = $derived(items.filter((i) => i.conflict));
+  /** See the changes: what the line changed since the draft started, as Review shows a draft (drawings before /
+   *  after, spellings in a table, areas and spacing). The same comparison as the items: the draft's base (a glyph it
+   *  never touched at the line's file) beside the line now. Read-only. */
+  let seeing = $state(false);
+  const changes = $derived(seeing ? app.lineChanges(target) : null);
+  /** The banner's See the changes: what the draft's line changed, the view alone. */
+  const lineChanges = $derived(pilot.dialog === 'changes' ? app.lineChanges() : null);
   let auto = $derived(items.filter((i) => !i.conflict));
+  const toTitle = $derived(lineTitle(app.lines[target] ?? { line: target, version: null }));
   async function update() {
-    const label = app.bringLabel;
+    const to = target, label = moving ? `Move my draft to ${toTitle}` : app.bringLabel;
+    if (!moving && !items.length) return close();
     close();
-    const r = await app.updateToFont(items, keep, label);
+    const r = await app.updateToFont(items, keep, label, to);
     pilot.updateDismissed = true;
+    pilot.line = null;
     const parts = [...(r.came ? [`${plural(r.came, 'change')} came in`] : []), ...(r.kept ? [`you kept yours in ${plural(r.kept, 'place')} you both changed`] : [])];
     const said = parts.join('; ');
-    pilot.say(`Your draft has the font's updates now.${said ? ` ${said[0].toUpperCase()}${said.slice(1)}.` : ''}`, { undo: true });
+    pilot.say(`${moving ? `Your draft is on ${toTitle} now.` : "Your draft has the font's updates now."}${said ? ` ${said[0].toUpperCase()}${said.slice(1)}.` : ''}`, { undo: true });
   }
   // "the 21 Oct font your draft started from"
   const started = $derived(`the ${app.draftBase?.version.date ? `${day(app.draftBase.version.date)} ` : ''}font your draft started from`);
@@ -55,7 +81,7 @@
 
 {#if pilot.dialog}
   <div class="modal-bg" role="presentation" onclick={close}>
-    <div class="modal" role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && close()}>
+    <div class="modal" class:wide={(pilot.dialog === 'update' && !!changes) || pilot.dialog === 'changes'} role="dialog" aria-modal="true" tabindex="-1" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && close()}>
       {#if pilot.dialog === 'welcome'}
         <h3>Welcome, {hosted.firstName || 'and thank you'}</h3>
         <p>Thank you for testing the JianZiPu Font Builder. Three things to know:</p>
@@ -88,16 +114,43 @@
           <button onclick={close}>Cancel</button>
           <button class="danger" onclick={discard}>Discard my draft</button>
         </div>
+      {:else if pilot.dialog === 'changes'}
+        <h3>What {lineTitle(app.line ?? { line: app.lineName, version: null })} changed since your draft started</h3>
+        {#if lineChanges}
+          <ReviewView bundle={lineChanges} mode="sent" name={lineTitle(app.line ?? { line: app.lineName, version: null })} after={lineTitle(app.line ?? { line: app.lineName, version: null })}
+            empty="Nothing to show: the changes are in what your draft already has." />
+        {:else}
+          <p class="muted">Loading…</p>
+        {/if}
+        <div class="row end"><button onclick={close}>Close</button></div>
       {:else if pilot.dialog === 'update'}
-        <h3>{app.newRelease && app.main?.version ? `Bring ${app.main.version} into your draft` : "Bring the font's updates into your draft"}</h3>
-        {#if !items.length}
-          <p>Your draft already has everything the font changed since {started}.</p>
+        <h3>{moving ? `Move your draft to ${toTitle}` : app.lineName === 'next' ? 'Bring Next into your draft' : app.newRelease && app.line?.version ? `Bring ${app.line.version} into your draft` : "Bring the font's updates into your draft"}</h3>
+        {#if lineChoices.length > 1}
+          <div class="lines" role="group" aria-label="The font your draft is on">
+            {#each lineChoices as l (l.line)}
+              <button class="chip" aria-pressed={target === l.line} onclick={() => (pilot.line = l.line)}>
+                {lineWithDate(l)}{#if l.line === app.lineName} <span class="tag">yours</span>{/if}
+              </button>
+            {/each}
+          </div>
+          <p class="muted small">{LINE_HELP[target]}</p>
+        {/if}
+        {#if loading}
+          <p class="muted">Loading {toTitle}…</p>
+        {:else if loadError}
+          <div class="banner danger"><span class="ic"><I.Warn /></span><span>{loadError}</span></div>
+        {:else if !items.length}
+          <p>{moving ? `${toTitle} has the same font as yours: your draft moves over as it is.` : `Your draft already has everything the font changed since ${started}.`}</p>
+        {:else if moving}
+          <p>{toTitle} differs from {started} in {plural(items.length, 'place')}: {updateSummary(items)}.
+            {auto.length} {auto.length === 1 ? 'is' : 'are'} in things you didn't change: they come in on their own.
+            {#if conflicts.length}{conflicts.length} {conflicts.length === 1 ? 'is something' : 'are things'} you both changed: choose <b>Keep mine</b> or <b>Take the font's</b>.{/if}</p>
         {:else}
           <p>The font has {plural(items.length, 'change')} since {started}: {updateSummary(items)}.
             {auto.length} {auto.length === 1 ? 'is' : 'are'} in things you didn't change: they come in on their own.
             {#if conflicts.length}{conflicts.length} {conflicts.length === 1 ? 'is something' : 'are things'} you both changed: choose <b>Keep mine</b> or <b>Take the font's</b>.{/if}</p>
         {/if}
-        <p class="muted">Your own changes stay in your draft. From then on, Your changes lists what your draft does differently from the font as it is now.</p>
+        <p class="muted">Your own changes stay in your draft. From then on, Your changes lists what your draft does differently from the font as it is now. Want a copy first? <button class="link" onclick={() => (pilot.dialog = 'export')}>Export my draft</button>.</p>
         {#if conflicts.length}
           <div class="conflicts">
             {#each conflicts as it (it.id)}
@@ -134,14 +187,13 @@
             {/each}
           </div>
         {/if}
-        {#if auto.length}
-          <button class="link" onclick={() => (showAuto = !showAuto)}>{#if showAuto}<I.Unfolded size={14} />{:else}<I.Folded size={14} />{/if} {plural(auto.length, 'change')} that come in on their own</button>
-          {#if showAuto}<ul class="auto">{#each auto as it}<li>{what(it)}{#if it.kind === 'design'} <span class="muted">· {it.summary.join(', ')}</span>{/if}</li>{/each}</ul>{/if}
+        {#if items.length}
+          <button class="link" onclick={() => (seeing = !seeing)} aria-expanded={seeing}>{#if seeing}<I.Unfolded size={14} />{:else}<I.Folded size={14} />{/if} See the changes</button>
         {/if}
+        {#if changes}<div class="changes"><ReviewView bundle={changes} mode="sent" name={toTitle} after={toTitle} empty="Nothing to show: the changes are in what your draft already has." /></div>{/if}
         <div class="row end">
-          <button onclick={() => (pilot.dialog = 'export')}>Export my draft first</button>
-          <button onclick={() => { dismissUpdate(hosted.user?.id, app.latestRelease); close(); }}>Not now</button>
-          <button class="primary" onclick={update}>{items.length ? 'Bring them in' : 'Done'}</button>
+          <button onclick={() => { if (!moving) dismissUpdate(hosted.user?.id, app.latestRelease); pilot.line = null; close(); }}>{moving ? 'Cancel' : 'Not now'}</button>
+          <button class="primary" disabled={loading || !!loadError} onclick={update}>{moving ? `Move to ${toTitle}` : items.length ? `Bring ${toTitle} in` : 'Done'}</button>
         </div>
       {/if}
     </div>
@@ -166,7 +218,9 @@
 
 <style>
   .modal-bg { padding: var(--space-6); }
+  .changes { border-top: 1px solid var(--border); padding-top: var(--space-4); }
   .modal { padding: var(--space-7); width: 100%; max-width: 600px; max-height: 90vh; overflow: auto; display: flex; flex-direction: column; gap: var(--space-5); }
+  .modal.wide { max-width: 1000px; }
   h3 { margin: 0; font-size: var(--t-panel); font-weight: 600; }
   p { margin: 0; line-height: 1.5; }
   .three { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: var(--space-4); line-height: 1.5; }
@@ -179,6 +233,7 @@
   button.on { background: var(--sel-bg); color: var(--ink); border-color: var(--link); }
   .cells { border-collapse: collapse; font-size: var(--t-small); }
   .cells th, .cells td { border: 1px solid var(--border); padding: 2px 8px; text-align: left; }
+  .lines { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .link { border: 0; background: none; color: var(--link); padding: 0; height: auto; text-align: left; }
-  .auto { margin: 0; padding-left: 20px; font-size: var(--t-small); }
+  .modal > .link { align-self: flex-start; }
 </style>
