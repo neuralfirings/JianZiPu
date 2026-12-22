@@ -8,7 +8,8 @@
 --                   from these notes and sent through the send-update function. It replaces the notify function's
 --                   automatic "reviewed" email: notify sends nothing for an update that sets reviewed_at (events.ts).
 --
--- picks: {"<item id>": "keep" (approved) | "skip" (rejected) | "feedback" | "undecided"}; notes: {"<glyph>": "…", "": "<a note on the other changes>"};
+-- picks: {"<item id>": "keep" (approved) | "skip" (rejected) | "feedback" | "undecided"}, and "@emailed":
+-- {"<glyph>": "<what the last email said about it>"} (the list's Reviewed, not emailed); notes: {"<glyph>": "…", "": "<a note on the other changes>"};
 -- examples: {"<glyph>": "cao shangcaoxia"}, words drawn on the glyph's card in the email (the Words tester's
 -- Add example to email); seen: the glyphs looked at; emailed_at: when the last email about this review went.
 

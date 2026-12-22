@@ -1,6 +1,6 @@
 // The email Save decisions + email… writes from a review's notes (lib/reviewDrafts.ts).
 import { describe, it, expect } from 'vitest';
-import { decisionText, reviewEmail, reviewSubject, standing, type GlyphSummary, type ReviewSummary } from './reviewDrafts';
+import { decisionText, emptyDraft, loadReviewDraft, reviewEmail, reviewSubject, saveReviewDraft, standing, type GlyphSummary, type ReviewSummary } from './reviewDrafts';
 
 const g = (o: Partial<GlyphSummary>): GlyphSummary => ({ glyph: 'md_x', typed: 'x', status: 'added', svg: '<svg/>', parts: [{ title: 'Drawing', kept: true }], note: '', ...o });
 const sum = (o: Partial<ReviewSummary> = {}): ReviewSummary => ({
@@ -24,7 +24,7 @@ describe('the review email', () => {
     expect(decisionText(open)).toBe('Approved: drawing. Still deciding: character entry.');
     const fbk = g({ parts: [{ title: 'Drawing', kept: false, open: true, feedback: true }, { title: 'Character entry', kept: true }] });
     expect(decisionText(fbk)).toBe('Approved: character entry. Feedback: drawing.');
-    expect(decisionText(g({ parts: [{ title: 'Drawing', kept: false, open: true, feedback: true }] }))).toBe('Feedback, not decided yet');
+    expect(decisionText(g({ parts: [{ title: 'Drawing', kept: false, open: true, feedback: true }] }))).toBe('Feedback');
     expect(standing(fbk)).toBe('feedback');
     expect([standing(s.glyphs[0]), standing(s.glyphs[1]), standing(s.glyphs[2]), standing(open)]).toEqual(['rejected', 'rejected', 'approved', 'open']);
   });
@@ -54,7 +54,7 @@ describe('the review email', () => {
     expect(m.subject).toBe('An update on your Change Request: T');
     expect(reviewSubject(s, 'T')).toBe(m.subject);
     expect(m.text).toContain("Here's where 3 of its glyphs stand; I'm still going through the rest.");
-    expect(m.text).toContain('Feedback:\n\n- cao1_md · cao (a new glyph): Feedback, not decided yet\n  Thicken it.\n\nStill deciding:\n\n- da3zhai1_md (a new glyph): Still deciding\n  What is this one for?');
+    expect(m.text).toContain('No decision yet (have feedback):\n\n- cao1_md · cao (a new glyph): Feedback\n  Thicken it.\n\nStill deciding:\n\n- da3zhai1_md (a new glyph): Still deciding\n  What is this one for?');
     expect(m.text).not.toContain('Other changes');
     // undecided with nothing to say: left out
     const quiet = reviewEmail({ ...s, glyphs: [...s.glyphs, g({ glyph: 'md_xia', typed: 'xia', parts: [{ title: 'Drawing', kept: false, open: true }] })],
@@ -80,5 +80,26 @@ describe('the review email', () => {
     expect(m.text.startsWith('Hi,\n')).toBe(true);
     expect(m.text).toContain("won't take its changes this time");
     expect(m.text).not.toContain('release candidate');
+  });
+});
+
+describe('a review draft', () => {
+  // the table's one row
+  const table = (row: Record<string, unknown> | null = null) => {
+    const t = { row, from: () => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: t.row, error: null }) }) }),
+      upsert: (r: Record<string, unknown>) => { t.row = r; return { select: () => ({ single: async () => ({ data: { updated_at: 'now' }, error: null }) }) }; } }) };
+    return t;
+  };
+  it('keeps what was emailed beside the picks, and hands them back apart', async () => {
+    const t = table(), d = { ...emptyDraft(), picks: { 'glyph:a': 'keep' as const }, emailed_at: 'x', emailed: { a: 'said' } };
+    await saveReviewDraft(t as never, 'r1', d);
+    const back = await loadReviewDraft(t as never, 'r1');
+    expect(back?.picks).toEqual({ 'glyph:a': 'keep' });
+    expect(back?.emailed).toEqual({ a: 'said' });
+  });
+  it('one emailed before that was kept says so (null); one never emailed has nothing', async () => {
+    expect((await loadReviewDraft(table({ picks: {}, emailed_at: 'x' }) as never, 'r1'))?.emailed).toBeNull();
+    expect((await loadReviewDraft(table({ picks: {}, emailed_at: null }) as never, 'r1'))?.emailed).toEqual({});
   });
 });

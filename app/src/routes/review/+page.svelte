@@ -82,7 +82,7 @@
   let draftBusy = $state(false);
   let lastSaved = '';
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const draftOf = () => ({ picks: choices, notes, examples, seen, reply, emailed_at: draft?.emailed_at ?? null });
+  const draftOf = () => ({ picks: choices, notes, examples, seen, reply, emailed_at: draft?.emailed_at ?? null, emailed: draft ? draft.emailed : {} });
   const draftKey = () => JSON.stringify(draftOf());
   async function openRequest(r: ChangeRequest) {
     pilot.review = null;
@@ -130,14 +130,14 @@
     mailing = { d, summary };
   }
   async function sendDecisions(m: Outgoing) {
-    const r = current!, d = await saveOn(current!, mailing!.d);
+    const r = current!, told = mailing!.summary.emailed ?? {}, d = await saveOn(current!, mailing!.d);
     try {
       await sendUpdate(hosted.client!, { ...m, ids: [], request: r.id });
     } catch (e) {
       requests = null;
       throw new Error(`The decisions are saved, but the email wasn't sent. ${(e as Error).message} Send now tries again.`);
     }
-    if (draft) draft.emailed_at = new Date().toISOString();
+    if (draft) { draft.emailed_at = new Date().toISOString(); draft.emailed = told; }
     await saveDraft();
     done(r, d, `${r.author_name} gets your email.`);
   }
@@ -299,7 +299,7 @@
       {#key current.id}
         {#key round}
         <ReviewView bundle={current.bundle} mode="decide" name={current.title} requests={requests ?? []} decisions={{ ...current.decisions, ...(round ? choices : draft.picks) }} saved={current.decisions}
-          ondecide={decide} bind:edited bind:choices bind:notes bind:seen bind:examples ondraft={() => saveDraft(false)} {draftState} {draftBusy} />
+          ondecide={decide} bind:edited bind:choices bind:notes bind:seen bind:examples emailed={draft.emailed} ondraft={() => saveDraft(false)} {draftState} {draftBusy} />
         {/key}
       {/key}
     {:else}

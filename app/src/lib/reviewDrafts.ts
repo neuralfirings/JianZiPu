@@ -25,9 +25,14 @@ export type ReviewDraft = {
   seen: string[];
   reply: string;
   emailed_at: string | null;
+  /** What the emails sent so far said about each glyph ('' = the other changes): one whose decision, note or example has
+   *  changed since counts as not emailed. null: emails went before this was kept. */
+  emailed: Record<string, string> | null;
   updated_at: string | null;
 };
-export const emptyDraft = (): ReviewDraft => ({ picks: {}, notes: {}, examples: {}, seen: [], reply: '', emailed_at: null, updated_at: null });
+export const emptyDraft = (): ReviewDraft => ({ picks: {}, notes: {}, examples: {}, seen: [], reply: '', emailed_at: null, emailed: {}, updated_at: null });
+/** Where `emailed` is kept: in the table's picks, beside the item ids (which never start with @). */
+const EMAILED = '@emailed';
 
 const missing = (m: string) => /review_drafts|relation .* does not exist|schema cache/i.test(m)
   ? 'Supabase has no review_drafts table yet: run supabase/015_review_drafts.sql.' : m;
@@ -38,14 +43,15 @@ export async function loadReviewDraft(c: SupabaseClient, requestId: string): Pro
   if (error) throw new Error(missing(error.message));
   if (!data) return null;
   const d = data as Partial<ReviewDraft>;
-  return { ...emptyDraft(), ...d, picks: d.picks ?? {}, notes: d.notes ?? {}, examples: d.examples ?? {}, seen: d.seen ?? [] };
+  const { [EMAILED]: emailed, ...picks } = (d.picks ?? {}) as Record<string, unknown>;
+  return { ...emptyDraft(), ...d, picks: picks as ReviewDraft['picks'], emailed: (emailed as Record<string, string> | undefined) ?? (d.emailed_at ? null : {}), notes: d.notes ?? {}, examples: d.examples ?? {}, seen: d.seen ?? [] };
 }
 
 /** Save it (the whole draft); hands back when it was saved. Empty notes and examples are left out. */
 export async function saveReviewDraft(c: SupabaseClient, requestId: string, d: Omit<ReviewDraft, 'updated_at'>): Promise<string> {
   const notes = Object.fromEntries(Object.entries(d.notes).filter(([, v]) => v.trim()));
   const examples = Object.fromEntries(Object.entries(d.examples ?? {}).filter(([, v]) => v.trim()));
-  const { data, error } = await c.from(TABLE).upsert({ request_id: requestId, picks: d.picks, notes, examples, seen: d.seen, reply: d.reply, emailed_at: d.emailed_at },
+  const { data, error } = await c.from(TABLE).upsert({ request_id: requestId, picks: d.emailed && Object.keys(d.emailed).length ? { ...d.picks, [EMAILED]: d.emailed } : d.picks, notes, examples, seen: d.seen, reply: d.reply, emailed_at: d.emailed_at },
     { onConflict: 'request_id' }).select('updated_at').single();
   if (error) throw new Error(missing(error.message));
   return (data as { updated_at: string }).updated_at;
@@ -65,7 +71,9 @@ export type GlyphSummary = {
 };
 /** What Save decisions + email… covers (the ticked glyphs, or all), a glyph at a time (ReviewView's By glyph), for the
  *  email: `kept` of them approved, `total` changes in the request, `rest` of those still undecided once this is saved. */
-export type ReviewSummary = { glyphs: GlyphSummary[]; others: Part[]; otherNote: string; kept: number; total: number; rest?: number };
+export type ReviewSummary = { glyphs: GlyphSummary[]; others: Part[]; otherNote: string; kept: number; total: number; rest?: number;
+  /** What the requester has been told about each glyph once this email has gone (ReviewDraft.emailed). */
+  emailed?: Record<string, string> };
 /** The email's picture keys: a glyph's drawing is its name, its example's exampleKey(glyph). */
 export const exampleKey = (glyph: string) => `example:${glyph}`;
 export type MailImage = { src: string; width: number; height: number };
@@ -79,6 +87,8 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const html = (s: string) => esc(s.trim()).replace(/\n/g, '<br>');
 
 const APPROVED = 'Approved', REJECTED = 'Not approved this time', FEEDBACK = 'Feedback', OPEN = 'Still deciding';
+/** The email's heading over the glyphs with feedback (each card then says Feedback). */
+const FEEDBACK_HEAD = 'No decision yet (have feedback)';
 /** Where a glyph stands: feedback (on some of it), open (some not decided yet), approved (all of it), rejected (some or
  *  all of it not approved). */
 export function standing(g: Pick<GlyphSummary, 'parts'>): 'approved' | 'rejected' | 'feedback' | 'open' {
@@ -87,7 +97,7 @@ export function standing(g: Pick<GlyphSummary, 'parts'>): 'approved' | 'rejected
   return g.parts.every((p) => p.kept) ? 'approved' : 'rejected';
 }
 const list = (ps: Part[]) => ps.map((p) => p.title.toLowerCase()).join(', ');
-/** A glyph's decision in words: "Approved", "Not approved this time", "Feedback, not decided yet", "Still deciding",
+/** A glyph's decision in words: "Approved", "Not approved this time", "Feedback", "Still deciding",
  *  or its parts each way ("Approved: drawing. Feedback: character entry."). */
 export function decisionText(g: GlyphSummary): string {
   const ok = g.parts.filter((p) => !p.open && p.kept), no = g.parts.filter((p) => !p.open && !p.kept);
@@ -95,7 +105,7 @@ export function decisionText(g: GlyphSummary): string {
   const n = g.parts.length;
   if (ok.length === n) return APPROVED;
   if (no.length === n) return REJECTED;
-  if (fbk.length === n) return `${FEEDBACK}, not decided yet`;
+  if (fbk.length === n) return FEEDBACK;
   if (open.length === n) return OPEN;
   return [[APPROVED, ok], [REJECTED, no], [FEEDBACK, fbk], [OPEN, open]].filter(([, ps]) => (ps as Part[]).length)
     .map(([t, ps]) => `${t}: ${list(ps as Part[])}.`).join(' ');
@@ -112,7 +122,7 @@ export function reviewSubject(s: Pick<ReviewSummary, 'kept' | 'rest'>, title: st
 }
 
 /** The email to a request's author once decisions are saved, in four parts: Approved (a line, and a card for one with a
- *  note or example), Not approved this time, Feedback and Still deciding (a card each: its drawing, the decision, the
+ *  note or example), Not approved this time, No decision yet (have feedback) and Still deciding (a card each: its drawing, the decision, the
  *  note, the example; an undecided glyph only with a note or example); then the other changes and where to see it.
  *  With `rest`, it says the review goes on. */
 export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string; reply: string; requestId: string; image?: (key: string) => MailImage | null }): { subject: string; html: string; text: string } {
@@ -164,7 +174,7 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
     if (plain.length) { parts.push(`<p style="margin:0 0 14px">${esc(plain.join(', '))}</p>`); texts.push(plain.join(', ')); }
     for (const g of approved.filter(carded)) { const c = card(g); parts.push(c.html); texts.push(c.text); }
   }
-  for (const [st, t] of [['rejected', REJECTED], ['feedback', FEEDBACK], ['open', OPEN]] as const) {
+  for (const [st, t] of [['rejected', REJECTED], ['feedback', FEEDBACK_HEAD], ['open', OPEN]] as const) {
     const gs = glyphs.filter((g) => standing(g) === st);
     if (!gs.length) continue;
     parts.push(heading(t));
@@ -172,7 +182,7 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
     for (const g of gs) { const c = card(g); parts.push(c.html); texts.push(c.text); }
   }
   if (others.length || s.otherNote.trim()) {
-    const word = (p: Part) => (p.feedback ? 'feedback, not decided yet' : p.open ? OPEN.toLowerCase() : p.kept ? APPROVED.toLowerCase() : REJECTED.toLowerCase());
+    const word = (p: Part) => (p.feedback ? FEEDBACK.toLowerCase() : p.open ? OPEN.toLowerCase() : p.kept ? APPROVED.toLowerCase() : REJECTED.toLowerCase());
     const col = (p: Part) => (p.open ? muted : p.kept ? green : red);
     parts.push([
       `<div style="border:1px solid ${line};border-radius:6px;padding:14px 18px;margin:14px 0">`,
