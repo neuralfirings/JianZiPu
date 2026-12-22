@@ -72,57 +72,51 @@
       requests = [];
     }
   }
-  // ---- your draft of a request's review (Save draft, and as you go): Approve / Reject, notes, glyphs looked at, the reply
+  // ---- your draft of a request's review (Save draft): Approve / Reject, notes, glyphs looked at, the reply
   let draft = $state<ReviewDraft | null>(null);        // as it was when the request opened (null while loading)
   let notes = $state<Record<string, string>>({});
   let seen = $state<string[]>([]);
   let examples = $state<Record<string, string>>({});
   let draftErr = $state<string | null>(null);
-  let draftAt = $state<string | null>(null);
+  /** The saved draft couldn't be read: saving would write over it, so Try again opens it again instead. */
+  let notLoaded = $state(false);
   let draftBusy = $state(false);
-  /** The picks in the draft as last saved. */
-  let drafted = $state<Record<string, DraftPick> | null>(null);
-  let lastSaved = '';
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  /** From the review below: whether a change, note, example or mark as unread isn't saved, and the picks so far. */
+  let edited = $state(false);
+  let choices = $state<Record<string, DraftPick>>({});
+  /** The draft as last saved: what differs from it is unsaved. */
+  let drafted = $state<ReviewDraft | null>(null);
   const draftOf = () => ({ picks: choices, notes, examples, seen, reply, emailed_at: draft?.emailed_at ?? null, emailed: draft ? draft.emailed : {} });
-  const draftKey = () => JSON.stringify(draftOf());
   async function openRequest(r: ChangeRequest) {
     pilot.review = null;
     current = r;
     reply = r.reply;
-    round = 0; draft = null; draftErr = null; draftAt = null; drafted = null; notes = {}; examples = {}; seen = []; lastSaved = '';
+    round = 0; edited = false; draft = null; draftErr = null; notLoaded = false; drafted = null; notes = {}; examples = {}; seen = [];
     let d: ReviewDraft | null = null;
-    try { d = await loadReviewDraft(hosted.client!, r.id); } catch (e) { draftErr = (e as Error).message; }
+    try { d = await loadReviewDraft(hosted.client!, r.id); } catch (e) { draftErr = (e as Error).message; notLoaded = true; }
     if (current?.id !== r.id) return;
     draft = d ?? emptyDraft();
-    if (d) { reply = d.reply || r.reply; notes = { ...d.notes }; examples = { ...d.examples }; seen = [...d.seen]; draftAt = d.updated_at; drafted = { ...d.picks }; }
+    if (d) { reply = d.reply; notes = { ...d.notes }; examples = { ...d.examples }; seen = [...d.seen]; drafted = d; }
   }
-  /** Save the draft now (Save draft, leaving, or a while after a change). */
-  async function saveDraft(quiet = true) {
+  /** Save the draft: only when asked to (Save draft, the question on leaving, or with Save decisions). Hands back whether it saved. */
+  async function saveDraft(say = false): Promise<boolean> {
     const r = current;
-    if (!r || !draft || draftErr?.includes('015_review_drafts')) return;
-    clearTimeout(timer);
-    const key = draftKey();
-    if (quiet && key === lastSaved) return;
+    if (!r || !draft || notLoaded || draftErr?.includes('015_review_drafts')) return false;
     draftBusy = true;
-    const now = draftOf(), picks = { ...now.picks };
+    const now = $state.snapshot(draftOf()) as Omit<ReviewDraft, 'updated_at'>;
     try {
       const at = await saveReviewDraft(hosted.client!, r.id, now);
-      if (current?.id === r.id) { draftAt = at; drafted = picks; }
-      lastSaved = key; draftErr = null;
-      if (!quiet) pilot.say(`Saved your draft of "${r.title}": only admins see it. Save decisions… sends the email.`);
-    } catch (e) { draftErr = (e as Error).message; } finally { draftBusy = false; }
+      if (current?.id === r.id) drafted = { ...now, updated_at: at };
+      draftErr = null;
+      if (say) pilot.say(`Saved your draft of "${r.title}": only admins see it. Save decisions… sends the email.`);
+      return true;
+    } catch (e) { draftErr = (e as Error).message; return false; } finally { draftBusy = false; }
   }
-  // as you go: a couple of seconds after the last change
-  $effect(() => {
-    if (!current || !draft) return;
-    const key = draftKey();
-    if (!lastSaved) { lastSaved = key; return; }           // as it opened
-    if (key === lastSaved) return;
-    clearTimeout(timer);
-    timer = setTimeout(() => void saveDraft(), 2000);
-  });
-  let draftState = $derived(draftErr ? null : draftBusy ? 'Saving draft…' : draftAt ? `Draft saved ${day(draftAt)} ${hhmm(draftAt)}` : null);
+  /** The reply as saved: in your draft, else on the request. */
+  let savedReply = $derived(drafted ? drafted.reply : (current?.reply ?? ''));
+  /** Something in the review isn't saved: a pick, a note, an example, one marked unread, or the reply. */
+  let unsaved = $derived(!!current && !!draft && (edited || reply.trim() !== savedReply.trim()));
+  let draftState = $derived(draftBusy ? 'Saving draft…' : unsaved ? 'Unsaved changes' : drafted?.updated_at && !draftErr ? `Draft saved ${day(drafted.updated_at)} ${hhmm(drafted.updated_at)}` : null);
 
   /** Save decisions…: the email dialog, with what was decided. */
   /** Save decisions + email…: the ticked glyphs' changes as they stand (null: still undecided), and the email's summary. */
@@ -189,32 +183,33 @@
     leaveAfter = undefined;
     if (to) { leaving = true; void goto(to).finally(() => (leaving = false)); }
   }
-  // Approve / Reject, the notes and the reply are saved in your draft as you go, and on leaving. Only when the draft can't
-  // be saved (no review_drafts table yet, or Supabase out of reach) does leaving ask first.
-  let edited = $state(false);
-  let choices = $state<Record<string, DraftPick>>({});
-  let draftWorks = $derived(!!draft && !draftErr);
-  let unsaved = $derived(!!current && !draftWorks && (edited || reply.trim() !== current.reply.trim()));
-  /** Where to go after the question: a path, or null for the list of requests. */
-  let leave = $state<{ to: string | null } | null>(null);
+  // Nothing in a review saves by itself: leaving it with something unsaved asks first.
+  /** What to do after the question: go to a path, back to the list of requests (null), or on with Try in Build & test. */
+  let leave = $state<{ to: string | null; go?: () => void } | null>(null);
   let leaving = false;
   beforeNavigate((nav) => {
-    // the app's own moves (Try in Build & test, after an Apply) aren't leaving the decisions behind
+    // the app's own moves (after an Apply; Try in Build & test, which asked already)
     if (leaving || nav.type === 'goto') return;
-    if (current && draftWorks) { void saveDraft(); return; }
     if (!unsaved) return;
     nav.cancel();
     if (nav.type !== 'leave' && nav.to) leave = { to: nav.to.url.pathname + nav.to.url.search };
   });
   function backToList() {
     if (unsaved) { leave = { to: null }; return; }
-    if (draftWorks) void saveDraft();
     current = null;
+  }
+  /** Try in Build & test leaves this page too. */
+  function beforeTry(go: () => void) {
+    if (unsaved) leave = { to: null, go }; else go();
+  }
+  async function saveAndLeave() {
+    if (await saveDraft()) await doLeave(); else leave = null;               // the banner says why it didn't save
   }
   async function doLeave() {
     if (!leave) return;
-    const to = leave.to;
+    const { to, go } = leave;
     leave = null;
+    if (go) { go(); return; }
     current = null;
     edited = false;
     if (to) { leaving = true; await goto(to); leaving = false; }
@@ -297,13 +292,13 @@
       <textarea id="cr-reply" bind:value={reply} rows="3" maxlength="20000"></textarea>
     </label>
     {#if draftErr}<div class="banner {draftErr.includes('015_review_drafts') ? 'info' : 'danger'}"><span class="ic">{#if draftErr.includes('015_review_drafts')}<I.Info />{:else}<I.Problem />{/if}</span>
-      <span>Your draft of this review can't be saved: {draftErr} Until then Approve / Reject and notes stay on this page only.</span>
-      {#if !draftErr.includes('015_review_drafts')}<button class="sm" onclick={() => saveDraft(false)}>Try again</button>{/if}</div>{/if}
+      <span>Your draft of this review can't be {notLoaded ? 'opened' : 'saved'}: {draftErr} Until then Approve / Reject and notes stay on this page only.</span>
+      {#if !draftErr.includes('015_review_drafts')}<button class="sm" onclick={() => (notLoaded ? openRequest(current!) : saveDraft(true))}>Try again</button>{/if}</div>{/if}
     {#if draft}
       {#key current.id}
         {#key round}
         <ReviewView bundle={current.bundle} mode="decide" name={current.title} requests={requests ?? []} decisions={{ ...current.decisions, ...(round ? choices : draft.picks) }} saved={current.decisions}
-          ondecide={decide} bind:edited bind:choices bind:notes bind:seen bind:examples emailed={draft.emailed} ondraft={() => saveDraft(false)} {draftState} {draftBusy} {drafted} />
+          ondecide={decide} bind:edited bind:choices bind:notes bind:seen bind:examples emailed={draft.emailed} ondraft={() => saveDraft(true)} {draftState} {draftBusy} {unsaved} {drafted} {beforeTry} />
         {/key}
       {/key}
     {:else}
@@ -427,8 +422,13 @@
   <div class="modal-bg" role="presentation">
     <div class="modal" role="dialog" aria-labelledby="leave-title" tabindex="-1">
       <h3 id="leave-title" style="margin:0">Your review isn't saved</h3>
-      <p>Your draft of the review can't be saved ({draftErr ?? 'not loaded'}), so your Approve / Reject choices{reply.trim() !== (current?.reply ?? '').trim() ? ', notes and reply' : ' and notes'} on "{current?.title}" would be lost.</p>
-      <div class="row"><button class="primary" onclick={() => (leave = null)}>Keep reviewing</button><button onclick={doLeave}>Leave without saving</button></div>
+      {#if draftErr}
+        <p>Your draft of the review can't be saved ({draftErr}), so your unsaved changes on "{current?.title}" would be lost.</p>
+        <div class="row"><button class="primary" onclick={() => (leave = null)}>Keep reviewing</button><button onclick={doLeave}>Leave without saving</button></div>
+      {:else}
+        <p>You have unsaved changes on "{current?.title}". Save draft keeps them for when you come back; only admins see it.</p>
+        <div class="row"><button class="primary" onclick={saveAndLeave} disabled={draftBusy}>Save draft</button><button onclick={doLeave}>{leave.go ? 'Go on without saving' : 'Leave without saving'}</button><button class="quiet" onclick={() => (leave = null)}>Keep reviewing</button></div>
+      {/if}
     </div>
   </div>
 {/if}

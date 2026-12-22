@@ -228,7 +228,7 @@ describe('ReviewView', () => {
         ondecide: (d: unknown, s: unknown) => { got = s; gotD = d; } } });
       flushSync();
       expect(seen.v).toEqual(['md_n']);                               // the glyph open counts as looked at
-      expect(document.querySelector('.gfind')?.textContent).toContain('1 of 2 glyphs looked at');
+      expect(document.querySelector('.gfind')?.textContent).toContain('2 glyphs · 1 unread');
       expect(document.querySelectorAll('.glist .unseen')).toHaveLength(1);
       const ta = document.querySelector('.gdetail .note textarea') as HTMLTextAreaElement;
       ta.value = 'Too thin'; ta.dispatchEvent(new Event('input', { bubbles: true })); flushSync();
@@ -286,38 +286,51 @@ describe('ReviewView', () => {
       expect(states()[1]).toEqual(['Feedback · 1', 'Conflict']);
       unmount(c);
     });
-    it('decide: a glyph decided but not on the request yet is bold and says Not saved yet', () => {
-      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', decisions: { 'glyph:md_o': 'keep' }, saved: { 'glyph:md_o': 'keep' } } });
+    it('decide: bold is unsaved: a pick, a note, an example or a mark as unread, until your draft is saved with it', () => {
+      const v = { choices: box<Record<string, string>>({}), notes: box<Record<string, string> | null>({}), examples: box<Record<string, string> | null>({}), seen: box<string[] | null>([]), edited: box(false) };
+      const drafted = box<object | null>(null);
+      const props = { bundle: mk(), mode: 'decide', name: 'Mei', decisions: { 'glyph:md_o': 'keep' }, saved: { 'glyph:md_o': 'keep' }, ondraft: () => {}, get drafted() { return drafted.v; } };
+      for (const [k, b] of Object.entries(v)) Object.defineProperty(props, k, { enumerable: true, get: () => b.v, set: (x) => { (b as { v: unknown }).v = x; } });
+      const c = mount(ReviewView, { target: document.body, props: props as never });
       flushSync();
       const lines = () => [...document.querySelectorAll('.glist ul .gname')].map((x) => [x.classList.contains('pending'), x.querySelector('.sv')?.textContent?.trim() ?? '']);
       const head = (t: string) => { button(t, document.querySelector('.ghead')!).click(); flushSync(); };
-      expect(lines()).toEqual([[false, ''], [false, 'Saved']]);
+      const save = () => { drafted.v = { picks: { ...v.choices.v }, notes: { ...v.notes.v }, examples: { ...v.examples.v }, seen: [...v.seen.v!] }; flushSync(); };
+      expect(lines()).toEqual([[false, ''], [false, 'Saved']]);          // opening a glyph is no change
+      expect(v.edited.v).toBe(false);
       head('Reject');
-      expect(lines()[0]).toEqual([true, 'Not saved yet']);
-      head('Feedback');                                              // never saved on the request
-      expect(lines()[0]).toEqual([false, '']);
-      button('Next').click(); flushSync(); head('Undecided');
-      expect(lines()[1]).toEqual([true, 'Changed since saved']);
-      unmount(c);
-    });
-    it('decide: once your draft is saved with it, a decided glyph is no longer bold and says In your draft', () => {
-      let choices = box<Record<string, string>>({}), drafted = box<Record<string, string> | null>(null);
-      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', decisions: { 'glyph:md_o': 'keep' }, saved: { 'glyph:md_o': 'keep' },
-        get choices() { return choices.v; }, set choices(v) { choices.v = v; }, get drafted() { return drafted.v; } } as never });
-      flushSync();
-      const lines = () => [...document.querySelectorAll('.glist ul .gname')].map((x) => [x.classList.contains('pending'), x.querySelector('.sv')?.textContent?.trim() ?? '']);
-      const head = (t: string) => { button(t, document.querySelector('.ghead')!).click(); flushSync(); };
-      const save = () => { drafted.v = { ...choices.v }; flushSync(); };           // Save draft
-      head('Reject');
-      expect(lines()[0]).toEqual([true, 'Not saved yet']);
+      expect(lines()[0]).toEqual([true, 'Unsaved']);
+      expect(v.edited.v).toBe(true);
       save();
       expect(lines()).toEqual([[false, 'In your draft'], [false, 'Saved']]);
-      head('Approve');                                               // changed again: bold until the draft has it
-      expect(lines()[0]).toEqual([true, 'Not saved yet']);
-      button('Next').click(); flushSync(); head('Undecided');
-      expect(lines()[1]).toEqual([true, 'Changed since saved']);
+      expect(v.edited.v).toBe(false);
+      head('Undecided');                                               // taken back: the draft still has Reject
+      expect(lines()[0]).toEqual([true, 'Unsaved']);
+      head('Feedback'); save();                                        // never saved on the request, so nothing to say
+      expect(lines()[0]).toEqual([false, '']);
+      v.notes.v = { md_n: 'Too thin' }; flushSync();
+      expect(lines()).toEqual([[true, 'Unsaved'], [false, 'Saved']]);
       save();
-      expect(lines()).toEqual([[false, 'In your draft'], [false, 'Changed, in your draft']]);
+      expect(lines()[0]).toEqual([false, '']);
+      v.examples.v = { md_n: 'cao' }; flushSync();
+      expect(lines()[0]).toEqual([true, 'Unsaved']);
+      save(); head('Mark as unread');
+      expect(lines()[0]).toEqual([true, 'Unsaved']);
+      head('Mark as read');
+      expect(lines()[0]).toEqual([false, '']);
+      button('Next').click(); flushSync(); head('Undecided');          // the request says approved
+      expect(lines()[1]).toEqual([true, 'Unsaved']);
+      save();
+      expect(lines()[1]).toEqual([false, 'In your draft']);
+      unmount(c);
+    });
+    it('decide: Try in Build & test asks the page first, which knows of unsaved changes', () => {
+      const beforeTry = vi.fn();
+      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', beforeTry } });
+      flushSync();
+      button('Try in Build & test').click(); flushSync();
+      expect(beforeTry).toHaveBeenCalledOnce();
+      expect(typeof beforeTry.mock.calls[0][0]).toBe('function');
       unmount(c);
     });
     it('decide: Select all, and Reviewed, not emailed: a decision, Feedback or a note the emails have not said', async () => {
@@ -381,25 +394,17 @@ describe('ReviewView', () => {
       expect(dots()).toEqual([true, false]);
       unmount(c);
     });
-    it('decide: Mark unreviewed puts the selected back to Undecided and not looked at, notes kept, and Undo brings them back', () => {
-      const notes = box<Record<string, string> | null>({ md_n: 'Too thin' }), seen = box<string[] | null>([]);
-      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei',
-        get notes() { return notes.v; }, set notes(x) { notes.v = x; }, get seen() { return seen.v; }, set seen(x) { seen.v = x; } } });
+    it('decide: one marked as unread is not reviewed, so Reviewed, not emailed leaves it out; there is no Mark unreviewed', () => {
+      const seen = box<string[] | null>([]);
+      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', get seen() { return seen.v; }, set seen(x) { seen.v = x; } } });
       flushSync();
-      const states = () => [...document.querySelectorAll('.glist ul .gli')].map((x) => [x.querySelector('.gst')?.textContent?.trim(), !!x.querySelector('.unseen')]);
       button('Reject', document.querySelector('.ghead')!).click(); flushSync();
-      button('Next').click(); flushSync();
-      button('Approve', document.querySelector('.ghead')!).click(); flushSync();
-      expect(button('Mark unreviewed')).toBeUndefined();                 // nothing selected
+      expect(button('Reviewed, not emailed').disabled).toBe(false);
+      button('Mark as unread').click(); flushSync();
+      expect(button('Reviewed, not emailed').disabled).toBe(true);
       document.querySelector<HTMLInputElement>('.tickall input')!.click(); flushSync();
-      button('Mark unreviewed').click(); flushSync();
-      expect(states()).toEqual([['Undecided · 3', true], ['Undecided · 1', true]]);   // the one open too
-      expect(notes.v?.md_n).toBe('Too thin');
-      expect(button('Reviewed, not emailed').disabled).toBe(true);       // a kept note isn't a review
-      pilot.toast!.revert!(); flushSync();
-      expect(states()).toEqual([['Rejected · 3', false], ['Approved · 1', false]]);
+      expect(button('Mark unreviewed')).toBeUndefined();
       unmount(c);
-      expect(pilot.toast).toBeNull();
     });
     it('a glossary row goes with the new glyphs in it, as one change; one about no glyph changed here is under Other changes', async () => {
       const layout = { groups: [{ id: 'g', title: 'G', sections: ['s'] }], sections: { s: { id: 's', title: 'Notes' } } };
@@ -422,7 +427,7 @@ describe('ReviewView', () => {
       expect(document.querySelector('.ghead .key')?.textContent).toBe('md_p');
       expect(button('Approve', rowCard()).classList.contains('on')).toBe(true);
       expect(document.querySelectorAll('.glist .gst')[1].textContent?.trim()).toBe('1 of 2 decided');
-      expect(document.querySelectorAll('.glist ul .gname')[1].querySelector('.sv')).toBeNull();
+      expect(document.querySelectorAll('.glist ul .gname')[1].querySelector('.sv')?.textContent?.trim()).toBe('Unsaved');   // the one change, listed under both
       button('Reject', rowCard()).click(); flushSync();
       button('Previous').click(); flushSync();
       expect(button('Reject', rowCard()).classList.contains('on')).toBe(true);

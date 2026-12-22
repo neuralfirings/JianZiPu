@@ -2,8 +2,8 @@
 --
 -- Review › a Change Request has two saves (app/src/routes/review/+page.svelte):
 --   Save draft      this table: Approve / Reject / Feedback so far, a note on each glyph, the glyphs looked at, the reply. The admins'
---                   alone: the author never sees it. It saves as the admin goes too, so a long review can be left and
---                   picked up again, on this computer or another.
+--                   alone: the author never sees it. A long review can be left and picked up again, on this computer
+--                   or another.
 --   Save decisions  the request itself (decisions, reply, status), and the email to the author, written in the Builder
 --                   from these notes and sent through the send-update function. It replaces the notify function's
 --                   automatic "reviewed" email: notify sends nothing for an update that sets reviewed_at (events.ts).

@@ -2,7 +2,7 @@
 // (supabase/015_review_drafts.sql).
 //   Save draft      the admins' own copy: Approve / Reject so far, a note on each glyph (and example words to draw with it),
 //                   the glyphs looked at, the reply.
-//                   The author never sees it. It saves as the admin goes too (routes/review/+page.svelte).
+//                   The author never sees it. Saved only when the admin presses it (routes/review/+page.svelte).
 //   Save decisions  the request itself, then the email to its author (ReviewMail.svelte): written here from the
 //                   notes, editable, sent through the send-update function. It replaces the notify function's
 //                   automatic "reviewed" email.

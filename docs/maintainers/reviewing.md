@@ -117,17 +117,15 @@ the tester's guide. In short:
    **Undecided**: the glyph list says *Undecided · 3*, *1 of 3 decided*,
    *Approved · 3*, *Rejected · 3*, *Approved 1 of 3* or *Feedback · 3* (with
    *Conflict* under it when your Builder has changed the glyph too), and
-   **Feedback** and **Undecided** at the top list them. A glyph whose decisions
-   are saved on the request says *Saved*; a **bold** name is one you've approved
-   or rejected that isn't saved anywhere yet (*Not saved yet*), or have changed
-   since (*Changed since saved*). Once your draft is saved with it (Save draft, or
-   by itself after a couple of seconds) it isn't bold any more and says *In your
-   draft* or *Changed, in your draft*: the request still doesn't have it. Drag the list's right edge to make it wider or
-   narrower.
+   **Feedback** and **Undecided** at the top list them. A **bold** name with
+   *Unsaved* under it has changes you haven't saved: what you decided, its note,
+   its example, or marking it as unread. **Save draft** clears it: a decision then
+   says *In your draft* until it's on the request, and *Saved* once it is. Drag
+   the list's right edge to make it wider or narrower.
    In By glyph, write **Your note** on a glyph as you go (too thin, not needed,
    send it again): the notes go into the email at step 7, and only admins see
-   them until then. A blue dot marks a glyph you haven't opened yet,
-   like an unread message; **Mark as unread** (above an open glyph, or in the list
+   them until then. A blue dot marks an unread glyph, as in
+   an inbox: opening it takes the dot off, and **Mark as unread** (above an open glyph, or in the list
    once some are ticked) puts it back, and changes nothing else. A new glyph
    goes together with its spellings and its place in an area. An area's box,
    advance and label are one change, and each glyph that joins or leaves the
@@ -141,21 +139,21 @@ the tester's guide. In short:
    the top of the email.
 
    **Save draft** (beside Save decisions) keeps your review so far: Approve / Reject,
-   your notes, the glyphs you've looked at and the reply. It also saves a couple
-   of seconds after each change and when you leave, so you can stop and come back
-   later, on this computer or another. It's yours: the tester sees nothing until
-   step 7. (It's the `review_drafts` table, `supabase/015_review_drafts.sql`;
-   until that has been run, leaving the request asks first, as before.)
+   your notes and examples, the glyphs you've read and the reply, so you can stop
+   and come back later, on this computer or another. Nothing saves by itself: the
+   bar says *Unsaved changes*, and leaving the request, or Try in Build & test,
+   asks whether to save first. (Glyphs you've only read are saved with the draft
+   but aren't asked about.) It's yours: the tester sees nothing until step 7.
+   (It's the `review_drafts` table, `supabase/015_review_drafts.sql`.)
 7. **Save decisions + email…** A big request can go in rounds: tick the glyphs
    to save now in the list (**Select all**, or **Reviewed, not emailed** for the
    ones with a decision, Feedback, a note or an example that no email has told
-   the author about yet, or that you've changed since; **Mark unreviewed** puts
-   the ticked ones back to Undecided, notes kept; **Other changes** has its own
-   tick). It takes the ticked glyphs as they stand: approved and rejected
+   the author about yet, or that you've changed since, but no unread ones;
+   **Other changes** has its own tick). It takes the ticked glyphs as they stand: approved and rejected
    changes are saved on the request, Feedback and undecided ones stay undecided
    (Feedback ones go in the email under No decision yet (have feedback);
    undecided ones under Still deciding, only with a note or example); unticked
-   glyphs stay in your draft. Nothing ticked (or By kind) takes everything. It
+   glyphs stay in your draft, which is saved too. Nothing ticked (or By kind) takes everything. It
    opens the email
    to the author, written from your notes, much like Review › Feedback's update
    email:

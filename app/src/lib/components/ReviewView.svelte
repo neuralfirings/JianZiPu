@@ -19,7 +19,7 @@
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
   import { inTheFont, releasedItems, stacked, startSvgs, throughEarlier, tryWords, undrawn, untilDrawn, type ChangeRequest } from '$lib/requests';
-  import { onDestroy, untrack } from 'svelte';
+  import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { day, fontName, fontOf, hhmm, pilot } from '$lib/pilot.svelte';
   import * as T from '$lib/typing';
@@ -32,12 +32,12 @@
   import SvgText from './SvgText.svelte';
   import WordTester from './WordTester.svelte';
   import type { About } from '$lib/sampleWords';
-  import type { DraftPick, GlyphSummary, ReviewSummary } from '$lib/reviewDrafts';
+  import type { DraftPick, GlyphSummary, ReviewDraft, ReviewSummary } from '$lib/reviewDrafts';
   import { api } from '$lib/api';
   import { exampleLine, fitToInk } from '$lib/exampleSvg';
 
   let { bundle, mode, name, requests = [], onapplied, doneLabel, sides, preview = false, onexport, empty = null, after = null, decisions = {}, saved = null, ondecide, send = false, edited = $bindable(false), choices = $bindable({}),
-    notes = $bindable(null), seen = $bindable(null), examples = $bindable(null), emailed = {}, ondraft, draftState = null, draftBusy = false, drafted = null }: {
+    notes = $bindable(null), seen = $bindable(null), examples = $bindable(null), emailed = {}, ondraft, draftState = null, draftBusy = false, unsaved = false, drafted = null, beforeTry }: {
     bundle: Bundle; mode: 'owner' | 'import' | 'mine' | 'sent' | 'decide'; name: string;
     /** decide: every Change Request, for a change made on top of an earlier one (it takes that one's change with it). */
     requests?: ChangeRequest[];
@@ -75,9 +75,13 @@
     ondraft?: () => void;
     draftState?: string | null;
     draftBusy?: boolean;
-    /** decide: the picks in your draft as last saved (null: none saved): a pick that's in it isn't unsaved. */
-    drafted?: Record<string, DraftPick> | null;
-    /** decide: whether Approve / Reject moved since the request opened, and the picks as Save decisions would send them. */
+    /** decide: something in the review isn't saved, the reply included (the bar says so). */
+    unsaved?: boolean;
+    /** decide: your draft as last saved (null: none saved): what differs from it is unsaved, and bold in the list. */
+    drafted?: Pick<ReviewDraft, 'picks' | 'notes' | 'examples' | 'seen'> | null;
+    /** decide: Try in Build & test leaves the page: asked first, with what goes on with it. */
+    beforeTry?: (go: () => void) => void;
+    /** decide: whether any change has something unsaved (isUnsaved), and the picks as Save decisions would send them. */
     edited?: boolean;
     choices?: Record<string, DraftPick>;
   } = $props();
@@ -166,9 +170,7 @@
     picks = Object.fromEntries(items.map((i) => [i.id, mode === 'decide' ? (decisions[i.id] === 'keep' ? true : decisions[i.id] === 'skip' ? false : undefined)
       : i.conflict ? undefined : decisions[i.id] !== 'skip']));
     fb = mode === 'decide' ? Object.fromEntries(items.filter((i) => decisions[i.id] === 'feedback').map((i) => [i.id, true] as const)) : {};
-    seededPicks = JSON.stringify([picks, fb]);
   });
-  let seededPicks = '';
   /** decide: where a change stands: approved, rejected, feedback, or undecided. */
   type Stand = 'keep' | 'skip' | 'feedback' | 'open';
   const standOf = (id: string): Stand => (picks[id] === true ? 'keep' : picks[id] === false ? 'skip' : fb[id] ? 'feedback' : 'open');
@@ -180,7 +182,7 @@
   $effect(() => {
     if (mode !== 'decide') return;
     choices = madeSoFar();
-    edited = JSON.stringify([picks, fb]) !== seededPicks;
+    edited = [...byKey.keys()].some(isUnsaved);
   });
   let filter = $state<'all' | 'conflicts' | 'skipped' | 'undecided' | 'feedback'>('all');
   let open = $state<Record<string, boolean>>({});
@@ -365,15 +367,22 @@
   const coveredBy = (cover: Set<string>, it: Item) => keysOf(it).some((k) => cover.has(k));
   /** What Save decisions + email… covers: the ticked glyphs, or (none ticked, or By kind) everything. */
   const covers = (): Set<string> => new Set(grouped && ticked.length ? ticked : items.flatMap(keysOf));
-  /** A glyph's picks against the request's saved decisions: all saved as they are, changed since, or approved or
-   *  rejected and not on the request yet (Feedback and Undecided are never saved on it). The last two are in your
-   *  draft (`draft`, `redraft`) once it's saved with them. */
-  type Saved = 'saved' | 'changed' | 'unsaved' | 'draft' | 'redraft' | '';
-  function savedState(its: Item[]): Saved {
-    const was = (i: Item) => saved?.[i.id];
-    const kept = its.every((i) => { const s = standOf(i.id); return s === was(i) || (s === 'open' ? !was(i) || drafted?.[i.id] === 'undecided' : drafted?.[i.id] === s); });
-    if (its.some((i) => was(i) && standOf(i.id) !== was(i))) return kept ? 'redraft' : 'changed';
-    if (its.some((i) => !was(i) && picks[i.id] !== undefined) && (decidedOwn(its) || its.some(was))) return kept ? 'draft' : 'unsaved';
+  /** decide: something about a glyph ('' = the other changes) isn't saved: a pick, its note or its example differs from
+   *  your saved draft (or, for a pick the draft hasn't got, from the request), or it's marked unread since. Opening a
+   *  glyph is no change. */
+  function isUnsaved(k: string): boolean {
+    const was = (i: Item): Stand => { const d = drafted?.picks[i.id] ?? saved?.[i.id]; return !d || d === 'undecided' ? 'open' : d; };
+    const text = (m: Record<string, string> | null | undefined) => m?.[k]?.trim() ?? '';
+    return (byKey.get(k) ?? []).some((i) => standOf(i.id) !== was(i)) || text(notes) !== text(drafted?.notes) || text(examples) !== text(drafted?.examples)
+      || (!!seen && !seen.includes(k) && !!drafted?.seen.includes(k));
+  }
+  /** What the list says under a glyph: unsaved changes, decisions in your draft that aren't on the request, or all of
+   *  them saved on the request (Feedback and Undecided are never saved on it). */
+  type Saved = 'unsaved' | 'draft' | 'saved' | '';
+  function savedState(k: string): Saved {
+    const its = byKey.get(k) ?? [], was = (i: Item) => saved?.[i.id];
+    if (isUnsaved(k)) return 'unsaved';
+    if (its.some((i) => (was(i) ? standOf(i.id) !== was(i) : picks[i.id] !== undefined))) return 'draft';
     return its.length && its.every(was) ? 'saved' : '';
   }
   /** What Save decisions + email… covers, a glyph at a time, for the email (whatever the filters show). */
@@ -414,27 +423,15 @@
     return decidedOwn(byKey.get(k) ?? []) || note || example ? JSON.stringify([d, note, example]) : '';
   }
   /** Its email has gone, and said what's here now. A review emailed before that was kept (null): what's saved on the request. */
-  const wasEmailed = (k: string) => (emailed ? !!said(k) && emailed[k] === said(k) : savedState(byKey.get(k) ?? []) === 'saved');
-  /** Marked unreviewed (or never opened) and nothing decided: a note kept on it doesn't make it reviewed. */
-  const unread = (k: string) => k !== OTHER && !!seen && !seen.includes(k) && !decidedOwn(byKey.get(k) ?? []);
+  const wasEmailed = (k: string) => (emailed ? !!said(k) && emailed[k] === said(k) : savedState(k) === 'saved');
+  let osv = $derived(mode === 'decide' ? savedState(OTHER) : '');
+  /** Not opened yet, or marked as unread (the blue dot): to come back to, so not reviewed. */
+  const unread = (k: string) => k !== OTHER && !!seen && !seen.includes(k);
   /** Reviewed, not emailed: of what Select all takes, the ones the email has something new to say about. */
   let reviewed = $derived(selectable.filter((k) => said(k) && !wasEmailed(k) && !unread(k)));
-  /** Mark unreviewed: the ticked back to Undecided and not looked at, their notes and examples kept; the message's Undo puts them back. */
-  function unreview() {
-    const keys = ticked, was = { picks, fb, seen, ticked };
-    const undo = () => { picks = was.picks; fb = was.fb; ticked = was.ticked; if (was.seen) seen = was.seen; };
-    setPicks(keys.flatMap((x) => (byKey.get(x) ?? []).map((i) => i.id)), null);
-    if (seen) seen = seen.filter((x) => !keys.includes(x));
-    ticked = [];
-    undoing = undo;
-    pilot.say(`Marked ${keys.length} unreviewed: undecided again${keys.some((x) => noteOf(x).trim()) ? ', notes kept' : ''}.`, { revert: undo });
-  }
   /** Mark as unread: only the blue dot comes back (decisions, notes and examples stay), as in an inbox. */
   function markUnread(keys: string[]) { if (seen) seen = seen.filter((x) => !keys.includes(x)); }
   function markRead(g: string) { if (seen && !seen.includes(g)) seen = [...seen, g]; }
-  // the message can outlive this request's view: its Undo goes with it
-  let undoing: (() => void) | null = null;
-  onDestroy(() => { if (undoing && pilot.toast?.revert === undoing) pilot.toast = null; });
   let sel = $state<string | null>(null);
   let selected = $derived(sel === OTHER ? null : (glyphGroups.find((g) => g.glyph === sel) ?? (sel === null || !others.length ? glyphGroups[0] : null) ?? null));
   let openGlyph = $derived(selected?.glyph);
@@ -456,10 +453,8 @@
   const clashed = (it: Item) => (mode === 'decide' ? clashes.has(it.id) : it.conflict);
   const SAVED = {
     saved: { text: 'Saved', tip: 'These decisions are saved on the request' },
-    changed: { text: 'Changed since saved', tip: 'Changed since the decisions saved on the request, and not in your draft yet: Save draft keeps it, Save decisions + email… puts it on the request' },
-    unsaved: { text: 'Not saved yet', tip: 'Decided, but not in your draft yet: Save draft keeps it, Save decisions + email… puts it on the request' },
     draft: { text: 'In your draft', tip: "Saved in your draft, which only admins see. It isn't on the request yet: Save decisions + email… puts it there" },
-    redraft: { text: 'Changed, in your draft', tip: 'Changed since the decisions saved on the request, and saved in your draft: Save decisions + email… puts it on the request' }
+    unsaved: { text: 'Unsaved', tip: 'Has changes that aren\'t saved: Save draft keeps them, Save decisions + email… puts decisions on the request' }
   };
   /** Why a glyph's line in the list says Conflict, under what's decided. */
   let conflictTip = $derived(mode === 'decide' ? 'Your Builder has changed some of it too since the request was sent' : preview ? 'Your Builder has changed some of it too' : 'Your Builder has changed some of it too: pick a side');
@@ -1040,13 +1035,13 @@
         data-tip="Drag to resize · arrow keys · Home resets" data-tip-side="right" onpointerdown={resizeList} onkeydown={resizeListKey}></div>
       <div class="glist">
         <div class="gfind"><input type="search" bind:value={find} placeholder="Find a glyph" aria-label="Find a glyph" spellcheck="false" />
-          <span class="muted small">{seen ? `${looked} of ` : ''}{glyphGroups.length} glyph{glyphGroups.length === 1 ? '' : 's'}{seen ? ' looked at' : ''}</span></div>
+          <span class="muted small">{glyphGroups.length} glyph{glyphGroups.length === 1 ? '' : 's'}{seen ? ` · ${glyphGroups.length - looked} unread` : ''}</span></div>
         {#if mode === 'decide'}
           {@const all = selectable.length > 0 && selectable.every((k) => ticked.includes(k))}
           <div class="tickall"><label><input type="checkbox" checked={all} indeterminate={!all && ticked.length > 0}
             onchange={(e) => { const on = e.currentTarget.checked, ks = selectable; ticked = on ? [...new Set([...ticked, ...ks])] : ticked.filter((x) => !ks.includes(x)); }} /> Select all</label>
             <button class="sm" disabled={!reviewed.length} onclick={() => (ticked = [...ticked.filter((x) => !selectable.includes(x)), ...reviewed])} data-tip="Select the ones with a decision, Feedback, a note or an example that no email has told the requester about yet">Reviewed, not emailed</button>
-            {#if ticked.length}<button class="sm" onclick={unreview} data-tip="Put the selected back to Undecided and not looked at. Their notes and examples stay">Mark unreviewed</button>
+            {#if ticked.length}
             {#if seen}<button class="sm" disabled={!ticked.some((k) => seen!.includes(k))} onclick={() => { markUnread(ticked); ticked = []; }} data-tip="Put the blue dot back on the selected, to come back to them. Their decisions, notes and examples stay">Mark as unread</button>{/if}
             <button class="quiet sm" onclick={() => (ticked = [])}>Clear</button>{/if}
             <span class="muted small">{ticked.length ? `${ticked.length} selected` : 'none selected: Save decisions + email… takes all of them'}</span></div>
@@ -1054,10 +1049,10 @@
         <ul bind:this={listEl} aria-label="Glyphs">
           {#each listed as g (g.glyph)}
             {@const st = groupState(g.items)}
-            {@const sv = mode === 'decide' ? savedState(g.items) : ''}
+            {@const sv = mode === 'decide' ? savedState(g.glyph) : ''}
             <li class:ticks={mode === 'decide'}>{#if mode === 'decide'}<label class="tick" data-tip="Select to save and email it with Save decisions + email…"><input type="checkbox" checked={ticked.includes(g.glyph)} onchange={(e) => tick(g.glyph, e.currentTarget.checked)} aria-label="Select {g.glyph}" /></label>{/if}<button class="gli" aria-current={selected?.glyph === g.glyph} onclick={() => { sel = g.glyph; markRead(g.glyph); }}>
               <span class="th"><SvgText text={thumbOf(g)} size={40} /></span>
-              <span class="gname" class:pending={sv === 'unsaved' || sv === 'changed'}><span class="key">{#if seen && !seen.includes(g.glyph)}<span class="unseen" data-tip="Unread: not opened yet, or marked as unread" aria-label="Unread"></span>{/if}{g.glyph}{#if noteOf(g.glyph).trim()} <span class="hasnote" data-tip="Has a note" aria-label="Has a note"><I.Note size={12} /></span>{/if}</span><span class="muted small">{(g.items.find((i) => i.kind === 'glyph') ?? g.items[0]).status}{#if typedAs(g.glyph)}{' · '}<span class="mono">{typedAs(g.glyph).split(' · ')[0]}</span>{/if}</span>{@render savedLine(sv)}</span>
+              <span class="gname" class:pending={sv === 'unsaved'}><span class="key">{#if seen && !seen.includes(g.glyph)}<span class="unseen" data-tip="Unread: not opened yet, or marked as unread" aria-label="Unread"></span>{/if}{g.glyph}{#if noteOf(g.glyph).trim()} <span class="hasnote" data-tip="Has a note" aria-label="Has a note"><I.Note size={12} /></span>{/if}</span><span class="muted small">{(g.items.find((i) => i.kind === 'glyph') ?? g.items[0]).status}{#if typedAs(g.glyph)}{' · '}<span class="mono">{typedAs(g.glyph).split(' · ')[0]}</span>{/if}</span>{@render savedLine(sv)}</span>
               <span class="gsts"><span class="gst {st.cls}" data-tip={st.tip || undefined}>
                 {#if st.cls === 'saved'}<I.Check size={12} />{:else if st.cls === 'danger'}<I.Close size={12} />{:else if st.cls === 'info'}<I.Info size={12} />{:else if st.cls === 'open'}<I.Undecided size={12} />{:else if st.cls === 'fb'}<I.Feedback size={12} />{/if}{st.text}</span>{#if g.items.some(clashed)}<span class="gst draft clash" data-tip={conflictTip}><I.Warn size={12} />Conflict</span>{/if}</span>
             </button></li>
@@ -1067,7 +1062,7 @@
         </ul>
         <div class="otherrow" class:ticks={mode === 'decide'}>{#if mode === 'decide' && others.length}<label class="tick" data-tip="Select to save and email them with Save decisions + email…"><input type="checkbox" checked={ticked.includes(OTHER)} onchange={(e) => tick(OTHER, e.currentTarget.checked)} aria-label="Select the other changes" /></label>{/if}
         <button class="gli others" aria-current={!selected} onclick={() => (sel = OTHER)} disabled={!others.length}>
-          <span class="gname"><b>Other changes</b><span class="muted small">{others.length ? sectionsOf(others).filter((x) => x.items.length).map((x) => `${x.title.replace(/:.*/, '')} ${x.items.length}`).join(' · ') : 'none'}</span>{@render savedLine(mode === 'decide' ? savedState(others) : '')}</span>
+          <span class="gname" class:pending={osv === 'unsaved'}><span class="key oth">Other changes</span><span class="muted small">{others.length ? sectionsOf(others).filter((x) => x.items.length).map((x) => `${x.title.replace(/:.*/, '')} ${x.items.length}`).join(' · ') : 'none'}</span>{@render savedLine(osv)}</span>
         </button></div>
       </div>
       <div class="gdetail">
@@ -1150,10 +1145,10 @@
     <div class="applybar" bind:this={barEl}>
       <span class="counts"><span class="c app"><I.Check size={13} /> {`Approved ${keeping.length}`}</span>{' · '}<span class="c rej"><I.Close size={13} /> {`Rejected ${skipped.length}`}</span>{' · '}<span class="c fbk"><I.Feedback size={13} /> {`Feedback ${feedback.length}`}</span>{' · '}<span class="c open"><I.Undecided size={13} /> {`Undecided ${undecided.length}`}</span></span>
       <span class="muted small grow">{grouped && ticked.length ? `Save decisions + email… saves the ${ticked.length} selected: approved and rejected go on the request, feedback and undecided stay undecided. The rest stay in your draft.` : 'Select glyphs in the list to save and email some of them; none selected takes all of them. Nothing goes into the font yet.'}</span>
-      <button onclick={tryIt} data-tip="Bring the changes you're approving, and the undecided ones, into your Builder as unsaved changes, and see them in Build & test. Undo takes them back out.">Try in Build & test</button>
+      <button onclick={() => (beforeTry ? beforeTry(tryIt) : tryIt())} data-tip="Bring the changes you're approving, and the undecided ones, into your Builder as unsaved changes, and see them in Build & test. Undo takes them back out.">Try in Build & test</button>
       {#if ondraft}
-        {#if draftState}<span class="muted small">{draftState}</span>{/if}
-        <button onclick={ondraft} disabled={draftBusy} data-tip="Your own copy of the review so far: Approve / Reject, your notes and reply. The requester doesn't see it. It also saves as you go.">Save draft</button>
+        {#if draftState}<span class="small" class:muted={!unsaved} class:dirty={unsaved}>{#if unsaved}<I.Draft size={12} /> {/if}{draftState}</span>{/if}
+        <button onclick={ondraft} disabled={draftBusy} data-tip="Your own copy of the review so far: Approve / Reject, your notes, the glyphs you've read and your reply. The requester doesn't see it. Nothing is saved until you press it.">Save draft</button>
       {/if}
       <button class="primary" onclick={() => void decideNow()} data-tip="Write the email to the requester about the selected glyphs (none selected: all of them) from your notes, then send it and save their decisions on the request">Save decisions + email…</button>
     </div>
@@ -1219,8 +1214,10 @@
   .sv { display: inline-flex; align-items: center; gap: 2px; font-size: var(--t-caption); }
   .sv.saved { color: var(--status-saved); }
   .gname.pending .key { font-weight: 700; }
-  .sv.draft, .sv.redraft { color: var(--ink-muted); }
-  .sv.changed, .sv.unsaved { color: var(--status-draft); }
+  .sv.draft { color: var(--ink-muted); }
+  .key.oth { font-family: inherit; }
+  .dirty { display: inline-flex; align-items: center; gap: 3px; color: var(--status-draft); }
+  .sv.unsaved { color: var(--status-draft); }
   .counts .c { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; white-space: nowrap; }
   .counts .c.app { color: var(--status-saved); }
   .counts .c.rej { color: var(--status-danger); }
