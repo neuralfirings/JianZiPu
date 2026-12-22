@@ -70,6 +70,13 @@ the tester's guide. In short:
      between the same rows as in the draft; a subtitle's title, description,
      example and row order are one more change, and a new or removed subtitle is
      one change with its rows.
+   **By glyph** (the default) lists the glyphs the request touches on the
+   left; pick one to see its drawing, character entry, area and glossary row
+   together, each with Keep / Skip, plus Keep / Skip for the whole glyph, and
+   **Words**: the glyph alone and between 上 and 下, drawn before and with the
+   changes you're keeping. **Other changes** under the list holds the rest
+   (word types, area boxes, the glossary's subtitles). **By kind** shows the
+   changes as sections instead: every drawing, every spelling, and so on.
    A change your Builder has also changed since the request was sent (on main,
    or by a request you tried) is marked **Changed in your Builder too**, with
    before, the request's version and yours side by side (for a word type, **Show

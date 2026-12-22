@@ -18,7 +18,8 @@
   import { page } from '$app/state';
 
   let {
-    design = null, before = null, about = null, glyph = null, storageKey = null, showBoxes = false, size: size0 = 116, onpick
+    design = null, before = null, about = null, glyph = null, storageKey = null, showBoxes = false, size: size0 = 116, onpick,
+    words: words0 = null, typed = null, typedBefore = null, drawings = null, drawingsBefore = null
   }: {
     /** The design to position with (default: the app's, unsaved edits included). */
     design?: Design | null;
@@ -33,13 +34,22 @@
     size?: number;
     /** Layouts: the info box's Edit in Layouts loads the picked word's piece into the canvas (no page load). */
     onpick?: (piece: WordPiece, at: { area: string; glyph: string | null }) => void;
+    /** The words to start with (else the glyph's or the change's sample words, or the usual strip). */
+    words?: string | null;
+    /** What the words are typed with, and drawn with, in place of the app's (Review: the request's spellings and
+     *  drawings, which aren't in the Builder): after, and (with `before`) before. */
+    typed?: Typed | null;
+    typedBefore?: Typed | null;
+    drawings?: Record<string, string> | null;
+    drawingsBefore?: Record<string, string> | null;
   } = $props();
+  type Typed = { rows: Record<string, string>[]; svgs: Record<string, string> };
 
   const SIZES = [40, 72, 116];
   const load = (k: string) => { try { return storageKey ? localStorage.getItem(`${storageKey}${k}`) : null; } catch { return null; } };
   // starting values only: the text and size are the viewer's from here on
   // svelte-ignore state_referenced_locally
-  let text = $state(load('') ?? (glyph || about ? '' : DEFAULT_STRIP));
+  let text = $state(words0 ?? load('') ?? (glyph || about ? '' : DEFAULT_STRIP));
   // svelte-ignore state_referenced_locally
   let size = $state(+(load(':size') ?? 0) || size0);
   let result = $state<WordPayload | null>(null);
@@ -92,7 +102,7 @@
       .then((ws) => { if (!text) text = ws.join(' ') || DEFAULT_STRIP; }).catch(() => { if (!text) text = DEFAULT_STRIP; });
   });
   $effect(() => {
-    const dd = d, ws = words, typed = app.typedWith, bd = before;
+    const dd = d, ws = words, ty = typed ?? app.typedWith, tb = typedBefore ?? ty, bd = before;
     if (!dd || !ws.length) { result = null; resultBefore = null; busy = false; return; }
     if (timer) clearTimeout(timer);
     busy = true;
@@ -100,7 +110,7 @@
       if (composing) { busy = false; return; }
       const n = ++seq;
       try {
-        const [r, rb] = await Promise.all([api.words(dd, ws, typed), bd ? api.words(bd, ws, typed) : Promise.resolve(null)]);
+        const [r, rb] = await Promise.all([api.words(dd, ws, ty), bd ? api.words(bd, ws, tb) : Promise.resolve(null)]);
         if (n === seq && r.ok) { result = r; resultBefore = rb?.ok ? rb : null; }
       }
       catch { /* the words stay as they were */ }
@@ -109,7 +119,7 @@
   });
   // words draw at true size (as the font does): ink past the line spills over it, and the strip
   // leaves room above and below for the tallest word
-  const hasInk = (g: string) => !!drawingOf(g, app.preview, app.svgs);
+  const hasInk = (g: string) => !!drawingOf(g, drawings, drawingsBefore, app.preview, app.svgs);
   let room = $derived.by(() => {
     let up = 0, down = 0;
     for (const w of [...(result?.words ?? []), ...(resultBefore?.words ?? [])]) for (const p of w.pieces) {
@@ -155,7 +165,7 @@
   <div class="body" role="presentation" onpointerdown={(e) => { if (!(e.target as Element).closest('.word, .info')) pick = null; }}>
   {#if before && view === 'side'}
     <div class="sides">
-      <div class="side"><span class="muted small">Before</span>{@render strip(resultBefore, false)}</div>
+      <div class="side"><span class="muted small">Before</span>{@render strip(resultBefore, false, null, drawingsBefore ?? drawings)}</div>
       <div class="side"><span class="muted small">After</span>{@render strip(result, true)}</div>
     </div>
   {:else if before}
@@ -181,7 +191,7 @@
   </div>
 </div>
 
-{#snippet strip(res: WordPayload | null, pickable: boolean, under: WordPayload | null = null)}
+{#snippet strip(res: WordPayload | null, pickable: boolean, under: WordPayload | null = null, own: Record<string, string> | null = drawings)}
   <div class="words" aria-busy={slow} style="padding-top: {room[0] + 1}px; padding-bottom: {room[1] + 4}px">
     {#if slow}
       <!-- one placeholder per typed word, as wide as the word was last time (else one character) -->
@@ -198,12 +208,12 @@
         title={`${w.word}: ${!piece ? 'no word type matched' : glyph && !w.glyphs.includes(glyph) ? `${w.glyphs.join(' ')} (doesn't use ${glyph})` : w.glyphs.join(' ')}`}>
         {#if uw}
           <div class="layer under" aria-hidden="true">
-            <WordCanvas elements={elementsOf(uw)} width={Math.round((size * pg[1]) / 1600)} height={size} showBoxes={false} showGlyphs={true} showPage={true} page={pg} fit={false} spill {cells} bare />
+            <WordCanvas elements={elementsOf(uw)} width={Math.round((size * pg[1]) / 1600)} height={size} showBoxes={false} showGlyphs={true} showPage={true} page={pg} fit={false} spill {cells} bare drawings={drawingsBefore ?? drawings} />
           </div>
         {/if}
         <div class="layer" class:over={!!under}>
           <WordCanvas elements={elementsOf(w)}
-            width={Math.round((size * pg[1]) / 1600)} height={size} {showBoxes} showGlyphs={true} showPage={true} page={pg} fit={false} spill cells={cells && !under} bare
+            width={Math.round((size * pg[1]) / 1600)} height={size} {showBoxes} showGlyphs={true} showPage={true} page={pg} fit={false} spill cells={cells && !under} bare drawings={own}
             picked={pickable && pick?.wi === i ? pick.name : null}
             onselect={pickable ? (n) => { if (n) pick = { wi: i, name: n }; else if (pick?.wi === i) pick = null; } : undefined}
             onopen={(n) => open(i, n)} />

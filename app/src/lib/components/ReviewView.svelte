@@ -216,14 +216,99 @@
   const showsIt = (it: Item) => mode !== 'mine' || groupsOf(it).some((k) => !hide.includes(k));
   let shown = $derived(items.filter((i) => !inFont.has(i.id) && showsIt(i) && (filter === 'all' || (filter === 'conflicts' ? conflicts.includes(i) : picks[i.id] === false))));
   const isMembership = (i: DesignItem) => i.unit.type === 'member' || (i.unit.type === 'area' && i.status !== 'changed');
-  let sections = $derived([
-    { title: 'Glyph design', items: shown.filter((i) => i.kind === 'glyph') },
-    { title: 'Character entry', items: shown.filter((i) => i.kind === 'spelling') },
+  const sectionsOf = (list: Item[]) => [
+    { title: 'Glyph design', items: list.filter((i) => i.kind === 'glyph') },
+    { title: 'Character entry', items: list.filter((i) => i.kind === 'spelling') },
     // which glyphs are in which area (and an area added or taken out); everything else in design.json (word types, box sizes, page center…)
-    { title: 'Area: edit character assigned to areas', items: shown.filter((i) => i.kind === 'design' && isMembership(i)) },
-    { title: 'Layout', items: shown.filter((i) => i.kind === 'design' && !isMembership(i)) },
-    { title: 'Glossary', items: shown.filter((i) => i.kind === 'glossary' || i.kind === 'glossary-row' || i.kind === 'glossary-titles' || i.kind === 'glossary-footer') }
-  ]);
+    { title: 'Area: edit character assigned to areas', items: list.filter((i) => i.kind === 'design' && isMembership(i)) },
+    { title: 'Layout', items: list.filter((i) => i.kind === 'design' && !isMembership(i)) },
+    { title: 'Glossary', items: list.filter((i) => i.kind === 'glossary' || i.kind === 'glossary-row' || i.kind === 'glossary-titles' || i.kind === 'glossary-footer') }
+  ];
+  let sections = $derived(sectionsOf(shown));
+
+  // By glyph: everything about one glyph together (its drawing, its spellings, its place in an area, its glossary
+  // row), a glyph at a time, with words drawn the way the changes you keep would draw them. By kind: the sections above.
+  /** The glyph a change is about, or null for one about no single glyph (a word type, an area's box, a subtitle). */
+  function glyphKey(it: Item): string | null {
+    if (it.kind === 'glyph' || it.kind === 'spelling') return it.key;
+    if (it.kind === 'design' && it.unit.type === 'member') return it.unit.glyph ?? null;
+    if (it.kind === 'glossary-row' && it.row.startsWith('g:')) return it.row.slice(2);
+    return null;
+  }
+  const PART: Record<string, number> = { glyph: 0, spelling: 1, design: 2, 'glossary-row': 3 };
+  /** A part's title in a glyph's view: Drawing, Character entry, Area · Character, Glossary row · Left hand. */
+  function partTitle(it: Item): string {
+    if (it.kind === 'glyph') return 'Drawing';
+    if (it.kind === 'spelling') return 'Character entry';
+    if (it.kind === 'design') return it.label.replace(/ · [^·]*$/, '');
+    if (it.kind === 'glossary-row') return `Glossary row · ${glossarySection(it)}`;
+    return nameOf(it);
+  }
+  const BY_KEY = 'jzp-review-by';
+  let by = $state<'glyph' | 'kind'>(((): 'glyph' | 'kind' => { try { return localStorage.getItem(BY_KEY) === 'kind' ? 'kind' : 'glyph'; } catch { return 'glyph'; } })());
+  $effect(() => { const b = by; try { localStorage.setItem(BY_KEY, b); } catch {} });
+  /** A phone keeps the sections: the list and a glyph side by side need a computer's width. */
+  let canGroup = $derived(!phone.on && items.some((i) => glyphKey(i)));
+  let grouped = $derived(canGroup && by === 'glyph');
+  let glyphGroups = $derived.by(() => {
+    const m = new Map<string, Item[]>();
+    for (const it of shown) { const g = glyphKey(it); if (g) { if (!m.has(g)) m.set(g, []); m.get(g)!.push(it); } }
+    return [...m.entries()].sort(([a], [b]) => a.localeCompare(b))
+      .map(([glyph, its]) => ({ glyph, items: its.sort((a, b) => (PART[a.kind] ?? 9) - (PART[b.kind] ?? 9)) }));
+  });
+  let others = $derived(shown.filter((i) => !glyphKey(i)));
+  /** Glyphs: Find, by name or by how it's typed. */
+  let find = $state('');
+  let listed = $derived(find.trim() ? glyphGroups.filter((g) => `${g.glyph} ${typedAs(g.glyph)}`.toLowerCase().includes(find.trim().toLowerCase())) : glyphGroups);
+  /** The glyph open on the right ('' = Other changes); null = the first one. */
+  const OTHER = '';
+  let sel = $state<string | null>(null);
+  let selected = $derived(sel === OTHER ? null : (glyphGroups.find((g) => g.glyph === sel) ?? (sel === null || !others.length ? glyphGroups[0] : null) ?? null));
+  let selAt = $derived(selected ? listed.findIndex((g) => g.glyph === selected!.glyph) : -1);
+  let listEl = $state<HTMLElement | null>(null);
+  function go(step: number) {
+    const i = selAt + step;
+    if (i < 0 || i >= listed.length) return;
+    sel = listed[i].glyph;
+    queueMicrotask(() => listEl?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' }));
+  }
+  const clashed = (it: Item) => (mode === 'decide' ? clashes.has(it.id) : it.conflict);
+  /** A glyph's line in the list: what's decided for its parts. */
+  function groupState(its: Item[]): { cls: string; text: string; tip: string } {
+    const n = its.length, parts = `${n} change${n === 1 ? '' : 's'}`;
+    if (its.some(clashed)) return { cls: 'draft', text: mode === 'decide' ? 'Changed too' : 'Conflict', tip: mode === 'decide' ? 'Your Builder has changed some of it too since the request was sent' : 'Pick a side' };
+    if (readOnly || preview) return { cls: '', text: parts, tip: '' };
+    const kept = its.filter((i) => picks[i.id] === true).length;
+    if (kept === n) return { cls: 'saved', text: `Keep · ${n}`, tip: `Keeping all ${parts}` };
+    if (!kept) return { cls: 'danger', text: `Skip · ${n}`, tip: `Skipping all ${parts}` };
+    return { cls: 'info', text: `Keep ${kept} of ${n}`, tip: 'Keeping some of it' };
+  }
+  /** Keep or Skip all of a glyph (a conflict waits for its own pick). */
+  function pickGroup(its: Item[], v: boolean) {
+    const next = { ...picks };
+    for (const it of its) if (!it.conflict) next[it.id] = v;
+    picks = next;
+  }
+  /** A glyph's thumbnail: its new drawing, else the one it has. */
+  function thumbOf(g: { glyph: string; items: Item[] }): string | undefined {
+    const gi = g.items.find((i) => i.kind === 'glyph');
+    if (gi?.kind === 'glyph') return gi.theirs ?? gi.base ?? gi.current;
+    return current.svgs[g.glyph] ?? app.svgs[g.glyph];
+  }
+  /** The glyph's words, drawn before and with every change you keep (the request's spellings and drawings, which the
+   *  Builder hasn't got: the server shapes with the rows and the drawings it lacks). */
+  const newOnly = (svgs: Record<string, string>) => Object.fromEntries(Object.entries(svgs).filter(([n]) => !(n in app.serverSvgs)));
+  let tester = $derived.by(() => {
+    if (!grouped || !selected || !current.design) return null;
+    const m = applyMerge(items, Object.fromEntries(items.map((i) => [i.id, picks[i.id] === true])), current);
+    const after: Record<string, string> = { ...current.svgs, ...m.svgWrites };
+    for (const d of m.svgDeletes) delete after[d];
+    const g = selected.glyph, sp = m.typing[g] ?? bundle.typing[g] ?? current.typing[g];
+    const s = T.main(sp?.latin) || T.main(sp?.common) || T.main(sp?.simplified) || T.main(sp?.traditional);
+    return { glyph: g, words: s ? `${s} shang,${s},xia` : null, before: current.design, design: m.design,
+      typedBefore: { rows: T.toRecords(current.typing), svgs: newOnly(current.svgs) }, typed: { rows: T.toRecords(m.typing), svgs: newOnly(after) },
+      drawingsBefore: current.svgs, drawings: after };
+  });
 
   function setAll(v: boolean) { picks = Object.fromEntries(items.map((i) => [i.id, v])); }
   /** A new glyph, its spelling row and its place in an area travel together. */
@@ -472,98 +557,17 @@
   </span>
 {/snippet}
 
-{#if sending}<SendRequestDialog items={sendable} onTop={onTopTitles} onclose={() => (sending = false)} />{/if}
-
-<div class="review">
-  {#if mode !== 'sent'}
-  <div class="head">
-    <div>
-      <h2>{mode === 'mine' ? 'Your changes' : mode === 'import' ? `Import ${name}` : mode === 'decide' || preview ? 'The changes' : `${name}'s draft`}</h2>
-      <p class="muted">
-        saved {day(m.updated)} {hhmm(m.updated)}
-        {#if m.base.version || m.base.date}· compared with {fontOf(m.base)}{/if}
-        {#if mode === 'owner' && app.line?.date}· your Builder is on {day(app.line.date)}{/if}
-        {#if m.note}<br />“{m.note}”{/if}
-      </p>
-    </div>
-    <span class="spacer"></span>
-    {#if readOnly}
-      {#if mode === 'mine' && showChoices.length > 1}
-        <div class="showpick muted small" bind:this={showMenu}>Show
-          <button id="mine-show" class="sm face" onclick={() => (showing = !showing)} aria-haspopup="true" aria-expanded={showing}>
-            <span class="t">{showLabel}</span> <I.Dropdown size={14} /></button>
-          {#if showing}
-            <div class="float showmenu" role="group" aria-label="Changes to show">
-              <div class="quick">
-                <button class="quiet sm" onclick={() => (hide = [])} disabled={!hide.length}>Select all</button>
-                <button class="quiet sm" onclick={() => (hide = showChoices.map((c) => c.key))} disabled={hide.length === showChoices.length}>Clear all</button>
-              </div>
-              {#each showChoices as c (c.key)}
-                <label><input type="checkbox" checked={!hide.includes(c.key)} onchange={(e) => tickShow(c.key, e.currentTarget.checked)} />
-                  <span>{c.label} <span class="muted">({c.n})</span><br /><span class="muted small">{c.sub}</span></span></label>
-              {/each}
-            </div>
-          {/if}
-        </div>
-      {/if}
-      {#if mode === 'mine'}<a class="btnlink" href="/requests">Your Change Requests</a>{/if}
-      {#if onexport}<button onclick={onexport}>Export…</button>{/if}
-      {#if mode === 'mine' && !phone.on}
-        <button class="primary" onclick={openSend} disabled={!canSend}
-          title={canSend ? '' : items.length > done.length ? 'Every change is already in a Change Request. Change one again and what changed since can be sent.' : 'No changes to send yet'}><I.Send size={14} /> Send Change Request…</button>
-      {/if}
-    {:else}
-      <div class="seg" role="tablist">
-        <button class:on={filter === 'all'} onclick={() => (filter = 'all')}>All {items.length}</button>
-        <button class:on={filter === 'conflicts'} onclick={() => (filter = 'conflicts')}>{preview ? 'Changed here since' : 'Conflicts'} {conflicts.length}</button>
-        {#if !preview}<button class:on={filter === 'skipped'} onclick={() => (filter = 'skipped')}>Skipped {skipped.length}</button>{/if}
-      </div>
-      {#if !preview}
-        <button onclick={() => setAll(true)}>Keep all</button>
-        <button onclick={() => setAll(false)}>Skip all</button>
-      {/if}
-    {/if}
-  </div>
-  {/if}
-
-  {#if mode === 'mine' && showChoices.length > 1 && !shown.length && items.length > done.length}
-    <p class="empty">Nothing to show: tick a Change Request or Current draft in Show.</p>
-  {/if}
-  {#if mode === 'mine' && items.length && items.length === done.length}
-    <p class="empty">Nothing new: everything in your draft is in the font now.</p>
-  {/if}
-  {#if !items.length}
-    <p class="empty">{empty ?? (mode === 'sent' ? 'Everything in this request is already in the font.' : mode === 'mine' ? 'No changes yet: your draft is the same as the font.' : 'Nothing to apply: the Builder already has every change in this draft.')}</p>
-  {/if}
-
-  {#each sections as sec}
-    <!-- every section shows, changes or not, so it's clear where each kind would be -->
-      <h3><button class="link fold" aria-expanded={!folded[sec.title]} onclick={() => (folded = { ...folded, [sec.title]: !folded[sec.title] })}>
-        {#if folded[sec.title]}<I.Folded size={14} />{:else}<I.Unfolded size={14} />{/if}
-        {sec.title} <span class="muted">{sec.items.length}</span>
-      </button></h3>
-      {#if !folded[sec.title]}
-      {#if sec.title === 'Glossary' && mode === 'mine' && app.glossaryDirect}
-        <!-- an admin's glossary edits are saved online as versions, never in the draft (state.svelte.ts bundle()) -->
-        <div class="banner info">
-          <span class="ic"><I.Info /></span>
-          <span>As an admin, your glossary edits aren't in your draft, so they aren't listed here or sent in a Change Request.
-            {app.glossaryDirty ? 'You have glossary edits not saved yet: Save keeps them as a new version of the glossary online.' : 'Save keeps each edit as a new version of the glossary online.'}
-            <strong>Review and publish…</strong> in <a href="/glyphs?view=glossary">Glyphs › Glossary</a> puts it on the font page; <strong>History…</strong> there lists the versions.</span>
-        </div>
-      {/if}
-      {#if !sec.items.length}<p class="muted small none">No changes{mode === 'mine' && hide.length ? ' shown' : ''}.</p>{/if}
-      {#each sec.items as it (it.id)}
+{#snippet card(it: Item, title: string | null = null)}
         {@const v = view(it)}
         <div class="item" class:skip={picks[it.id] === false && !readOnly && !preview} class:conflict={it.conflict && !readOnly && !preview}>
           <div class="ihead">
-            <b class="key">{nameOf(it)}</b>
+            {#if title}<b class="part">{title}</b>{:else}<b class="key">{nameOf(it)}</b>{/if}
             <span class="tag {it.status}">{it.status}</span>
             {#if it.conflict && preview}<span class="pill info" data-tip="Changed here after the request was sent: below, before, the request's version, and your Builder's now"><I.Info size={14} />changed here since</span>
             {:else if it.conflict && !readOnly}<span class="pill danger"><I.Problem size={14} />Conflict</span>{/if}
             {#if clashes.has(it.id)}<span class="pill draft" data-tip="Your Builder has changed this too since the request was sent (on main, or by a request you tried). Below: before, the request's version, and yours. Keep or Skip as usual; when the release adds kept changes, you pick which one wins."><I.Warn size={14} />Changed in your Builder too</span>{/if}
             {#if it.kind === 'design'}<span class="muted sum">{it.summary.join(' · ')}</span>{/if}
-            {#if (it.kind === 'glyph' || (it.kind === 'design' && it.unit.type === 'member')) && typedAs(it.kind === 'glyph' ? it.key : it.unit.glyph ?? '')}
+            {#if !title && (it.kind === 'glyph' || (it.kind === 'design' && it.unit.type === 'member')) && typedAs(it.kind === 'glyph' ? it.key : it.unit.glyph ?? '')}
               <span class="muted sum typed" data-tip="How it's typed (Latin, symbol, 简体, 繁體)">typed <span class="mono">{typedAs(it.kind === 'glyph' ? it.key : it.unit.glyph ?? '')}</span></span>
             {/if}
             {#if it.kind === 'glossary-row'}<span class="muted sum">in {glossarySection(it)}</span>{/if}
@@ -649,9 +653,156 @@
             </div>
           {/if}
         </div>
-      {/each}{/if}
+{/snippet}
+{#snippet sectionList(secs: { title: string; items: Item[] }[])}
+  {#each secs as sec}
+    <!-- By kind: every section shows, changes or not, so it's clear where each kind would be (By glyph's Other changes: only the ones with changes) -->
+      <h3><button class="link fold" aria-expanded={!folded[sec.title]} onclick={() => (folded = { ...folded, [sec.title]: !folded[sec.title] })}>
+        {#if folded[sec.title]}<I.Folded size={14} />{:else}<I.Unfolded size={14} />{/if}
+        {sec.title} <span class="muted">{sec.items.length}</span>
+      </button></h3>
+      {#if !folded[sec.title]}
+      {#if sec.title === 'Glossary' && mode === 'mine' && app.glossaryDirect}
+        <!-- an admin's glossary edits are saved online as versions, never in the draft (state.svelte.ts bundle()) -->
+        <div class="banner info">
+          <span class="ic"><I.Info /></span>
+          <span>As an admin, your glossary edits aren't in your draft, so they aren't listed here or sent in a Change Request.
+            {app.glossaryDirty ? 'You have glossary edits not saved yet: Save keeps them as a new version of the glossary online.' : 'Save keeps each edit as a new version of the glossary online.'}
+            <strong>Review and publish…</strong> in <a href="/glyphs?view=glossary">Glyphs › Glossary</a> puts it on the font page; <strong>History…</strong> there lists the versions.</span>
+        </div>
+      {/if}
+      {#if !sec.items.length}<p class="muted small none">No changes{mode === 'mine' && hide.length ? ' shown' : ''}.</p>{/if}
+      {#each sec.items as it (it.id)}{@render card(it)}{/each}{/if}
   {/each}
+{/snippet}
 
+{#if sending}<SendRequestDialog items={sendable} onTop={onTopTitles} onclose={() => (sending = false)} />{/if}
+
+<div class="review" class:wide={grouped}>
+  {#if mode !== 'sent'}
+  <div class="head">
+    <div>
+      <h2>{mode === 'mine' ? 'Your changes' : mode === 'import' ? `Import ${name}` : mode === 'decide' || preview ? 'The changes' : `${name}'s draft`}</h2>
+      <p class="muted">
+        saved {day(m.updated)} {hhmm(m.updated)}
+        {#if m.base.version || m.base.date}· compared with {fontOf(m.base)}{/if}
+        {#if mode === 'owner' && app.line?.date}· your Builder is on {day(app.line.date)}{/if}
+        {#if m.note}<br />“{m.note}”{/if}
+      </p>
+    </div>
+    <span class="spacer"></span>
+    {#if canGroup}
+      <div class="seg" role="group" aria-label="Show the changes">
+        <button class:on={by === 'glyph'} aria-pressed={by === 'glyph'} onclick={() => (by = 'glyph')} data-tip="A glyph at a time: its drawing, typing, area and glossary row together">By glyph</button>
+        <button class:on={by === 'kind'} aria-pressed={by === 'kind'} onclick={() => (by = 'kind')} data-tip="Every drawing, then every spelling, every area change, layout and glossary">By kind</button>
+      </div>
+    {/if}
+    {#if readOnly}
+      {#if mode === 'mine' && showChoices.length > 1}
+        <div class="showpick muted small" bind:this={showMenu}>Show
+          <button id="mine-show" class="sm face" onclick={() => (showing = !showing)} aria-haspopup="true" aria-expanded={showing}>
+            <span class="t">{showLabel}</span> <I.Dropdown size={14} /></button>
+          {#if showing}
+            <div class="float showmenu" role="group" aria-label="Changes to show">
+              <div class="quick">
+                <button class="quiet sm" onclick={() => (hide = [])} disabled={!hide.length}>Select all</button>
+                <button class="quiet sm" onclick={() => (hide = showChoices.map((c) => c.key))} disabled={hide.length === showChoices.length}>Clear all</button>
+              </div>
+              {#each showChoices as c (c.key)}
+                <label><input type="checkbox" checked={!hide.includes(c.key)} onchange={(e) => tickShow(c.key, e.currentTarget.checked)} />
+                  <span>{c.label} <span class="muted">({c.n})</span><br /><span class="muted small">{c.sub}</span></span></label>
+              {/each}
+            </div>
+          {/if}
+        </div>
+      {/if}
+      {#if mode === 'mine'}<a class="btnlink" href="/requests">Your Change Requests</a>{/if}
+      {#if onexport}<button onclick={onexport}>Export…</button>{/if}
+      {#if mode === 'mine' && !phone.on}
+        <button class="primary" onclick={openSend} disabled={!canSend}
+          title={canSend ? '' : items.length > done.length ? 'Every change is already in a Change Request. Change one again and what changed since can be sent.' : 'No changes to send yet'}><I.Send size={14} /> Send Change Request…</button>
+      {/if}
+    {:else}
+      <div class="seg" role="tablist">
+        <button class:on={filter === 'all'} onclick={() => (filter = 'all')}>All {items.length}</button>
+        <button class:on={filter === 'conflicts'} onclick={() => (filter = 'conflicts')}>{preview ? 'Changed here since' : 'Conflicts'} {conflicts.length}</button>
+        {#if !preview}<button class:on={filter === 'skipped'} onclick={() => (filter = 'skipped')}>Skipped {skipped.length}</button>{/if}
+      </div>
+      {#if !preview}
+        <button onclick={() => setAll(true)}>Keep all</button>
+        <button onclick={() => setAll(false)}>Skip all</button>
+      {/if}
+    {/if}
+  </div>
+  {/if}
+
+  {#if mode === 'mine' && showChoices.length > 1 && !shown.length && items.length > done.length}
+    <p class="empty">Nothing to show: tick a Change Request or Current draft in Show.</p>
+  {/if}
+  {#if mode === 'mine' && items.length && items.length === done.length}
+    <p class="empty">Nothing new: everything in your draft is in the font now.</p>
+  {/if}
+  {#if !items.length}
+    <p class="empty">{empty ?? (mode === 'sent' ? 'Everything in this request is already in the font.' : mode === 'mine' ? 'No changes yet: your draft is the same as the font.' : 'Nothing to apply: the Builder already has every change in this draft.')}</p>
+  {/if}
+
+  {#if grouped}
+    <div class="bg">
+      <div class="glist">
+        <div class="gfind"><input type="search" bind:value={find} placeholder="Find a glyph" aria-label="Find a glyph" spellcheck="false" />
+          <span class="muted small">{glyphGroups.length} glyph{glyphGroups.length === 1 ? '' : 's'}</span></div>
+        <ul bind:this={listEl} aria-label="Glyphs">
+          {#each listed as g (g.glyph)}
+            {@const st = groupState(g.items)}
+            <li><button class="gli" aria-current={selected?.glyph === g.glyph} onclick={() => (sel = g.glyph)}>
+              <span class="th"><SvgText text={thumbOf(g)} size={40} /></span>
+              <span class="gname"><span class="key">{g.glyph}</span><span class="muted small">{(g.items.find((i) => i.kind === 'glyph') ?? g.items[0]).status}{#if typedAs(g.glyph)} · <span class="mono">{typedAs(g.glyph).split(' · ')[0]}</span>{/if}</span></span>
+              <span class="gst {st.cls}" data-tip={st.tip || undefined}>
+                {#if st.cls === 'saved'}<I.Check size={12} />{:else if st.cls === 'danger'}<I.Close size={12} />{:else if st.cls === 'draft'}<I.Warn size={12} />{:else if st.cls === 'info'}<I.Info size={12} />{/if}{st.text}</span>
+            </button></li>
+          {:else}
+            <li class="muted small nomatch">{glyphGroups.length ? 'No glyph matches.' : 'No glyph changes shown.'}</li>
+          {/each}
+        </ul>
+        <button class="gli others" aria-current={!selected} onclick={() => (sel = OTHER)} disabled={!others.length}>
+          <span class="gname"><b>Other changes</b><span class="muted small">{others.length ? sectionsOf(others).filter((x) => x.items.length).map((x) => `${x.title.replace(/:.*/, '')} ${x.items.length}`).join(' · ') : 'none'}</span></span>
+        </button>
+      </div>
+      <div class="gdetail">
+        {#if selected}
+          {@const st = groupState(selected.items)}
+          <div class="ghead">
+            <b class="key big">{selected.glyph}</b>
+            {#if typedAs(selected.glyph)}<span class="muted small">typed <span class="mono">{typedAs(selected.glyph)}</span></span>{/if}
+            <span class="muted small">{selAt + 1} of {listed.length}</span>
+            <span class="spacer"></span>
+            <button class="sm" onclick={() => go(-1)} disabled={selAt <= 0}><I.Prev size={14} /> Previous</button>
+            <button class="sm" onclick={() => go(1)} disabled={selAt < 0 || selAt >= listed.length - 1}>Next <I.Next size={14} /></button>
+            {#if !readOnly && !preview}
+              <div class="seg" role="group" aria-label="All of {selected.glyph}">
+                <button class:on={st.cls === 'saved'} onclick={() => pickGroup(selected!.items, true)} data-tip="Keep all of {selected.glyph}">Keep</button>
+                <button class:on={st.cls === 'danger'} onclick={() => pickGroup(selected!.items, false)} data-tip="Skip all of {selected.glyph}">Skip</button>
+              </div>
+            {/if}
+          </div>
+          {#each selected.items as it (it.id)}{@render card(it, partTitle(it))}{/each}
+          {#if tester}
+            <div class="item words">
+              <div class="ihead"><b class="part">Words</b><span class="muted small">drawn with the changes you keep{readOnly || preview ? '' : ': Keep or Skip redraws them'}</span></div>
+              {#key tester.glyph}
+                <WordTester glyph={tester.glyph} words={tester.words} before={tester.before} design={tester.design} typed={tester.typed} typedBefore={tester.typedBefore}
+                  drawings={tester.drawings} drawingsBefore={tester.drawingsBefore} size={72} />
+              {/key}
+            </div>
+          {/if}
+        {:else}
+          {@render sectionList(sectionsOf(others).filter((x) => x.items.length))}
+        {/if}
+      </div>
+    </div>
+  {:else}
+    {@render sectionList(sections)}
+  {/if}
   {#if done.length}
     <section class="infont">
       <h3><button class="link fold" aria-expanded={doneOpen} onclick={() => (doneOpen = !doneOpen)}>
@@ -710,6 +861,31 @@
 
 <style>
   .review { display: flex; flex-direction: column; gap: var(--space-5); max-width: 980px; }
+  /* By glyph: the glyphs listed on the left, the one picked on the right */
+  .review.wide { max-width: 1400px; }
+  .bg { display: grid; grid-template-columns: 280px minmax(0, 1fr); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--bg-panel); align-items: start; }
+  .glist { position: sticky; top: 0; display: flex; flex-direction: column; max-height: calc(100vh - 120px); border-right: 1px solid var(--border); background: var(--bg-app); border-radius: var(--radius-lg) 0 0 var(--radius-lg); min-height: 0; }
+  .gfind { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4); border-bottom: 1px solid var(--hairline); }
+  .gfind input { flex: 1; min-width: 0; }
+  .glist ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 0; }
+  .gli { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: var(--space-4); align-items: center; width: 100%; height: auto; padding: var(--space-3) var(--space-4); border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; background: none; text-align: left; font-weight: 400; }
+  .gli:hover { background: var(--bg-hover); }
+  .gli[aria-current='true'] { background: var(--sel-bg); box-shadow: inset 3px 0 0 var(--sel-border); }
+  .gli.others { grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--border); border-bottom: 0; border-radius: 0 0 0 var(--radius-lg); }
+  .gli .th :global(figure) { pointer-events: none; }
+  .gname { display: flex; flex-direction: column; min-width: 0; }
+  .gname > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .gst { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--t-caption); white-space: nowrap; color: var(--ink-muted); }
+  .gst.saved { color: var(--status-saved); }
+  .gst.danger { color: var(--status-danger); }
+  .gst.draft { color: var(--status-draft); }
+  .gst.info { color: var(--status-info); }
+  .nomatch { padding: var(--space-5); }
+  .gdetail { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5); min-width: 0; }
+  .ghead { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+  .key.big { font-size: var(--t-panel); }
+  .part { font-family: var(--font-display); font-weight: 500; font-size: var(--t-panel); }
+  .gdetail .item { padding: var(--space-4) var(--space-5); }
   .ihead .pill { max-width: 100%; min-width: 0; }
   .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
   .showpick { position: relative; display: inline-flex; align-items: center; gap: var(--space-2); align-self: center; }

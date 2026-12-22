@@ -1,5 +1,5 @@
 // Review's list of changes: a glyph's Before / After / overlay, and Your changes' Show menu.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import ReviewView from './ReviewView.svelte';
 import { makeBundle } from '$lib/bundle';
@@ -7,7 +7,9 @@ import { app } from '$lib/state.svelte';
 import type { Design } from '$lib/api';
 import { snapshot, type ChangeRequest } from '$lib/requests';
 
-afterEach(() => { document.body.innerHTML = ''; });
+// the tests below are about each change's card, listed By kind; By glyph has its own tests at the end
+beforeEach(() => { localStorage.setItem('jzp-review-by', 'kind'); });
+afterEach(() => { document.body.innerHTML = ''; localStorage.removeItem('jzp-review-by'); });
 
 const SVG = (d: string) => `<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`;
 const design = { version: 2, center: { x: 500, y: 300 }, areas: {}, layouts: [] } as unknown as Design;
@@ -166,5 +168,64 @@ describe('ReviewView', () => {
     expect(document.querySelector('.applybar')).toBeNull();
     expect(document.querySelector('.pickrow')).toBeNull();
     unmount(c);
+  });
+  describe('By glyph', () => {
+    // a Change Request adding md_n (drawing, spelling, a place in area a), changing md_o's drawing, and a word type's label
+    const row = { vert_variant: '', common: '', latin: 'nn', latin_alt: '', simplified: '你', traditional: '', pinyin: '' };
+    const d0 = { version: 2, center: { x: 500, y: 300 }, areas: { a: { label: 'Left', size: [350, 350], glyphs: ['md_o'] } },
+      layouts: [{ name: 'w', label: 'Word', slots: [], relationships: [] }] } as unknown as Design;
+    const d1 = JSON.parse(JSON.stringify(d0)) as Design;
+    d1.areas.a.glyphs.push('md_n'); (d1.layouts[0] as unknown as { label: string }).label = 'Word 2';
+    const font = { md_o: SVG('M0 0h5v5z') };
+    const mk = () => makeBundle({ design: d1, typing: { md_n: row }, svgs: { ...font, md_o: SVG('M1 1h5v5z'), md_n: SVG('M0 0h9v9z') },
+      baseDesign: d0, baseTyping: {}, baseSvgs: font, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+    const list = () => [...document.querySelectorAll('.glist ul .gli')].map((b) => b.querySelector('.key')?.textContent);
+    const parts = () => [...document.querySelectorAll('.gdetail .ihead .part')].map((p) => p.textContent);
+    const button = (t: string, root: ParentNode = document) => [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === t)!;
+    beforeEach(() => {
+      localStorage.removeItem('jzp-review-by');
+      app.lineSvgs = font; app.design = d0; app.typing = {}; app.svgs = font; app.requests = [];
+    });
+
+    it('lists each glyph once, with everything about it together, and the rest under Other changes', () => {
+      let choices: Record<string, 'keep' | 'skip'> = {};
+      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', get choices() { return choices; }, set choices(v) { choices = v; } } });
+      flushSync();
+      expect(button('By glyph').getAttribute('aria-pressed')).toBe('true');
+      expect(list()).toEqual(['md_n', 'md_o']);
+      expect(document.querySelector('.gfind')?.textContent).toContain('2 glyphs');
+      // the first glyph is open: its drawing, how it's typed, its area, then words drawn with what's kept
+      expect(parts()).toEqual(['Drawing', 'Character entry', 'Area · Left', 'Words']);
+      expect(document.querySelector('.ghead')?.textContent).toContain('typed nn');
+      expect((document.querySelector('.gdetail .words input') as HTMLInputElement).value).toBe('nn shang,nn,xia');
+      // Skip on the glyph skips all of it; the list says so
+      button('Skip', document.querySelector('.ghead')!).click(); flushSync();
+      expect(choices).toMatchObject({ 'glyph:md_n': 'skip', 'spelling:md_n': 'skip', 'design:member:a:md_n': 'skip', 'glyph:md_o': 'keep' });
+      expect(document.querySelector('.glist .gli .gst')?.textContent).toBe('Skip · 3');
+      // one part kept again: the glyph is kept in part
+      button('Keep', document.querySelectorAll('.gdetail .item')[1]).click(); flushSync();
+      expect(document.querySelector('.glist .gli .gst')?.textContent).toBe('Keep 1 of 3');
+      // Next, then Other changes: only the kinds that have some
+      button('Next').click(); flushSync();
+      expect(document.querySelector('.ghead .key')?.textContent).toBe('md_o');
+      expect(parts()).toEqual(['Drawing', 'Words']);
+      expect(document.querySelector('.others')?.textContent).toContain('Layout 1');
+      (document.querySelector('.others') as HTMLButtonElement).click(); flushSync();
+      expect([...document.querySelectorAll('.gdetail h3')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Layout 1']);
+      unmount(c);
+    });
+    it('Find narrows the list by name or spelling; By kind is the list as before, and stays picked', () => {
+      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei' } });
+      flushSync();
+      const find = document.querySelector('.gfind input') as HTMLInputElement;
+      find.value = '你'; find.dispatchEvent(new Event('input')); flushSync();
+      expect(list()).toEqual(['md_n']);
+      button('By kind').click(); flushSync();
+      expect(document.querySelector('.glist')).toBeNull();
+      expect([...document.querySelectorAll('h3')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim()))
+        .toEqual(['Glyph design 2', 'Character entry 1', 'Area: edit character assigned to areas 1', 'Layout 1', 'Glossary 0']);
+      expect(localStorage.getItem('jzp-review-by')).toBe('kind');
+      unmount(c);
+    });
   });
 });
