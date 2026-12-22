@@ -36,7 +36,7 @@
     "@lucide/svelte": "^1.94.0",
     "@supabase/supabase-js": "^2.120.0",
     "esm-potrace-wasm": "^0.5.1",
-    "fflate": "^0.8.2",
+    "fflate": "^0.8.4",
     "paper": "^0.17.0"
   }
 }
