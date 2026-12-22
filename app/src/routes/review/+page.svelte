@@ -76,23 +76,24 @@
   let draft = $state<ReviewDraft | null>(null);        // as it was when the request opened (null while loading)
   let notes = $state<Record<string, string>>({});
   let seen = $state<string[]>([]);
+  let examples = $state<Record<string, string>>({});
   let draftErr = $state<string | null>(null);
   let draftAt = $state<string | null>(null);
   let draftBusy = $state(false);
   let lastSaved = '';
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const draftOf = () => ({ picks: choices, notes, seen, reply, emailed_at: draft?.emailed_at ?? null });
+  const draftOf = () => ({ picks: choices, notes, examples, seen, reply, emailed_at: draft?.emailed_at ?? null });
   const draftKey = () => JSON.stringify(draftOf());
   async function openRequest(r: ChangeRequest) {
     pilot.review = null;
     current = r;
     reply = r.reply;
-    draft = null; draftErr = null; draftAt = null; notes = {}; seen = []; lastSaved = '';
+    draft = null; draftErr = null; draftAt = null; notes = {}; examples = {}; seen = []; lastSaved = '';
     let d: ReviewDraft | null = null;
     try { d = await loadReviewDraft(hosted.client!, r.id); } catch (e) { draftErr = (e as Error).message; }
     if (current?.id !== r.id) return;
     draft = d ?? emptyDraft();
-    if (d) { reply = d.reply || r.reply; notes = { ...d.notes }; seen = [...d.seen]; draftAt = d.updated_at; }
+    if (d) { reply = d.reply || r.reply; notes = { ...d.notes }; examples = { ...d.examples }; seen = [...d.seen]; draftAt = d.updated_at; }
   }
   /** Save the draft now (Save draft, leaving, or a while after a change). */
   async function saveDraft(quiet = true) {
@@ -280,7 +281,7 @@
     {#if draft}
       {#key current.id}
         <ReviewView bundle={current.bundle} mode="decide" name={current.title} requests={requests ?? []} decisions={{ ...current.decisions, ...draft.picks }}
-          ondecide={decide} bind:edited bind:choices bind:notes bind:seen ondraft={() => saveDraft(false)} {draftState} {draftBusy} />
+          ondecide={decide} bind:edited bind:choices bind:notes bind:seen bind:examples ondraft={() => saveDraft(false)} {draftState} {draftBusy} />
       {/key}
     {:else}
       <p class="muted">Opening your draft of this review…</p>

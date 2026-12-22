@@ -73,8 +73,10 @@ the tester's guide. In short:
    **By glyph** (the default) lists the glyphs the request touches on the
    left; pick one to see its drawing, character entry, area and glossary row
    together, each with Keep / Skip, plus Keep / Skip for the whole glyph, and
-   **Words**: the glyph alone and between 上 and 下, drawn before and with the
-   changes you're keeping. **Other changes** under the list holds the rest
+   **Words**: the glyph alone and between 上 and 下, drawn before and after
+   (the request without what you skip). **Add example to email** beside After
+   puts the words typed there on the glyph's card in the decisions email, as a
+   picture (`cao shangcaoxia`: the glyph next to 上 and 下). **Other changes** under the list holds the rest
    (word types, area boxes, the glossary's subtitles). **By kind** shows the
    changes as sections instead: every drawing, every spelling, and so on.
    A change your Builder has also changed since the request was sent (on main,
@@ -128,7 +130,7 @@ the tester's guide. In short:
    skip them or keep them. Then it opens the email to the author, written from
    your notes, much like Review › Feedback's update email:
    - your reply first, then a card for each glyph with a note or not kept as
-     sent (its drawing, what was kept, your note), the glyphs kept as sent in
+     sent (its drawing, what was kept, your note and example), the glyphs kept as sent in
      one line, and the other changes (word types, areas, the glossary's
      subtitles) with your note on them;
    - From `hi@jianzipufont.com`, BCC `hi@jianzipufont.com`, a subject, and the

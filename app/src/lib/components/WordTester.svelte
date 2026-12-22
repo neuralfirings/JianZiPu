@@ -19,7 +19,7 @@
 
   let {
     design = null, before = null, about = null, glyph = null, storageKey = null, showBoxes = false, size: size0 = 116, onpick,
-    words: words0 = null, typed = null, typedBefore = null, drawings = null, drawingsBefore = null
+    words: words0 = null, typed = null, typedBefore = null, drawings = null, drawingsBefore = null, toEmail = null, ontoemail
   }: {
     /** The design to position with (default: the app's, unsaved edits included). */
     design?: Design | null;
@@ -42,6 +42,11 @@
     typedBefore?: Typed | null;
     drawings?: Record<string, string> | null;
     drawingsBefore?: Record<string, string> | null;
+    /** Review: the words going into the email as an example (null: none, else the words when they were ticked); with
+     *  ontoemail, After shows an "Add example to email" box. */
+    toEmail?: string | null;
+    /** The box ticked (the words, as they are now and as they change) or cleared (null). */
+    ontoemail?: (words: string | null) => void;
   } = $props();
   type Typed = { rows: Record<string, string>[]; svgs: Record<string, string> };
 
@@ -137,11 +142,22 @@
     // only glyphs with spellings (letters, spaces and marks are in no area and need none)
     return [...used].filter((g) => g in app.typing && !areas.some((a) => a.glyphs.includes(g))).sort();
   });
+  // ticked: the email's example follows the words as they're typed
+  $effect(() => { const t = text.trim(); if (ontoemail && toEmail != null && t && t !== toEmail) ontoemail(t); });
+
   function random() {
     const all = Object.values(SAMPLE_SETS).flat();
     text = Array.from({ length: 8 }, () => all[Math.floor(Math.random() * all.length)]).join(' ');
   }
 </script>
+
+{#snippet emailBox()}
+  {#if ontoemail}
+    <label class="emailopt" data-tip="The email Save decisions… writes shows these words on this glyph's card, drawn as After draws them once you've decided">
+      <input type="checkbox" checked={toEmail != null} disabled={!text.trim()} onchange={(e) => ontoemail?.(e.currentTarget.checked ? text.trim() : null)} /> Add example to email
+    </label>
+  {/if}
+{/snippet}
 
 <div class="wt">
   <div class="row">
@@ -166,11 +182,11 @@
   {#if before && view === 'side'}
     <div class="sides">
       <div class="side"><span class="muted small">Before</span>{@render strip(resultBefore, false, null, drawingsBefore ?? drawings)}</div>
-      <div class="side"><span class="muted small">After</span>{@render strip(result, true)}</div>
+      <div class="side"><span class="sidehead"><span class="muted small">After</span>{@render emailBox()}</span>{@render strip(result, true)}</div>
     </div>
   {:else if before}
     <div class="sides"><div class="side">
-      <span class="muted small"><span class="key before">Before</span> · <span class="key after">After</span>, one over the other</span>
+      <span class="sidehead"><span class="muted small"><span class="key before">Before</span> · <span class="key after">After</span>, one over the other</span>{@render emailBox()}</span>
       {@render strip(result, true, resultBefore)}
     </div></div>
   {:else}
@@ -245,6 +261,8 @@
   .body .words { flex: 1; min-width: 0; }
   /* compare: before and after side by side, or the two drawn one over the other in Review's overlay colours */
   .sides { display: flex; gap: var(--space-5); flex: 1; min-width: 0; flex-wrap: wrap; }
+  .sidehead { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+  .emailopt { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--t-caption); }
   .side { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: var(--space-2); }
   .word.stack { position: relative; }
   .layer.under { position: absolute; inset: 0; pointer-events: none; --glyph: var(--ov-before); opacity: .55; }

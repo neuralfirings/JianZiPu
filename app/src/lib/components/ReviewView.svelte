@@ -29,9 +29,11 @@
   import WordTester from './WordTester.svelte';
   import type { About } from '$lib/sampleWords';
   import type { GlyphSummary, ReviewSummary } from '$lib/reviewDrafts';
+  import { api } from '$lib/api';
+  import { exampleLine, fitToInk } from '$lib/exampleSvg';
 
   let { bundle, mode, name, requests = [], onapplied, doneLabel, sides, preview = false, onexport, empty = null, after = null, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}),
-    notes = $bindable(null), seen = $bindable(null), ondraft, draftState = null, draftBusy = false }: {
+    notes = $bindable(null), seen = $bindable(null), examples = $bindable(null), ondraft, draftState = null, draftBusy = false }: {
     bundle: Bundle; mode: 'owner' | 'import' | 'mine' | 'sent' | 'decide'; name: string;
     /** decide: every Change Request, for a change made on top of an earlier one (it takes that one's change with it). */
     requests?: ChangeRequest[];
@@ -58,6 +60,8 @@
      *  glyphs looked at. Null: no notes (the list shows no marks). */
     notes?: Record<string, string> | null;
     seen?: string[] | null;
+    /** decide: per glyph, the words its email card shows as an example (the Words tester's Add example to email). */
+    examples?: Record<string, string> | null;
     /** decide: Save draft (your own copy of the review so far), and what it says about it ("Draft saved 10:42"). */
     ondraft?: () => void;
     draftState?: string | null;
@@ -287,7 +291,8 @@
       const gi = its.find((i) => i.kind === 'glyph');
       const status = gi ? gi.status as GlyphSummary['status'] : 'changed';
       const svg = gi?.kind === 'glyph' ? (gi.theirs ?? gi.base ?? null) : null;
-      return { glyph, typed: typedAs(glyph), status, svg, parts: its.map((i) => ({ title: partTitle(i), kept: kept(i) })), note: noteOf(glyph) };
+      return { glyph, typed: typedAs(glyph), status, svg, parts: its.map((i) => ({ title: partTitle(i), kept: kept(i) })), note: noteOf(glyph),
+        example: examples?.[glyph]?.trim() || undefined };
     });
     const others = items.filter((i) => !glyphKey(i)).map((i) => ({ title: nameOf(i), kept: kept(i) }));
     return { glyphs, others, otherNote: noteOf(''), kept: items.filter(kept).length, total: items.length };
@@ -333,20 +338,44 @@
     if (gi?.kind === 'glyph') return gi.theirs ?? gi.base ?? gi.current;
     return current.svgs[g.glyph] ?? app.svgs[g.glyph];
   }
-  /** The glyph's words, drawn before and with every change you keep (the request's spellings and drawings, which the
-   *  Builder hasn't got: the server shapes with the rows and the drawings it lacks). */
+  /** After: the request with what you skip taken out (an undecided change is in, as Try in Build & test has it): its
+   *  spellings and drawings, which the Builder hasn't got (the server shapes with the rows and the drawings it lacks). */
   const newOnly = (svgs: Record<string, string>) => Object.fromEntries(Object.entries(svgs).filter(([n]) => !(n in app.serverSvgs)));
-  let tester = $derived.by(() => {
-    if (!grouped || !selected || !current.design) return null;
-    const m = applyMerge(items, Object.fromEntries(items.map((i) => [i.id, picks[i.id] === true])), current);
+  let afterView = $derived.by(() => {
+    if (!current.design) return null;
+    const m = applyMerge(items, Object.fromEntries(items.map((i) => [i.id, picks[i.id] !== false])), current);
     const after: Record<string, string> = { ...current.svgs, ...m.svgWrites };
     for (const d of m.svgDeletes) delete after[d];
-    const g = selected.glyph, sp = m.typing[g] ?? bundle.typing[g] ?? current.typing[g];
-    const s = T.main(sp?.latin) || T.main(sp?.common) || T.main(sp?.simplified) || T.main(sp?.traditional);
-    return { glyph: g, words: s ? `${s} shang,${s},xia` : null, before: current.design, design: m.design,
-      typedBefore: { rows: T.toRecords(current.typing), svgs: newOnly(current.svgs) }, typed: { rows: T.toRecords(m.typing), svgs: newOnly(after) },
-      drawingsBefore: current.svgs, drawings: after };
+    return { m, design: m.design, typed: { rows: T.toRecords(m.typing), svgs: newOnly(after) }, svgs: after };
   });
+  /** The glyph's words, drawn before and after. */
+  let tester = $derived.by(() => {
+    if (!grouped || !selected || !current.design || !afterView) return null;
+    const { m } = afterView, g = selected.glyph, sp = m.typing[g] ?? bundle.typing[g] ?? current.typing[g];
+    const s = T.main(sp?.latin) || T.main(sp?.common) || T.main(sp?.simplified) || T.main(sp?.traditional);
+    return { glyph: g, words: examples?.[g] ?? (s ? `${s} shang,${s},xia` : null), before: current.design, design: afterView.design,
+      typedBefore: { rows: T.toRecords(current.typing), svgs: newOnly(current.svgs) }, typed: afterView.typed,
+      drawingsBefore: current.svgs, drawings: afterView.svgs };
+  });
+  function setExample(g: string, words: string | null) {
+    if (!examples) return;
+    const { [g]: _, ...rest } = examples;
+    examples = words ? { ...rest, [g]: words } : rest;
+  }
+  /** An example's words drawn as After draws them with the decisions as they are, as one SVG (null: nothing drew). */
+  async function drawExample(words: string): Promise<string | null> {
+    const v = afterView;
+    if (!v) return null;
+    const r = await api.words(v.design, words.split(/\s+/).filter(Boolean), v.typed);
+    const svg = r.ok ? exampleLine(r.words, v.svgs) : null;
+    return svg ? fitToInk(svg) : null;
+  }
+  /** Save decisions…: what was decided, the examples drawn. */
+  async function decideNow() {
+    const s = summary();
+    for (const g of s.glyphs) if (g.example) { try { g.exampleSvg = await drawExample(g.example); } catch { g.exampleSvg = null; } }
+    ondecide?.(decided(), s);
+  }
 
   function setAll(v: boolean) { picks = Object.fromEntries(items.map((i) => [i.id, v])); }
   /** decide: Save decisions… with changes undecided asks first; this decides them all one way, then goes on. */
@@ -354,7 +383,7 @@
   function resolveUndecided(v: boolean) {
     picks = { ...picks, ...Object.fromEntries(undecided.map((i) => [i.id, v])) };
     asked = false;
-    ondecide?.(decided(), summary());
+    void decideNow();
   }
   /** A new glyph, its spelling row and its place in an area travel together. */
   function pick(it: Item, v: boolean) {
@@ -842,10 +871,11 @@
           {#each selected.items as it (it.id)}{@render card(it, partTitle(it))}{/each}
           {#if tester}
             <div class="item words">
-              <div class="ihead"><b class="part">Words</b><span class="muted small">drawn with the changes you keep{readOnly || preview ? '' : ': Keep or Skip redraws them'}</span></div>
+              <div class="ihead"><b class="part">Words</b><span class="muted small">after: the request without what you skip{readOnly || preview ? '' : ', redrawn as you decide'}</span></div>
               {#key tester.glyph}
                 <WordTester glyph={tester.glyph} words={tester.words} before={tester.before} design={tester.design} typed={tester.typed} typedBefore={tester.typedBefore}
-                  drawings={tester.drawings} drawingsBefore={tester.drawingsBefore} size={72} />
+                  drawings={tester.drawings} drawingsBefore={tester.drawingsBefore} size={72}
+                  toEmail={mode === 'decide' && examples ? (examples[tester.glyph] ?? null) : null} ontoemail={mode === 'decide' && examples ? (w) => setExample(tester!.glyph, w) : undefined} />
               {/key}
             </div>
           {/if}
@@ -906,7 +936,7 @@
         {#if draftState}<span class="muted small">{draftState}</span>{/if}
         <button onclick={ondraft} disabled={draftBusy} data-tip="Your own copy of the review so far: Keep / Skip, your notes and reply. The requester doesn't see it. It also saves as you go.">Save draft</button>
       {/if}
-      <button class="primary" onclick={() => (undecided.length ? (asked = true) : ondecide?.(decided(), summary()))} data-tip="Write the email to the requester from your notes, then send it and save the decisions on the request">Save decisions…</button>
+      <button class="primary" onclick={() => (undecided.length ? (asked = true) : void decideNow())} data-tip="Write the email to the requester from your notes, then send it and save the decisions on the request">Save decisions…</button>
     </div>
   {:else if mode === 'mine' && phone.on && items.length}
     <!-- a phone: Send stays in reach at the bottom while the list scrolls -->

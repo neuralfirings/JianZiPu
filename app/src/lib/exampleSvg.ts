@@ -31,6 +31,21 @@ export function exampleSvg(pieces: WordPiece[], svgs: SvgMap, mark: string[], co
 }
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
+/** Words in a row as one SVG (Review's example beside a note: `cao shangcaoxia`), each word's parts where the live
+ *  preview put them, the words a third of an em apart. Null when nothing in them has a drawing. */
+export function exampleLine(words: { pieces: WordPiece[] }[], svgs: SvgMap, gap = 330): string | null {
+  const out: WordPiece[] = [];
+  let at = 0;
+  for (const w of words) {
+    const els = w.pieces.flatMap((p) => p.elements).filter((e) => e.glyph && parseSvg(drawingOf(e.glyph, svgs)));
+    if (!els.length) continue;
+    const x0 = Math.min(...els.map((e) => e.x)), x1 = Math.max(...els.map((e) => e.x + e.size[0]));
+    out.push(...w.pieces.map((p) => ({ ...p, elements: p.elements.map((e) => ({ ...e, x: e.x - x0 + at })) })));
+    at += x1 - x0 + gap;
+  }
+  return out.length ? exampleSvg(out, svgs, []) : null;
+}
+
 /** The example's frame moved onto its ink (measured in the page), a little padding round it, so no
  *  stroke that reaches past its part's box is cut off. In a browser only; elsewhere it comes back as is. */
 export function fitToInk(svg: string, doc: Document | undefined = typeof document === 'undefined' ? undefined : document): string {

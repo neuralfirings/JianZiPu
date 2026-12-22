@@ -10,7 +10,7 @@
   import { pilot } from '$lib/pilot.svelte';
   import { addressIn, addressList, fromOurDomain, MAIL_DOMAIN, UPDATE_BCC, UPDATE_FROM } from '$lib/feedback';
   import { uploadExample } from '$lib/feedbackFonts';
-  import { drawGlyph, reviewEmail, reviewSubject, type Outgoing, type ReviewSummary } from '$lib/reviewDrafts';
+  import { drawGlyph, exampleKey, reviewEmail, reviewSubject, type Outgoing, type ReviewSummary } from '$lib/reviewDrafts';
   import { onMount } from 'svelte';
 
   let { summary, title, requestId, name, to, reply, onsend, onsaveonly, onclose }: {
@@ -40,9 +40,11 @@
   onMount(() => {
     void (async () => {
       try {
-        // the drawings the email shows: the glyphs it has a card for
+        // the drawings the email shows: the glyphs it has a card for, and their examples
         for (const g of summary.glyphs) {
-          if (!g.svg || !(g.note.trim() || g.parts.some((p) => !p.kept))) continue;
+          // an example at 96 px to the em (its frame is in font units, 1000 to the em), so a stacked word stands taller
+          if (g.exampleSvg) { const vh = +(g.exampleSvg.match(/viewBox="[^"]*?([\d.]+)"/)?.[1] ?? 1000); const d = await drawGlyph(g.exampleSvg, Math.min(240, Math.max(40, Math.round(vh * 0.096)))); pics = { ...pics, [exampleKey(g.glyph)]: { ...d, url: URL.createObjectURL(d.blob) } }; }
+          if (!g.svg || !(g.note.trim() || g.example || g.parts.some((p) => !p.kept))) continue;
           const d = await drawGlyph(g.svg);
           pics = { ...pics, [g.glyph]: { ...d, url: URL.createObjectURL(d.blob) } };
         }

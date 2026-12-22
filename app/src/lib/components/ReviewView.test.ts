@@ -1,5 +1,5 @@
 // Review's list of changes: a glyph's Before / After / overlay, and Your changes' Show menu.
-import { describe, it, expect, afterEach, beforeEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import ReviewView from './ReviewView.svelte';
 import { makeBundle } from '$lib/bundle';
@@ -218,11 +218,12 @@ describe('ReviewView', () => {
       expect([...document.querySelectorAll('.gdetail h3')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Layout 1']);
       unmount(c);
     });
-    it('decide: a note on a glyph, the glyphs looked at, and Save decisions… hands over what was decided', () => {
-      const notes = box<Record<string, string>>({}), seen = box<string[]>([]);
+    it('decide: a note on a glyph, an example, the glyphs looked at, and Save decisions… hands over what was decided', async () => {
+      const notes = box<Record<string, string>>({}), seen = box<string[]>([]), examples = box<Record<string, string>>({});
       let got: unknown = null;
       const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei',
         get notes() { return notes.v; }, set notes(v) { notes.v = v!; }, get seen() { return seen.v; }, set seen(v) { seen.v = v!; },
+        get examples() { return examples.v; }, set examples(v) { examples.v = v!; },
         ondecide: (_d: unknown, s: unknown) => { got = s; } } });
       flushSync();
       expect(seen.v).toEqual(['md_n']);                               // the glyph open counts as looked at
@@ -232,6 +233,10 @@ describe('ReviewView', () => {
       ta.value = 'Too thin'; ta.dispatchEvent(new Event('input', { bubbles: true })); flushSync();
       expect(notes.v).toEqual({ md_n: 'Too thin' });
       expect(document.querySelector('.glist .hasnote')).not.toBeNull();
+      // the Words tester's After: Add example to email puts its words on the glyph's card
+      const tick = [...document.querySelectorAll('.gdetail .emailopt input')][0] as HTMLInputElement;
+      tick.click(); flushSync();
+      expect(examples.v).toEqual({ md_n: 'nn shang,nn,xia' });
       button('Skip', document.querySelectorAll('.gdetail .item')[1]).click(); flushSync();    // its character entry
       expect(document.querySelector('.glist .gst')?.textContent).toBe('1 of 3 decided');
       // the rest undecided: Save decisions… asks first; Keep them keeps them and goes on
@@ -239,9 +244,11 @@ describe('ReviewView', () => {
       expect(got).toBeNull();
       expect(document.querySelector('.banner.draft')?.textContent).toContain('4 changes are still undecided');
       button('Keep them').click(); flushSync();
+      await vi.waitFor(() => expect(got).not.toBeNull());
       const s = got as { glyphs: { glyph: string; note: string; parts: { title: string; kept: boolean }[] }[]; others: { title: string; kept: boolean }[]; kept: number; total: number };
       expect(s.glyphs.map((x) => x.glyph)).toEqual(['md_n', 'md_o']);
       expect(s.glyphs[0].note).toBe('Too thin');
+      expect((s.glyphs[0] as { example?: string }).example).toBe('nn shang,nn,xia');
       expect(s.glyphs[0].parts).toEqual([{ title: 'Drawing', kept: true }, { title: 'Character entry', kept: false }, { title: 'Area · Left', kept: true }]);
       expect(s.others).toEqual([{ title: 'Word type · Word 2', kept: true }]);
       expect([s.kept, s.total]).toEqual([4, 5]);

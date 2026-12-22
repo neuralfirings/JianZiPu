@@ -37,6 +37,16 @@ describe('the review email', () => {
     expect(m.html).toContain('Thank you.<br>Most are in.');
     expect(m.text).not.toMatch(/!/);
   });
+  it('an example on a glyph: its words, and their picture when it drew; a kept glyph with one gets a card', () => {
+    const s = sum();
+    s.glyphs[0].example = 'cao shangcaoxia';
+    s.glyphs[3].example = 'ying2 shang';
+    const m = reviewEmail(s, { title: 'T', reply: '', requestId: 'r1', image: (x) => (x === 'example:cao1_md' ? { src: 'blob:e', width: 150, height: 64 } : null) });
+    expect(m.text).toContain('  Too thin: thicken it.\n  For example, cao shangcaoxia (drawn in the HTML email)');
+    expect(m.html).toContain('<img src="blob:e" width="150" height="64" alt="cao shangcaoxia"');
+    expect(m.text).toContain('- ying2_md · ying2 (a new glyph): Kept\n  For example, ying2 shang');
+    expect(m.text).toContain('Kept as you sent it: yin1_md');
+  });
   it('nothing kept: not taken this time, and no word of a release; a name that is an email address isn\'t used', () => {
     const none = sum({ kept: 0, glyphs: [g({ parts: [{ title: 'Drawing', kept: false }] })], others: [] });
     const m = reviewEmail(none, { name: 'yo@example.com', title: 'T', reply: '', requestId: 'r1' });

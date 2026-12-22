@@ -9,12 +9,14 @@
 --                   automatic "reviewed" email: notify sends nothing for an update that sets reviewed_at (events.ts).
 --
 -- picks: {"<item id>": "keep" | "skip"}; notes: {"<glyph>": "…", "": "<a note on the other changes>"};
--- seen: the glyphs looked at; emailed_at: when the last email about this review went.
+-- examples: {"<glyph>": "cao shangcaoxia"}, words drawn on the glyph's card in the email (the Words tester's
+-- Add example to email); seen: the glyphs looked at; emailed_at: when the last email about this review went.
 
 create table if not exists public.review_drafts (
   request_id uuid primary key references public.change_requests (id) on delete cascade,
   picks jsonb not null default '{}'::jsonb,
   notes jsonb not null default '{}'::jsonb,
+  examples jsonb not null default '{}'::jsonb,
   seen text[] not null default '{}',
   reply text not null default '' check (length(reply) <= 20000),
   emailed_at timestamptz,
