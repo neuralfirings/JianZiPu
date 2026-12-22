@@ -197,18 +197,18 @@ describe('ReviewView', () => {
       expect(document.querySelector('.gfind')?.textContent).toContain('2 glyphs');
       // nothing decided yet
       expect([...document.querySelectorAll('.glist .gst')].map((x) => x.textContent)).toEqual(['Undecided · 3', 'Undecided · 1']);
-      expect(document.querySelector('.applybar')?.textContent).toContain('Keeping 0 · skipping 0 · 5 undecided');
+      expect(document.querySelector('.applybar .counts')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Approved 0 · Rejected 0 · Undecided 5');
       // the first glyph is open: its drawing, how it's typed, its area, then words drawn with what's kept
       expect(parts()).toEqual(['Drawing', 'Character entry', 'Area · Left', 'Words']);
       expect(document.querySelector('.ghead')?.textContent).toContain('typed nn');
       expect((document.querySelector('.gdetail .words input') as HTMLInputElement).value).toBe('nn shang,nn,xia');
-      // Skip on the glyph skips all of it; the list says so
-      button('Skip', document.querySelector('.ghead')!).click(); flushSync();
+      // Reject on the glyph rejects all of it; the list says so
+      button('Reject', document.querySelector('.ghead')!).click(); flushSync();
       expect(choices).toEqual({ 'glyph:md_n': 'skip', 'spelling:md_n': 'skip', 'design:member:a:md_n': 'skip' });   // only what's decided
-      expect(document.querySelector('.glist .gli .gst')?.textContent).toBe('Skip · 3');
-      // one part kept again: the glyph is kept in part
-      button('Keep', document.querySelectorAll('.gdetail .item')[1]).click(); flushSync();
-      expect(document.querySelector('.glist .gli .gst')?.textContent).toBe('Keep 1 of 3');
+      expect(document.querySelector('.glist .gli .gst')?.textContent).toBe('Rejected · 3');
+      // one part approved again: the glyph is approved in part
+      button('Approve', document.querySelectorAll('.gdetail .item')[1]).click(); flushSync();
+      expect(document.querySelector('.glist .gli .gst')?.textContent).toBe('Approved 1 of 3');
       // Next, then Other changes: only the kinds that have some
       button('Next').click(); flushSync();
       expect(document.querySelector('.ghead .key')?.textContent).toBe('md_o');
@@ -218,13 +218,13 @@ describe('ReviewView', () => {
       expect([...document.querySelectorAll('.gdetail h3')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Layout 1']);
       unmount(c);
     });
-    it('decide: a note on a glyph, an example, the glyphs looked at, and Save decisions… hands over what was decided', async () => {
+    it('decide: a note, an example, the glyphs looked at; Save decisions + email… hands over the ticked glyphs only', async () => {
       const notes = box<Record<string, string>>({}), seen = box<string[]>([]), examples = box<Record<string, string>>({});
-      let got: unknown = null;
+      let got: unknown = null, gotD: unknown = null;
       const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei',
         get notes() { return notes.v; }, set notes(v) { notes.v = v!; }, get seen() { return seen.v; }, set seen(v) { seen.v = v!; },
         get examples() { return examples.v; }, set examples(v) { examples.v = v!; },
-        ondecide: (_d: unknown, s: unknown) => { got = s; } } });
+        ondecide: (d: unknown, s: unknown) => { got = s; gotD = d; } } });
       flushSync();
       expect(seen.v).toEqual(['md_n']);                               // the glyph open counts as looked at
       expect(document.querySelector('.gfind')?.textContent).toContain('1 of 2 glyphs looked at');
@@ -237,21 +237,30 @@ describe('ReviewView', () => {
       const tick = [...document.querySelectorAll('.gdetail .emailopt input')][0] as HTMLInputElement;
       tick.click(); flushSync();
       expect(examples.v).toEqual({ md_n: 'nn shang,nn,xia' });
-      button('Skip', document.querySelectorAll('.gdetail .item')[1]).click(); flushSync();    // its character entry
-      expect(document.querySelector('.glist .gst')?.textContent).toBe('1 of 3 decided');
-      // the rest undecided: Save decisions… asks first; Keep them keeps them and goes on
-      button('Save decisions…').click(); flushSync();
-      expect(got).toBeNull();
-      expect(document.querySelector('.banner.draft')?.textContent).toContain('4 changes are still undecided');
-      button('Keep them').click(); flushSync();
+      button('Approve', document.querySelectorAll('.gdetail .item')[0]).click(); flushSync();  // its drawing (and with it the rest of a new glyph)
+      button('Reject', document.querySelectorAll('.gdetail .item')[1]).click(); flushSync();   // its character entry
+      expect(document.querySelector('.glist .gst')?.textContent).toBe('Approved 2 of 3');
+      // tick md_n only: Save decisions + email… takes it, and md_o and the other changes stay as they are
+      (document.querySelector('.glist li .tick input') as HTMLInputElement).click(); flushSync();
+      expect(document.querySelector('.tickall')?.textContent).toContain('1 ticked');
+      button('Save decisions + email…').click(); flushSync();
       await vi.waitFor(() => expect(got).not.toBeNull());
+      expect(gotD).toEqual({ 'glyph:md_n': 'keep', 'spelling:md_n': 'skip', 'design:member:a:md_n': 'keep' });
       const s = got as { glyphs: { glyph: string; note: string; parts: { title: string; kept: boolean }[] }[]; others: { title: string; kept: boolean }[]; kept: number; total: number };
-      expect(s.glyphs.map((x) => x.glyph)).toEqual(['md_n', 'md_o']);
+      expect(s.glyphs.map((x) => x.glyph)).toEqual(['md_n']);
       expect(s.glyphs[0].note).toBe('Too thin');
       expect((s.glyphs[0] as { example?: string }).example).toBe('nn shang,nn,xia');
       expect(s.glyphs[0].parts).toEqual([{ title: 'Drawing', kept: true }, { title: 'Character entry', kept: false }, { title: 'Area · Left', kept: true }]);
-      expect(s.others).toEqual([{ title: 'Word type · Word 2', kept: true }]);
-      expect([s.kept, s.total]).toEqual([4, 5]);
+      expect(s.others).toEqual([]);
+      expect([s.kept, s.total, (s as { rest?: number }).rest]).toEqual([2, 5, 2]);      // md_o and the word type still undecided
+      // nothing ticked: it takes everything, the undecided as Still deciding
+      button('Clear').click(); flushSync();
+      got = null;
+      button('Save decisions + email…').click(); flushSync();
+      await vi.waitFor(() => expect(got).not.toBeNull());
+      const all = got as typeof s;
+      expect(all.glyphs.map((x) => x.glyph)).toEqual(['md_n', 'md_o']);
+      expect(all.others).toEqual([{ title: 'Word type · Word 2', kept: false, open: true }]);
       unmount(c);
     });
     it('Find narrows the list by name or spelling; By kind is the list as before, and stays picked', () => {

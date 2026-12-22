@@ -32,7 +32,7 @@
   import { api } from '$lib/api';
   import { exampleLine, fitToInk } from '$lib/exampleSvg';
 
-  let { bundle, mode, name, requests = [], onapplied, doneLabel, sides, preview = false, onexport, empty = null, after = null, decisions = {}, ondecide, send = false, edited = $bindable(false), choices = $bindable({}),
+  let { bundle, mode, name, requests = [], onapplied, doneLabel, sides, preview = false, onexport, empty = null, after = null, decisions = {}, saved = null, ondecide, send = false, edited = $bindable(false), choices = $bindable({}),
     notes = $bindable(null), seen = $bindable(null), examples = $bindable(null), ondraft, draftState = null, draftBusy = false }: {
     bundle: Bundle; mode: 'owner' | 'import' | 'mine' | 'sent' | 'decide'; name: string;
     /** decide: every Change Request, for a change made on top of an earlier one (it takes that one's change with it). */
@@ -55,7 +55,10 @@
     send?: boolean;
     /** decide: the saved decisions to start from, and what Save decisions hands back. */
     decisions?: Record<string, 'keep' | 'skip'>;
-    ondecide?: (d: Record<string, 'keep' | 'skip'>, summary: ReviewSummary) => void;
+    /** decide: the decisions saved on the request (a glyph whose picks are all saved says so in the list). */
+    saved?: Record<string, 'keep' | 'skip'> | null;
+    /** decide: Save decisions + email…: the ticked glyphs' changes (null = still undecided) and the email's summary. */
+    ondecide?: (d: Record<string, 'keep' | 'skip' | null>, summary: ReviewSummary) => void;
     /** decide: your notes, a glyph at a time ('' = on the other changes), for the email Save decisions writes; and the
      *  glyphs looked at. Null: no notes (the list shows no marks). */
     notes?: Record<string, string> | null;
@@ -155,7 +158,6 @@
     seededPicks = JSON.stringify(picks);
   });
   let seededPicks = '';
-  const decided = () => Object.fromEntries(items.map((i) => [i.id, picks[i.id] ? 'keep' : 'skip'] as const));
   /** decide: the picks made so far (an undecided change isn't in it): what your draft of the review keeps. */
   const madeSoFar = () => Object.fromEntries(items.filter((i) => picks[i.id] !== undefined).map((i) => [i.id, picks[i.id] ? 'keep' : 'skip'] as const));
   $effect(() => {
@@ -284,18 +286,37 @@
   let looked = $derived(seen ? glyphGroups.filter((g) => seen!.includes(g.glyph)).length : 0);
   const noteOf = (g: string) => notes?.[g] ?? '';
   function setNote(g: string, v: string) { if (notes) notes = { ...notes, [g]: v }; }
-  /** What Save decisions decided, a glyph at a time, for the email (every change, whatever the filters show). */
-  function summary(): ReviewSummary {
-    const kept = (it: Item) => picks[it.id] === true;
-    const glyphs: GlyphSummary[] = byGlyph(items).map(({ glyph, items: its }) => {
+  /** decide: the glyphs ticked for the next Save decisions + email ('' = the other changes); none ticked = all of them. */
+  let ticked = $state<string[]>([]);
+  function tick(g: string, on: boolean) { ticked = on ? [...new Set([...ticked, g])] : ticked.filter((x) => x !== g); }
+  const keyOf = (it: Item) => glyphKey(it) ?? OTHER;
+  /** What Save decisions + email… covers: the ticked glyphs, or (none ticked, or By kind) everything. */
+  const covers = (): Set<string> => new Set(grouped && ticked.length ? ticked : items.map(keyOf));
+  /** A glyph's picks against the request's saved decisions: all saved as they are, or changed since. */
+  function savedState(its: Item[]): 'saved' | 'changed' | '' {
+    if (!saved) return '';
+    const on = its.filter((i) => saved![i.id]);
+    if (!on.length) return '';
+    if (on.some((i) => picks[i.id] !== (saved![i.id] === 'keep'))) return 'changed';
+    return on.length === its.length ? 'saved' : '';
+  }
+  /** What Save decisions + email… covers, a glyph at a time, for the email (whatever the filters show). */
+  function summary(cover: Set<string> = covers()): ReviewSummary {
+    const kept = (it: Item) => picks[it.id] === true, open = (it: Item) => picks[it.id] === undefined;
+    const part = (it: Item, title: string) => ({ title, kept: kept(it), ...(open(it) ? { open: true } : {}) });
+    const glyphs: GlyphSummary[] = byGlyph(items).filter((g) => cover.has(g.glyph)).map(({ glyph, items: its }) => {
       const gi = its.find((i) => i.kind === 'glyph');
       const status = gi ? gi.status as GlyphSummary['status'] : 'changed';
       const svg = gi?.kind === 'glyph' ? (gi.theirs ?? gi.base ?? null) : null;
-      return { glyph, typed: typedAs(glyph), status, svg, parts: its.map((i) => ({ title: partTitle(i), kept: kept(i) })), note: noteOf(glyph),
+      return { glyph, typed: typedAs(glyph), status, svg, parts: its.map((i) => part(i, partTitle(i))), note: noteOf(glyph),
         example: examples?.[glyph]?.trim() || undefined };
     });
-    const others = items.filter((i) => !glyphKey(i)).map((i) => ({ title: nameOf(i), kept: kept(i) }));
-    return { glyphs, others, otherNote: noteOf(''), kept: items.filter(kept).length, total: items.length };
+    const other = cover.has(OTHER);
+    const others = other ? items.filter((i) => !glyphKey(i)).map((i) => part(i, nameOf(i))) : [];
+    const covered = items.filter((i) => cover.has(keyOf(i)));
+    // undecided once this is saved: the covered ones still open, and the rest with nothing saved yet
+    const rest = items.filter((i) => (cover.has(keyOf(i)) ? open(i) : !saved?.[i.id])).length;
+    return { glyphs, others, otherNote: other ? noteOf(OTHER) : '', kept: covered.filter(kept).length, total: items.length, rest };
   }
   let others = $derived(shown.filter((i) => !glyphKey(i)));
   /** Glyphs: Find, by name or by how it's typed. */
@@ -303,6 +324,8 @@
   let listed = $derived(find.trim() ? glyphGroups.filter((g) => `${g.glyph} ${typedAs(g.glyph)}`.toLowerCase().includes(find.trim().toLowerCase())) : glyphGroups);
   /** The glyph open on the right ('' = Other changes); null = the first one. */
   const OTHER = '';
+  /** decide: a Change Request's changes are approved or rejected; elsewhere kept or skipped (brought into the Builder or not). */
+  let KEEP = $derived(mode === 'decide' ? 'Approve' : 'Keep'), SKIP = $derived(mode === 'decide' ? 'Reject' : 'Skip');
   let sel = $state<string | null>(null);
   let selected = $derived(sel === OTHER ? null : (glyphGroups.find((g) => g.glyph === sel) ?? (sel === null || !others.length ? glyphGroups[0] : null) ?? null));
   let selAt = $derived(selected ? listed.findIndex((g) => g.glyph === selected!.glyph) : -1);
@@ -322,6 +345,11 @@
     const kept = its.filter((i) => picks[i.id] === true).length, open = its.filter((i) => picks[i.id] === undefined).length;
     if (open === n) return { cls: 'open', text: `Undecided · ${n}`, tip: `Nothing decided yet: ${parts}` };
     if (open) return { cls: 'info', text: `${n - open} of ${n} decided`, tip: `${open} still undecided` };
+    if (mode === 'decide') {
+      if (kept === n) return { cls: 'saved', text: `Approved · ${n}`, tip: `Approving all ${parts}` };
+      if (!kept) return { cls: 'danger', text: `Rejected · ${n}`, tip: `Rejecting all ${parts}` };
+      return { cls: 'info', text: `Approved ${kept} of ${n}`, tip: 'Approving some of it' };
+    }
     if (kept === n) return { cls: 'saved', text: `Keep · ${n}`, tip: `Keeping all ${parts}` };
     if (!kept) return { cls: 'danger', text: `Skip · ${n}`, tip: `Skipping all ${parts}` };
     return { cls: 'info', text: `Keep ${kept} of ${n}`, tip: 'Keeping some of it' };
@@ -371,21 +399,15 @@
     const svg = r.ok ? exampleLine(r.words, v.svgs) : null;
     return svg ? fitToInk(svg) : null;
   }
-  /** Save decisions…: what was decided, the examples drawn. */
+  /** Save decisions + email…: the covered changes as they stand (null: undecided), and the email's summary, examples drawn. */
   async function decideNow() {
-    const s = summary();
+    const cover = covers(), s = summary(cover);
+    const d = Object.fromEntries(items.filter((i) => cover.has(keyOf(i))).map((i) => [i.id, picks[i.id] === undefined ? null : picks[i.id] ? 'keep' : 'skip'] as const));
     for (const g of s.glyphs) if (g.example) { try { g.exampleSvg = await drawExample(g.example); } catch { g.exampleSvg = null; } }
-    ondecide?.(decided(), s);
+    ondecide?.(d, s);
   }
 
   function setAll(v: boolean) { picks = Object.fromEntries(items.map((i) => [i.id, v])); }
-  /** decide: Save decisions… with changes undecided asks first; this decides them all one way, then goes on. */
-  let asked = $state(false);
-  function resolveUndecided(v: boolean) {
-    picks = { ...picks, ...Object.fromEntries(undecided.map((i) => [i.id, v])) };
-    asked = false;
-    void decideNow();
-  }
   /** A new glyph, its spelling row and its place in an area travel together. */
   function pick(it: Item, v: boolean) {
     const next = { ...picks, [it.id]: v };
@@ -674,8 +696,8 @@
             {/if}
             {#if !readOnly && !preview && !it.conflict}
               <div class="seg">
-                <button class:on={picks[it.id] === true} onclick={() => pick(it, true)}>Keep</button>
-                <button class:on={picks[it.id] === false} onclick={() => pick(it, false)}>Skip</button>
+                <button class:on={picks[it.id] === true} onclick={() => pick(it, true)}>{KEEP}</button>
+                <button class:on={picks[it.id] === false} class:rej={mode === 'decide' && picks[it.id] === false} onclick={() => pick(it, false)}>{SKIP}</button>
               </div>
             {/if}
           </div>
@@ -809,11 +831,11 @@
         <button class:on={filter === 'all'} onclick={() => (filter = 'all')}>All {items.length}</button>
         <button class:on={filter === 'conflicts'} onclick={() => (filter = 'conflicts')}>{preview ? 'Changed here since' : 'Conflicts'} {conflicts.length}</button>
         {#if mode === 'decide'}<button class:on={filter === 'undecided'} onclick={() => (filter = 'undecided')}>Undecided {undecided.length}</button>{/if}
-        {#if !preview}<button class:on={filter === 'skipped'} onclick={() => (filter = 'skipped')}>Skipped {skipped.length}</button>{/if}
+        {#if !preview}<button class:on={filter === 'skipped'} onclick={() => (filter = 'skipped')}>{mode === 'decide' ? 'Rejected' : 'Skipped'} {skipped.length}</button>{/if}
       </div>
       {#if !preview}
-        <button onclick={() => setAll(true)}>Keep all</button>
-        <button onclick={() => setAll(false)}>Skip all</button>
+        <button onclick={() => setAll(true)}>{KEEP} all</button>
+        <button onclick={() => setAll(false)}>{SKIP} all</button>
       {/if}
     {/if}
   </div>
@@ -834,12 +856,20 @@
       <div class="glist">
         <div class="gfind"><input type="search" bind:value={find} placeholder="Find a glyph" aria-label="Find a glyph" spellcheck="false" />
           <span class="muted small">{seen ? `${looked} of ` : ''}{glyphGroups.length} glyph{glyphGroups.length === 1 ? '' : 's'}{seen ? ' looked at' : ''}</span></div>
+        {#if mode === 'decide'}
+          {@const all = listed.length > 0 && listed.every((g) => ticked.includes(g.glyph))}
+          <div class="tickall"><label><input type="checkbox" checked={all} indeterminate={!all && listed.some((g) => ticked.includes(g.glyph))}
+            onchange={(e) => { const on = e.currentTarget.checked, ks = listed.map((g) => g.glyph); ticked = on ? [...new Set([...ticked, ...ks])] : ticked.filter((x) => !ks.includes(x)); }} /> Tick all shown</label>
+            <span class="muted small">{ticked.length ? `${ticked.length} ticked` : 'none ticked: Save decisions + email… takes all of them'}</span>
+            {#if ticked.length}<button class="quiet sm" onclick={() => (ticked = [])}>Clear</button>{/if}</div>
+        {/if}
         <ul bind:this={listEl} aria-label="Glyphs">
           {#each listed as g (g.glyph)}
             {@const st = groupState(g.items)}
-            <li><button class="gli" aria-current={selected?.glyph === g.glyph} onclick={() => (sel = g.glyph)}>
+            {@const sv = mode === 'decide' ? savedState(g.items) : ''}
+            <li class:ticks={mode === 'decide'}>{#if mode === 'decide'}<label class="tick" data-tip="Tick to save and email it with Save decisions + email…"><input type="checkbox" checked={ticked.includes(g.glyph)} onchange={(e) => tick(g.glyph, e.currentTarget.checked)} aria-label="Tick {g.glyph}" /></label>{/if}<button class="gli" aria-current={selected?.glyph === g.glyph} onclick={() => (sel = g.glyph)}>
               <span class="th"><SvgText text={thumbOf(g)} size={40} /></span>
-              <span class="gname"><span class="key">{#if seen && !seen.includes(g.glyph)}<span class="unseen" data-tip="Not looked at yet" aria-label="Not looked at yet"></span>{/if}{g.glyph}{#if noteOf(g.glyph).trim()} <span class="hasnote" data-tip="Has a note" aria-label="Has a note"><I.Note size={12} /></span>{/if}</span><span class="muted small">{(g.items.find((i) => i.kind === 'glyph') ?? g.items[0]).status}{#if typedAs(g.glyph)} · <span class="mono">{typedAs(g.glyph).split(' · ')[0]}</span>{/if}</span></span>
+              <span class="gname"><span class="key">{#if seen && !seen.includes(g.glyph)}<span class="unseen" data-tip="Not looked at yet" aria-label="Not looked at yet"></span>{/if}{g.glyph}{#if noteOf(g.glyph).trim()} <span class="hasnote" data-tip="Has a note" aria-label="Has a note"><I.Note size={12} /></span>{/if}</span><span class="muted small">{(g.items.find((i) => i.kind === 'glyph') ?? g.items[0]).status}{#if typedAs(g.glyph)} · <span class="mono">{typedAs(g.glyph).split(' · ')[0]}</span>{/if}</span>{#if sv}<span class="sv {sv}" data-tip={sv === 'saved' ? 'These decisions are saved on the request' : 'Changed since the decisions saved on the request'}>{#if sv === 'saved'}<I.Check size={11} /> Saved{:else}<I.Draft size={11} /> Changed since saved{/if}</span>{/if}</span>
               <span class="gst {st.cls}" data-tip={st.tip || undefined}>
                 {#if st.cls === 'saved'}<I.Check size={12} />{:else if st.cls === 'danger'}<I.Close size={12} />{:else if st.cls === 'draft'}<I.Warn size={12} />{:else if st.cls === 'info'}<I.Info size={12} />{:else if st.cls === 'open'}<I.Undecided size={12} />{/if}{st.text}</span>
             </button></li>
@@ -847,9 +877,10 @@
             <li class="muted small nomatch">{glyphGroups.length ? 'No glyph matches.' : 'No glyph changes shown.'}</li>
           {/each}
         </ul>
+        <div class="otherrow" class:ticks={mode === 'decide'}>{#if mode === 'decide' && others.length}<label class="tick" data-tip="Tick to save and email them with Save decisions + email…"><input type="checkbox" checked={ticked.includes(OTHER)} onchange={(e) => tick(OTHER, e.currentTarget.checked)} aria-label="Tick the other changes" /></label>{/if}
         <button class="gli others" aria-current={!selected} onclick={() => (sel = OTHER)} disabled={!others.length}>
           <span class="gname"><b>Other changes</b><span class="muted small">{others.length ? sectionsOf(others).filter((x) => x.items.length).map((x) => `${x.title.replace(/:.*/, '')} ${x.items.length}`).join(' · ') : 'none'}</span></span>
-        </button>
+        </button></div>
       </div>
       <div class="gdetail">
         {#if selected}
@@ -863,8 +894,8 @@
             <button class="sm" onclick={() => go(1)} disabled={selAt < 0 || selAt >= listed.length - 1}>Next <I.Next size={14} /></button>
             {#if !readOnly && !preview}
               <div class="seg" role="group" aria-label="All of {selected.glyph}">
-                <button class:on={st.cls === 'saved'} onclick={() => pickGroup(selected!.items, true)} data-tip="Keep all of {selected.glyph}">Keep</button>
-                <button class:on={st.cls === 'danger'} onclick={() => pickGroup(selected!.items, false)} data-tip="Skip all of {selected.glyph}">Skip</button>
+                <button class:on={st.cls === 'saved'} onclick={() => pickGroup(selected!.items, true)} data-tip="{KEEP} all of {selected.glyph}">{KEEP}</button>
+                <button class:on={st.cls === 'danger'} class:rej={mode === 'decide' && st.cls === 'danger'} onclick={() => pickGroup(selected!.items, false)} data-tip="{SKIP} all of {selected.glyph}">{SKIP}</button>
               </div>
             {/if}
           </div>
@@ -872,7 +903,7 @@
           {#each selected.items as it (it.id)}{@render card(it, partTitle(it))}{/each}
           {#if tester}
             <div class="item words">
-              <div class="ihead"><b class="part">Words</b><span class="muted small">before, and as the request has them (Keep or Skip doesn't change them: try your decisions in Build & test)</span></div>
+              <div class="ihead"><b class="part">Words</b><span class="muted small">before, and as the request has them (your decisions don't change them: try those in Build & test)</span></div>
               {#key tester.glyph}
                 <WordTester glyph={tester.glyph} words={tester.words} before={tester.before} design={tester.design} typed={tester.typed} typedBefore={tester.typedBefore}
                   drawings={tester.drawings} drawingsBefore={tester.drawingsBefore} size={72} afterTitle="The request"
@@ -919,25 +950,15 @@
   {/if}
 
   {#if mode === 'decide' && items.length}
-    {#if asked && undecided.length}
-      <div class="banner draft">
-        <span class="ic"><I.Warn /></span>
-        <span>{undecided.length} {undecided.length === 1 ? 'change is' : 'changes are'} still undecided. Decide {undecided.length === 1 ? 'it' : 'them'} first, or say what {undecided.length === 1 ? 'it gets' : 'they get'}.</span>
-        <span class="spacer"></span>
-        <button class="sm" onclick={() => { asked = false; filter = 'undecided'; }}>Show {undecided.length === 1 ? 'it' : 'them'}</button>
-        <button class="sm" onclick={() => resolveUndecided(false)}>Skip {undecided.length === 1 ? 'it' : 'them'}</button>
-        <button class="sm" onclick={() => resolveUndecided(true)}>Keep {undecided.length === 1 ? 'it' : 'them'}</button>
-      </div>
-    {/if}
     <div class="applybar">
-      <span>{`Keeping ${keeping.length} · skipping ${skipped.length}`}{#if undecided.length}{' · '}<b class="warn">{undecided.length} undecided</b>{/if}</span>
-      <span class="muted small grow">Decisions are saved on the request; nothing goes into the font yet. Kept changes go into the next release candidate.</span>
-      <button onclick={tryIt} data-tip="Bring the changes you're keeping, and the undecided ones, into your Builder as unsaved changes, and see them in Build & test. Undo takes them back out.">Try in Build & test</button>
+      <span class="counts"><span class="c app"><I.Check size={13} /> {`Approved ${keeping.length}`}</span>{' · '}<span class="c rej"><I.Close size={13} /> {`Rejected ${skipped.length}`}</span>{' · '}<span class="c open"><I.Undecided size={13} /> {`Undecided ${undecided.length}`}</span></span>
+      <span class="muted small grow">{grouped && ticked.length ? `Save decisions + email… saves the ${ticked.length} ticked: approved and rejected go on the request, undecided stay undecided. The rest stay in your draft.` : 'Tick glyphs in the list to save and email some of them; none ticked takes all of them. Nothing goes into the font yet.'}</span>
+      <button onclick={tryIt} data-tip="Bring the changes you're approving, and the undecided ones, into your Builder as unsaved changes, and see them in Build & test. Undo takes them back out.">Try in Build & test</button>
       {#if ondraft}
         {#if draftState}<span class="muted small">{draftState}</span>{/if}
-        <button onclick={ondraft} disabled={draftBusy} data-tip="Your own copy of the review so far: Keep / Skip, your notes and reply. The requester doesn't see it. It also saves as you go.">Save draft</button>
+        <button onclick={ondraft} disabled={draftBusy} data-tip="Your own copy of the review so far: Approve / Reject, your notes and reply. The requester doesn't see it. It also saves as you go.">Save draft</button>
       {/if}
-      <button class="primary" onclick={() => (undecided.length ? (asked = true) : void decideNow())} data-tip="Write the email to the requester from your notes, then send it and save the decisions on the request">Save decisions…</button>
+      <button class="primary" onclick={() => void decideNow()} data-tip="Write the email to the requester about the ticked glyphs (none ticked: all of them) from your notes, then send it and save their decisions on the request">Save decisions + email…</button>
     </div>
   {:else if mode === 'mine' && phone.on && items.length}
     <!-- a phone: Send stays in reach at the bottom while the list scrolls -->
@@ -980,6 +1001,21 @@
   .gst.draft { color: var(--status-draft); }
   .gst.info { color: var(--status-info); }
   .gst.open { color: var(--ink-muted); }
+  .glist li.ticks, .otherrow.ticks { display: flex; align-items: stretch; }
+  .glist li.ticks .gli, .otherrow.ticks .gli { flex: 1; min-width: 0; }
+  .otherrow { border-top: 1px solid var(--border); }
+  .otherrow .gli.others { border-top: 0; }
+  .tick { display: flex; align-items: center; padding: 0 0 0 var(--space-4); border-bottom: 1px solid var(--hairline); cursor: pointer; }
+  .tickall { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); font-size: var(--t-small); }
+  .tickall label { display: inline-flex; align-items: center; gap: var(--space-2); }
+  .sv { display: inline-flex; align-items: center; gap: 2px; font-size: var(--t-caption); }
+  .sv.saved { color: var(--status-saved); }
+  .sv.changed { color: var(--status-draft); }
+  .counts .c { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; white-space: nowrap; }
+  .counts .c.app { color: var(--status-saved); }
+  .counts .c.rej { color: var(--status-danger); }
+  .counts .c.open { color: var(--ink-muted); }
+  .seg button.on.rej { background: var(--status-danger-bg); border-color: var(--status-danger); color: var(--status-danger); }
   .nomatch { padding: var(--space-5); }
   .gdetail { display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5); min-width: 0; }
   .ghead { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }

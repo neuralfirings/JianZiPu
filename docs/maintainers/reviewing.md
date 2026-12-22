@@ -12,7 +12,7 @@ is kept apart from the font: see [The glossary](#the-glossary) below.
 
 ```
 tester (online Builder)          maintainer (Review: online or local; Release: local)
-  draft ──Send Change Request──▶ Sent ──Review: Keep / Skip──▶ In review ──Add to Next──▶ In Next
+  draft ──Send Change Request──▶ Sent ──Review: Approve / Reject──▶ In review ──Add to Next──▶ In Next
   ──Build candidate──▶ In a release candidate ──Publish──▶ Released
                          (In review goes straight to a candidate too, if it wasn't added to Next)
                          (all skipped: Declined; the tester can Withdraw until a change is kept)
@@ -105,9 +105,11 @@ the tester's guide. In short:
    chord"). To see how they differ, Undo, then use **Conflicts** on the request's
    page (step 3). Undo before you **Save** anything else, or the tried changes
    are saved with it.
-5. Choose **Keep** or **Skip** for each change, or **Keep all**. Every change
-   starts **Undecided**: the glyph list says *Undecided · 3*, *1 of 3 decided*,
-   *Keep · 3* or *Skip · 3*, and **Undecided** at the top lists the ones left.
+5. Choose **Approve** or **Reject** for each change, or **Approve all**. Every
+   change starts **Undecided**: the glyph list says *Undecided · 3*, *1 of 3
+   decided*, *Approved · 3*, *Rejected · 3* or *Approved 1 of 3*, and
+   **Undecided** at the top lists the ones left. A glyph whose decisions are
+   saved on the request says *Saved* (or *Changed since saved*).
    In By glyph, write **Your note** on a glyph as you go (too thin, not needed,
    send it again): the notes go into the email at step 7, and only admins see
    them until then. A blue dot marks a glyph you haven't opened yet. A new glyph
@@ -122,44 +124,53 @@ the tester's guide. In short:
 6. If you like, write a reply. The tester sees it on Your Change Requests and at
    the top of the email.
 
-   **Save draft** (beside Save decisions) keeps your review so far: Keep / Skip,
+   **Save draft** (beside Save decisions) keeps your review so far: Approve / Reject,
    your notes, the glyphs you've looked at and the reply. It also saves a couple
    of seconds after each change and when you leave, so you can stop and come back
    later, on this computer or another. It's yours: the tester sees nothing until
    step 7. (It's the `review_drafts` table, `supabase/015_review_drafts.sql`;
    until that has been run, leaving the request asks first, as before.)
-7. **Save decisions…** If changes are still undecided, it asks first: show them,
-   skip them or keep them. Then it opens the email to the author, written from
-   your notes, much like Review › Feedback's update email:
-   - your reply first, then a card for each glyph with a note or not kept as
-     sent (its drawing, what was kept, your note and example), the glyphs kept as sent in
-     one line, and the other changes (word types, areas, the glossary's
-     subtitles) with your note on them;
+7. **Save decisions + email…** A big request can go in rounds: tick the glyphs
+   to save now in the list (**Tick all shown**; **Other changes** has its own
+   tick). It takes the ticked glyphs as they stand: approved and rejected
+   changes are saved on the request, undecided ones stay undecided (and go in
+   the email under Still deciding, with your questions); unticked glyphs stay in
+   your draft. Nothing ticked (or By kind) takes everything. It opens the email
+   to the author, written from your notes, much like Review › Feedback's update
+   email:
+   - your reply first, then **Approved** (the glyphs in one line, a card for one
+     with a note or example), **Not approved this time** and **Still deciding**
+     (a card each: its drawing, the decision, your note and example), and the
+     other changes (word types, areas, the glossary's subtitles) with your note
+     on them; while some changes are still undecided it says you're still going
+     through the rest (subject "An update on your Change Request: …");
    - From `hi@jianzipufont.com`, BCC `hi@jianzipufont.com`, a subject, and the
      email itself, all editable there.
 
    **Send now** saves the decisions on the request (it becomes **In review**, or
-   **Declined** if you skipped everything), then sends the email. It replaces the
+   **Declined** once everything is rejected), then sends the email. With changes
+   still undecided, the request stays open for the next round. It replaces the
    automatic "Your Change Request has been reviewed" email, so the author gets
    only yours. **Save without an email** saves them and sends nothing; **Copy
    email** copies it to send yourself.
-   - Kept **glossary** changes (rows, a subtitle's settings, the titles) are
+   - Approved **glossary** changes (rows, a subtitle's settings, the titles) are
      saved into the glossary right then, as a new version with the note "Change
      Request: *title*". They aren't public yet: **Review and publish…** (Glyphs › Glossary) does that.
-   - A request whose kept changes were all glossary ones is finished: its status
+   - A request with every change decided whose approved ones were all glossary ones is finished: its status
      is **In the glossary** (stored as `released`, with no font version), its
      author gets that email.
 
 Saving decisions doesn't change the font or your files. The kept font changes
 wait for Add to Next or the next release candidate, whichever comes first. Until then, you can open the request again
 and change your decisions. A glossary change you kept is in the glossary
-already: switching it to Skip later doesn't take it out, so edit the glossary
+already: switching it to Reject later doesn't take it out, so edit the glossary
 (or bring an older version back with **History…**) to undo it.
 
 **Sending changes back** (a missing definition, say): write what's needed in the
-reply or the glyph's note, **Skip** those changes, then **Save decisions…**. The tester fixes them
+reply or the glyph's note, **Reject** those changes (or leave them undecided to
+ask a question first), then **Save decisions + email…**. The tester fixes them
 and sends them in a new request; the kept ones go on to the release. A fix to a
-change you kept comes as a change **On top of** this request. Skip all and the
+change you kept comes as a change **On top of** this request. Reject all and the
 request becomes Declined, and the tester gets your reply either way. There's no "needs changes" status.
 
 **Withdraw**: a tester can withdraw a request until you keep one of its
@@ -179,7 +190,7 @@ the font, so it doesn't go through releases. It lives in Supabase
 **Glossary**, signed in as an admin, in either Builder.
 
 ```
-tester's draft ──Change Request──▶ Review: Keep ──Save decisions──▶ a glossary version (not public)
+tester's draft ──Change Request──▶ Review: Approve ──Save decisions──▶ a glossary version (not public)
 your own edits in Glyphs › Glossary ──Save──▶ a glossary version (not public)
                           Review and publish… ──▶ jianzipufont.com
 ```
@@ -309,7 +320,7 @@ the page, and writes the same rows.
 | Sent | Waiting for review | the tester, by sending |
 | In review | Decisions saved; kept changes wait for the next release | you, Save decisions |
 | In Next | Its kept changes are in Next, the line the next release is made from. It goes into the next release started (one already open holds it for the release after) | Add to Next ([releasing.md](releasing.md#next)) |
-| Declined | Every change skipped | you, Save decisions |
+| Declined | Every change rejected | you, Save decisions |
 | Withdrawn | Taken back by the tester | the tester, until a change is kept |
 | In a release candidate | Its kept changes are in `v<version>-rc.N` | Build candidate |
 | Released | Its kept changes are in `v<version>` | Publish |

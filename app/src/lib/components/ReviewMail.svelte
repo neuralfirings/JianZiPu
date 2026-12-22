@@ -10,7 +10,7 @@
   import { pilot } from '$lib/pilot.svelte';
   import { addressIn, addressList, fromOurDomain, MAIL_DOMAIN, UPDATE_BCC, UPDATE_FROM } from '$lib/feedback';
   import { uploadExample } from '$lib/feedbackFonts';
-  import { drawGlyph, exampleKey, reviewEmail, reviewSubject, type Outgoing, type ReviewSummary } from '$lib/reviewDrafts';
+  import { carded, drawGlyph, exampleKey, reviewEmail, reviewSubject, type Outgoing, type ReviewSummary } from '$lib/reviewDrafts';
   import { onMount } from 'svelte';
 
   let { summary, title, requestId, name, to, reply, onsend, onsaveonly, onclose }: {
@@ -44,7 +44,7 @@
         for (const g of summary.glyphs) {
           // an example at 96 px to the em (its frame is in font units, 1000 to the em), so a stacked word stands taller
           if (g.exampleSvg) { const vh = +(g.exampleSvg.match(/viewBox="[^"]*?([\d.]+)"/)?.[1] ?? 1000); const d = await drawGlyph(g.exampleSvg, Math.min(240, Math.max(40, Math.round(vh * 0.096)))); pics = { ...pics, [exampleKey(g.glyph)]: { ...d, url: URL.createObjectURL(d.blob) } }; }
-          if (!g.svg || !(g.note.trim() || g.example || g.parts.some((p) => !p.kept))) continue;
+          if (!g.svg || !carded(g)) continue;
           const d = await drawGlyph(g.svg);
           pics = { ...pics, [g.glyph]: { ...d, url: URL.createObjectURL(d.blob) } };
         }
@@ -99,7 +99,6 @@
     if (edited && !confirm('Close it? Your changes to the email are lost (your notes stay).')) return;
     onclose();
   }
-  let kept = $derived(summary.kept), total = $derived(summary.total);
 </script>
 
 <div class="modal-bg" role="presentation" onclick={close}>
@@ -109,7 +108,7 @@
       <span class="spacer"></span>
       <button class="quiet sm" onclick={close} data-tip="Close" aria-label="Close"><I.Close /></button>
     </div>
-    <p class="muted small">“{title}”: keeping {kept} of {total}. Written from your notes: a card for each glyph with a note or not kept as sent, the rest named in one line. Edit it here, or close this and change your notes. Send now saves the decisions on the request, then sends this in place of the automatic email.</p>
+    <p class="muted small">“{title}”: {summary.glyphs.length} glyph{summary.glyphs.length === 1 ? '' : 's'}{summary.others.length ? ' and the other changes' : ''}{summary.rest ? `; ${summary.rest} change${summary.rest === 1 ? '' : 's'} still undecided after this` : ''}. Written from your notes under Approved, Not approved this time and Still deciding. Edit it here, or close this and change your notes. Send now saves the approved and rejected ones on the request (undecided stay undecided), then sends this in place of the automatic email.</p>
     {#if to}
       <div class="fields">
         <label for="rvm-from">From</label>

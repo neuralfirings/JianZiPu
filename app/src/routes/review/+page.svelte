@@ -88,7 +88,7 @@
     pilot.review = null;
     current = r;
     reply = r.reply;
-    draft = null; draftErr = null; draftAt = null; notes = {}; examples = {}; seen = []; lastSaved = '';
+    round = 0; draft = null; draftErr = null; draftAt = null; notes = {}; examples = {}; seen = []; lastSaved = '';
     let d: ReviewDraft | null = null;
     try { d = await loadReviewDraft(hosted.client!, r.id); } catch (e) { draftErr = (e as Error).message; }
     if (current?.id !== r.id) return;
@@ -121,13 +121,16 @@
   let draftState = $derived(draftErr ? null : draftBusy ? 'Saving draft…' : draftAt ? `Draft saved ${day(draftAt)} ${hhmm(draftAt)}` : null);
 
   /** Save decisions…: the email dialog, with what was decided. */
-  let mailing = $state<{ d: Record<string, 'keep' | 'skip'>; summary: ReviewSummary } | null>(null);
-  function decide(d: Record<string, 'keep' | 'skip'>, summary: ReviewSummary) {
+  /** Save decisions + email…: the ticked glyphs' changes as they stand (null: still undecided), and the email's summary. */
+  type Round = Record<string, 'keep' | 'skip' | null>;
+  let mailing = $state<{ d: Round; summary: ReviewSummary } | null>(null);
+  /** Bumped after a save that leaves changes undecided: the request opens again, ticks cleared. */
+  let round = $state(0);
+  function decide(d: Round, summary: ReviewSummary) {
     mailing = { d, summary };
   }
   async function sendDecisions(m: Outgoing) {
-    const r = current!, d = mailing!.d;
-    await saveOn(r, d);
+    const r = current!, d = await saveOn(current!, mailing!.d);
     try {
       await sendUpdate(hosted.client!, { ...m, ids: [], request: r.id });
     } catch (e) {
@@ -139,29 +142,42 @@
     done(r, d, `${r.author_name} gets your email.`);
   }
   async function saveWithoutEmail() {
-    const r = current!, d = mailing!.d;
-    await saveOn(r, d);
+    const r = current!, d = await saveOn(current!, mailing!.d);
     await saveDraft();
     done(r, d, 'No email was sent.');
   }
   /** Where to go once the decisions are saved (none: back to the list). */
   let leaveAfter: string | null | undefined;
-  /** Save the decisions on the request (kept glossary changes go into the glossary now). */
+  /** Save this round's decisions on the request, over the ones saved before (an undecided change has none). Approved
+   *  glossary changes go into the glossary now. Hands back the request's decisions as saved. */
   let glossNote = '';
-  async function saveOn(r: ChangeRequest, d: Record<string, 'keep' | 'skip'>) {
+  async function saveOn(r: ChangeRequest, round: Round): Promise<Record<string, 'keep' | 'skip'>> {
+    const d: Record<string, 'keep' | 'skip'> = { ...r.decisions };
+    for (const [id, v] of Object.entries(round)) { if (v) d[id] = v; else delete d[id]; }
     // kept glossary changes go into the glossary now (it's kept apart from the font); the rest waits for a release
-    const keptNow = Object.keys(d).filter((id) => d[id] === 'keep'), gloss = keptNow.filter(isGlossaryId);
+    const keptNow = Object.keys(round).filter((id) => round[id] === 'keep'), gloss = keptNow.filter(isGlossaryId);
     const brought = gloss.length ? await app.keepGlossaryFrom(r, gloss) : 0;
-    const onlyGlossary = app.glossaryDirect && gloss.length > 0 && gloss.length === keptNow.length;
+    const keptAll = Object.keys(d).filter((id) => d[id] === 'keep');
+    const allDecided = r.item_ids.every((id) => d[id]);
+    const onlyGlossary = app.glossaryDirect && allDecided && keptAll.length > 0 && keptAll.every(isGlossaryId);
     await saveDecisions(hosted.client!, r, d, reply, onlyGlossary);
     r.reply = reply; r.decisions = d;
-    glossNote = (onlyGlossary ? '' : ' Kept font changes go into the next release candidate.')
+    glossNote = (onlyGlossary || !keptNow.length ? '' : ' Approved font changes go into the next release candidate.')
       + (!gloss.length || !app.glossaryDirect ? '' : ` Its glossary ${gloss.length === 1 ? 'change is' : 'changes are'} saved in the glossary${brought ? '' : ' already'}: Review and publish (Glyphs › Glossary) puts ${gloss.length === 1 ? 'it' : 'them'} on the font page.`);
+    return d;
   }
   function done(r: ChangeRequest, d: Record<string, 'keep' | 'skip'>, mail: string) {
-    const kept = Object.values(d).filter((x) => x === 'keep').length;
-    pilot.say(kept ? `Saved: keeping ${kept} of ${r.item_ids.length} from "${r.title}". ${mail}${glossNote}` : `Declined "${r.title}". ${mail} Its changes stay in their draft.`);
+    const kept = Object.values(d).filter((x) => x === 'keep').length, open = r.item_ids.filter((id) => !d[id]).length;
     mailing = null;
+    if (open && !leaveAfter) {
+      // some still undecided: the request stays open, ticks cleared, for the next round
+      pilot.say(`Saved the decisions on "${r.title}": ${kept} approved so far, ${open} still undecided. ${mail}${glossNote}`);
+      round++;
+      requests = null;
+      return;
+    }
+    pilot.say(open ? `Saved the decisions on "${r.title}": ${kept} approved so far, ${open} still undecided. ${mail}${glossNote}`
+      : kept ? `Saved: approved ${kept} of ${r.item_ids.length} from "${r.title}". ${mail}${glossNote}` : `Declined "${r.title}". ${mail} Its changes stay in their draft.`);
     current = null;
     edited = false;
     requests = null;
@@ -201,7 +217,8 @@
   }
   const changesText = (r: ChangeRequest) => {
     const k = keptIds(r).length, n = r.item_ids.length;
-    return Object.keys(r.decisions).length ? `${n} · ${k} kept` : `${n}`;
+    const open = r.item_ids.filter((id) => !r.decisions[id]).length;
+    return !Object.keys(r.decisions).length ? `${n}` : open ? `${n} · ${k} approved · ${open} undecided` : `${n} · ${k} approved`;
   };
 
   // ---- testers' drafts (local Builder signed in as the admin)
@@ -276,12 +293,14 @@
       <textarea id="cr-reply" bind:value={reply} rows="3" maxlength="20000"></textarea>
     </label>
     {#if draftErr}<div class="banner {draftErr.includes('015_review_drafts') ? 'info' : 'danger'}"><span class="ic">{#if draftErr.includes('015_review_drafts')}<I.Info />{:else}<I.Problem />{/if}</span>
-      <span>Your draft of this review can't be saved: {draftErr} Until then Keep / Skip and notes stay on this page only.</span>
+      <span>Your draft of this review can't be saved: {draftErr} Until then Approve / Reject and notes stay on this page only.</span>
       {#if !draftErr.includes('015_review_drafts')}<button class="sm" onclick={() => saveDraft(false)}>Try again</button>{/if}</div>{/if}
     {#if draft}
       {#key current.id}
-        <ReviewView bundle={current.bundle} mode="decide" name={current.title} requests={requests ?? []} decisions={{ ...current.decisions, ...draft.picks }}
+        {#key round}
+        <ReviewView bundle={current.bundle} mode="decide" name={current.title} requests={requests ?? []} decisions={{ ...current.decisions, ...(round ? choices : draft.picks) }} saved={current.decisions}
           ondecide={decide} bind:edited bind:choices bind:notes bind:seen bind:examples ondraft={() => saveDraft(false)} {draftState} {draftBusy} />
+        {/key}
       {/key}
     {:else}
       <p class="muted">Opening your draft of this review…</p>
@@ -404,7 +423,7 @@
   <div class="modal-bg" role="presentation">
     <div class="modal" role="dialog" aria-labelledby="leave-title" tabindex="-1">
       <h3 id="leave-title" style="margin:0">Your review isn't saved</h3>
-      <p>Your draft of the review can't be saved ({draftErr ?? 'not loaded'}), so your Keep / Skip choices{reply.trim() !== (current?.reply ?? '').trim() ? ', notes and reply' : ' and notes'} on "{current?.title}" would be lost.</p>
+      <p>Your draft of the review can't be saved ({draftErr ?? 'not loaded'}), so your Approve / Reject choices{reply.trim() !== (current?.reply ?? '').trim() ? ', notes and reply' : ' and notes'} on "{current?.title}" would be lost.</p>
       <div class="row"><button class="primary" onclick={() => (leave = null)}>Keep reviewing</button><button onclick={doLeave}>Leave without saving</button></div>
     </div>
   </div>

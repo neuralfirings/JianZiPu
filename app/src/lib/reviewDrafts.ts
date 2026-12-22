@@ -50,8 +50,9 @@ export async function saveReviewDraft(c: SupabaseClient, requestId: string, d: O
 
 // ---------------------------------------------------------------- the email
 
-/** A part of a glyph's change (its drawing, character entry, area, glossary row) and whether it's kept. */
-export type Part = { title: string; kept: boolean };
+/** A part of a glyph's change (its drawing, character entry, area, glossary row): approved (kept), rejected, or not
+ *  decided yet (open). */
+export type Part = { title: string; kept: boolean; open?: boolean };
 export type GlyphSummary = {
   glyph: string; typed: string; status: 'added' | 'changed' | 'deleted';
   /** The request's drawing (for a glyph it takes out, the one it had), or null when the glyph's drawing didn't change. */
@@ -59,8 +60,9 @@ export type GlyphSummary = {
   /** The words typed as its example, and their drawing (an SVG, as the request has them), if any. */
   example?: string; exampleSvg?: string | null;
 };
-/** What Save decisions decided, a glyph at a time (ReviewView's By glyph), for the email. */
-export type ReviewSummary = { glyphs: GlyphSummary[]; others: Part[]; otherNote: string; kept: number; total: number };
+/** What Save decisions + email… covers (the ticked glyphs, or all), a glyph at a time (ReviewView's By glyph), for the
+ *  email: `kept` of them approved, `total` changes in the request, `rest` of those still undecided once this is saved. */
+export type ReviewSummary = { glyphs: GlyphSummary[]; others: Part[]; otherNote: string; kept: number; total: number; rest?: number };
 /** The email's picture keys: a glyph's drawing is its name, its example's exampleKey(glyph). */
 export const exampleKey = (glyph: string) => `example:${glyph}`;
 export type MailImage = { src: string; width: number; height: number };
@@ -73,34 +75,48 @@ export const REVIEW_SIGN_OFF = ['Best,', 'Nancy'];
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const html = (s: string) => esc(s.trim()).replace(/\n/g, '<br>');
 
-const whole = (g: GlyphSummary) => g.parts.every((p) => p.kept) ? 'kept' : g.parts.some((p) => p.kept) ? 'part' : 'skipped';
-const list = (ps: Part[]) => ps.map((p) => p.title.toLowerCase()).join(', ');
-/** A glyph's decision in words: "Kept", "Not taken this time", "Kept: drawing. Not taken this time: character entry." */
-export function decisionText(g: GlyphSummary): string {
-  const w = whole(g);
-  if (w === 'kept') return 'Kept';
-  if (w === 'skipped') return 'Not taken this time';
-  return `Kept: ${list(g.parts.filter((p) => p.kept))}. Not taken this time: ${list(g.parts.filter((p) => !p.kept))}.`;
+const APPROVED = 'Approved', REJECTED = 'Not approved this time', OPEN = 'Still deciding';
+/** Where a glyph stands: approved (all of it), rejected (some or all of it not approved), open (some not decided yet). */
+export function standing(g: Pick<GlyphSummary, 'parts'>): 'approved' | 'rejected' | 'open' {
+  if (g.parts.some((p) => p.open)) return 'open';
+  return g.parts.every((p) => p.kept) ? 'approved' : 'rejected';
 }
+const list = (ps: Part[]) => ps.map((p) => p.title.toLowerCase()).join(', ');
+/** A glyph's decision in words: "Approved", "Not approved this time", "Still deciding", or its parts each way
+ *  ("Approved: drawing. Not approved this time: character entry."). */
+export function decisionText(g: GlyphSummary): string {
+  const ok = g.parts.filter((p) => !p.open && p.kept), no = g.parts.filter((p) => !p.open && !p.kept), open = g.parts.filter((p) => p.open);
+  const n = g.parts.length;
+  if (ok.length === n) return APPROVED;
+  if (no.length === n) return REJECTED;
+  if (open.length === n) return OPEN;
+  return [[APPROVED, ok], [REJECTED, no], [OPEN, open]].filter(([, ps]) => (ps as Part[]).length)
+    .map(([t, ps]) => `${t}: ${list(ps as Part[])}.`).join(' ');
+}
+/** The glyphs the email gives a card: a note, an example, or not simply approved. */
+export const carded = (g: GlyphSummary) => !!(g.note.trim() || g.example?.trim() || standing(g) !== 'approved');
 const what = (g: GlyphSummary) => g.status === 'added' ? 'a new glyph' : g.status === 'deleted' ? 'taken out' : 'changed';
 /** How to greet them: their name, unless it's an email address. */
 const greet = (name: string | undefined) => `Hi${name && !name.includes('@') ? ' ' + name.trim() : ''},`;
 
-export function reviewSubject(s: Pick<ReviewSummary, 'kept'>, title: string) {
+export function reviewSubject(s: Pick<ReviewSummary, 'kept' | 'rest'>, title: string) {
+  if (s.rest) return `An update on your Change Request: ${title}`;
   return s.kept ? `Reviewed: ${title}` : `Not taken this time: ${title}`;
 }
 
-/** The email to a request's author once its decisions are saved: a card for each glyph with a note or not kept as it
- *  was sent (its drawing, the decision, the note), the rest named in one line, the other changes, and where to see it. */
+/** The email to a request's author once decisions are saved, in three parts: Approved (a line, and a card for one with a
+ *  note or example), Not approved this time and Still deciding (a card each: its drawing, the decision, the note, the
+ *  example); then the other changes and where to see it. With `rest`, it says the review goes on. */
 export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string; reply: string; requestId: string; image?: (key: string) => MailImage | null }): { subject: string; html: string; text: string } {
   const ink = '#2b2724', muted = '#5c5650', faint = '#78716a', line = '#ddd8d1', red = '#a3352b', green = '#2f6b3a';
   const subject = reviewSubject(s, o.title);
   const link = `${BUILDER_URL}/requests#${o.requestId}`;
-  const opening = s.kept
-    ? `Thank you for your Change Request “${o.title}”. I've reviewed it and kept ${s.kept} of its ${s.total} change${s.total === 1 ? '' : 's'}.`
-    : `Thank you for your Change Request “${o.title}”. I've reviewed it, and won't take its changes this time. They're still in your draft, so you can keep working on them and send them again.`;
-  const carded = s.glyphs.filter((g) => g.note.trim() || g.example?.trim() || whole(g) !== 'kept');
-  // an example: the words typed, then their picture (when it drew)
+  const n = s.glyphs.length;
+  const opening = s.rest
+    ? `Thank you for your Change Request “${o.title}”. Here's where ${n ? `${n} of its glyph${n === 1 ? '' : 's'}` : 'some of its changes'} stand${n === 1 ? 's' : ''}; I'm still going through the rest.`
+    : s.kept
+      ? `Thank you for your Change Request “${o.title}”. I've reviewed it and approved ${s.kept} of its ${s.total} change${s.total === 1 ? '' : 's'}.`
+      : `Thank you for your Change Request “${o.title}”. I've reviewed it, and won't take its changes this time. They're still in your draft, so you can keep working on them and send them again.`;
   const exampleHtml = (key: string, words: string | undefined) => {
     if (!words?.trim()) return '';
     const img = o.image?.(exampleKey(key)) ?? null;
@@ -108,47 +124,61 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
       + (img ? `<p style="margin:0"><img src="${esc(img.src)}" width="${Math.round(img.width)}" height="${Math.round(img.height)}" alt="${esc(words.trim())}" style="display:block;border:0"></p>` : '');
   };
   const exampleText = (words: string | undefined) => words?.trim() ? [`  For example, ${words.trim()} (drawn in the HTML email)`] : [];
-  const plain = s.glyphs.filter((g) => !carded.includes(g));
-  const cards: string[] = [], texts: string[] = [];
-  for (const g of carded) {
-    const img = g.svg ? o.image?.(g.glyph) ?? null : null, w = whole(g);
+  const card = (g: GlyphSummary) => {
+    const img = g.svg ? o.image?.(g.glyph) ?? null : null, st = standing(g);
     const title = [g.glyph, g.typed].filter(Boolean).join(' · ');
-    const colour = w === 'kept' ? green : w === 'skipped' ? red : ink;
-    cards.push([
-      `<div style="border:1px solid ${line};border-radius:6px;padding:14px 18px;margin:0 0 14px">`,
-      `<p style="margin:0 0 2px;font-size:18px;color:${ink}"><strong>${esc(title)}</strong></p>`,
-      `<p style="margin:0 0 8px;font-size:13px;color:${faint}">${esc(what(g))}</p>`,
-      img ? `<p style="margin:0 0 10px"><img src="${esc(img.src)}" width="${Math.round(img.width)}" height="${Math.round(img.height)}" alt="${esc(g.glyph)}" style="display:block;border:0"></p>` : '',
-      `<p style="margin:0 0 10px;color:${colour}"><strong>${esc(decisionText(g))}</strong></p>`,
-      g.note.trim() ? `<p style="margin:0">${html(g.note)}</p>` : '',
-      exampleHtml(g.glyph, g.example),
-      '</div>'
-    ].filter(Boolean).join(''));
-    texts.push([`- ${title} (${what(g)}): ${decisionText(g)}`, ...g.note.trim().split('\n').filter(Boolean).map((l) => '  ' + l), ...exampleText(g.example)].join('\n'));
+    const colour = st === 'approved' ? green : st === 'rejected' && g.parts.every((p) => !p.kept) ? red : ink;
+    return {
+      html: [
+        `<div style="border:1px solid ${line};border-radius:6px;padding:14px 18px;margin:0 0 14px">`,
+        `<p style="margin:0 0 2px;font-size:18px;color:${ink}"><strong>${esc(title)}</strong></p>`,
+        `<p style="margin:0 0 8px;font-size:13px;color:${faint}">${esc(what(g))}</p>`,
+        img ? `<p style="margin:0 0 10px"><img src="${esc(img.src)}" width="${Math.round(img.width)}" height="${Math.round(img.height)}" alt="${esc(g.glyph)}" style="display:block;border:0"></p>` : '',
+        `<p style="margin:0 0 10px;color:${colour}"><strong>${esc(decisionText(g))}</strong></p>`,
+        g.note.trim() ? `<p style="margin:0">${html(g.note)}</p>` : '',
+        exampleHtml(g.glyph, g.example),
+        '</div>'
+      ].filter(Boolean).join(''),
+      text: [`- ${title} (${what(g)}): ${decisionText(g)}`, ...g.note.trim().split('\n').filter(Boolean).map((l) => '  ' + l), ...exampleText(g.example)].join('\n')
+    };
+  };
+  const heading = (t: string) => `<p style="margin:20px 0 10px;font-size:17px;color:${ink}"><strong>${esc(t)}</strong></p>`;
+  const parts: string[] = [], texts: string[] = [];
+  const approved = s.glyphs.filter((g) => standing(g) === 'approved');
+  if (approved.length) {
+    const plain = approved.filter((g) => !carded(g)).map((g) => g.typed ? `${g.glyph} (${g.typed})` : g.glyph);
+    parts.push(heading(APPROVED));
+    texts.push(`${APPROVED}:`);
+    if (plain.length) { parts.push(`<p style="margin:0 0 14px">${esc(plain.join(', '))}</p>`); texts.push(plain.join(', ')); }
+    for (const g of approved.filter(carded)) { const c = card(g); parts.push(c.html); texts.push(c.text); }
   }
-  const keptPlain = plain.map((g) => g.typed ? `${g.glyph} (${g.typed})` : g.glyph);
-  if (keptPlain.length) {
-    cards.push(`<p style="margin:0 0 14px"><strong>Kept as you sent ${keptPlain.length === 1 ? 'it' : 'them'}:</strong> ${esc(keptPlain.join(', '))}</p>`);
-    texts.push(`Kept as you sent ${keptPlain.length === 1 ? 'it' : 'them'}: ${keptPlain.join(', ')}`);
+  for (const [st, t] of [['rejected', REJECTED], ['open', OPEN]] as const) {
+    const gs = s.glyphs.filter((g) => standing(g) === st);
+    if (!gs.length) continue;
+    parts.push(heading(t));
+    texts.push(`${t}:`);
+    for (const g of gs) { const c = card(g); parts.push(c.html); texts.push(c.text); }
   }
   if (s.others.length || s.otherNote.trim()) {
-    cards.push([
-      `<div style="border:1px solid ${line};border-radius:6px;padding:14px 18px;margin:0 0 14px">`,
+    const word = (p: Part) => (p.open ? OPEN.toLowerCase() : p.kept ? APPROVED.toLowerCase() : REJECTED.toLowerCase());
+    const col = (p: Part) => (p.open ? muted : p.kept ? green : red);
+    parts.push([
+      `<div style="border:1px solid ${line};border-radius:6px;padding:14px 18px;margin:14px 0">`,
       `<p style="margin:0 0 8px;font-size:18px;color:${ink}"><strong>Other changes</strong></p>`,
-      ...s.others.map((p) => `<p style="margin:0 0 4px;color:${muted}">${esc(p.title)}: <span style="color:${p.kept ? green : red}">${p.kept ? 'kept' : 'not taken this time'}</span></p>`),
+      ...s.others.map((p) => `<p style="margin:0 0 4px;color:${muted}">${esc(p.title)}: <span style="color:${col(p)}">${word(p)}</span></p>`),
       s.otherNote.trim() ? `<p style="margin:10px 0 0">${html(s.otherNote)}</p>` : '',
       '</div>'
     ].filter(Boolean).join(''));
-    texts.push(['Other changes:', ...s.others.map((p) => `- ${p.title}: ${p.kept ? 'kept' : 'not taken this time'}`),
+    texts.push(['Other changes:', ...s.others.map((p) => `- ${p.title}: ${word(p)}`),
       ...s.otherNote.trim().split('\n').filter(Boolean).map((l) => '  ' + l)].join('\n'));
   }
   const next = s.kept
-    ? 'The changes I kept go into the next release candidate. You can go on changing them in your draft: what you change from now on goes in a new request, on top of this one.'
+    ? 'The changes I approved go into the next release candidate. You can go on changing them in your draft: what you change from now on goes in a new request, on top of this one.'
     : '';
   const out = `<div style="font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.5;color:${ink};max-width:620px">`
     + `<p style="margin:0 0 12px">${esc(greet(o.name))}</p><p style="margin:0 0 16px">${esc(opening)}</p>`
     + (o.reply.trim() ? `<p style="margin:0 0 16px">${html(o.reply)}</p>` : '')
-    + cards.join('')
+    + parts.join('')
     + (next ? `<p style="margin:16px 0 0">${esc(next)}</p>` : '')
     + `<p style="margin:12px 0 0"><a href="${esc(link)}" style="color:#1d5fa8">See your Change Requests</a></p>`
     + `<p style="margin:16px 0 0">${esc(REVIEW_THANKS)}</p><p style="margin:12px 0 0">${REVIEW_SIGN_OFF.map(esc).join('<br>')}</p></div>`;
