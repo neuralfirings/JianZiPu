@@ -353,6 +353,48 @@ describe('ReviewView', () => {
       unmount(c);
       expect(pilot.toast).toBeNull();
     });
+    it('a glossary row goes with the new glyphs in it, as one change; one about no glyph changed here is under Other changes', async () => {
+      const layout = { groups: [{ id: 'g', title: 'G', sections: ['s'] }], sections: { s: { id: 's', title: 'Notes' } } };
+      const word = (w: string, glyphs: string[]) => ({ word: w, glyphs });
+      const b = makeBundle({ design: d0, typing: {}, svgs: { ...font, md_n: SVG('M0 0h9v9z'), md_p: SVG('M0 0h8v8z') }, baseDesign: d0, baseTyping: {}, baseSvgs: font,
+        glossary: { s: [{ glyph: 'md_o', meaning: 'new words' }, word('foobar', ['md_n', 'md_p', 'md_o']), word('foo', ['md_n']), word('old', ['md_o', 'md_q'])] },
+        baseGlossary: { s: [{ glyph: 'md_o', meaning: 'old words' }] }, glossaryLayout: layout, baseGlossaryLayout: layout,
+        base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+      let sum: { glyphs: { glyph: string }[]; kept: number; total: number; emailed?: Record<string, string> } | null = null, dec: Record<string, string | null> = {};
+      const c = mount(ReviewView, { target: document.body, props: { bundle: b, mode: 'decide', name: 'Mei', ondecide: (d, s) => { dec = d; sum = s; } } });
+      flushSync();
+      expect(list()).toEqual(['md_n', 'md_p']);
+      expect(parts()).toEqual(['Drawing', 'Glossary row · foobar', 'Glossary row · foo', 'Words']);
+      expect([...document.querySelectorAll('.sharedrow')].map((x) => x.textContent?.replace(/\s+/g, ' ').trim()))
+        .toEqual(["Contains multiple new characters: md_n, md_p. It's one change: what you set here applies under each of them."]);
+      // deciding it under one decides it under the other, which isn't reviewed for that
+      const rowCard = () => [...document.querySelectorAll('.gdetail .item')].find((x) => x.textContent?.includes('foobar'))!;
+      button('Approve', rowCard()).click(); flushSync();
+      button('md_p', document.querySelector('.sharedrow')!).click(); flushSync();
+      expect(document.querySelector('.ghead .key')?.textContent).toBe('md_p');
+      expect(button('Approve', rowCard()).classList.contains('on')).toBe(true);
+      expect(document.querySelectorAll('.glist .gst')[1].textContent?.trim()).toBe('1 of 2 decided');
+      expect(document.querySelectorAll('.glist ul .gname')[1].querySelector('.sv')).toBeNull();
+      button('Reject', rowCard()).click(); flushSync();
+      button('Previous').click(); flushSync();
+      expect(button('Reject', rowCard()).classList.contains('on')).toBe(true);
+      // saving one glyph takes the row along, once
+      button('Approve', document.querySelector('.ghead')!).click(); flushSync();
+      button('Reviewed, not emailed').click(); flushSync();
+      button('Save decisions + email…').click(); flushSync();
+      await vi.waitFor(() => expect(sum).not.toBeNull());
+      expect(sum!.glyphs.map((x) => x.glyph)).toEqual(['md_n']);
+      expect(dec).toEqual({ 'glyph:md_n': 'keep', 'glossary-row:s:w:foobar': 'keep', 'glossary-row:s:w:foo': 'keep' });
+      expect([sum!.kept, sum!.total]).toEqual([3, 6]);
+      // the rest of the glossary: a character that was there already
+      (document.querySelector('.gli.others') as HTMLButtonElement).click(); flushSync();
+      const other = document.querySelector('.gdetail')!.textContent!;
+      expect(document.querySelectorAll('.gdetail .item').length).toBe(2);
+      expect(other).toContain('md_o');
+      expect(other).toContain('old');
+      expect(other).not.toContain('foobar');
+      unmount(c);
+    });
     it('the list resizes by its edge (arrow keys, Home puts it back), and the width is kept', () => {
       const go = () => { const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei' } }); flushSync(); return c; };
       const width = () => (document.querySelector('.bg') as HTMLElement).style.getPropertyValue('--list-w');

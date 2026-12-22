@@ -78,8 +78,12 @@ the tester's guide. In short:
    sent; Try in Build & test tries your decisions together). **Add example to
    email** beside The request puts the words typed there on the glyph's card in
    the decisions email, as a picture (`cao shangcaoxia`: the requester's glyph
-   next to 上 and 下, with your note on why it's rejected). **Other changes** under the list holds the rest
-   (word types, area boxes, the glossary's subtitles). **By kind** shows the
+   next to 上 and 下, with your note on why it's rejected). A glossary row
+   written with several glyphs is under each new one in it, saying *Contains
+   multiple new characters*: it's one change, so deciding it under one decides it
+   under all. **Other changes** under the list holds the rest (word types, area
+   boxes, the glossary's subtitles, and rows for characters the request doesn't
+   change otherwise). **By kind** shows the
    changes as sections instead: every drawing, every spelling, and so on.
    A change your Builder has also changed since the request was sent (on main,
    or by a request you tried) is marked **Changed in your Builder too**, with

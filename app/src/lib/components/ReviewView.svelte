@@ -25,7 +25,7 @@
   import * as T from '$lib/typing';
   import SendRequestDialog from './SendRequestDialog.svelte';
   import GlossaryRowsDiff from './GlossaryRowsDiff.svelte';
-  import { footerHtml, markdown, metaSummary, sectionSummary, titlesSummary } from '$lib/glossary';
+  import { footerHtml, glyphsOfRow, markdown, metaSummary, sectionSummary, titlesSummary } from '$lib/glossary';
   import SvgText from './SvgText.svelte';
   import WordTester from './WordTester.svelte';
   import type { About } from '$lib/sampleWords';
@@ -262,20 +262,34 @@
 
   // By glyph: everything about one glyph together (its drawing, its spellings, its place in an area, its glossary
   // row), a glyph at a time, with words drawn the way the changes you keep would draw them. By kind: the sections above.
-  /** The glyph a change is about, or null for one about no single glyph (a word type, an area's box, a subtitle). */
-  function glyphKey(it: Item): string | null {
+  /** The glyph a change to its drawing, spellings or area is about. */
+  function ownGlyph(it: Item): string | null {
     if (it.kind === 'glyph' || it.kind === 'spelling') return it.key;
     if (it.kind === 'design' && it.unit.type === 'member') return it.unit.glyph ?? null;
-    if (it.kind === 'glossary-row' && it.row.startsWith('g:')) return it.row.slice(2);
     return null;
   }
+  /** The glyphs with a change of their own here (and any your draft of the review has a note on), and the new ones. */
+  const noted = untrack(() => Object.entries(notes ?? {}).filter(([g, v]) => g && v.trim()).map(([g]) => g));
+  let changedGlyphs = $derived(new Set([...noted, ...items.map(ownGlyph).filter((g): g is string => !!g)]));
+  let newGlyphs = $derived(new Set(items.filter((i) => i.kind === 'glyph' && i.status === 'added').map((i) => i.key)));
+  /** The glyphs a change is shown under; none for one about no glyph here (a word type, an area's box, a subtitle, a
+   *  glossary row whose glyph doesn't change otherwise): those are Other changes. A glossary row goes with its glyph,
+   *  and one written with several glyphs (定丙) with each new one among them: one change, shown under each. */
+  function glyphsOf(it: Item): string[] {
+    const own = ownGlyph(it);
+    if (own) return [own];
+    if (it.kind !== 'glossary-row') return [];
+    if (it.row.startsWith('g:')) return changedGlyphs.has(it.row.slice(2)) ? [it.row.slice(2)] : [];
+    const row = it.theirs ?? it.base;
+    return row ? [...new Set(glyphsOfRow(row))].filter((g) => newGlyphs.has(g)) : [];
+  }
   const PART: Record<string, number> = { glyph: 0, spelling: 1, design: 2, 'glossary-row': 3 };
-  /** A part's title in a glyph's view: Drawing, Character entry, Area · Character, Glossary row · Left hand. */
+  /** A part's title in a glyph's view: Drawing, Character entry, Area · Character, Glossary row · Left hand (its subtitle; the word of one written with several glyphs). */
   function partTitle(it: Item): string {
     if (it.kind === 'glyph') return 'Drawing';
     if (it.kind === 'spelling') return 'Character entry';
     if (it.kind === 'design') return it.label.replace(/ · [^·]*$/, '');
-    if (it.kind === 'glossary-row') return `Glossary row · ${glossarySection(it)}`;
+    if (it.kind === 'glossary-row') return `Glossary row · ${it.row.startsWith('g:') ? glossarySection(it) : glossaryWhat(it)}`;
     return nameOf(it);
   }
   const BY_KEY = 'jzp-review-by';
@@ -326,11 +340,11 @@
     return () => { ro.disconnect(); el.removeEventListener('scroll', fit); };
   });
   /** A phone keeps the sections: the list and a glyph side by side need a computer's width. */
-  let canGroup = $derived(!phone.on && items.some((i) => glyphKey(i)));
+  let canGroup = $derived(!phone.on && items.some((i) => glyphsOf(i).length));
   let grouped = $derived(canGroup && by === 'glyph');
   function byGlyph(list: Item[]) {
     const m = new Map<string, Item[]>();
-    for (const it of list) { const g = glyphKey(it); if (g) { if (!m.has(g)) m.set(g, []); m.get(g)!.push(it); } }
+    for (const it of list) for (const g of glyphsOf(it)) m.set(g, [...(m.get(g) ?? []), it]);
     return [...m.entries()].sort(([a], [b]) => a.localeCompare(b))
       .map(([glyph, its]) => ({ glyph, items: its.sort((a, b) => (PART[a.kind] ?? 9) - (PART[b.kind] ?? 9)) }));
   }
@@ -341,15 +355,17 @@
   /** decide: the glyphs ticked for the next Save decisions + email ('' = the other changes); none ticked = all of them. */
   let ticked = $state<string[]>([]);
   function tick(g: string, on: boolean) { ticked = on ? [...new Set([...ticked, g])] : ticked.filter((x) => x !== g); }
-  const keyOf = (it: Item) => glyphKey(it) ?? OTHER;
+  /** Where the list shows a change: under its glyphs, or Other changes. */
+  const keysOf = (it: Item): string[] => { const g = glyphsOf(it); return g.length ? g : [OTHER]; };
+  const coveredBy = (cover: Set<string>, it: Item) => keysOf(it).some((k) => cover.has(k));
   /** What Save decisions + email… covers: the ticked glyphs, or (none ticked, or By kind) everything. */
-  const covers = (): Set<string> => new Set(grouped && ticked.length ? ticked : items.map(keyOf));
+  const covers = (): Set<string> => new Set(grouped && ticked.length ? ticked : items.flatMap(keysOf));
   /** A glyph's picks against the request's saved decisions: all saved as they are, changed since, or approved or
    *  rejected and not on the request yet (Feedback and Undecided are never saved on it). */
   function savedState(its: Item[]): 'saved' | 'changed' | 'unsaved' | '' {
     const was = (i: Item) => saved?.[i.id];
     if (its.some((i) => was(i) && standOf(i.id) !== was(i))) return 'changed';
-    if (its.some((i) => !was(i) && picks[i.id] !== undefined)) return 'unsaved';
+    if (its.some((i) => !was(i) && picks[i.id] !== undefined) && (decidedOwn(its) || its.some(was))) return 'unsaved';
     return its.length && its.every(was) ? 'saved' : '';
   }
   /** What Save decisions + email… covers, a glyph at a time, for the email (whatever the filters show). */
@@ -364,14 +380,14 @@
         example: examples?.[glyph]?.trim() || undefined };
     });
     const other = cover.has(OTHER);
-    const others = other ? items.filter((i) => !glyphKey(i)).map((i) => part(i, nameOf(i))) : [];
-    const covered = items.filter((i) => cover.has(keyOf(i)));
+    const others = other ? items.filter((i) => !glyphsOf(i).length).map((i) => part(i, nameOf(i))) : [];
+    const covered = items.filter((i) => coveredBy(cover, i));
     // undecided once this is saved: the covered ones still open, and the rest with nothing saved yet
-    const rest = items.filter((i) => (cover.has(keyOf(i)) ? open(i) : !saved?.[i.id])).length;
+    const rest = items.filter((i) => (coveredBy(cover, i) ? open(i) : !saved?.[i.id])).length;
     return { glyphs, others, otherNote: other ? noteOf(OTHER) : '', kept: covered.filter(kept).length, total: items.length, rest,
       emailed: Object.fromEntries([...byKey.keys()].filter((k) => said(k) && (cover.has(k) || wasEmailed(k))).map((k) => [k, said(k)])) };
   }
-  let others = $derived(shown.filter((i) => !glyphKey(i)));
+  let others = $derived(shown.filter((i) => !glyphsOf(i).length));
   /** Glyphs: Find, by name or by how it's typed. */
   let find = $state('');
   let listed = $derived(find.trim() ? glyphGroups.filter((g) => `${g.glyph} ${typedAs(g.glyph)}`.toLowerCase().includes(find.trim().toLowerCase())) : glyphGroups);
@@ -380,17 +396,19 @@
   /** Select all: what the list shows, and Other changes unless Find is narrowing it. */
   let selectable = $derived([...listed.map((g) => g.glyph), ...(others.length && !find.trim() ? [OTHER] : [])]);
   /** Every change by the glyph it's about ('' = the other changes), whatever the filters show. */
-  let byKey = $derived.by(() => { const m = new Map<string, Item[]>(); for (const i of items) m.set(keyOf(i), [...(m.get(keyOf(i)) ?? []), i]); return m; });
+  let byKey = $derived.by(() => { const m = new Map<string, Item[]>(); for (const i of items) for (const k of keysOf(i)) m.set(k, [...(m.get(k) ?? []), i]); return m; });
+  /** Something about this glyph itself is decided: a glossary row it shares with another, decided there, doesn't make it reviewed. */
+  const decidedOwn = (its: Item[]) => its.some((i) => glyphsOf(i).length < 2 && standOf(i.id) !== 'open');
   /** What the email would say about a glyph: where its changes stand, its note, its example ('' = nothing yet, so not reviewed). */
   function said(k: string): string {
     const d = (byKey.get(k) ?? []).filter((i) => standOf(i.id) !== 'open').map((i) => `${i.id}=${standOf(i.id)}`);
     const note = noteOf(k).trim(), example = k === OTHER ? '' : (examples?.[k]?.trim() ?? '');
-    return d.length || note || example ? JSON.stringify([d, note, example]) : '';
+    return decidedOwn(byKey.get(k) ?? []) || note || example ? JSON.stringify([d, note, example]) : '';
   }
   /** Its email has gone, and said what's here now. A review emailed before that was kept (null): what's saved on the request. */
   const wasEmailed = (k: string) => (emailed ? !!said(k) && emailed[k] === said(k) : savedState(byKey.get(k) ?? []) === 'saved');
   /** Marked unreviewed (or never opened) and nothing decided: a note kept on it doesn't make it reviewed. */
-  const unread = (k: string) => k !== OTHER && !!seen && !seen.includes(k) && (byKey.get(k) ?? []).every((i) => standOf(i.id) === 'open');
+  const unread = (k: string) => k !== OTHER && !!seen && !seen.includes(k) && !decidedOwn(byKey.get(k) ?? []);
   /** Reviewed, not emailed: of what Select all takes, the ones the email has something new to say about. */
   let reviewed = $derived(selectable.filter((k) => said(k) && !wasEmailed(k) && !unread(k)));
   /** Mark unreviewed: the ticked back to Undecided and not looked at, their notes and examples kept; the message's Undo puts them back. */
@@ -501,7 +519,7 @@
   /** Save decisions + email…: the covered changes as they stand (null: undecided), and the email's summary, examples drawn. */
   async function decideNow() {
     const cover = covers(), s = summary(cover);
-    const d = Object.fromEntries(items.filter((i) => cover.has(keyOf(i))).map((i) => [i.id, picks[i.id] === undefined ? null : picks[i.id] ? 'keep' : 'skip'] as const));
+    const d = Object.fromEntries(items.filter((i) => coveredBy(cover, i)).map((i) => [i.id, picks[i.id] === undefined ? null : picks[i.id] ? 'keep' : 'skip'] as const));
     for (const g of s.glyphs) if (g.example) { try { g.exampleSvg = await drawExample(g.example); } catch { g.exampleSvg = null; } }
     ondecide?.(d, s);
   }
@@ -804,6 +822,9 @@
               </div>
             {/if}
           </div>
+          {#if title && glyphsOf(it).length > 1}
+            <p class="muted small sharedrow"><I.Info size={14} /> Contains multiple new characters: {#each glyphsOf(it) as g, i (g)}{#if i}{', '}{/if}{#if g === selected?.glyph}<b class="mono">{g}</b>{:else}<button class="link mono" onclick={() => (sel = g)}>{g}</button>{/if}{/each}. It's one change: what you set here applies under each of them.</p>
+          {/if}
           {#if reverting?.id === it.id}
             {@const rv = reverting!}
             <div class="banner draft" role="alert">
@@ -1114,6 +1135,8 @@
   .gli .th :global(figure) { pointer-events: none; }
   .gname { display: flex; flex-direction: column; min-width: 0; }
   .gname > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sharedrow { margin: 0; }
+  .sharedrow :global(svg) { vertical-align: -2px; }
   .gsts { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1); }
   .gst { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--t-caption); white-space: nowrap; color: var(--ink-muted); }
   .gst.saved { color: var(--status-saved); }
