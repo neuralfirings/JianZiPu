@@ -194,6 +194,10 @@ says where it stands:
 - **N changed here since: pick**: changes your Builder has changed since the
   request was sent (main, or an earlier request). The button then says **Pick
   versions…**.
+- **Waits for a drawing: _glyph_**: you approved how that new glyph is typed, or
+  its place in an area, but not its drawing. The font can't be built with a glyph
+  that has no drawing, so that part isn't copied in; it comes in with a later
+  request whose drawing you approve.
 
 For changes changed here since, the screen opens that request with each marked
 **Conflict**: before, the request's version and your Builder's now, side by
@@ -646,6 +650,7 @@ glossary** draws it (`drafts.json` beside `published.json` in the public
 | a request | A visitor presses **Request a character** (中文, pinyin, meaning, where seen, photo, email). You get an email; it's in Review › Feedback as a **Character request**. | nothing |
 | a glossary row | In Glyphs › Glossary, add its row: a custom row (+ Add an entry's Advanced) with a `*` for its glyph until it's drawn. **Save** gives it its id (`r7kq2m`). | once the glossary is published, the row as you wrote it, its Output the `*` (a custom row names no glyph, so it doesn't wait for one) |
 | a draft | A tester draws the glyph and sends it with its row in a Change Request; you approve it in Review (or draw it yourself and put the glyph in the row). **Review and publish…** › **Publish glossary**. | on `/vnext`, a faded **Draft (not live yet)** row with its example as the font will set it; visitors can comment |
+| not yet available | You approve the row in Review but reject its glyph's drawing, or its character entry, then publish the glossary. | on `/vnext`, a faded **Not yet available** row that says what it waits for, without what you rejected ([reviewing.md](reviewing.md), "The glossary") |
 | in Next | **Add to Next** puts the glyph in Next and Next's font online (or **Put Next online**). | the same draft row on `/vnext`, its badge **Draft (vNext)**: the font `/vnext` draws with and its Download give have the glyph |
 | in a candidate | **Build candidate** puts the glyph in the candidate's font: its glossary page (`?rc=3.300-rc.1`) and `/vnext` draw the row with it. | the same draft on `/vnext`, drawn in the candidate's font |
 | released | **Publish** writes the published glossary for the new font. | the real row, on jianzipufont.com too |

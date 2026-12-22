@@ -171,6 +171,11 @@ the tester's guide. In short:
    automatic "Your Change Request has been reviewed" email, so the author gets
    only yours. **Save without an email** saves them and sends nothing; **Copy
    email** copies it to send yourself.
+   - An approved **character entry** or **place in an area** whose new glyph's
+     drawing you didn't approve waits: the font build stops on a glyph that's
+     named but not drawn. Review says so under it; the Release screen leaves it
+     out (**Waits for a drawing**) and brings it in with a later request whose
+     drawing you approve, even after this one is released.
    - Approved **glossary** changes (rows, a subtitle's settings, the titles) are
      saved into the glossary right then, as a new version with the note "Change
      Request: *title*". They aren't public yet: **Review and publish…** (Glyphs › Glossary) does that.
@@ -230,14 +235,28 @@ your own edits in Glyphs › Glossary ──Save──▶ a glossary version (no
   waiting row goes on the next release's page (`/vnext`; jianzipufont.com itself
   leaves them out) as a faded **Draft (not live yet)** row, with its
   words and a picture of its example, drawn from the glyphs in your Builder
-  (`drafts.json` in the `glossary` bucket). A glyph that's only in an approved Change
-  Request is drawn alone, from the request's file. Visitors can comment on a
+  (`drafts.json` in the `glossary` bucket). A glyph that's only in a Change Request
+  is drawn from the request. Visitors can comment on a
   draft: to ask for comments, send them `https://jianzipufont.com/vnext#coming`,
   which opens the page with **Show only these** on, listing just the drafts.
   Once a release has the glyph, the row is typed like the rest, by
-  itself. A row whose glyph your Builder can't draw is listed in the box and
-  left off the page. If a waiting row's glyph was renamed or deleted, edit the
+  itself. A row whose glyph neither your Builder nor a Change Request knows is
+  listed in the box and left off the page. If a waiting row's glyph was renamed or deleted, edit the
   row or remove it.
+- **A row approved, its glyph rejected.** The row goes on `/vnext` marked
+  **Not yet available**, never with the rejected drawing (`waits` and `note` in
+  `drafts.json`):
+
+  | You approved | You rejected | `/vnext` shows |
+  | --- | --- | --- |
+  | the row | the drawing and the character entry | its name and definition, an empty box, no spelling |
+  | a row with several characters | one character's drawing | the others drawn, an empty box for that one |
+  | the row and the drawing | the character entry | the drawing, "How to type it isn't decided yet" |
+  | the row and the character entry | the drawing | how to type it, an empty box |
+
+  Its name comes from the rejected entry, since nothing else says what to call
+  it. Once a later request's drawing or entry is approved, publish the glossary
+  again and it's an ordinary draft.
 - **A character on its way into the font** is a row too: add its row in
   Glyphs › Glossary, a custom row (+ Add an entry's Advanced) with a `*` for its
   glyph until it's drawn, and **Save**, which gives the row its id (`r7kq2m`).

@@ -582,7 +582,7 @@
     td.gid a.gh-link:hover, td.gid a.gh-link:focus-visible { color: var(--link); }
     .gh-tbd { color: var(--ink-faint); font-style: italic; font-size: 0.9rem; }
     .gh-badge { display: inline-flex; align-items: center; font-size: 0.75rem; font-weight: 600; line-height: 1; border-radius: 999px; padding: 4px 9px; border: 1px solid currentColor; white-space: nowrap; }
-    .gh-badge.planned { color: var(--gh-planned); background: var(--gh-planned-bg); border-style: dashed; }
+    .gh-badge.planned, .gh-badge.waits { color: var(--gh-planned); background: var(--gh-planned-bg); border-style: dashed; }
     .gh-badge.draft { color: var(--gh-draft); background: var(--gh-draft-bg); }
     .gh-badge.test, .gh-badge.draft.in-next { color: var(--gh-test); background: var(--gh-test-bg); }
     .gh-note { font-size: 0.875rem; color: var(--ink-muted); }
@@ -4719,7 +4719,7 @@
         } else if (comment) {
           var drawn = !!g.drawing;
           $('fb-title').textContent = 'Comment on ' + g.zh.split(' · ')[0];
-          $('fb-sub').textContent = (g.stage === 'planned' ? 'A character on its way into the font.' : g.stage === 'test' ? 'In the test font for ' + g.release + '.' : g.inNext ? 'Its draft design, in the vNext font.' : 'Its draft design.')
+          $('fb-sub').textContent = (g.stage === 'planned' || g.stage === 'waits' ? 'A character on its way into the font.' : g.stage === 'test' ? 'In the test font for ' + g.release + '.' : g.inNext ? 'Its draft design, in the vNext font.' : 'Its draft design.')
             + ' Comments come to me; they aren\'t shown on the page.';
           $('fb-msg-label').textContent = drawn ? 'What would you change?' : 'Your comment';
           $('fb-msg').placeholder = drawn ? 'e.g. The hook is too long. In my score it stops level with the bottom of the character.' : 'e.g. In my score it\'s written a little differently. Here is a photo.';
@@ -4885,6 +4885,8 @@
         planned: function () { return 'Planned'; },
         // a drawing to comment on: not in the font you download yet, or (inNext) in Next's, which this page draws with
         draft: function (g) { return g.inNext ? 'Draft (vNext)' : 'Draft (not live yet)'; },
+        // an approved row whose glyph isn't settled yet (its drawing was turned down, or how to type it): g.note says which
+        waits: function () { return 'Not yet available'; },
         test: function (g) { return 'In release ' + g.release; },
       };
       // a word's drawing sized in ems from its <svg> width and height (its viewBox without them);
@@ -4902,16 +4904,16 @@
       }
       function ghostPicture(g) {
         if (g.drawing) {
-          var im = document.createElement('img'); im.className = 'gh-draw' + (g.example ? ' word' : ''); im.src = g.drawing; im.loading = 'lazy';
+          var im = document.createElement('img'); im.className = 'gh-draw' + (g.example || g.whole ? ' word' : ''); im.src = g.drawing; im.loading = 'lazy';
           // a whole example word is drawn in the font's units (1000 to the em): show it at the size the
           // real rows' examples are set in (.gh-draw.word has their font size), so its characters match
           // theirs. Its size is read from the file, not the image: Safari on a phone gives an SVG a
           // naturalWidth that isn't its width, which drew a vertical word a quarter of its size.
-          if (g.example) sizeWord(im, g.drawing);
+          if (g.example || g.whole) sizeWord(im, g.drawing);
           im.alt = 'Draft drawing of ' + (g.example ? g.example[0].replace(/<\/?r>/g, '') : g.zh);
           return im;
         }
-        var nd = document.createElement('div'); nd.className = 'gh-notdrawn'; nd.textContent = 'not drawn yet';
+        var nd = document.createElement('div'); nd.className = 'gh-notdrawn'; nd.textContent = g.stage === 'waits' ? 'not yet available' : 'not drawn yet';
         return nd;
       }
       function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
@@ -5053,6 +5055,7 @@
         var count = function (st) { return shown.filter(function (g) { return g.stage === st; }).length; };
         var parts = [shown.length + (shown.length === 1 ? ' character' : ' characters') + ' on the way'];
         if (count('draft')) parts.push(count('draft') + (count('draft') === 1 ? ' draft' : ' drafts') + ' to comment on');
+        if (count('waits')) parts.push(count('waits') + ' not yet available');
         if (count('test')) parts.push(count('test') + ' in the test font');
         var box = $('coming-next');
         box.textContent = '';
@@ -5116,7 +5119,7 @@
           return (window.JZP_DRAFTS && j && Array.isArray(j.drafts) ? j.drafts : []).map(function (d) {
             // its drawing travels in the file: an image of its own
             d.drawing = d.svg ? 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg) : null;
-            d.stage = 'draft'; d.glyphs = d.glyphs || [];
+            d.stage = d.waits ? 'waits' : 'draft'; d.glyphs = d.glyphs || [];
             // Next's font (the one this page draws with) has every glyph it's drawn with: Draft (vNext)
             d.inNext = d.glyphs.length > 0 && d.glyphs.every(function (n) { return inFont.indexOf(n) >= 0; });
             return d;

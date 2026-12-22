@@ -211,6 +211,63 @@ export function snapshot(draft: Bundle, fontSvgs: SvgMap, chosen: string[]): { b
   return { bundle, itemIds: m.applied.map((i) => i.id) };
 }
 
+/** The glyphs a request names that nothing draws: it has (or stands on) a drawing for each, but `have` hasn't got
+ *  one: the drawing was rejected, or isn't decided yet. */
+export const undrawn = (b: Bundle, have: SvgMap): Set<string> =>
+  new Set([...Object.keys(b.svgs), ...Object.keys(b.base.svgs)].filter((g) => !(g in have)));
+
+/** A bundle without the changes that can't be built until `lacks` are drawn, each back as the bundle started: their
+ *  spellings, their places in areas, and links to them as a vertical form (the font build stops on a glyph that's
+ *  named but not drawn; a spacing rule that names one does nothing). `held`: the glyphs something waits for. */
+export function untilDrawn(b: Bundle, lacks: Set<string>): { bundle: Bundle; held: string[] } {
+  const held = new Set<string>(), typing: T.Typing = { ...b.typing }, was = b.base.typing;
+  for (const [g, s] of Object.entries(b.typing)) {
+    if (lacks.has(g)) {
+      if (JSON.stringify(s) === JSON.stringify(was[g])) continue;
+      if (was[g]) typing[g] = was[g]; else delete typing[g];
+      held.add(g);
+    } else if (s.vert_variant && lacks.has(s.vert_variant) && was[g]?.vert_variant !== s.vert_variant) {
+      typing[g] = { ...s, vert_variant: was[g]?.vert_variant ?? '' };
+      held.add(s.vert_variant);
+    }
+  }
+  const areas = Object.fromEntries(Object.entries(b.design.areas).map(([n, a]) => [n, { ...a, glyphs: a.glyphs.filter((g) => {
+    if (!lacks.has(g) || b.base.design.areas[n]?.glyphs.includes(g)) return true;
+    held.add(g);
+    return false;
+  }) }]));
+  return held.size ? { bundle: { ...b, typing, design: { ...b.design, areas } }, held: [...held].sort() } : { bundle: b, held: [] };
+}
+
+/** What a request brings into the font files: its approved changes, but the ones that wait for a drawing (`held`).
+ *  `svgs`: the drawings those files have now. */
+export function approvedFor(r: Pick<ChangeRequest, 'bundle' | 'item_ids' | 'decisions'>, fontSvgs: SvgMap, svgs: SvgMap): { bundle: Bundle; held: string[] } {
+  const { bundle } = snapshot(r.bundle, fontSvgs, keptIds(r));
+  return untilDrawn(bundle, undrawn(r.bundle, { ...svgs, ...bundle.svgs }));
+}
+
+/** What Change Requests know of glyphs the Builder hasn't got (`names`), for the font page's drafts, the newest
+ *  request first: drawings and spellings that weren't rejected; `names`, a glyph's entry whatever was decided (what
+ *  to call it while it has no spelling); and the areas each request puts them in, to lay a word out. */
+export type RequestGlyphs = { typing: T.Typing; svgs: SvgMap; names: T.Typing; areas: Record<string, string[]> };
+export function requestGlyphs(reqs: ChangeRequest[], names: string[]): RequestGlyphs {
+  const out: RequestGlyphs = { typing: {}, svgs: {}, names: {}, areas: {} };
+  for (const r of reqs) {
+    if (!['in_review', 'in_next', 'in_candidate', 'released'].includes(r.status)) continue;
+    const stands = (id: string) => r.item_ids.includes(id) && r.decisions[id] !== 'skip', b = r.bundle;
+    for (const g of names) {
+      if (!out.svgs[g] && b.svgs[g] && stands(`glyph:${g}`)) out.svgs[g] = b.svgs[g];
+      if (!out.typing[g] && b.typing[g] && stands(`spelling:${g}`)) out.typing[g] = b.typing[g];
+      if (!out.names[g] && b.typing[g]) out.names[g] = b.typing[g];
+      if (!out.areas[g]) {
+        const at = Object.entries(b.design.areas).filter(([, a]) => a.glyphs.includes(g)).map(([n]) => n);
+        if (at.length) out.areas[g] = at;
+      }
+    }
+  }
+  return out;
+}
+
 /** What a build of a request's changes needs (POST /api/build): the font plus only those changes. */
 /** What a build of a request needs: its glyphs on top of the font it's on (`fontSvgs`: its line's), sent as what differs
  *  from the server's own files (`serverSvgs`: Stable), so a glyph only the line changed is built as the line has it. */

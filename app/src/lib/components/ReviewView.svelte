@@ -18,7 +18,7 @@
   import { applyMerge, companions, diffBundle, glossarySection, glossaryWhat, itemName, gapText, hunks, lineDiff, pretty, revertItems, revertRule, ruleChanges, usesOfGlyph, type DesignItem, type Item, type RuleChange } from '$lib/merge';
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
-  import { inTheFont, releasedItems, stacked, startSvgs, throughEarlier, tryWords, type ChangeRequest } from '$lib/requests';
+  import { inTheFont, releasedItems, stacked, startSvgs, throughEarlier, tryWords, undrawn, untilDrawn, type ChangeRequest } from '$lib/requests';
   import { onDestroy, untrack } from 'svelte';
   import { goto } from '$app/navigation';
   import { day, fontName, fontOf, hhmm, pilot } from '$lib/pilot.svelte';
@@ -480,6 +480,22 @@
   function pickGroup(its: Item[], v: V) { setPicks(its.filter((it) => !it.conflict).map((it) => it.id), v); }
   /** decide: what all of a glyph is, if it's all one thing. */
   const allAre = (its: Item[]): Stand | null => { const s = new Set(its.filter((i) => !i.conflict).map((i) => standOf(i.id))); return s.size === 1 ? [...s][0] : null; };
+  /** decide: what an approved change waits for when its new glyph isn't approved with it. A spelling or a place in an
+   *  area can't go into a font without the drawing (requests.ts untilDrawn); a glossary row shows on the next
+   *  release's page as Not yet available. */
+  function waitsFor(it: Item): string | null {
+    if (mode !== 'decide' || picks[it.id] !== true) return null;
+    const isNew = (g: string) => items.find((i) => i.id === `glyph:${g}`)?.status === 'added', list = (gs: string[]) => gs.join(', ');
+    if (it.kind === 'spelling' || (it.kind === 'design' && it.unit.type === 'member' && it.status === 'added')) {
+      const g = it.kind === 'spelling' ? it.key : it.unit.glyph!;
+      return isNew(g) && picks[`glyph:${g}`] !== true ? `Waits for its drawing: this goes into the font once a drawing of ${g} is approved, here or in a later Change Request.` : null;
+    }
+    if (it.kind !== 'glossary-row' || !it.theirs) return null;
+    const news = glyphsOf(it).filter(isNew), noDrawing = news.filter((g) => picks[`glyph:${g}`] === false);
+    if (noDrawing.length) return `Shows as “Not yet available” on jianzipufont.com/vnext, without the rejected drawing, until a drawing of ${list(noDrawing)} is approved.`;
+    const untyped = news.filter((g) => picks[`spelling:${g}`] === false);
+    return untyped.length ? `Shows as “Not yet available” on jianzipufont.com/vnext until there's an approved way to type ${list(untyped)}.` : null;
+  }
   /** A glyph's thumbnail: its new drawing, else the one it has. */
   function thumbOf(g: { glyph: string; items: Item[] }): string | undefined {
     const gi = g.items.find((i) => i.kind === 'glyph');
@@ -590,7 +606,9 @@
     if (!app.design) return;
     const cur = { design: app.design, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout };
     const ids = new Set(items.filter((i) => picks[i.id] !== false).map((i) => i.id));
-    const its = diffBundle(bundle, cur);
+    // an approved spelling whose drawing you rejected stays out, as it would of the font (it couldn't be built)
+    const drawn = Object.fromEntries(Object.entries(bundle.svgs).filter(([g]) => ids.has(`glyph:${g}`)));
+    const its = diffBundle(untilDrawn(bundle, undrawn(bundle, { ...app.svgs, ...drawn })).bundle, cur);
     const clash = its.filter((i) => ids.has(i.id) && i.conflict);
     const m = applyMerge(its, Object.fromEntries(its.map((i) => [i.id, ids.has(i.id)])), cur);
     if (!m.applied.length) { pilot.say('Nothing to try: your Builder already has these changes.'); return; }
@@ -854,6 +872,7 @@
           {#if title && glyphsOf(it).length > 1}
             <p class="muted small sharedrow"><I.Info size={14} /> Contains multiple new characters: {#each glyphsOf(it) as g, i (g)}{#if i}{', '}{/if}{#if g === selected?.glyph}<b class="mono">{g}</b>{:else}<button class="link mono" onclick={() => (sel = g)}>{g}</button>{/if}{/each}. It's one change: what you set here applies under each of them.</p>
           {/if}
+          {#if waitsFor(it)}<p class="muted small sharedrow"><I.Info size={14} /> {waitsFor(it)}</p>{/if}
           {#if reverting?.id === it.id}
             {@const rv = reverting!}
             <div class="banner draft" role="alert">

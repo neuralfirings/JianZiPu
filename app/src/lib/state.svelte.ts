@@ -11,10 +11,10 @@ import { deleteDraft, DraftConflict, draftStamp, loadDraft, loadRequestDraft, sa
 import { hosted } from './hosted.svelte';
 import { applyMerge, fontUpdateItems, glossaryItems, same, unitOf, type Item } from './merge';
 import { day, fontOf, pilot } from './pilot.svelte';
-import { allRequests, keptGlossary, myRequests, openRequestOf, stacked, type ChangeRequest, type RequestDraft } from './requests';
+import { allRequests, keptGlossary, myRequests, openRequestOf, requestGlyphs, stacked, type ChangeRequest, type RequestDraft, type RequestGlyphs } from './requests';
 import { isNetworkError } from './net';
 import { renameIn, renameProblem, type RenameImpact } from './rename';
-import { drawDrafts, jzpWords, piecesGlyphs, planDrafts, type PageDraft, type Undrawn } from './glossaryDrafts';
+import { BOX, drawDrafts, jzpWords, piecesGlyphs, planDrafts, trialTyping, type DraftPlan, type PageDraft, type Undrawn } from './glossaryDrafts';
 import { exampleSvg, fitToInk } from './exampleSvg';
 import { drawingOf, drawnAs } from './twins';
 import { changeNote, GlossaryConflict, loadGlossary, loadVersion, publish as publishGlossaryFile, publishedVersion, saveGlossary, type GlossaryDoc, type GlossaryVersion, type Rendered, type Waiting } from './glossaryStore';
@@ -507,20 +507,36 @@ class DesignState {
   }
   /** The rows a publish leaves out because the font lacks a glyph, drawn as drafts for the page: each one's
    *  example laid out by the design here, from the drawings here (a draft's included). A glyph that's only in
-   *  a kept Change Request is drawn alone from that request's file. `undrawn`: the rows that stay off the page. */
+   *  a kept Change Request is drawn alone from that request's file, a word with one laid out with it added. A row whose
+   *  glyph was rejected goes as not yet available, never with the rejected drawing. `undrawn`: the rows that stay off the page. */
   async glossaryDrafts(doc: GlossaryDoc, waiting: Waiting[]): Promise<{ drafts: PageDraft[]; undrawn: Undrawn[] }> {
     if (!this.design || !waiting.length) return { drafts: [], undrawn: [] };
     const extra = await this.keptGlyphs(waiting.flatMap((w) => w.glyphs).filter((g) => !this.typing[g] || !this.svgs[g]));
     const { plans, undrawn } = planDrafts(waiting, doc.rows, doc.layout, this.typing, this.svgs, this.verticalOnly, extra);
-    const words = [...new Set(plans.map((p) => p.word).filter(Boolean))];
+    const words = [...new Set(plans.filter((p) => !p.trial).map((p) => p.word).filter(Boolean))];
     const laid: Record<string, WordPiece[]> = {};
     if (words.length) {
       const res = await api.words(this.design, words, { rows: T.toRecords(this.typing), svgs: this.buildInputs()?.svgs ?? {} });
       if (res.ok === false) throw new Error(res.error ?? "the drafts' examples couldn't be laid out");
       words.forEach((w, i) => { if (res.words[i]) laid[w] = res.words[i].pieces; });
     }
-    const drawn = drawDrafts(plans, laid, this.svgs, extra.svgs, this.control, fitToInk);
+    const drawn = drawDrafts(plans, laid, this.svgs, extra.svgs, this.control, fitToInk, await this.trialWords(plans.filter((p) => p.trial), extra));
     return { drafts: drawn.drafts, undrawn: [...undrawn, ...drawn.undrawn] };
+  }
+  /** The drafts' words that use a glyph this Builder hasn't got, laid out with it in the areas its request puts it in
+   *  (an empty box for one with no drawing that stands). Nothing here changes; {} when they can't be. */
+  private async trialWords(plans: DraftPlan[], extra: RequestGlyphs): Promise<Record<string, WordPiece[]>> {
+    const words = [...new Set(plans.map((p) => p.word).filter(Boolean))];
+    if (!this.design || !words.length) return {};
+    const names = [...new Set([...Object.keys(extra.names), ...Object.keys(extra.typing)])];
+    const design = clone(this.design), boxes = [...new Set(plans.flatMap((p) => p.boxes ?? []))];
+    for (const g of new Set(plans.flatMap((p) => p.glyphs)))
+      for (const a of extra.areas[g] ?? []) if (design.areas[a] && !design.areas[a].glyphs.includes(g)) design.areas[a].glyphs.push(g);
+    try {
+      const res = await api.words(design, words, { rows: T.toRecords(trialTyping(this.typing, extra, names)),
+        svgs: { ...(this.buildInputs()?.svgs ?? {}), ...extra.svgs, ...Object.fromEntries(boxes.map((g) => [g, BOX])) } });
+      return res.ok === false ? {} : Object.fromEntries(words.flatMap((w, i) => (res.words[i] ? [[w, res.words[i].pieces]] : [])));
+    } catch (e) { console.warn("the drafts' words with a Change Request's glyph couldn't be laid out", e); return {}; }
   }
   /** {{u}} words the font page's font can't write: those that use a glyph it hasn't got (one drawn here but not in
    *  the server's files: a draft's or a kept Change Request's new glyph) or a spelling it hasn't got (one the server's
@@ -583,21 +599,11 @@ class DesignState {
   }
   private hintCache = new Map<string, string>();
   private hintStamp = '';
-  /** Spellings and drawings of glyphs this Builder hasn't got, from the Change Requests with approved changes (admins). */
-  private async keptGlyphs(names: string[]): Promise<{ typing: T.Typing; svgs: SvgMap }> {
-    const out = { typing: {} as T.Typing, svgs: {} as SvgMap }, c = hosted.client;
-    if (!names.length || !c || !hosted.isAdmin) return out;
-    try {
-      for (const r of await allRequests(c)) {
-        if (!['in_review', 'in_next', 'in_candidate', 'released'].includes(r.status)) continue;
-        for (const g of names) {
-          if (out.svgs[g] || !r.bundle.svgs[g] || !r.bundle.typing[g]) continue;
-          out.svgs[g] = r.bundle.svgs[g];
-          out.typing[g] = r.bundle.typing[g];
-        }
-      }
-    } catch (e) { console.warn("kept Change Requests' glyphs could not be read", e); }
-    return out;
+  /** What the Change Requests know of glyphs this Builder hasn't got (admins), a rejected drawing or spelling left out. */
+  private async keptGlyphs(names: string[]): Promise<RequestGlyphs> {
+    const c = hosted.client;
+    try { return requestGlyphs(names.length && c && hosted.isAdmin ? await allRequests(c) : [], names); }
+    catch (e) { console.warn("kept Change Requests' glyphs could not be read", e); return requestGlyphs([], []); }
   }
   /** Put the saved glossary on the font page, with the drafts of its waiting rows. Returns when it was published. */
   async publishGlossary(r: Rendered, drafts: PageDraft[] = []): Promise<string> {

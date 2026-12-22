@@ -395,6 +395,28 @@ describe('ReviewView', () => {
       expect(other).not.toContain('foobar');
       unmount(c);
     });
+    it("says what an approved entry, place or glossary row waits for when its new glyph isn't approved with it", () => {
+      const layout = { groups: [{ id: 'g', title: 'G', sections: ['s'] }], sections: { s: { id: 's', title: 'Notes' } } };
+      const b = makeBundle({ design: d1, typing: { md_n: row }, svgs: { ...font, md_n: SVG('M0 0h9v9z') }, baseDesign: d0, baseTyping: {}, baseSvgs: font,
+        glossary: { s: [{ glyph: 'md_n', meaning: 'words' }] }, baseGlossary: { s: [] }, glossaryLayout: layout, baseGlossaryLayout: layout,
+        base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+      const c = mount(ReviewView, { target: document.body, props: { bundle: b, mode: 'decide', name: 'Mei' } });
+      flushSync();
+      const notes = () => [...document.querySelectorAll('.sharedrow')].map((x) => x.textContent?.trim());
+      const card = (t: string) => [...document.querySelectorAll('.gdetail .item')].find((x) => x.querySelector('.part')?.textContent?.startsWith(t))!;
+      button('Approve', document.querySelector('.ghead')!).click(); flushSync();
+      expect(notes()).toEqual([]);
+      for (const t of ['Character entry', 'Area', 'Glossary row']) expect(card(t)).toBeTruthy();
+      button('Reject', card('Drawing')).click(); flushSync();             // takes the rest with it
+      expect(notes()).toEqual([]);
+      for (const t of ['Character entry', 'Area', 'Glossary row']) button('Approve', card(t)).click();
+      flushSync();
+      expect(notes()).toEqual([...Array(2).fill('Waits for its drawing: this goes into the font once a drawing of md_n is approved, here or in a later Change Request.'),
+        'Shows as “Not yet available” on jianzipufont.com/vnext, without the rejected drawing, until a drawing of md_n is approved.']);
+      button('Approve', card('Drawing')).click(); button('Reject', card('Character entry')).click(); flushSync();
+      expect(notes()).toEqual(["Shows as “Not yet available” on jianzipufont.com/vnext until there's an approved way to type md_n."]);
+      unmount(c);
+    });
     it("a glossary row shows whole on each side, with that side's spellings, and marks the cells that changed", () => {
       const layout = { groups: [{ id: 'g', title: 'G', sections: ['s'] }], sections: { s: { title: 'Notes' } } };
       const sp = (latin: string, pinyin: string) => ({ latin, pinyin, simplified: '字' }) as never;

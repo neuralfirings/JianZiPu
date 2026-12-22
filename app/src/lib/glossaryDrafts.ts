@@ -17,8 +17,14 @@ export type PageDraft = {
   section: string; after: string | null; glyphs: string[];
   /** What to type for its example, [中文, ASCII], <r>…</r> round what's red. */
   example: [string, string] | null;
-  /** Its drawing: the example word, or the glyph alone. */
-  svg: string;
+  /** Its drawing: the example word, or the glyph alone. Null: nothing to show yet (`waits`). */
+  svg: string | null;
+  /** Not yet available: an approved row whose glyph was rejected (or has no approved spelling). The page says so on
+   *  the row, with `note` for what it waits for. */
+  waits?: 'drawing' | 'spelling';
+  note?: string;
+  /** `svg` is a whole word though there's no `example` to show with it: sized as the page's examples are. */
+  whole?: true;
 };
 /** A waiting row before it's drawn: what the page will say, and what to type to draw it. */
 export type DraftPlan = Omit<PageDraft, 'svg'> & {
@@ -28,7 +34,15 @@ export type DraftPlan = Omit<PageDraft, 'svg'> & {
   mark: string[];
   /** A glyph known only from a kept Change Request (not in this Builder's design): drawn alone, from this file. */
   alone?: string;
+  /** A word with a glyph this Builder hasn't got: laid out with the requests' glyphs added (`trialTyping`), an
+   *  empty box standing for each of `boxes`. */
+  trial?: true;
+  boxes?: string[];
 };
+/** Glyphs this Builder hasn't got, from the Change Requests (requests.ts requestGlyphs). */
+export type Extra = { typing: T.Typing; svgs: SvgMap; names?: T.Typing; areas?: Record<string, string[]> };
+/** What stands for a glyph with no approved drawing in a word's picture: an empty dashed box, as big as a part. */
+export const BOX = '<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><rect x="12" y="12" width="326" height="326" rx="16" fill="none" stroke="#a39b91" stroke-width="12" stroke-dasharray="38 26"/></svg>';
 /** A row that can't be drawn here, and why. */
 export type Undrawn = { section: string; name: string; why: string };
 
@@ -39,28 +53,61 @@ const short = (r: GRow, t: T.Typing) => (isWord(r) ? r.word : T.main(t[r.glyph]?
 const zhOf = (r: GRow, t: T.Typing) => (isWord(r) ? r.word : T.allSpells(t[r.glyph], ['simplified', 'traditional']).join(' · '));
 const plain = (s: string) => s.replace(/<\/?r>/g, '');
 
+// a glyph is known by its spellings, or, a vertical form (bo1la4_md), by its partner's: it has none of its own
+const spelled = (t: T.Typing, g: string) => !!t[g] || g in T.partners(t);
+
+/** The spellings to lay a trial word out with: this Builder's, and one for each of `glyphs` it hasn't got: the
+ *  request's, or a made-up one when that is typed for something else (it may be why it was rejected). Never shown. */
+export function trialTyping(typing: T.Typing, extra: Extra, glyphs: string[]): T.Typing {
+  const all: T.SpellField[] = ['common', 'latin', 'latin_alt', 'simplified', 'traditional'];
+  const out = { ...typing }, taken = new Set(Object.values(typing).flatMap((s) => T.allSpells(s, all)));
+  let n = 0;
+  for (const g of glyphs) {
+    if (spelled(out, g)) continue;
+    let s: T.Spelling = { ...T.empty(), ...(extra.typing[g] ?? extra.names?.[g]), vert_variant: '' };
+    const own = T.allSpells(s, all);
+    if (!own.length || own.some((x) => taken.has(x))) { s = { ...T.empty(), latin: `zzq${String.fromCharCode(97 + Math.floor(n / 26), 97 + (n % 26))}` }; n++; }
+    for (const x of T.allSpells(s, all)) taken.add(x);
+    out[g] = s;
+  }
+  return out;
+}
+
+/** What a row that isn't available yet waits for, in words: the glyphs with no approved drawing, else no spelling. */
+function waitsNote(glyphs: string[], noDrawing: string[], names: T.Typing): string {
+  if (!noDrawing.length) return "How to type it isn't decided yet.";
+  if (glyphs.length === 1) return 'Its drawing is still being worked on.';
+  const zh = noDrawing.map((g) => T.main(names[g]?.simplified || names[g]?.traditional)).filter(Boolean);
+  if (zh.length < noDrawing.length) return 'Part of it is still being drawn.';
+  return zh.length === 1 ? `${zh[0]}’s drawing is still being worked on.` : `The drawings of ${zh.slice(0, -1).join(', ')} and ${zh[zh.length - 1]} are still being worked on.`;
+}
+
 /** Plan a draft for each waiting row: its words for the page, where it goes (after the nearest row above it
  *  that the page does show), and the example to draw. `typing`, `svgs`: this Builder's (a draft's included);
- *  `extra`: glyphs known only from kept Change Requests, for rows whose glyph isn't here. */
+ *  `extra`: glyphs known only from Change Requests, for rows whose glyph isn't here. A row whose glyph has no drawing or
+ *  spelling that stands (rejected) is planned as not yet available (`waits`); one nothing names is `undrawn`. */
 export function planDrafts(waiting: Waiting[], rows: GlossaryRows, layout: GlossaryLayout, typing: T.Typing, svgs: SvgMap, verticalOnly: Set<string>,
-    extra: { typing: T.Typing; svgs: SvgMap } = { typing: {}, svgs: {} }): { plans: DraftPlan[]; undrawn: Undrawn[] } {
+    extra: Extra = { typing: {}, svgs: {} }): { plans: DraftPlan[]; undrawn: Undrawn[] } {
   const plans: DraftPlan[] = [], undrawn: Undrawn[] = [];
   const waits = new Set(waiting.map((w) => `${w.section}\0${w.name}`));
   const seen = new Set<string>();
+  const trial = trialTyping(typing, extra, [...new Set([...Object.keys(extra.names ?? {}), ...Object.keys(extra.typing)])]);
   for (const w of waiting) {
     const list = rows[w.section] ?? [], i = list.findIndex((r) => rowName(r) === w.name);
     const row = list[i];
     if (!row) continue;
     const glyphs = glyphsOfRow(row);
-    // a glyph is known by its spellings, or, a vertical form (bo1la4_md), by its partner's: it has none of its own
-    const spelled = (tt: T.Typing, g: string) => !!tt[g] || g in T.partners(tt);
     const here = glyphs.every((g) => spelled(typing, g) && svgs[g]);
     const t = here ? typing : { ...extra.typing, ...typing }, s = here ? svgs : { ...extra.svgs, ...svgs };
     const lacks = glyphs.filter((g) => !spelled(t, g) || !s[g]);
-    if (lacks.length) {
+    // called by its entry in a request, even a rejected one; how to type it is only ever what stands
+    const names = here ? typing : { ...extra.names, ...t };
+    if (glyphs.some((g) => !spelled(names, g))) {
       undrawn.push({ section: w.section, name: w.name, why: `this Builder has no ${lacks.some((g) => !s[g]) ? 'drawing' : 'spelling'} for ${lacks.join(', ')}` });
       continue;
     }
+    const noDrawing = glyphs.filter((g) => !s[g]);
+    const later: Pick<DraftPlan, 'waits' | 'note'> = lacks.length ? { waits: noDrawing.length ? 'drawing' : 'spelling', note: waitsNote(glyphs, noDrawing, names) } : {};
     const id = draftId(row);
     if (seen.has(id)) continue;                  // the same glyph in two subtitles: one draft
     seen.add(id);
@@ -70,24 +117,30 @@ export function planDrafts(waiting: Waiting[], rows: GlossaryRows, layout: Gloss
     if (isCustom(row)) {           // written by hand: its own words, its Input as the example, its first Output drawn
       const c = row.custom, input = c.input ?? [];
       const word = (c.output ?? [])[0]?.replace(/<\/?r>/g, '') ?? '';
-      if (!word) { undrawn.push({ section: w.section, name: w.name, why: 'it has no Output line to draw' }); continue; }
+      if (!word && !later.waits) { undrawn.push({ section: w.section, name: w.name, why: 'it has no Output line to draw' }); continue; }
       plans.push({ id, zh: c.zh || w.name, pinyin: c.pinyin || null, ascii: c.ascii || null, meaning: row.meaning || null, section: w.section,
-        after: before ? short(before, t) || null : null, glyphs, example: input.length ? [input[0], input[1] ?? ''] : null, word, mark: [] });
+        after: before ? short(before, t) || null : null, glyphs, example: input.length ? [input[0], input[1] ?? ''] : null, word, mark: [],
+        ...later, ...(here ? {} : { trial: true as const, boxes: noDrawing }) });
       continue;
     }
     const usage = layout.sections[w.section]?.usage;
-    const example = rowExampleMarked(row, t, usage, verticalOnly);
-    const sp = glyphs.map((g) => T.get(t, g));
+    // no example to type while one of its glyphs has no spelling that stands
+    const example = later.waits && glyphs.some((g) => !spelled(t, g)) ? null : rowExampleMarked(row, t, usage, verticalOnly);
+    const sp = glyphs.map((g) => T.get(t, g)), called = glyphs.map((g) => T.get(names, g));
     const base = {
-      id, zh: zhOf(row, t) || w.name, pinyin: sp.map((x) => x.pinyin).filter(Boolean).join(' ') || null,
+      id, zh: zhOf(row, names) || w.name, pinyin: called.map((x) => x.pinyin).filter(Boolean).join(' ') || null,
       ascii: sp.every((x) => x.latin) ? sp.map((x) => T.main(x.latin)).join('') : null, meaning: row.meaning || null,
-      section: w.section, after: before ? short(before, t) || null : null, glyphs
+      section: w.section, after: before ? short(before, t) || null : null, glyphs, ...later
     };
     if (!here && !isWord(row)) {                 // known only from a Change Request: no design for it here, so the glyph alone
-      plans.push({ ...base, example: null, word: '', mark: [], alone: glyphs[0] });
+      plans.push({ ...base, example: later.waits ? example : null, word: '', mark: [], ...(noDrawing.length ? {} : { alone: glyphs[0] }) });
       continue;
     }
-    if (!here) { undrawn.push({ section: w.section, name: w.name, why: `${glyphs.filter((g) => !spelled(typing, g) || !svgs[g]).join(', ')} is only in a Change Request, so the word can't be laid out here` }); continue; }
+    if (!here) {                                 // a word: laid out with the request's glyphs added
+      const typed = rowExampleMarked(row, trial, usage, verticalOnly);
+      plans.push({ ...base, example, word: typed ? plain(typed[1] || typed[0]) : '', mark: [], trial: true, boxes: noDrawing });
+      continue;
+    }
     const word = example ? plain(example[1] || example[0]) : '';
     if (!word) { undrawn.push({ section: w.section, name: w.name, why: 'it has no spelling to type its example with' }); continue; }
     const marked = marksGlyph(rowTemplate(row, t, usage, verticalOnly));
@@ -97,12 +150,24 @@ export function planDrafts(waiting: Waiting[], rows: GlossaryRows, layout: Gloss
 }
 
 /** The drafts with their drawings: each planned word as the live preview lays it out (`laid`: word → pieces),
- *  framed by `fit` (fitToInk in a browser). A word that draws nothing goes to `undrawn`. */
-export function drawDrafts(plans: DraftPlan[], laid: Record<string, WordPiece[]>, svgs: SvgMap, extraSvgs: SvgMap, control: string[], fit: (svg: string) => string = (x) => x):
+ *  framed by `fit` (fitToInk in a browser). A word that draws nothing goes to `undrawn`; one that isn't available
+ *  yet goes without a picture. `trialLaid`: the trial words, laid out with the requests' glyphs added. */
+export function drawDrafts(plans: DraftPlan[], laid: Record<string, WordPiece[]>, svgs: SvgMap, extraSvgs: SvgMap, control: string[], fit: (svg: string) => string = (x) => x,
+    trialLaid: Record<string, WordPiece[]> = {}):
     { drafts: PageDraft[]; undrawn: Undrawn[] } {
   const drafts: PageDraft[] = [], undrawn: Undrawn[] = [];
   for (const p of plans) {
-    const { word, mark, alone, ...d } = p;
+    const { word, mark, alone, trial, boxes = [], ...d } = p;
+    if (trial || (d.waits && !alone)) {
+      const pieces = trial ? trialLaid[word] : undefined, used = pieces ? piecesGlyphs(pieces, control) : [];
+      // a picture only when every box is in it: a word missing a part says nothing of what's missing
+      const pic = pieces && boxes.every((g) => used.includes(g))
+        ? exampleSvg(pieces, { ...extraSvgs, ...svgs, ...Object.fromEntries(boxes.map((g) => [g, BOX])) }, [], control) : null;
+      if (pic) drafts.push({ ...d, svg: fit(pic), ...(d.example ? {} : { whole: true as const }) });
+      else if (d.waits) drafts.push({ ...d, svg: null });
+      else undrawn.push({ section: p.section, name: p.zh, why: `${d.glyphs.filter((g) => !svgs[g]).join(', ') || 'one of its glyphs'} is only in a Change Request, and the word couldn't be laid out with it here` });
+      continue;
+    }
     const svg = alone ? (svgs[alone] ?? extraSvgs[alone] ?? null) : laid[word] ? exampleSvg(laid[word], svgs, mark, control) : null;
     if (svg) drafts.push({ ...d, svg: alone ? svg : fit(svg) });
     else undrawn.push({ section: p.section, name: p.zh, why: `its example ${word} couldn't be drawn (check it in Build & test)` });

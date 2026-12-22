@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Design } from './api';
 import { makeBundle } from './bundle';
-import { commitMessage, forNext, forRelease, heldBack, inNextNow, missing, nextMessage, nextVersion, releaseNotes, stillToAdd, unreleasedLines, nextChanges, notFontFiles } from './release';
-import type { ChangeRequest } from './requests';
+import { commitMessage, forNext, forRelease, heldBack, heldFor, inNextNow, missing, nextMessage, nextVersion, releaseNotes, stillToAdd, unreleasedLines, nextChanges, notFontFiles } from './release';
+import { draftItems, requestGlyphs, type ChangeRequest } from './requests';
 import { applyMerge } from './merge';
 
 const design = (): Design => ({
@@ -87,6 +87,52 @@ describe('release candidate', () => {
     const left = missing(r, { tong2sheng1_md: redrawn }, { design: design(), typing: {}, svgs: { tong2sheng1_md: redrawn } });
     expect(left.map((i) => [i.id, !!i.conflict])).toEqual([['glyph:tong2sheng1_md', true]]);
     expect(stillToAdd(left, true)).toBe(false);                          // in before: the redrawing stands
+  });
+  describe('an approved spelling whose drawing was rejected', () => {
+    const SVG = (n: string) => `<svg>${n}</svg>`, sp = (latin: string, vert_variant = '') => ({ vert_variant, common: '', latin, latin_alt: '', simplified: '', traditional: '', pinyin: '' });
+    const withNew = () => { const d = design(); d.areas.hui.glyphs = [...d.areas.hui.glyphs, 'die_md', 'dang_md']; return d; };
+    const mk = (o: Partial<Parameters<typeof makeBundle>[0]>) => makeBundle({ design: withNew(), typing: { die_md: sp('die2'), dang_md: sp('dang4'), hui_md: sp('hui', 'dang_md') },
+      svgs: { die_md: SVG('die'), dang_md: SVG('dang') }, baseDesign: design(), baseTyping: { hui_md: sp('hui') }, baseSvgs: {}, base: { commit: 'a', design_hash: 'd', csv_hash: 'c' }, author: {}, ...o });
+    const ids = ['glyph:die_md', 'glyph:dang_md', 'spelling:die_md', 'spelling:dang_md', 'spelling:hui_md', 'design:member:hui:die_md', 'design:member:hui:dang_md'];
+    const bundle = mk({}), itemIds = draftItems(bundle, {}).map((i) => i.id);
+    const r1 = req({ id: 'r1', bundle, item_ids: itemIds, decisions: Object.fromEntries(itemIds.map((id) => [id, id === 'glyph:dang_md' ? 'skip' : 'keep'])) });
+    const cur = { design: design(), typing: { hui_md: sp('hui') }, svgs: {} };
+    it('stays out of the font files, with its place and the links to it, and is said', () => {
+      expect(itemIds).toHaveLength(ids.length);
+      const todo = missing(r1, {}, cur);
+      const m = applyMerge(todo, Object.fromEntries(todo.map((i) => [i.id, true])), cur);
+      expect(Object.keys(m.svgWrites)).toEqual(['die_md']);
+      expect(Object.keys(m.typing).sort()).toEqual(['die_md', 'hui_md']);
+      expect(m.typing.hui_md.vert_variant).toBe('');
+      expect(m.design.areas.hui.glyphs).toContain('die_md');
+      expect(m.design.areas.hui.glyphs).not.toContain('dang_md');
+      expect(heldFor(r1, {}, cur)).toEqual(['dang_md']);
+      // and with that in, the request is in: nothing of it is still to copy
+      expect(missing(r1, {}, { design: m.design, typing: m.typing, svgs: m.svgWrites })).toEqual([]);
+    });
+    it('comes in with the later request whose drawing is approved, even once the first is released', () => {
+      const redrawn = mk({ svgs: { dang_md: SVG('thicker') }, baseDesign: withNew(), baseTyping: bundle.typing });
+      const r2 = req({ id: 'r2', bundle: redrawn, item_ids: ['glyph:dang_md'], decisions: { 'glyph:dang_md': 'keep' }, created_at: '2026-11-01T10:00:00Z' });
+      const first = missing(r1, {}, cur), m = applyMerge(first, Object.fromEntries(first.map((i) => [i.id, true])), cur);
+      const now = { design: m.design, typing: m.typing, svgs: { ...m.svgWrites } };
+      const todo = missing(r2, {}, now, [{ ...r1, status: 'released' }, r2]);
+      const out = applyMerge(todo, Object.fromEntries(todo.map((i) => [i.id, true])), now);
+      expect(out.svgWrites).toEqual({ dang_md: SVG('thicker') });
+      expect(out.typing.dang_md.latin).toBe('dang4');
+      expect(out.typing.hui_md.vert_variant).toBe('dang_md');
+      expect(out.design.areas.hui.glyphs).toContain('dang_md');
+      expect(heldFor(r1, {}, cur, [r1, r2])).toEqual([]);                // coming in together: nothing waits
+    });
+    it("gives the font page's drafts only what wasn't rejected, and its name", () => {
+      const g = requestGlyphs([r1], ['die_md', 'dang_md']);
+      expect(Object.keys(g.svgs)).toEqual(['die_md']);
+      expect(Object.keys(g.typing).sort()).toEqual(['dang_md', 'die_md']);
+      expect(g.areas.dang_md).toEqual(['hui']);
+      const no = requestGlyphs([{ ...r1, decisions: { ...r1.decisions, 'spelling:dang_md': 'skip' } }], ['dang_md']);
+      expect(no.typing).toEqual({});
+      expect(no.names.dang_md.latin).toBe('dang4');
+      expect(requestGlyphs([{ ...r1, status: 'withdrawn' }], ['die_md'])).toEqual({ typing: {}, svgs: {}, names: {}, areas: {} });
+    });
   });
   it('writes the changelog entry and the commit message with credit', () => {
     const rs = [req({}), req({ id: 'r2', title: 'New glyph 歴', credit: '' })];

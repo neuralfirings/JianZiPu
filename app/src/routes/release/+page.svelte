@@ -9,8 +9,8 @@
   import { hosted } from '$lib/hosted.svelte';
   import { applyMerge, type Item } from '$lib/merge';
   import { day, pilot } from '$lib/pilot.svelte';
-  import { commitMessage, forNext, nextChanges, notFontFiles, forRelease, heldBack, inNextNow, loadIn, missing, nextMessage, nextVersion, releaseNotes, saveIn, stillToAdd } from '$lib/release';
-  import { allRequests, keptIds, setRelease, setStatus, snapshot, type ChangeRequest } from '$lib/requests';
+  import { commitMessage, forNext, nextChanges, notFontFiles, forRelease, heldBack, heldFor, inNextNow, loadIn, missing, nextMessage, nextVersion, releaseNotes, saveIn, stillToAdd } from '$lib/release';
+  import { allRequests, approvedFor, keptIds, setRelease, setStatus, type ChangeRequest } from '$lib/requests';
   import { app } from '$lib/state.svelte';
   import { candidatePage, offerCandidate, previewPage, publishCandidate } from '$lib/glossaryStore';
   import ReviewView from '$lib/components/ReviewView.svelte';
@@ -34,7 +34,7 @@
   let settled = $state<string[]>([]);
   /** A request whose approved changes are shown without copying anything (Preview). */
   let previewing = $state<ChangeRequest | null>(null);
-  let previewBundle = $derived(previewing ? snapshot(previewing.bundle, app.lineSvgs, keptIds(previewing)).bundle : null);
+  let previewBundle = $derived(previewing ? approvedFor(previewing, app.lineSvgs, app.svgs).bundle : null);
 
   const g = $derived(st?.git);
   const job = $derived(st?.job);
@@ -247,12 +247,12 @@
   /** Bring every approved change in, request by request (oldest first); stop at the first that clashes. */
   function addKept(copied = 0) {
     previewing = null;
-    for (const r of waiting) {
+    for (const r of taking) {          // each afresh: one may bring the drawing a later one's changes need
       // (a request in before: what you changed here since stays, only what went back comes in again)
       const todo = missing(r, app.lineSvgs, cur(), requests ?? []).filter((i) => !settled.includes(r.id) || !i.conflict);
       if (!todo.length) continue;
       if (todo.some((i) => i.conflict)) {
-        resolving = { r, bundle: snapshot(r.bundle, app.lineSvgs, keptIds(r)).bundle, count: todo.filter((i) => i.conflict).length };
+        resolving = { r, bundle: approvedFor(r, app.lineSvgs, app.svgs).bundle, count: todo.filter((i) => i.conflict).length };
         return;
       }
       const m = applyMerge(todo, Object.fromEntries(todo.map((i) => [i.id, true])), cur());
@@ -347,11 +347,13 @@
         {@const toCopy = left.filter((i) => !i.conflict).length}
         {@const since = left.filter((i) => i.conflict).length}
         {@const mine = adjusted(r)}
+        {@const held = app.design ? heldFor(r, app.lineSvgs, cur(), taking) : []}
         <li><RequestStatusPill status={r.status} release={r.release} /> <b>{r.title}</b> <span class="muted">· {r.author_name} · {keptIds(r).length} of {r.item_ids.length} approved · sent {day(r.created_at)}</span>
           {#if left.length}
             {#if toCopy}<span class="pill draft"><I.Draft size={14} />{toCopy} to copy in</span>{/if}
             {#if since}<span class="pill info" data-tip="Changed here after the request was sent (by you, or by an earlier request): Copy them in asks which version to keep."><I.Info size={14} />{since} changed here since: pick</span>{/if}
           {:else}<span class="pill saved"><I.Check size={14} />{onNext ? 'In Next' : 'In this release'}</span>{#if mine}<span class="muted small" data-tip="You changed these after the request came in. They stay as you saved them.">{mine} changed by you since</span>{/if}{/if}
+          {#if held.length}<span class="pill info" data-tip="You approved how it's typed or where it goes, but no drawing of it. A font can't be built with a glyph that has no drawing, so that part waits, and comes in with a Change Request whose drawing you approve."><I.Info size={14} />Waits for a drawing: {held.join(', ')}</span>{/if}
           {#if lefts[r.id]?.length && !resolving}<button class="sm quiet" aria-pressed={previewing?.id === r.id} onclick={() => (previewing = previewing?.id === r.id ? null : r)} data-tip="See these changes beside your Builder's, without copying anything in">{previewing?.id === r.id ? 'Close preview' : 'Preview'}</button>{/if}
           {#if !onNext && r.status === 'in_review' && !settled.includes(r.id)}<button class="sm quiet" onclick={() => leaveOut(r)} disabled={running} data-tip="Hold it for the release after instead. Changes already copied in stay until you undo them.">Leave out</button>{/if}</li>
       {/each}
