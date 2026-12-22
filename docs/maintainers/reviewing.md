@@ -105,10 +105,13 @@ the tester's guide. In short:
    chord"). To see how they differ, Undo, then use **Conflicts** on the request's
    page (step 3). Undo before you **Save** anything else, or the tried changes
    are saved with it.
-5. Choose **Approve** or **Reject** for each change, or **Approve all**. Every
-   change starts **Undecided**: the glyph list says *Undecided · 3*, *1 of 3
-   decided*, *Approved · 3*, *Rejected · 3* or *Approved 1 of 3*, and
-   **Undecided** at the top lists the ones left. A glyph whose decisions are
+5. Choose **Approve** or **Reject** for each change, or **Approve all**.
+   **Feedback** is for a change you can't decide until the tester changes it or
+   answers you: it stays undecided on the request, and the email gives it a
+   section of its own. **Undecided** puts a change back. Every change starts
+   **Undecided**: the glyph list says *Undecided · 3*, *1 of 3 decided*,
+   *Approved · 3*, *Rejected · 3*, *Approved 1 of 3* or *Feedback · 3*, and
+   **Feedback** and **Undecided** at the top list them. A glyph whose decisions are
    saved on the request says *Saved* (or *Changed since saved*).
    In By glyph, write **Your note** on a glyph as you go (too thin, not needed,
    send it again): the notes go into the email at step 7, and only admins see
@@ -133,13 +136,13 @@ the tester's guide. In short:
 7. **Save decisions + email…** A big request can go in rounds: tick the glyphs
    to save now in the list (**Tick all shown**; **Other changes** has its own
    tick). It takes the ticked glyphs as they stand: approved and rejected
-   changes are saved on the request, undecided ones stay undecided (and go in
-   the email under Still deciding, with your questions); unticked glyphs stay in
-   your draft. Nothing ticked (or By kind) takes everything. It opens the email
+   changes are saved on the request, Feedback and undecided ones stay undecided
+   (Feedback ones go in the email under Feedback; undecided ones under Still
+   deciding, only with a note or example); unticked glyphs stay in your draft. Nothing ticked (or By kind) takes everything. It opens the email
    to the author, written from your notes, much like Review › Feedback's update
    email:
    - your reply first, then **Approved** (the glyphs in one line, a card for one
-     with a note or example), **Not approved this time** and **Still deciding**
+     with a note or example), **Not approved this time**, **Feedback** and **Still deciding**
      (a card each: its drawing, the decision, your note and example), and the
      other changes (word types, areas, the glossary's subtitles) with your note
      on them; while some changes are still undecided it says you're still going

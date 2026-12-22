@@ -22,6 +22,10 @@ describe('the review email', () => {
     expect(decisionText(s.glyphs[2])).toBe('Approved');
     const open = g({ parts: [{ title: 'Drawing', kept: true }, { title: 'Character entry', kept: false, open: true }] });
     expect(decisionText(open)).toBe('Approved: drawing. Still deciding: character entry.');
+    const fbk = g({ parts: [{ title: 'Drawing', kept: false, open: true, feedback: true }, { title: 'Character entry', kept: true }] });
+    expect(decisionText(fbk)).toBe('Approved: character entry. Feedback: drawing.');
+    expect(decisionText(g({ parts: [{ title: 'Drawing', kept: false, open: true, feedback: true }] }))).toBe('Feedback, not decided yet');
+    expect(standing(fbk)).toBe('feedback');
     expect([standing(s.glyphs[0]), standing(s.glyphs[1]), standing(s.glyphs[2]), standing(open)]).toEqual(['rejected', 'rejected', 'approved', 'open']);
   });
   it('Approved in a line (a card for one with a note), then Not approved this time, a card each; the reply first', () => {
@@ -43,14 +47,21 @@ describe('the review email', () => {
     expect(m.text).not.toMatch(/!/);
   });
   it('a round of a longer review: some glyphs, Still deciding for the undecided, and it says the rest is to come', () => {
-    const s = sum({ glyphs: [g({ glyph: 'dang4_md', typed: 'dang4' }), g({ glyph: 'da3zhai1_md', typed: '', parts: [{ title: 'Drawing', kept: false, open: true }], note: 'What is this one for?' })],
+    const s = sum({ glyphs: [g({ glyph: 'dang4_md', typed: 'dang4' }), g({ glyph: 'da3zhai1_md', typed: '', parts: [{ title: 'Drawing', kept: false, open: true }], note: 'What is this one for?' }),
+      g({ glyph: 'cao1_md', typed: 'cao', parts: [{ title: 'Drawing', kept: false, open: true, feedback: true }], note: 'Thicken it.' })],
       others: [], kept: 1, total: 9, rest: 6 });
     const m = reviewEmail(s, { name: 'Yoyo', title: 'T', reply: '', requestId: 'r1' });
     expect(m.subject).toBe('An update on your Change Request: T');
     expect(reviewSubject(s, 'T')).toBe(m.subject);
-    expect(m.text).toContain("Here's where 2 of its glyphs stand; I'm still going through the rest.");
-    expect(m.text).toContain('Still deciding:\n\n- da3zhai1_md (a new glyph): Still deciding\n  What is this one for?');
+    expect(m.text).toContain("Here's where 3 of its glyphs stand; I'm still going through the rest.");
+    expect(m.text).toContain('Feedback:\n\n- cao1_md · cao (a new glyph): Feedback, not decided yet\n  Thicken it.\n\nStill deciding:\n\n- da3zhai1_md (a new glyph): Still deciding\n  What is this one for?');
     expect(m.text).not.toContain('Other changes');
+    // undecided with nothing to say: left out
+    const quiet = reviewEmail({ ...s, glyphs: [...s.glyphs, g({ glyph: 'md_xia', typed: 'xia', parts: [{ title: 'Drawing', kept: false, open: true }] })],
+      others: [{ title: 'Layout 1', kept: false, open: true }] }, { title: 'T', reply: '', requestId: 'r1' });
+    expect(quiet.text).not.toContain('md_xia');
+    expect(quiet.text).not.toContain('Other changes');
+    expect(quiet.text).toContain("Here's where 3 of its glyphs stand");
   });
   it('an example on a glyph: its words, and their picture when it drew; an approved glyph with one gets a card', () => {
     const s = sum();

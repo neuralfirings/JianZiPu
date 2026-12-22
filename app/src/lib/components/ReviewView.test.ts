@@ -197,7 +197,7 @@ describe('ReviewView', () => {
       expect(document.querySelector('.gfind')?.textContent).toContain('2 glyphs');
       // nothing decided yet
       expect([...document.querySelectorAll('.glist .gst')].map((x) => x.textContent)).toEqual(['Undecided · 3', 'Undecided · 1']);
-      expect(document.querySelector('.applybar .counts')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Approved 0 · Rejected 0 · Undecided 5');
+      expect(document.querySelector('.applybar .counts')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Approved 0 · Rejected 0 · Feedback 0 · Undecided 5');
       // the first glyph is open: its drawing, how it's typed, its area, then words drawn with what's kept
       expect(parts()).toEqual(['Drawing', 'Character entry', 'Area · Left', 'Words']);
       expect(document.querySelector('.ghead')?.textContent).toContain('typed nn');
@@ -240,6 +240,15 @@ describe('ReviewView', () => {
       button('Approve', document.querySelectorAll('.gdetail .item')[0]).click(); flushSync();  // its drawing (and with it the rest of a new glyph)
       button('Reject', document.querySelectorAll('.gdetail .item')[1]).click(); flushSync();   // its character entry
       expect(document.querySelector('.glist .gst')?.textContent).toBe('Approved 2 of 3');
+      // Feedback on md_o: undecided, with feedback to give; Undecided takes it back
+      button('Next').click(); flushSync();
+      button('Feedback', document.querySelector('.ghead')!).click(); flushSync();
+      expect([...document.querySelectorAll('.glist .gst')].map((x) => x.textContent?.trim())).toEqual(['Approved 2 of 3', 'Feedback · 1']);
+      expect(document.querySelector('.applybar .counts')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Approved 2 · Rejected 1 · Feedback 1 · Undecided 1');
+      button('Undecided', document.querySelector('.ghead')!).click(); flushSync();
+      expect(document.querySelectorAll('.glist .gst')[1].textContent?.trim()).toBe('Undecided · 1');
+      button('Feedback', document.querySelector('.ghead')!).click(); flushSync();
+      button('Previous').click(); flushSync();
       // tick md_n only: Save decisions + email… takes it, and md_o and the other changes stay as they are
       (document.querySelector('.glist li .tick input') as HTMLInputElement).click(); flushSync();
       expect(document.querySelector('.tickall')?.textContent).toContain('1 ticked');
@@ -260,6 +269,8 @@ describe('ReviewView', () => {
       await vi.waitFor(() => expect(got).not.toBeNull());
       const all = got as typeof s;
       expect(all.glyphs.map((x) => x.glyph)).toEqual(['md_n', 'md_o']);
+      expect(all.glyphs[1].parts).toEqual([{ title: 'Drawing', kept: false, open: true, feedback: true }]);
+      expect(gotD).toMatchObject({ 'glyph:md_o': null });                                 // feedback stays undecided on the request
       expect(all.others).toEqual([{ title: 'Word type · Word 2', kept: false, open: true }]);
       unmount(c);
     });

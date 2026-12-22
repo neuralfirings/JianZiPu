@@ -12,8 +12,11 @@ import { parseSvg } from './svg';
 
 const TABLE = 'review_drafts';
 
+/** A pick in your draft of a review: a decision, feedback (undecided, with feedback to give), or undecided again
+ *  (for a change whose decision is saved on the request). */
+export type DraftPick = Decision | 'feedback' | 'undecided';
 export type ReviewDraft = {
-  picks: Record<string, Decision>;
+  picks: Record<string, DraftPick>;
   /** A note per glyph; '' = the note on the changes about no one glyph. */
   notes: Record<string, string>;
   /** Per glyph, the words its email card shows as an example (`cao shangcaoxia`), drawn as Review's After draws them. */
@@ -51,8 +54,8 @@ export async function saveReviewDraft(c: SupabaseClient, requestId: string, d: O
 // ---------------------------------------------------------------- the email
 
 /** A part of a glyph's change (its drawing, character entry, area, glossary row): approved (kept), rejected, or not
- *  decided yet (open). */
-export type Part = { title: string; kept: boolean; open?: boolean };
+ *  decided yet (open), with feedback to give (feedback). */
+export type Part = { title: string; kept: boolean; open?: boolean; feedback?: boolean };
 export type GlyphSummary = {
   glyph: string; typed: string; status: 'added' | 'changed' | 'deleted';
   /** The request's drawing (for a glyph it takes out, the one it had), or null when the glyph's drawing didn't change. */
@@ -75,22 +78,26 @@ export const REVIEW_SIGN_OFF = ['Best,', 'Nancy'];
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const html = (s: string) => esc(s.trim()).replace(/\n/g, '<br>');
 
-const APPROVED = 'Approved', REJECTED = 'Not approved this time', OPEN = 'Still deciding';
-/** Where a glyph stands: approved (all of it), rejected (some or all of it not approved), open (some not decided yet). */
-export function standing(g: Pick<GlyphSummary, 'parts'>): 'approved' | 'rejected' | 'open' {
+const APPROVED = 'Approved', REJECTED = 'Not approved this time', FEEDBACK = 'Feedback', OPEN = 'Still deciding';
+/** Where a glyph stands: feedback (on some of it), open (some not decided yet), approved (all of it), rejected (some or
+ *  all of it not approved). */
+export function standing(g: Pick<GlyphSummary, 'parts'>): 'approved' | 'rejected' | 'feedback' | 'open' {
+  if (g.parts.some((p) => p.feedback)) return 'feedback';
   if (g.parts.some((p) => p.open)) return 'open';
   return g.parts.every((p) => p.kept) ? 'approved' : 'rejected';
 }
 const list = (ps: Part[]) => ps.map((p) => p.title.toLowerCase()).join(', ');
-/** A glyph's decision in words: "Approved", "Not approved this time", "Still deciding", or its parts each way
- *  ("Approved: drawing. Not approved this time: character entry."). */
+/** A glyph's decision in words: "Approved", "Not approved this time", "Feedback, not decided yet", "Still deciding",
+ *  or its parts each way ("Approved: drawing. Feedback: character entry."). */
 export function decisionText(g: GlyphSummary): string {
-  const ok = g.parts.filter((p) => !p.open && p.kept), no = g.parts.filter((p) => !p.open && !p.kept), open = g.parts.filter((p) => p.open);
+  const ok = g.parts.filter((p) => !p.open && p.kept), no = g.parts.filter((p) => !p.open && !p.kept);
+  const fbk = g.parts.filter((p) => p.feedback), open = g.parts.filter((p) => p.open && !p.feedback);
   const n = g.parts.length;
   if (ok.length === n) return APPROVED;
   if (no.length === n) return REJECTED;
+  if (fbk.length === n) return `${FEEDBACK}, not decided yet`;
   if (open.length === n) return OPEN;
-  return [[APPROVED, ok], [REJECTED, no], [OPEN, open]].filter(([, ps]) => (ps as Part[]).length)
+  return [[APPROVED, ok], [REJECTED, no], [FEEDBACK, fbk], [OPEN, open]].filter(([, ps]) => (ps as Part[]).length)
     .map(([t, ps]) => `${t}: ${list(ps as Part[])}.`).join(' ');
 }
 /** The glyphs the email gives a card: a note, an example, or not simply approved. */
@@ -104,14 +111,19 @@ export function reviewSubject(s: Pick<ReviewSummary, 'kept' | 'rest'>, title: st
   return s.kept ? `Reviewed: ${title}` : `Not taken this time: ${title}`;
 }
 
-/** The email to a request's author once decisions are saved, in three parts: Approved (a line, and a card for one with a
- *  note or example), Not approved this time and Still deciding (a card each: its drawing, the decision, the note, the
- *  example); then the other changes and where to see it. With `rest`, it says the review goes on. */
+/** The email to a request's author once decisions are saved, in four parts: Approved (a line, and a card for one with a
+ *  note or example), Not approved this time, Feedback and Still deciding (a card each: its drawing, the decision, the
+ *  note, the example; an undecided glyph only with a note or example); then the other changes and where to see it.
+ *  With `rest`, it says the review goes on. */
 export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string; reply: string; requestId: string; image?: (key: string) => MailImage | null }): { subject: string; html: string; text: string } {
   const ink = '#2b2724', muted = '#5c5650', faint = '#78716a', line = '#ddd8d1', red = '#a3352b', green = '#2f6b3a';
   const subject = reviewSubject(s, o.title);
   const link = `${BUILDER_URL}/requests#${o.requestId}`;
-  const n = s.glyphs.length;
+  // a glyph still undecided goes in only with something to say (a note or an example): Feedback is for the rest
+  const told = (g: GlyphSummary) => standing(g) !== 'open' || !!(g.note.trim() || g.example?.trim());
+  const glyphs = s.glyphs.filter(told);
+  const others = s.others.some((p) => !p.open || p.feedback) || s.otherNote.trim() ? s.others : [];
+  const n = glyphs.length;
   const opening = s.rest
     ? `Thank you for your Change Request “${o.title}”. Here's where ${n ? `${n} of its glyph${n === 1 ? '' : 's'}` : 'some of its changes'} stand${n === 1 ? 's' : ''}; I'm still going through the rest.`
     : s.kept
@@ -144,7 +156,7 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
   };
   const heading = (t: string) => `<p style="margin:20px 0 10px;font-size:17px;color:${ink}"><strong>${esc(t)}</strong></p>`;
   const parts: string[] = [], texts: string[] = [];
-  const approved = s.glyphs.filter((g) => standing(g) === 'approved');
+  const approved = glyphs.filter((g) => standing(g) === 'approved');
   if (approved.length) {
     const plain = approved.filter((g) => !carded(g)).map((g) => g.typed ? `${g.glyph} (${g.typed})` : g.glyph);
     parts.push(heading(APPROVED));
@@ -152,24 +164,24 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
     if (plain.length) { parts.push(`<p style="margin:0 0 14px">${esc(plain.join(', '))}</p>`); texts.push(plain.join(', ')); }
     for (const g of approved.filter(carded)) { const c = card(g); parts.push(c.html); texts.push(c.text); }
   }
-  for (const [st, t] of [['rejected', REJECTED], ['open', OPEN]] as const) {
-    const gs = s.glyphs.filter((g) => standing(g) === st);
+  for (const [st, t] of [['rejected', REJECTED], ['feedback', FEEDBACK], ['open', OPEN]] as const) {
+    const gs = glyphs.filter((g) => standing(g) === st);
     if (!gs.length) continue;
     parts.push(heading(t));
     texts.push(`${t}:`);
     for (const g of gs) { const c = card(g); parts.push(c.html); texts.push(c.text); }
   }
-  if (s.others.length || s.otherNote.trim()) {
-    const word = (p: Part) => (p.open ? OPEN.toLowerCase() : p.kept ? APPROVED.toLowerCase() : REJECTED.toLowerCase());
+  if (others.length || s.otherNote.trim()) {
+    const word = (p: Part) => (p.feedback ? 'feedback, not decided yet' : p.open ? OPEN.toLowerCase() : p.kept ? APPROVED.toLowerCase() : REJECTED.toLowerCase());
     const col = (p: Part) => (p.open ? muted : p.kept ? green : red);
     parts.push([
       `<div style="border:1px solid ${line};border-radius:6px;padding:14px 18px;margin:14px 0">`,
       `<p style="margin:0 0 8px;font-size:18px;color:${ink}"><strong>Other changes</strong></p>`,
-      ...s.others.map((p) => `<p style="margin:0 0 4px;color:${muted}">${esc(p.title)}: <span style="color:${col(p)}">${word(p)}</span></p>`),
+      ...others.map((p) => `<p style="margin:0 0 4px;color:${muted}">${esc(p.title)}: <span style="color:${col(p)}">${word(p)}</span></p>`),
       s.otherNote.trim() ? `<p style="margin:10px 0 0">${html(s.otherNote)}</p>` : '',
       '</div>'
     ].filter(Boolean).join(''));
-    texts.push(['Other changes:', ...s.others.map((p) => `- ${p.title}: ${word(p)}`),
+    texts.push(['Other changes:', ...others.map((p) => `- ${p.title}: ${word(p)}`),
       ...s.otherNote.trim().split('\n').filter(Boolean).map((l) => '  ' + l)].join('\n'));
   }
   const next = s.kept

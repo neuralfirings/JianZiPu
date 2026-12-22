@@ -19,7 +19,7 @@
   import RequestStatusPill from '$lib/components/RequestStatus.svelte';
   import FeedbackInbox from '$lib/components/FeedbackInbox.svelte';
   import ReviewMail from '$lib/components/ReviewMail.svelte';
-  import { emptyDraft, loadReviewDraft, saveReviewDraft, type Outgoing, type ReviewDraft, type ReviewSummary } from '$lib/reviewDrafts';
+  import { emptyDraft, loadReviewDraft, saveReviewDraft, type DraftPick, type Outgoing, type ReviewDraft, type ReviewSummary } from '$lib/reviewDrafts';
   import { sendUpdate } from '$lib/feedback';
 
   let mine = $derived(page.url.searchParams.has('mine'));
@@ -188,7 +188,7 @@
   // Keep / Skip, the notes and the reply are saved in your draft as you go, and on leaving. Only when the draft can't
   // be saved (no review_drafts table yet, or Supabase out of reach) does leaving ask first.
   let edited = $state(false);
-  let choices = $state<Record<string, 'keep' | 'skip'>>({});
+  let choices = $state<Record<string, DraftPick>>({});
   let draftWorks = $derived(!!draft && !draftErr);
   let unsaved = $derived(!!current && !draftWorks && (edited || reply.trim() !== current.reply.trim()));
   /** Where to go after the question: a path, or null for the list of requests. */

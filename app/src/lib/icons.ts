@@ -97,6 +97,7 @@ export { default as Columns } from '@lucide/svelte/icons/columns-3';      // a t
 export { default as Up } from '@lucide/svelte/icons/arrow-up';            // move earlier in a list
 export { default as Down } from '@lucide/svelte/icons/arrow-down';        // move later in a list
 export { default as Mail } from '@lucide/svelte/icons/mail';              // write an email
+export { default as Feedback } from '@lucide/svelte/icons/message-circle-more';  // a change you need to give feedback on (Review)
 export { default as Note } from '@lucide/svelte/icons/notebook-pen';       // your note on a glyph (Review)
 export { default as Copy } from '@lucide/svelte/icons/copy';              // copy to the clipboard
 export { default as People } from '@lucide/svelte/icons/users';           // others asked for the same thing
