@@ -126,7 +126,9 @@ the tester's guide. In short:
    narrower.
    In By glyph, write **Your note** on a glyph as you go (too thin, not needed,
    send it again): the notes go into the email at step 7, and only admins see
-   them until then. A blue dot marks a glyph you haven't opened yet. A new glyph
+   them until then. A blue dot marks a glyph you haven't opened yet,
+   like an unread message; **Mark as unread** (above an open glyph, or in the list
+   once some are ticked) puts it back, and changes nothing else. A new glyph
    goes together with its spellings and its place in an area. An area's box,
    advance and label are one change, and each glyph that joins or leaves the
    area is a change of its own, so you can approve some new members and reject

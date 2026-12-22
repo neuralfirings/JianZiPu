@@ -429,6 +429,9 @@
     undoing = undo;
     pilot.say(`Marked ${keys.length} unreviewed: undecided again${keys.some((x) => noteOf(x).trim()) ? ', notes kept' : ''}.`, { revert: undo });
   }
+  /** Mark as unread: only the blue dot comes back (decisions, notes and examples stay), as in an inbox. */
+  function markUnread(keys: string[]) { if (seen) seen = seen.filter((x) => !keys.includes(x)); }
+  function markRead(g: string) { if (seen && !seen.includes(g)) seen = [...seen, g]; }
   // the message can outlive this request's view: its Undo goes with it
   let undoing: (() => void) | null = null;
   onDestroy(() => { if (undoing && pilot.toast?.revert === undoing) pilot.toast = null; });
@@ -438,8 +441,9 @@
   /** decide: a glyph opened in By glyph counts as looked at. */
   $effect(() => {
     const g = openGlyph;
-    // on opening it only: one marked unreviewed while it's open stays so until it's opened again
-    untrack(() => { if (g && seen && !seen.includes(g)) seen = [...seen, g]; });
+    // on opening it only: one marked unread while it's open stays so until it's opened again. The first glyph, open
+    // by itself when you come back to a review, stays unread if you marked it so
+    untrack(() => { if (g && (sel !== null || !seen?.length)) markRead(g); });
   });
   let selAt = $derived(selected ? listed.findIndex((g) => g.glyph === selected!.glyph) : -1);
   let listEl = $state<HTMLElement | null>(null);
@@ -1043,6 +1047,7 @@
             onchange={(e) => { const on = e.currentTarget.checked, ks = selectable; ticked = on ? [...new Set([...ticked, ...ks])] : ticked.filter((x) => !ks.includes(x)); }} /> Select all</label>
             <button class="sm" disabled={!reviewed.length} onclick={() => (ticked = [...ticked.filter((x) => !selectable.includes(x)), ...reviewed])} data-tip="Select the ones with a decision, Feedback, a note or an example that no email has told the requester about yet">Reviewed, not emailed</button>
             {#if ticked.length}<button class="sm" onclick={unreview} data-tip="Put the selected back to Undecided and not looked at. Their notes and examples stay">Mark unreviewed</button>
+            {#if seen}<button class="sm" disabled={!ticked.some((k) => seen!.includes(k))} onclick={() => { markUnread(ticked); ticked = []; }} data-tip="Put the blue dot back on the selected, to come back to them. Their decisions, notes and examples stay">Mark as unread</button>{/if}
             <button class="quiet sm" onclick={() => (ticked = [])}>Clear</button>{/if}
             <span class="muted small">{ticked.length ? `${ticked.length} selected` : 'none selected: Save decisions + email… takes all of them'}</span></div>
         {/if}
@@ -1050,9 +1055,9 @@
           {#each listed as g (g.glyph)}
             {@const st = groupState(g.items)}
             {@const sv = mode === 'decide' ? savedState(g.items) : ''}
-            <li class:ticks={mode === 'decide'}>{#if mode === 'decide'}<label class="tick" data-tip="Select to save and email it with Save decisions + email…"><input type="checkbox" checked={ticked.includes(g.glyph)} onchange={(e) => tick(g.glyph, e.currentTarget.checked)} aria-label="Select {g.glyph}" /></label>{/if}<button class="gli" aria-current={selected?.glyph === g.glyph} onclick={() => (sel = g.glyph)}>
+            <li class:ticks={mode === 'decide'}>{#if mode === 'decide'}<label class="tick" data-tip="Select to save and email it with Save decisions + email…"><input type="checkbox" checked={ticked.includes(g.glyph)} onchange={(e) => tick(g.glyph, e.currentTarget.checked)} aria-label="Select {g.glyph}" /></label>{/if}<button class="gli" aria-current={selected?.glyph === g.glyph} onclick={() => { sel = g.glyph; markRead(g.glyph); }}>
               <span class="th"><SvgText text={thumbOf(g)} size={40} /></span>
-              <span class="gname" class:pending={sv === 'unsaved' || sv === 'changed'}><span class="key">{#if seen && !seen.includes(g.glyph)}<span class="unseen" data-tip="Not looked at yet" aria-label="Not looked at yet"></span>{/if}{g.glyph}{#if noteOf(g.glyph).trim()} <span class="hasnote" data-tip="Has a note" aria-label="Has a note"><I.Note size={12} /></span>{/if}</span><span class="muted small">{(g.items.find((i) => i.kind === 'glyph') ?? g.items[0]).status}{#if typedAs(g.glyph)}{' · '}<span class="mono">{typedAs(g.glyph).split(' · ')[0]}</span>{/if}</span>{@render savedLine(sv)}</span>
+              <span class="gname" class:pending={sv === 'unsaved' || sv === 'changed'}><span class="key">{#if seen && !seen.includes(g.glyph)}<span class="unseen" data-tip="Unread: not opened yet, or marked as unread" aria-label="Unread"></span>{/if}{g.glyph}{#if noteOf(g.glyph).trim()} <span class="hasnote" data-tip="Has a note" aria-label="Has a note"><I.Note size={12} /></span>{/if}</span><span class="muted small">{(g.items.find((i) => i.kind === 'glyph') ?? g.items[0]).status}{#if typedAs(g.glyph)}{' · '}<span class="mono">{typedAs(g.glyph).split(' · ')[0]}</span>{/if}</span>{@render savedLine(sv)}</span>
               <span class="gsts"><span class="gst {st.cls}" data-tip={st.tip || undefined}>
                 {#if st.cls === 'saved'}<I.Check size={12} />{:else if st.cls === 'danger'}<I.Close size={12} />{:else if st.cls === 'info'}<I.Info size={12} />{:else if st.cls === 'open'}<I.Undecided size={12} />{:else if st.cls === 'fb'}<I.Feedback size={12} />{/if}{st.text}</span>{#if g.items.some(clashed)}<span class="gst draft clash" data-tip={conflictTip}><I.Warn size={12} />Conflict</span>{/if}</span>
             </button></li>
@@ -1073,6 +1078,10 @@
             {#if typedAs(selected.glyph)}<span class="muted small">typed <span class="mono">{typedAs(selected.glyph)}</span></span>{/if}
             <span class="muted small">{selAt + 1} of {listed.length}</span>
             <span class="spacer"></span>
+            {#if seen && mode === 'decide'}
+              {@const read = seen.includes(selected.glyph)}
+              <button class="sm" onclick={() => (read ? markUnread([selected!.glyph]) : markRead(selected!.glyph))} data-tip={read ? 'Put the blue dot back on it in the list, to come back to it. Its decisions and note stay' : 'Take its blue dot off'}>{read ? 'Mark as unread' : 'Mark as read'}</button>
+            {/if}
             <button class="sm" onclick={() => go(-1)} disabled={selAt <= 0}><I.Prev size={14} /> Previous</button>
             <button class="sm" onclick={() => go(1)} disabled={selAt < 0 || selAt >= listed.length - 1}>Next <I.Next size={14} /></button>
             {#if !readOnly && !preview}

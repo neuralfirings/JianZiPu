@@ -353,6 +353,34 @@ describe('ReviewView', () => {
       expect(ticks()).toEqual([true, false, false]);
       unmount(c);
     });
+    it('decide: Mark as unread puts only the dot back, on the open glyph or the ticked; opening it again takes it off', () => {
+      const seen = box<string[] | null>([]);
+      const props = { bundle: mk(), mode: 'decide' as const, name: 'Mei', get seen() { return seen.v; }, set seen(x) { seen.v = x; } };
+      let c = mount(ReviewView, { target: document.body, props });
+      flushSync();
+      const dots = () => [...document.querySelectorAll('.glist ul .gli')].map((x) => !!x.querySelector('.unseen'));
+      const rows = () => [...document.querySelectorAll<HTMLButtonElement>('.glist ul .gli')];
+      expect(dots()).toEqual([false, true]);                             // the first is open
+      button('Reject', document.querySelector('.ghead')!).click(); flushSync();
+      button('Mark as unread').click(); flushSync();
+      expect(dots()).toEqual([true, true]);
+      expect(rows()[0].querySelector('.gst')?.textContent?.trim()).toBe('Rejected · 3');   // its decisions stay
+      button('Mark as read').click(); flushSync();
+      expect(dots()).toEqual([false, true]);
+      button('Mark as unread').click(); flushSync();
+      rows()[0].click(); flushSync();                                   // clicked in the list, though it's open
+      expect(dots()).toEqual([false, true]);
+      rows()[1].click(); flushSync();
+      document.querySelector<HTMLInputElement>('.tickall input')!.click(); flushSync();
+      button('Mark as unread', document.querySelector('.tickall')!).click(); flushSync();
+      expect(dots()).toEqual([true, true]);
+      expect(button('Clear')).toBeUndefined();                          // nothing ticked any more
+      rows()[1].click(); flushSync();
+      unmount(c);
+      c = mount(ReviewView, { target: document.body, props }); flushSync();   // coming back: the first opens by itself, still unread
+      expect(dots()).toEqual([true, false]);
+      unmount(c);
+    });
     it('decide: Mark unreviewed puts the selected back to Undecided and not looked at, notes kept, and Undo brings them back', () => {
       const notes = box<Record<string, string> | null>({ md_n: 'Too thin' }), seen = box<string[] | null>([]);
       const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei',
