@@ -24,6 +24,9 @@
   import { day, fontName, fontOf, hhmm, pilot } from '$lib/pilot.svelte';
   import * as T from '$lib/typing';
   import SendRequestDialog from './SendRequestDialog.svelte';
+  import { sideView, SideWords } from '$lib/rowSides.svelte';
+  import type { GRow } from '$lib/glossary';
+  import GlossaryRowFull from './GlossaryRowFull.svelte';
   import GlossaryRowsDiff from './GlossaryRowsDiff.svelte';
   import { footerHtml, glyphsOfRow, markdown, metaSummary, sectionSummary, titlesSummary } from '$lib/glossary';
   import SvgText from './SvgText.svelte';
@@ -494,6 +497,25 @@
     for (const d of m.svgDeletes) delete after[d];
     return { m, design: m.design, typed: { rows: T.toRecords(m.typing), svgs: newOnly(after) }, svgs: after };
   });
+  /** A glossary row's sides, each read and drawn with its own spellings, design and drawings: what the request
+   *  started from, the request with everything in it, and (a conflict) your Builder now. */
+  let rowViews = $derived.by(() => {
+    const b = bundle.base;
+    if (!app.design || !afterView) return null;
+    return { before: sideView(b.design, b.typing, startSvgs(bundle, app.lineSvgs), b.glossaryLayout ?? current.glossaryLayout),
+      now: sideView(app.design, app.typing, app.svgs, app.glossaryLayout),
+      after: sideView(afterView.design, afterView.m.typing, afterView.svgs, bundle.glossaryLayout ?? current.glossaryLayout) };
+  });
+  const rowWords = { before: new SideWords(), after: new SideWords(), now: new SideWords() };
+  /** The glossary changes shown as whole rows: a row, or a new or removed subtitle's. */
+  let rowItems = $derived(items.map(view).flatMap((i) => (i.kind === 'glossary-row'
+    ? [{ section: i.section, base: i.base ? [i.base] : [], theirs: i.theirs ? [i.theirs] : [], current: i.current ? [i.current] : [], conflict: i.conflict }]
+    : i.kind === 'glossary' && i.whole ? [{ section: i.key, base: i.base, theirs: i.theirs, current: i.current, conflict: i.conflict }] : [])));
+  $effect(() => {
+    const v = rowViews, of = (k: 'base' | 'theirs' | 'current') => rowItems.filter((i) => k !== 'current' || i.conflict).flatMap((i) => i[k].map((row) => ({ section: i.section, row })));
+    if (!v || !rowItems.length) return;
+    for (const [side, k] of [['before', 'base'], ['after', 'theirs'], ['now', 'current']] as const) void rowWords[side].load(v[side], of(k), newOnly(v[side].svgs));
+  });
   /** The glyph's words, drawn before and after. */
   let tester = $derived.by(() => {
     if (!grouped || !selected || !current.design || !afterView) return null;
@@ -673,6 +695,13 @@
   const m = $derived(bundle.manifest);
 </script>
 
+{#snippet fullRows(section: string, base: GRow[], theirs: GRow[], now: GRow[] | null)}
+  {#if rowViews}
+    <GlossaryRowFull {section} sides={[{ title: 'before', rows: base, view: rowViews.before, words: rowWords.before }, { title: afterLabel, rows: theirs, view: rowViews.after, words: rowWords.after },
+      ...(now ? [{ title: 'your Builder now', rows: now, view: rowViews.now, words: rowWords.now }] : [])]} />
+  {/if}
+{/snippet}
+
 {#snippet heldPill(r: ChangeRequest, id: string)}
   <a class="pill info" href="/requests#{r.id}" data-tip="In your Change Request “{r.title}”: {heldWhere(r, id)}. Your draft can go on changing it; the request keeps what you sent."><I.Send size={14} /><span class="t">{heldWhere(r, id)} · {r.title}</span></a>
 {/snippet}
@@ -703,16 +732,16 @@
               </tbody>
             </table>
           {:else if v.kind === 'glossary-row'}
-            <p class="muted small">{v.status === 'added' ? 'A new row' : v.status === 'deleted' ? 'Taken out' : 'Its definition or example changed'}. Approved or rejected on its own; a new row goes in between the same rows as in the draft.</p>
-            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base ? [v.base] : [] }, { title: afterLabel, rows: v.theirs ? [v.theirs] : [] },
-              ...(v.conflict && !readOnly ? [{ title: 'your Builder now', rows: v.current ? [v.current] : [] }] : [])]} />
+            <p class="muted small rowsay">{v.status === 'added' ? 'A new row' : v.status === 'deleted' ? 'Taken out' : 'Changed; the cells that differ are marked'}. Approved or rejected on its own{v.status === 'added' ? '; it goes in between the same rows as in the draft' : ''}.</p>
+            {@render fullRows(v.section, v.base ? [v.base] : [], v.theirs ? [v.theirs] : [], v.conflict && !readOnly ? (v.current ? [v.current] : []) : null)}
           {:else if v.kind === 'glossary'}
             <p class="muted small">{[...(v.meta ? metaSummary(v.meta.base, v.meta.theirs) : []), ...(v.whole ? sectionSummary(v.base, v.theirs) : v.order ? ['rows in a new order'] : [])].join(' · ')}. {v.whole ? 'A new or removed subtitle is one item: its rows, title and description go together.' : 'Its rows, added or taken out, are items of their own.'}</p>
             {#if v.meta?.theirs?.description && v.meta.theirs.description !== v.meta.base?.description}
               <div class="desc">{@html markdown(v.meta.theirs.description)}</div>
             {/if}
-            <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base }, { title: afterLabel, rows: v.theirs },
-              ...(v.conflict && !readOnly ? [{ title: 'your Builder now', rows: v.current }] : [])]} />
+            {#if v.whole}{@render fullRows(v.key, v.base, v.theirs, v.conflict && !readOnly ? v.current : null)}
+            {:else}<GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base }, { title: afterLabel, rows: v.theirs },
+              ...(v.conflict && !readOnly ? [{ title: 'your Builder now', rows: v.current }] : [])]} />{/if}
           {:else if v.kind === 'glossary-footer'}
             <p class="muted small">The footnotes at the foot of the page, one item, approved whole.</p>
             <div class="footdiff">
@@ -1243,6 +1272,7 @@
   .donelist li { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; padding: var(--space-4) var(--space-5); border-bottom: 1px solid var(--hairline); }
   .donelist li:last-child { border-bottom: 0; }
   .desc { font-size: var(--t-small); color: var(--ink-muted); border-left: 2px solid var(--border); padding-left: var(--space-3); margin: var(--space-2) 0; }
+  .rowsay { margin: 0; }
   .footdiff { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
   .desc :global(ol) { padding-left: var(--space-6); margin: 0; }
   .desc :global(text) { font-family: var(--font-mono); background: var(--bg-sunken); padding: 0 3px; border-radius: 3px; }

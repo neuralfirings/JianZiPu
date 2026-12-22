@@ -18,6 +18,7 @@
   import * as T from '$lib/typing';
   import { cleanCustom, exampleHtml, exampleText, footerHtml, glyphsOfRow, isCustom, isWord, leftOut, mainSpellings, markdown, markWordIn, meaningHtml, missingNotes, notesOf, marksGlyph, moveRow, newId, refuse, rowKey, rowName, usageFrom, usesOf, verticalTemplate,
     type GRow, type Section } from '$lib/glossary';
+  import * as C from '$lib/glossaryCells';
   import GlossaryExample from './GlossaryExample.svelte';
   import SearchPick from './SearchPick.svelte';
   import { hosted } from '$lib/hosted.svelte';
@@ -67,36 +68,15 @@
 
   // ---------------------------------------------------------------- what a row shows
 
-  /** No default example: each row typed on its own (a "vertical" section, as they were called). */
-  const vertical = (s: Section) => !s.usage;
-  function asciiOf(g: string): string[] {
-    const sp = T.get(app.typing, g), p = T.partners(app.typing);
-    const own = T.allSpells(sp, ['latin', 'latin_alt', 'common']);    // a field may hold several spellings, space-separated
-    const v = sp.vert_variant ? T.get(app.typing, sp.vert_variant) : null;
-    return own.length || !p[g] ? [...own, ...T.allSpells(v, ['latin', 'latin_alt', 'common'])] : T.spells(T.shown(app.typing, g, 'latin').value);
-  }
-  const zhOf = (g: string) => { const s = T.get(app.typing, g); return [...new Set([...T.spells(s.simplified || T.shown(app.typing, g, 'simplified').value), ...T.spells(s.traditional)])]; };
-  const pyOf = (g: string) => T.get(app.typing, g).pinyin || T.shown(app.typing, g, 'pinyin').value;
-  /** The colon a vertical word starts with, unless the font sets it vertically by itself (shang, not :shang). */
-  const colonFor = (...gs: string[]) => (gs.some((g) => app.verticalOnly.has(g)) ? '' : ':');
-  /** The row is typed on its own after a colon: a vertical section's row or a word, unless its own example isn't a
-   *  vertical word (/ in Vibratos and Slides with the example s9/k3 is spelled /, not :/). As alone() in glossary.py. */
-  const alone = (r: GRow, s: Section) => (vertical(s) || isWord(r)) && !(r.usage?.some((l) => l.trim()) && !r.usage.some((l) => /^[:：]/.test(l.trim())));
-  function ascii(r: GRow, s: Section): string {
-    if (isWord(r)) return (alone(r, s) ? colonFor(...r.glyphs) : '') + r.glyphs.map((g) => asciiOf(g)[0] ?? '?').join('');
-    if (!alone(r, s)) return asciiOf(r.glyph).join(', ');
-    // each spelling with its own glyph's colon: 散's 0 needs one, its vertical form's san doesn't
-    const sp = T.get(app.typing, r.glyph), v = sp.vert_variant;
-    const own = T.allSpells(sp, ['latin', 'latin_alt', 'common']);
-    const theirs = v ? T.allSpells(T.get(app.typing, v), ['latin', 'latin_alt', 'common']) : [];
-    if (!own.length && !theirs.length) return asciiOf(r.glyph).map((a) => colonFor(r.glyph) + a).join(', ');
-    return [...own.map((a) => colonFor(r.glyph) + a), ...theirs.map((a) => colonFor(v) + a)].join(', ');
-  }
-  function chinese(r: GRow, s: Section): string {
-    if (isWord(r)) return (alone(r, s) ? colonFor(...r.glyphs) : '') + r.glyphs.map((g) => zhOf(g)[0] ?? '?').join('');
-    const pre = alone(r, s) ? colonFor(r.glyph) : '';
-    return zhOf(r.glyph).map((z) => pre + z).join(' · ');  // as the font page writes it: 轮 · 輪
-  }
+  // (lib/glossaryCells.ts, with the Builder's spellings as they are now)
+  const cells = () => ({ typing: app.typing, verticalOnly: app.verticalOnly });
+  const asciiOf = (g: string) => C.asciiOf(app.typing, g);
+  const zhOf = (g: string) => C.zhOf(app.typing, g);
+  const pyOf = (g: string) => C.pyOf(app.typing, g);
+  const colonFor = (...gs: string[]) => C.colonFor(cells(), ...gs);
+  const alone = C.alone;
+  const ascii = (r: GRow, s: Section) => C.ascii(cells(), r, s);
+  const chinese = (r: GRow, s: Section) => C.chinese(cells(), r, s);
   /** A cell's spellings stacked a line each: `main` always shown, `rest` folded under "N more" when the cell is long. */
   type Stack = { main: string[]; rest: string[] };
   /** 中文: its first simplified and first traditional spelling, then the others. */
@@ -123,7 +103,7 @@
   const ZH_STACK = 4;
   /** Spellings folded: by cell (row key + zh/ascii), those opened. */
   let openSp = $state<Record<string, boolean>>({});
-  const pinyin = (r: GRow) => glyphsOfRow(r).map(pyOf).filter(Boolean).join(' ');
+  const pinyin = (r: GRow) => C.pinyin(cells(), r);
   /** Why a row's glyph can't be drawn yet: it's in no area (a new glyph not added to one in Layouts). Its
    *  example then also keeps the colon, since only an area the font sets vertically drops it. */
   function noAreaNote(r: GRow): string {
@@ -455,34 +435,12 @@
   const shared = (r: GRow, s: Section) => !!s.usage && !isWord(r) && !r.usage;
   // ---------------------------------------------------------------- custom rows (every cell written by hand)
 
-  /** A custom row's Output, word by word (each drawn on its own, side by side), its red marks taken off. */
-  /** A custom row's Output line, word by word, with the text of each word marked <r>…</r> (a mark may
-   *  cross a space: s9<r>xuyan 6</r>). */
-  function outParts(line: string): { word: string; marked: string[] }[] {
-    const out: { word: string; marked: string[] }[] = [];
-    let on = false;
-    for (const tok of line.split(/\s+/).filter(Boolean)) {
-      let word = '', cur = '';
-      const marked: string[] = [];
-      for (const bit of tok.split(/(<\/?r>)/)) {
-        if (bit === '<r>') { on = true; continue; }
-        if (bit === '</r>') { on = false; if (cur) marked.push(cur); cur = ''; continue; }
-        word += bit;
-        if (on) cur += bit;
-      }
-      if (cur) marked.push(cur);
-      if (word) out.push({ word, marked });
-    }
-    return out;
-  }
   /** What a custom row's Output draws: each word, and each marked text alone (what glyphs it types, to draw them red). */
-  const outTokens = (r: GRow) => (isCustom(r) ? (r.custom.output ?? []).flatMap(outParts).flatMap((p) => [p.word, ...p.marked]) : []);
+  const outTokens = (r: GRow) => (isCustom(r) ? (r.custom.output ?? []).flatMap(C.outParts).flatMap((p) => [p.word, ...p.marked]) : []);
   /** The glyphs to draw red in an Output word: what its marked text types, and their vertical partners (the
    *  text alone may type a glyph's other form). */
   const outMarks = (p: { marked: string[] }) => p.marked.flatMap((m) => (typedAs[m] ?? '').split(' ').filter(Boolean))
     .flatMap((g) => [g, T.get(app.typing, g).vert_variant, T.partners(app.typing)[g]].filter(Boolean) as string[]);
-  /** A custom row's text with its <r>…</r> marks drawn red (everything else escaped). */
-  const redHtml = (t: string) => t.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!).replace(/&lt;r&gt;/g, '<span class="red">').replace(/&lt;\/r&gt;/g, '</span>');
   type CustomEdit = { sid: string; i: number; zh: string; ascii: string; pinyin: string; glyphs: string[]; input: string; output: string; pick: string; note: string | null;
     /** Advanced turned off on a custom row: it asks before it goes back to generated rows. */
     leaving?: boolean };
@@ -1072,9 +1030,9 @@
               <td class="py">{pinyin(r)}</td>
               {/if}
               {#if isCustom(r)}
-              <td class="use"><div class="lines">{#each r.custom.input ?? [] as l, k (k)}<span class="line cl" class:mono={!/[\u3400-\u9fff]/.test(l)}>{@html redHtml(l)}</span>{/each}</div>
+              <td class="use"><div class="lines">{#each r.custom.input ?? [] as l, k (k)}<span class="line cl" class:mono={!/[\u3400-\u9fff]/.test(l)}>{@html C.redHtml(l)}</span>{/each}</div>
                 {#if gone.length}<span class="muted small waits"><I.Draft size={12} /> waits for {gone.join(', ')}</span>{/if}</td>
-              <td class="out">{#each r.custom.output ?? [] as l, k (k)}<span class="outline">{#each outParts(l) as p, j (j)}{#if drawn[p.word]}<GlossaryExample pieces={drawn[p.word]} mark={outMarks(p)} scale={OUT_SCALE} />{:else}<span class="muted mono small">{p.word}</span>{/if}{/each}</span>{/each}</td>
+              <td class="out">{#each r.custom.output ?? [] as l, k (k)}<span class="outline">{#each C.outParts(l) as p, j (j)}{#if drawn[p.word]}<GlossaryExample pieces={drawn[p.word]} mark={outMarks(p)} scale={OUT_SCALE} />{:else}<span class="muted mono small">{p.word}</span>{/if}{/each}</span>{/each}</td>
               {:else}
               <td class="use" class:def={shared(r, s)}>
                   <div class="lines">

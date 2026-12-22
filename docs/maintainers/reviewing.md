@@ -65,7 +65,8 @@ the tester's guide. In short:
    - at the top: who sent it, their notes, and how they want to be credited;
    - then each change, before and after: glyphs drawn over each other,
      spellings side by side, design changes with sample words and the JSON, and
-     glossary rows before and after, each with its example under it. Each row
+     glossary rows whole, before and after, as the font page has them (中文,
+     ASCII, 拼音, Input, Output, Definition), the cells that changed marked. Each row
      added, taken out or edited is a change of its own, and an approved new row goes
      between the same rows as in the draft; a subtitle's title, description,
      example and row order are one more change, and a new or removed subtitle is

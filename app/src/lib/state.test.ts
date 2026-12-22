@@ -277,6 +277,56 @@ describe('hosted draft', () => {
     expect(app.errorFix).toBe('load');
   });
 
+  it("edits closed before their first save keep what they started from: rows the glossary gained since aren't taken out", async () => {
+    const layout = { groups: [{ id: 'g', title: 'G', sections: ['s'] }], sections: { s: { title: 'Notes' } } };
+    const put = (id: number, rows: { glyph: string }[]) => online.versions.push({ id, created_at: '2026-12-01T10:00:00Z', author: 'Kat', note: '', published_at: null, rows: { s: rows }, layout });
+    put(1, [{ glyph: 'md_ming' }]);
+    await app.load();
+    app.edit('Page center', (d) => { d.center.x = 510; });
+    app.editGlossary('Add 7', (rows) => { rows.s.push({ glyph: 'md_7' }); return rows; });
+    // the tab closes before the draft is saved; meanwhile the glossary gains a row and the font a wider box
+    put(2, [{ glyph: 'md_ming' }, { glyph: 'md_wu' }]);
+    const moved = design();
+    moved.areas.left.size = [360, 350];
+    serve(moved);
+    api.base.mockResolvedValue({ commit: 'def', version: '3.200', date: '2026-10-18T10:00:00Z', design_hash: 'd2', csv_hash: 'c0', svg_hashes: {} });
+    await app.load();
+    expect(app.draftRestored).toBe(true);
+    const { diffBundle } = await import('./merge');
+    const mine = () => { const b = app.bundle(); return diffBundle(b, { design: b.base.design, typing: b.base.typing, svgs: app.lineSvgs, glossary: b.base.glossary, glossaryLayout: b.base.glossaryLayout }).map((i) => [i.id, i.status]); };
+    expect(mine()).toEqual([['design:center', 'changed'], ['glossary-row:s:g:md_7', 'added']]);
+    expect(app.fontMoved).toBe(true);                       // and the font's own change is offered as an update
+    app.discard();
+    expect(mine()).toEqual([]);
+    // nothing kept: the next visit starts from the font and the glossary as they are now
+    await app.load();
+    expect(app.fontMoved).toBe(false);
+    expect(app.glossary.s.map((r) => 'glyph' in r && r.glyph)).toEqual(['md_ming', 'md_wu']);
+  });
+
+  it("an update that couldn't be saved comes back whole, and Discard takes back what it started from too", async () => {
+    await app.load();
+    app.edit('Page center', (d) => { d.center.x = 510; });
+    await app.save();
+    const moved = design();
+    moved.areas.left.size = [360, 350];
+    serve(moved);
+    api.base.mockResolvedValue({ commit: 'def', version: '3.200', date: '2026-10-18T10:00:00Z', design_hash: 'd2', csv_hash: 'c0', svg_hashes: {} });
+    await app.load();
+    const drafts = await import('./drafts');
+    vi.mocked(drafts.saveDraft).mockRejectedValueOnce(new Error('Failed to fetch'));
+    const items = app.fontUpdate();
+    await app.updateToFont(items, { 'design:area:left': true }, 'Update to 3.200');
+    expect(app.offline).toBe(true);
+    const changed = async () => { const { diffBundle } = await import('./merge'); const b = app.bundle(); return diffBundle(b, { design: b.base.design, typing: b.base.typing, svgs: app.lineSvgs }).map((i) => i.id); };
+    await app.load();
+    expect(app.fontMoved).toBe(false);
+    expect(await changed()).toEqual(['design:center']);     // not the font's own wider box
+    app.discard();
+    expect(app.fontMoved).toBe(true);
+    expect(await changed()).toEqual(['design:center']);
+  });
+
   it('notices the font moved and updates the draft in one undo step', async () => {
     await app.load();
     app.applyChanges('Glyph md_7', { svgWrites: { md_7: SVG('M1 1h20v20z') } });

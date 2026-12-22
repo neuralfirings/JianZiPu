@@ -395,6 +395,28 @@ describe('ReviewView', () => {
       expect(other).not.toContain('foobar');
       unmount(c);
     });
+    it("a glossary row shows whole on each side, with that side's spellings, and marks the cells that changed", () => {
+      const layout = { groups: [{ id: 'g', title: 'G', sections: ['s'] }], sections: { s: { title: 'Notes' } } };
+      const sp = (latin: string, pinyin: string) => ({ latin, pinyin, simplified: '字' }) as never;
+      const b = makeBundle({ design: d0, typing: { md_o: sp('new', 'zì') }, svgs: font, baseDesign: d0, baseTyping: { md_o: sp('old', 'zì') }, baseSvgs: font,
+        glossary: { s: [{ glyph: 'md_o', meaning: 'Same start, **new** end' }, { glyph: 'md_q', meaning: 'added' }] },
+        baseGlossary: { s: [{ glyph: 'md_o', meaning: 'Old words' }] }, glossaryLayout: layout, baseGlossaryLayout: layout,
+        base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+      const was = app.design;
+      app.design = d0;
+      localStorage.setItem('jzp-review-by', 'kind');
+      const c = mount(ReviewView, { target: document.body, props: { bundle: b, mode: 'decide', name: 'Mei' } });
+      flushSync();
+      const rows = (name: string) => [...[...document.querySelectorAll('.item')].find((x) => x.textContent?.includes(name) && x.querySelector('.def'))!.querySelectorAll('tbody tr')]
+        .map((tr) => [...tr.children].map((x) => (x.classList.contains('chg') ? '*' : '') + x.textContent!.replace(/\s+/g, ' ').trim()));
+      expect(rows('md_o')).toEqual([
+        ['before', ':字', ':old', 'zì', ':字:old', ':old', 'Old words'],
+        ['request', ':字', '*:new', 'zì', '*:字:new', '*:new', '*Same start, new end']]);
+      expect(rows('md_q')[0]).toEqual(['before', 'none']);
+      expect(rows('md_q')[1].at(-1)).toBe('added');
+      unmount(c);
+      app.design = was;
+    });
     it('the list resizes by its edge (arrow keys, Home puts it back), and the width is kept', () => {
       const go = () => { const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei' } }); flushSync(); return c; };
       const width = () => (document.querySelector('.bg') as HTMLElement).style.getPropertyValue('--list-w');

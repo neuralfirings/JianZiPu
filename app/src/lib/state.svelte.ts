@@ -35,6 +35,8 @@ export type Changes = { design: Design; typing: T.Typing; svgWrites: SvgMap; svg
 /** A line's files as the app holds them (`commit`: the one they're from, for Candidate and Next). */
 export type LineFiles = { design: Design | null; typing: T.Typing; svgs: SvgMap; commit?: string | null };
 export type DraftBase = { version: BaseVersion; design: Design; typing: T.Typing; svgs: SvgMap; glossary?: GlossaryRows; glossaryLayout?: GlossaryLayout };
+/** Unsaved edits as this browser keeps them. `base`: what the draft had started from then (hosted). */
+type Buffer = { hash?: string; stamp?: string | null; base?: DraftBase; design: Design; changes: string[]; csvHash?: string; typing?: T.Typing; svgs?: PendingSvgs; glossaryHash?: string; glossaryVersion?: number | null; glossary?: GlossaryRows; glossaryLayout?: GlossaryLayout };
 /** An undo step. `svgs`: the unsaved glyph files then; `all`: every glyph file then, kept by a step that moves the
  *  draft's base (bringing in the font's updates, or moving to another line), which Save may write before an undo. */
 type Step = { label: string; json: string; typing: string; svgs: string; glossary?: string; layout?: string; base?: string; all?: string };
@@ -181,6 +183,8 @@ class DesignState {
   }
   /** What the draft started from; null until loaded (and in local mode). */
   draftBase = $state<DraftBase | null>(null);
+  /** The one the draft had when it was last loaded or saved: Discard goes back to it, with the rest. */
+  private savedBase: DraftBase | null = null;
   /** The stored draft's updated_at as last loaded or saved here (null: no draft yet). */
   draftStamp = $state<string | null>(null);
   /** Save could not reach Supabase: the edits wait in this browser. */
@@ -373,7 +377,7 @@ class DesignState {
         await this.loadDraft();
       } else {
         this.lines = {};
-        this.draftBase = null;
+        this.draftBase = this.savedBase = null;
         this.setSaved(d.design, typing, svgs);
       }
       this.restoreBuffer();
@@ -667,15 +671,27 @@ class DesignState {
     this.requests = c && uid ? await myRequests(c, uid).catch(() => []) : [];
     this.requestDraft = c && uid ? await loadRequestDraft(c, uid) : null;
     const got = c && uid ? await loadDraft(c, uid) : null;
+    // edits this browser kept, made on top of this very draft (or of none yet), with what the draft started from then:
+    // compared with anything newer, whatever the font or the glossary gained since would read as taken out by them
+    const kept = this.readBuffer(), base = kept && (kept.stamp ?? null) === (got?.stamp ?? null) && this.editsDraft(kept) ? kept.base! : null;
     // the draft's line (a draft from before lines is on Stable), or Next for a new one
-    let on: LineName = got ? got.bundle.manifest.base.line ?? 'stable' : newDraftLine(this.lines);
+    let on: LineName = got ? got.bundle.manifest.base.line ?? 'stable' : base ? base.version.line ?? 'stable' : newDraftLine(this.lines);
     this.lineError = null;
     try {
       await this.loadLine(on);
+      if (base) await this.loadLine(base.version.line ?? 'stable');
     } catch (e) {
       // a draft stays on its line (its own glyphs and the rest are in it); one not started yet starts on Stable
-      this.lineError = `${lineTitle(this.lines[on] ?? { line: on, version: null })} couldn't be loaded (${(e as Error).message}). ${got ? 'Your draft is shown against Stable until it can be.' : 'Your draft starts on Stable.'}`;
-      if (!got) on = 'stable';
+      this.lineError = `${lineTitle(this.lines[on] ?? { line: on, version: null })} couldn't be loaded (${(e as Error).message}). ${got || base ? 'Your draft is shown against Stable until it can be.' : 'Your draft starts on Stable.'}`;
+      if (!got && !base) on = 'stable';
+    }
+    if (!got && base) {
+      this.draftBase = base;
+      this.savedBase = clone(base);
+      this.draftStamp = null;
+      const own = !this.glossaryDirect;
+      this.setSaved(base.design, base.typing, this.lineSvgs, (own && base.glossary) || this.mainGlossary, (own && base.glossaryLayout) || this.mainLayout);
+      return;
     }
     if (!got) {
       const info = this.lines[on], files = this.held(on);
@@ -683,6 +699,7 @@ class DesignState {
         version: { line: on, commit: info?.commit ?? null, version: info?.version ?? null, date: info?.date ?? null, design_hash: info?.design_hash ?? this.diskHash, csv_hash: info?.csv_hash ?? this.csvHash },
         design: clone(files.design!), typing: clone(files.typing), svgs: {}, glossary: clone(this.mainGlossary), glossaryLayout: clone(this.mainLayout)
       };
+      this.savedBase = clone(this.draftBase);
       this.draftStamp = null;
       this.setSaved(files.design!, files.typing, files.svgs);
       return;
@@ -693,10 +710,13 @@ class DesignState {
     const own = !this.glossaryDirect;
     this.draftBase = { version: b.manifest.base, design: b.base.design, typing: b.base.typing, svgs: b.base.svgs,
       glossary: (own && b.base.glossary) || clone(this.mainGlossary), glossaryLayout: (own && b.base.glossaryLayout) || clone(this.mainLayout) };
+    this.savedBase = clone(this.draftBase);
     this.draftStamp = got.stamp;
     const svgs = { ...this.lineSvgs, ...b.svgs };
     for (const n of b.manifest.svgs.deleted) delete svgs[n];
     this.setSaved(b.design, b.typing, svgs, (own && b.glossary) || this.mainGlossary, (own && b.glossaryLayout) || this.mainLayout);
+    // edits kept from an update that wasn't saved: they're on top of the font it brought in
+    if (base) this.draftBase = base;
     // an admin's draft from before the glossary was kept online may hold glossary changes: bring them onto the
     // glossary as unsaved changes (Save puts them online), and keep them in the stored draft until then
     this.carried = null;
@@ -716,19 +736,32 @@ class DesignState {
     }
   }
 
-  /** Edits that never reached the files or the draft (crash, offline, closed tab). */
-  private restoreBuffer() {
-    let buf: { hash?: string; stamp?: string | null; design: Design; changes: string[]; csvHash?: string; typing?: T.Typing; svgs?: PendingSvgs; glossaryHash?: string; glossaryVersion?: number | null; glossary?: GlossaryRows; glossaryLayout?: GlossaryLayout } | null = null;
+  private readBuffer(): Buffer | null {
     try {
       const raw = localStorage.getItem(this.draftKey);
-      buf = raw ? JSON.parse(raw) : null;
+      return raw ? JSON.parse(raw) : null;
     } catch {
-      buf = null;
+      return null;
     }
+  }
+  /** (Hosted) kept edits that go in the draft, and so need what it started from. Only an admin's glossary changes
+   *  don't: those go online by themselves. */
+  private editsDraft(buf: Buffer): boolean {
+    const b = buf.base;
+    if (!b?.design || !b.typing || !b.version) return false;
+    return !!buf.stamp || !same(buf.design, b.design) || (!!buf.typing && !same(buf.typing, b.typing)) || Object.keys(buf.svgs ?? {}).length > 0
+      || (!this.glossaryDirect && (!same(buf.glossary, b.glossary) || !same(buf.glossaryLayout, b.glossaryLayout)));
+  }
+
+  /** Edits that never reached the files or the draft (crash, offline, closed tab). */
+  private restoreBuffer() {
+    const buf = this.readBuffer();
     if (!buf) return;
     // local: on top of the same files; hosted: on top of the same saved draft
     const same = hosted.isHosted ? (buf.stamp ?? null) === this.draftStamp : buf.hash === this.diskHash;
     if (!same) return;
+    // only an admin's glossary was edited: the design and spellings stay the font's as it is now
+    if (hosted.isHosted && buf.base && !this.editsDraft(buf)) { buf.design = this.design!; buf.typing = this.typing; }
     const typing = buf.typing && (hosted.isHosted || buf.csvHash === this.csvHash) ? buf.typing : null;
     // an admin's unsaved glossary changes: on top of the same online version; else as the draft or the file
     const sameGlossary = this.glossaryDirect ? (buf.glossaryVersion ?? null) === (this.glossaryVersion?.id ?? null)
@@ -953,6 +986,7 @@ class DesignState {
   }
 
   discard() {
+    if (this.savedBase) this.draftBase = clone(this.savedBase);
     this.design = JSON.parse(this.savedJson);
     this.typing = JSON.parse(this.savedTypingJson);
     this.glossary = JSON.parse(this.savedGlossaryJson);
@@ -969,12 +1003,17 @@ class DesignState {
   persistDraft() {
     try {
       if (this.dirty) {
-        localStorage.setItem(this.draftKey, JSON.stringify({
+        const buf = {
           hash: this.diskHash, stamp: this.draftStamp, design: this.design, changes: this.changes,
           csvHash: this.csvHash, typing: this.typing, svgs: this.pendingSvgs, glossaryHash: this.glossaryHash,
           glossaryVersion: this.glossaryVersion?.id ?? null, glossary: this.glossary,
           glossaryLayout: this.glossaryLayout
-        }));
+        };
+        try {
+          localStorage.setItem(this.draftKey, JSON.stringify(hosted.isHosted && this.draftBase ? { ...buf, base: this.draftBase } : buf));
+        } catch {
+          localStorage.setItem(this.draftKey, JSON.stringify(buf));      // no room for both: the edits matter most
+        }
       } else {
         localStorage.removeItem(this.draftKey);
       }
@@ -1160,6 +1199,7 @@ class DesignState {
         this.savedLayoutJson = JSON.stringify(this.glossaryLayout);
       }
       this.savedSvgs = this.svgs;
+      this.savedBase = this.draftBase && clone(this.draftBase);
       this.pendingSvgs = {};
       this.changes = [];
       this.lastSaved = new Date();
