@@ -19,6 +19,13 @@ Deno.test('a new request mails the admins; a status change the author; withdrawi
   assertEquals(up('in_review', 'in_next'), { template: 'status_changed', to: 'author' });
   assertEquals(up('in_next', 'in_candidate'), { template: 'status_changed', to: 'author' });
   assertEquals(up('in_review', 'in_review'), null);   // decisions saved again: no email
+  // Save decisions sets reviewed_at: the admin sends their own email from the Builder instead
+  const saved = (from: RequestRow['status'], to: RequestRow['status']) => decide({ type: 'UPDATE', table: 'change_requests',
+    record: row({ status: to, reviewed_at: '2026-12-22T10:00:00Z' }), old_record: row({ status: from, reviewed_at: null }) });
+  assertEquals(saved('sent', 'in_review'), null);
+  assertEquals(saved('sent', 'declined'), null);
+  assertEquals(decide({ type: 'UPDATE', table: 'change_requests', record: row({ status: 'in_next', reviewed_at: '2026-12-22T10:00:00Z' }),
+    old_record: row({ status: 'in_review', reviewed_at: '2026-12-22T10:00:00Z' }) }), { template: 'status_changed', to: 'author' });
   assertEquals(decide({ type: 'INSERT', table: 'drafts', record: row(), old_record: null }), null);
 });
 

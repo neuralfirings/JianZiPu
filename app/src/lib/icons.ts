@@ -56,6 +56,7 @@ export { default as Working } from '@lucide/svelte/icons/loader-circle';
 export { default as Upload } from '@lucide/svelte/icons/upload';         // drop files here
 export { default as Info } from '@lucide/svelte/icons/info';
 export { default as Draft } from '@lucide/svelte/icons/circle-dashed';
+export { default as Undecided } from '@lucide/svelte/icons/circle-dashed';  // a change not decided yet (Review)
 export { default as NextRelease } from '@lucide/svelte/icons/calendar-clock';   // feedback: in the next release
 export { default as Current } from '@lucide/svelte/icons/circle-dot';     // the one in use: font, rule row
 export { default as Lock } from '@lucide/svelte/icons/lock';               // held by a sent Change Request
@@ -96,6 +97,7 @@ export { default as Columns } from '@lucide/svelte/icons/columns-3';      // a t
 export { default as Up } from '@lucide/svelte/icons/arrow-up';            // move earlier in a list
 export { default as Down } from '@lucide/svelte/icons/arrow-down';        // move later in a list
 export { default as Mail } from '@lucide/svelte/icons/mail';              // write an email
+export { default as Note } from '@lucide/svelte/icons/notebook-pen';       // your note on a glyph (Review)
 export { default as Copy } from '@lucide/svelte/icons/copy';              // copy to the clipboard
 export { default as People } from '@lucide/svelte/icons/users';           // others asked for the same thing
 export { default as Duplicate } from '@lucide/svelte/icons/copy-x';        // a message that repeats another

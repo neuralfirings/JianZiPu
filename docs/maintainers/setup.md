@@ -160,6 +160,15 @@ deploy the `send-update` function too: `supabase functions deploy send-update`
 It sends from `hi@jianzipufont.com` unless you change From, with a copy to the
 same address, and replies go to it: give that address an inbox or forwarding.
 
+The same function sends the email Review's **Save decisions…** writes about a
+Change Request, to its author. For that, and for **Save draft**: run
+`supabase/015_review_drafts.sql` in the SQL editor (the admins' `review_drafts`
+table), and deploy both `send-update` and `notify` again
+(`supabase functions deploy send-update`, `supabase functions deploy notify
+--no-verify-jwt`). The new `notify` sends no automatic "reviewed" email for a
+Save decisions, since the Builder sends yours instead; until it's redeployed,
+the author gets both.
+
 ### Spam check (Cloudflare Turnstile)
 
 The form runs Cloudflare Turnstile once it has a site key; until then it works

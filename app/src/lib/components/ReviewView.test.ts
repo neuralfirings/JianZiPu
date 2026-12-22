@@ -6,6 +6,7 @@ import { makeBundle } from '$lib/bundle';
 import { app } from '$lib/state.svelte';
 import type { Design } from '$lib/api';
 import { snapshot, type ChangeRequest } from '$lib/requests';
+import { box } from './testBox.svelte';
 
 // the tests below are about each change's card, listed By kind; By glyph has its own tests at the end
 beforeEach(() => { localStorage.setItem('jzp-review-by', 'kind'); });
@@ -194,13 +195,16 @@ describe('ReviewView', () => {
       expect(button('By glyph').getAttribute('aria-pressed')).toBe('true');
       expect(list()).toEqual(['md_n', 'md_o']);
       expect(document.querySelector('.gfind')?.textContent).toContain('2 glyphs');
+      // nothing decided yet
+      expect([...document.querySelectorAll('.glist .gst')].map((x) => x.textContent)).toEqual(['Undecided · 3', 'Undecided · 1']);
+      expect(document.querySelector('.applybar')?.textContent).toContain('Keeping 0 · skipping 0 · 5 undecided');
       // the first glyph is open: its drawing, how it's typed, its area, then words drawn with what's kept
       expect(parts()).toEqual(['Drawing', 'Character entry', 'Area · Left', 'Words']);
       expect(document.querySelector('.ghead')?.textContent).toContain('typed nn');
       expect((document.querySelector('.gdetail .words input') as HTMLInputElement).value).toBe('nn shang,nn,xia');
       // Skip on the glyph skips all of it; the list says so
       button('Skip', document.querySelector('.ghead')!).click(); flushSync();
-      expect(choices).toMatchObject({ 'glyph:md_n': 'skip', 'spelling:md_n': 'skip', 'design:member:a:md_n': 'skip', 'glyph:md_o': 'keep' });
+      expect(choices).toEqual({ 'glyph:md_n': 'skip', 'spelling:md_n': 'skip', 'design:member:a:md_n': 'skip' });   // only what's decided
       expect(document.querySelector('.glist .gli .gst')?.textContent).toBe('Skip · 3');
       // one part kept again: the glyph is kept in part
       button('Keep', document.querySelectorAll('.gdetail .item')[1]).click(); flushSync();
@@ -212,6 +216,35 @@ describe('ReviewView', () => {
       expect(document.querySelector('.others')?.textContent).toContain('Layout 1');
       (document.querySelector('.others') as HTMLButtonElement).click(); flushSync();
       expect([...document.querySelectorAll('.gdetail h3')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Layout 1']);
+      unmount(c);
+    });
+    it('decide: a note on a glyph, the glyphs looked at, and Save decisions… hands over what was decided', () => {
+      const notes = box<Record<string, string>>({}), seen = box<string[]>([]);
+      let got: unknown = null;
+      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei',
+        get notes() { return notes.v; }, set notes(v) { notes.v = v!; }, get seen() { return seen.v; }, set seen(v) { seen.v = v!; },
+        ondecide: (_d: unknown, s: unknown) => { got = s; } } });
+      flushSync();
+      expect(seen.v).toEqual(['md_n']);                               // the glyph open counts as looked at
+      expect(document.querySelector('.gfind')?.textContent).toContain('1 of 2 glyphs looked at');
+      expect(document.querySelectorAll('.glist .unseen')).toHaveLength(1);
+      const ta = document.querySelector('.gdetail .note textarea') as HTMLTextAreaElement;
+      ta.value = 'Too thin'; ta.dispatchEvent(new Event('input', { bubbles: true })); flushSync();
+      expect(notes.v).toEqual({ md_n: 'Too thin' });
+      expect(document.querySelector('.glist .hasnote')).not.toBeNull();
+      button('Skip', document.querySelectorAll('.gdetail .item')[1]).click(); flushSync();    // its character entry
+      expect(document.querySelector('.glist .gst')?.textContent).toBe('1 of 3 decided');
+      // the rest undecided: Save decisions… asks first; Keep them keeps them and goes on
+      button('Save decisions…').click(); flushSync();
+      expect(got).toBeNull();
+      expect(document.querySelector('.banner.draft')?.textContent).toContain('4 changes are still undecided');
+      button('Keep them').click(); flushSync();
+      const s = got as { glyphs: { glyph: string; note: string; parts: { title: string; kept: boolean }[] }[]; others: { title: string; kept: boolean }[]; kept: number; total: number };
+      expect(s.glyphs.map((x) => x.glyph)).toEqual(['md_n', 'md_o']);
+      expect(s.glyphs[0].note).toBe('Too thin');
+      expect(s.glyphs[0].parts).toEqual([{ title: 'Drawing', kept: true }, { title: 'Character entry', kept: false }, { title: 'Area · Left', kept: true }]);
+      expect(s.others).toEqual([{ title: 'Word type · Word 2', kept: true }]);
+      expect([s.kept, s.total]).toEqual([4, 5]);
       unmount(c);
     });
     it('Find narrows the list by name or spelling; By kind is the list as before, and stays picked', () => {

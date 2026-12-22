@@ -1,4 +1,4 @@
-# send-update: email an update from Review › Feedback
+# send-update: email an update from Review › Feedback, or a Change Request's review
 
 The Builder's Review › Feedback → **Email the N selected…** (or **Email them an update…**) writes
 each person an email on their messages, a tab each. **Send now** sends it through this Edge
@@ -6,7 +6,9 @@ Function and [Resend](https://resend.com), then adds "Emailed an update on <date
 message's note. The function:
 
 - answers only the Builder's admins (`profiles.role = 'admin'`), read from the caller's sign-in;
-- sends only to the person who sent those messages (every id in `ids` must be from `to`);
+- sends only to the person who sent those messages (every id in `ids` must be from `to`), or, for
+  Review's **Save decisions…** (`request`: a Change Request's id, no `ids`), only to that request's
+  author (their `profiles.email`);
 - sends from the dialog's **From** (`hi@jianzipufont.com` to start), replies going there too,
   with a copy to **BCC** (`hi@jianzipufont.com` to start, up to 5 addresses).
 

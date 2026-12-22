@@ -101,7 +101,12 @@ the tester's guide. In short:
    chord"). To see how they differ, Undo, then use **Conflicts** on the request's
    page (step 3). Undo before you **Save** anything else, or the tried changes
    are saved with it.
-5. Choose **Keep** or **Skip** for each change, or **Keep all**. A new glyph
+5. Choose **Keep** or **Skip** for each change, or **Keep all**. Every change
+   starts **Undecided**: the glyph list says *Undecided · 3*, *1 of 3 decided*,
+   *Keep · 3* or *Skip · 3*, and **Undecided** at the top lists the ones left.
+   In By glyph, write **Your note** on a glyph as you go (too thin, not needed,
+   send it again): the notes go into the email at step 7, and only admins see
+   them until then. A blue dot marks a glyph you haven't opened yet. A new glyph
    goes together with its spellings and its place in an area. An area's box,
    advance and label are one change, and each glyph that joins or leaves the
    area is a change of its own, so you can keep some new members and skip
@@ -110,12 +115,30 @@ the tester's guide. In short:
    changes, each with the decision the area had. Likewise a request sent while
    a glossary subtitle was one change shows as its rows, each with the
    subtitle's decision.
-6. If you like, write a reply. The tester sees it on Your Change Requests and in
-   the email.
-7. **Save decisions.** The request becomes **In review** and its author gets an
-   email. If you skipped everything, it becomes **Declined** instead. Keep /
-   Skip and the reply stay on the page until then: leaving the request first
-   asks whether to save them.
+6. If you like, write a reply. The tester sees it on Your Change Requests and at
+   the top of the email.
+
+   **Save draft** (beside Save decisions) keeps your review so far: Keep / Skip,
+   your notes, the glyphs you've looked at and the reply. It also saves a couple
+   of seconds after each change and when you leave, so you can stop and come back
+   later, on this computer or another. It's yours: the tester sees nothing until
+   step 7. (It's the `review_drafts` table, `supabase/015_review_drafts.sql`;
+   until that has been run, leaving the request asks first, as before.)
+7. **Save decisions…** If changes are still undecided, it asks first: show them,
+   skip them or keep them. Then it opens the email to the author, written from
+   your notes, much like Review › Feedback's update email:
+   - your reply first, then a card for each glyph with a note or not kept as
+     sent (its drawing, what was kept, your note), the glyphs kept as sent in
+     one line, and the other changes (word types, areas, the glossary's
+     subtitles) with your note on them;
+   - From `hi@jianzipufont.com`, BCC `hi@jianzipufont.com`, a subject, and the
+     email itself, all editable there.
+
+   **Send now** saves the decisions on the request (it becomes **In review**, or
+   **Declined** if you skipped everything), then sends the email. It replaces the
+   automatic "Your Change Request has been reviewed" email, so the author gets
+   only yours. **Save without an email** saves them and sends nothing; **Copy
+   email** copies it to send yourself.
    - Kept **glossary** changes (rows, a subtitle's settings, the titles) are
      saved into the glossary right then, as a new version with the note "Change
      Request: *title*". They aren't public yet: **Review and publish…** (Glyphs › Glossary) does that.
@@ -130,7 +153,7 @@ already: switching it to Skip later doesn't take it out, so edit the glossary
 (or bring an older version back with **History…**) to undo it.
 
 **Sending changes back** (a missing definition, say): write what's needed in the
-reply, **Skip** those changes, then **Save decisions**. The tester fixes them
+reply or the glyph's note, **Skip** those changes, then **Save decisions…**. The tester fixes them
 and sends them in a new request; the kept ones go on to the release. A fix to a
 change you kept comes as a change **On top of** this request. Skip all and the
 request becomes Declined, and the tester gets your reply either way. There's no "needs changes" status.
