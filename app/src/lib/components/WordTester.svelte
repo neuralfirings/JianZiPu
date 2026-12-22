@@ -19,7 +19,7 @@
 
   let {
     design = null, before = null, about = null, glyph = null, storageKey = null, showBoxes = false, size: size0 = 116, onpick,
-    words: words0 = null, typed = null, typedBefore = null, drawings = null, drawingsBefore = null, toEmail = null, ontoemail
+    words: words0 = null, typed = null, typedBefore = null, drawings = null, drawingsBefore = null, toEmail = null, ontoemail, afterTitle = 'After'
   }: {
     /** The design to position with (default: the app's, unsaved edits included). */
     design?: Design | null;
@@ -47,6 +47,8 @@
     toEmail?: string | null;
     /** The box ticked (the words, as they are now and as they change) or cleared (null). */
     ontoemail?: (words: string | null) => void;
+    /** What the second side is called (Review: The request). */
+    afterTitle?: string;
   } = $props();
   type Typed = { rows: Record<string, string>[]; svgs: Record<string, string> };
 
@@ -153,7 +155,7 @@
 
 {#snippet emailBox()}
   {#if ontoemail}
-    <label class="emailopt" data-tip="The email Save decisions… writes shows these words on this glyph's card, drawn as After draws them once you've decided">
+    <label class="emailopt" data-tip="The email Save decisions… writes shows these words on this glyph's card, drawn as they are here">
       <input type="checkbox" checked={toEmail != null} disabled={!text.trim()} onchange={(e) => ontoemail?.(e.currentTarget.checked ? text.trim() : null)} /> Add example to email
     </label>
   {/if}
@@ -182,11 +184,11 @@
   {#if before && view === 'side'}
     <div class="sides">
       <div class="side"><span class="muted small">Before</span>{@render strip(resultBefore, false, null, drawingsBefore ?? drawings)}</div>
-      <div class="side"><span class="sidehead"><span class="muted small">After</span>{@render emailBox()}</span>{@render strip(result, true)}</div>
+      <div class="side"><span class="sidehead"><span class="muted small">{afterTitle}</span>{@render emailBox()}</span>{@render strip(result, true)}</div>
     </div>
   {:else if before}
     <div class="sides"><div class="side">
-      <span class="sidehead"><span class="muted small"><span class="key before">Before</span> · <span class="key after">After</span>, one over the other</span>{@render emailBox()}</span>
+      <span class="sidehead"><span class="muted small"><span class="key before">Before</span> · <span class="key after">{afterTitle}</span>, one over the other</span>{@render emailBox()}</span>
       {@render strip(result, true, resultBefore)}
     </div></div>
   {:else}

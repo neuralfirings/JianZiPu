@@ -73,10 +73,12 @@ the tester's guide. In short:
    **By glyph** (the default) lists the glyphs the request touches on the
    left; pick one to see its drawing, character entry, area and glossary row
    together, each with Keep / Skip, plus Keep / Skip for the whole glyph, and
-   **Words**: the glyph alone and between 上 and 下, drawn before and after
-   (the request without what you skip). **Add example to email** beside After
-   puts the words typed there on the glyph's card in the decisions email, as a
-   picture (`cao shangcaoxia`: the glyph next to 上 and 下). **Other changes** under the list holds the rest
+   **Words**: the glyph alone and between 上 and 下, drawn before and as **The
+   request** has it, whatever you decide (a skipped glyph still shows what was
+   sent; Try in Build & test tries your decisions together). **Add example to
+   email** beside The request puts the words typed there on the glyph's card in
+   the decisions email, as a picture (`cao shangcaoxia`: the requester's glyph
+   next to 上 and 下, with your note on why it's skipped). **Other changes** under the list holds the rest
    (word types, area boxes, the glossary's subtitles). **By kind** shows the
    changes as sections instead: every drawing, every spelling, and so on.
    A change your Builder has also changed since the request was sent (on main,

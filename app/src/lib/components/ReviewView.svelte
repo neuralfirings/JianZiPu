@@ -338,12 +338,13 @@
     if (gi?.kind === 'glyph') return gi.theirs ?? gi.base ?? gi.current;
     return current.svgs[g.glyph] ?? app.svgs[g.glyph];
   }
-  /** After: the request with what you skip taken out (an undecided change is in, as Try in Build & test has it): its
-   *  spellings and drawings, which the Builder hasn't got (the server shapes with the rows and the drawings it lacks). */
+  /** The request: every change it makes, whatever you decide (a skipped glyph still shows as it was sent, for the
+   *  note on why): its spellings and drawings, which the Builder hasn't got (the server shapes with the rows and the
+   *  drawings it lacks). Try in Build & test is where the decisions are tried together. */
   const newOnly = (svgs: Record<string, string>) => Object.fromEntries(Object.entries(svgs).filter(([n]) => !(n in app.serverSvgs)));
   let afterView = $derived.by(() => {
     if (!current.design) return null;
-    const m = applyMerge(items, Object.fromEntries(items.map((i) => [i.id, picks[i.id] !== false])), current);
+    const m = applyMerge(items, Object.fromEntries(items.map((i) => [i.id, true])), current);
     const after: Record<string, string> = { ...current.svgs, ...m.svgWrites };
     for (const d of m.svgDeletes) delete after[d];
     return { m, design: m.design, typed: { rows: T.toRecords(m.typing), svgs: newOnly(after) }, svgs: after };
@@ -362,7 +363,7 @@
     const { [g]: _, ...rest } = examples;
     examples = words ? { ...rest, [g]: words } : rest;
   }
-  /** An example's words drawn as After draws them with the decisions as they are, as one SVG (null: nothing drew). */
+  /** An example's words drawn as the request has them, as one SVG (null: nothing drew). */
   async function drawExample(words: string): Promise<string | null> {
     const v = afterView;
     if (!v) return null;
@@ -871,10 +872,10 @@
           {#each selected.items as it (it.id)}{@render card(it, partTitle(it))}{/each}
           {#if tester}
             <div class="item words">
-              <div class="ihead"><b class="part">Words</b><span class="muted small">after: the request without what you skip{readOnly || preview ? '' : ', redrawn as you decide'}</span></div>
+              <div class="ihead"><b class="part">Words</b><span class="muted small">before, and as the request has them (Keep or Skip doesn't change them: try your decisions in Build & test)</span></div>
               {#key tester.glyph}
                 <WordTester glyph={tester.glyph} words={tester.words} before={tester.before} design={tester.design} typed={tester.typed} typedBefore={tester.typedBefore}
-                  drawings={tester.drawings} drawingsBefore={tester.drawingsBefore} size={72}
+                  drawings={tester.drawings} drawingsBefore={tester.drawingsBefore} size={72} afterTitle="The request"
                   toEmail={mode === 'decide' && examples ? (examples[tester.glyph] ?? null) : null} ontoemail={mode === 'decide' && examples ? (w) => setExample(tester!.glyph, w) : undefined} />
               {/key}
             </div>
