@@ -133,7 +133,7 @@ describe('ReviewView', () => {
     app.requests = [];
     unmount(c);
   });
-  it('Your changes: a change the maintainer skipped is back in the current draft, marked Declined', () => {
+  it('Your changes: a change the maintainer rejected is back in the current draft, marked Declined', () => {
     const row = (latin: string) => ({ md_7: { vert_variant: '', common: '7', latin, latin_alt: '', simplified: '七', traditional: '', pinyin: '' } });
     app.lineSvgs = {};
     const mk = (latin: string) => makeBundle({ design, typing: row(latin), svgs: {}, baseDesign: design, baseTyping: row(''),
@@ -163,9 +163,9 @@ describe('ReviewView', () => {
     const pills = [...document.querySelectorAll('.item')].map((it) => [...it.querySelectorAll('.ihead .pill')].map((p) => p.textContent?.trim()));
     expect(pills).toEqual([['changed here since'], []]);
     expect(captions().slice(0, 3)).toEqual(['Before', 'The request', 'Your Builder now']);
-    // only looking: no Keep / Skip, no picking a side, no Apply
+    // only looking: no Approve / Reject, no picking a side, no Apply
     const buttons = [...document.querySelectorAll('button')].map((b) => b.textContent?.trim());
-    for (const t of ['Keep', 'Skip', 'Keep all', 'Skip all', "Use Nancy's", "Keep your Builder's"]) expect(buttons).not.toContain(t);
+    for (const t of ['Approve', 'Reject', 'Approve all', 'Reject all', "Use Nancy's", "Keep your Builder's"]) expect(buttons).not.toContain(t);
     expect(document.querySelector('.applybar')).toBeNull();
     expect(document.querySelector('.pickrow')).toBeNull();
     unmount(c);

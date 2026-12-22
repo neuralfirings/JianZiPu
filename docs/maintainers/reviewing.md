@@ -4,10 +4,10 @@ Testers improve the font in the online Builder (builder.jianzipufont.com). Each
 tester works in a private **draft**. When some of their changes are ready, they
 send them as a **Change Request** (a CR). The maintainer decides on each change
 on the Review screen, in the local Builder or in the online one (where only
-admins see Review). Kept font changes (glyphs, spellings, the design) reach the
+admins see Review). Approved font changes (glyphs, spellings, the design) reach the
 font only through a release, made in the **local** Builder
 ([releasing.md](releasing.md)); on the way, you can add them to **Next**, the
-line the next release is made from ([releasing.md](releasing.md#next)). Kept glossary changes go into the glossary, which
+line the next release is made from ([releasing.md](releasing.md#next)). Approved glossary changes go into the glossary, which
 is kept apart from the font: see [The glossary](#the-glossary) below.
 
 ```
@@ -15,7 +15,7 @@ tester (online Builder)          maintainer (Review: online or local; Release: l
   draft ──Send Change Request──▶ Sent ──Review: Approve / Reject──▶ In review ──Add to Next──▶ In Next
   ──Build candidate──▶ In a release candidate ──Publish──▶ Released
                          (In review goes straight to a candidate too, if it wasn't added to Next)
-                         (all skipped: Declined; the tester can Withdraw until a change is kept)
+                         (all rejected: Declined; the tester can Withdraw until a change is approved)
 ```
 
 ## What a tester sees
@@ -34,13 +34,13 @@ the tester's guide. In short:
   request. A tester can change a sent change again; their next request then
   carries only what changed since, marked **On top of "<the earlier title>"**,
   with Before being the earlier request's version. It holds the earlier
-  change too: keep it and you keep both (5 → 8 skipped, 8 → 7 kept: 7), and
-  its On top of badge says "not taken there" when you skipped or declined the
-  earlier one. To drop both, skip both. Changes of a withdrawn or
-  declined request, and the ones you skip, are the draft's own again. A glyph
+  change too: approve it and you approve both (5 → 8 rejected, 8 → 7 approved: 7), and
+  its On top of badge says "not taken there" when you rejected or declined the
+  earlier one. To drop both, reject both. Changes of a withdrawn or
+  declined request, and the ones you reject, are the draft's own again. A glyph
   a request still open adds keeps its name until that request is done.
 - Your Change Requests (`/requests`) shows each request's status, your reply,
-  and what was sent. They can **Withdraw** a request until you keep one of its
+  and what was sent. They can **Withdraw** a request until you approve one of its
   changes.
 - They get an email at every status change (from the `notify` function), with
   your reply in it.
@@ -66,31 +66,31 @@ the tester's guide. In short:
    - then each change, before and after: glyphs drawn over each other,
      spellings side by side, design changes with sample words and the JSON, and
      glossary rows before and after, each with its example under it. Each row
-     added, taken out or edited is a change of its own, and a kept new row goes
+     added, taken out or edited is a change of its own, and an approved new row goes
      between the same rows as in the draft; a subtitle's title, description,
      example and row order are one more change, and a new or removed subtitle is
      one change with its rows.
    **By glyph** (the default) lists the glyphs the request touches on the
    left; pick one to see its drawing, character entry, area and glossary row
-   together, each with Keep / Skip, plus Keep / Skip for the whole glyph, and
+   together, each with its own Approve / Reject / Feedback / Undecided, plus the same for the whole glyph, and
    **Words**: the glyph alone and between 上 and 下, drawn before and as **The
-   request** has it, whatever you decide (a skipped glyph still shows what was
+   request** has it, whatever you decide (a rejected glyph still shows what was
    sent; Try in Build & test tries your decisions together). **Add example to
    email** beside The request puts the words typed there on the glyph's card in
    the decisions email, as a picture (`cao shangcaoxia`: the requester's glyph
-   next to 上 and 下, with your note on why it's skipped). **Other changes** under the list holds the rest
+   next to 上 and 下, with your note on why it's rejected). **Other changes** under the list holds the rest
    (word types, area boxes, the glossary's subtitles). **By kind** shows the
    changes as sections instead: every drawing, every spelling, and so on.
    A change your Builder has also changed since the request was sent (on main,
    or by a request you tried) is marked **Changed in your Builder too**, with
    before, the request's version and yours side by side (for a word type, **Show
    JSON changes** compares yours with the request's); **Conflicts** lists them.
-   Keep or Skip it as usual: the Release screen's **Copy them in** asks which
+   Approve or Reject it as usual: the Release screen's **Copy them in** asks which
    version wins when the release takes it. "Your Builder" is your files plus any unsaved changes,
    so undo tried requests first: while a request's own changes are in your
    Builder, nothing in it shows as a clash.
 4. **Try it** (optional). **Try in Build & test**, beside Save decisions, brings
-   the changes ticked Keep into your Builder as unsaved changes, one undo step,
+   the changes you haven't rejected into your Builder as unsaved changes, one undo step,
    and opens Build & test on the request's words (each new glyph's spelling and
    its glossary example). Use **Test the design**: it draws them live and saves
    nothing. Don't press **Save & build**: on your computer it saves first, which
@@ -118,7 +118,7 @@ the tester's guide. In short:
    them until then. A blue dot marks a glyph you haven't opened yet. A new glyph
    goes together with its spellings and its place in an area. An area's box,
    advance and label are one change, and each glyph that joins or leaves the
-   area is a change of its own, so you can keep some new members and skip
+   area is a change of its own, so you can approve some new members and reject
    others (a new or removed area is one change, members and all). A request
    sent before this split lists an area whole; Review shows it as these
    changes, each with the decision the area had. Likewise a request sent while
@@ -163,24 +163,24 @@ the tester's guide. In short:
      is **In the glossary** (stored as `released`, with no font version), its
      author gets that email.
 
-Saving decisions doesn't change the font or your files. The kept font changes
+Saving decisions doesn't change the font or your files. The approved font changes
 wait for Add to Next or the next release candidate, whichever comes first. Until then, you can open the request again
-and change your decisions. A glossary change you kept is in the glossary
+and change your decisions. A glossary change you approved is in the glossary
 already: switching it to Reject later doesn't take it out, so edit the glossary
 (or bring an older version back with **History…**) to undo it.
 
 **Sending changes back** (a missing definition, say): write what's needed in the
 reply or the glyph's note, **Reject** those changes (or leave them undecided to
 ask a question first), then **Save decisions + email…**. The tester fixes them
-and sends them in a new request; the kept ones go on to the release. A fix to a
-change you kept comes as a change **On top of** this request. Reject all and the
+and sends them in a new request; the approved ones go on to the release. A fix to a
+change you approved comes as a change **On top of** this request. Reject all and the
 request becomes Declined, and the tester gets your reply either way. There's no "needs changes" status.
 
-**Withdraw**: a tester can withdraw a request until you keep one of its
-changes. Keeping one (and saving) takes Withdraw away; the database enforces it
+**Withdraw**: a tester can withdraw a request until you approve one of its
+changes. Approving one (and saving) takes Withdraw away; the database enforces it
 too.
 
-To try kept changes together, use the Release screen's **Copy them in** on
+To try approved changes together, use the Release screen's **Copy them in** on
 Next or a release branch ([releasing.md](releasing.md)). Or open the tester's current
 draft (below) and **Apply** it, then look in Build & test's **Test the design**
 without saving.
@@ -200,8 +200,8 @@ your own edits in Glyphs › Glossary ──Save──▶ a glossary version (no
 
 - **Who writes.** Only admins (`profiles.role = 'admin'`); the database
   enforces it. A tester's glossary rows stay in their draft, where nobody else
-  sees them, until you keep them in Review. So spam, nonsense, or five people's
-  versions of the same row never reach the public: you skip them, or keep one.
+  sees them, until you approve them in Review. So spam, nonsense, or five people's
+  versions of the same row never reach the public: you reject them, or approve one.
 - **Save** stores the whole glossary as a new version. Online, autosave leaves
   the glossary alone, so each version is one you meant to make.
 - **Review and publish…** shows how many rows would go on the page and which
@@ -210,12 +210,12 @@ your own edits in Glyphs › Glossary ──Save──▶ a glossary version (no
   above the glossary says **On the font page** or **Saved, not on the font page
   yet**.
 - **Rows that wait become drafts.** A row can name a glyph the released font
-  hasn't got: one you drew in your own draft, or one kept from a Change Request
+  hasn't got: one you drew in your own draft, or one approved in a Change Request
   before its release. The page can't type it, so publishing draws it: each
   waiting row goes on the next release's page (`/vnext`; jianzipufont.com itself
   leaves them out) as a faded **Draft (not live yet)** row, with its
   words and a picture of its example, drawn from the glyphs in your Builder
-  (`drafts.json` in the `glossary` bucket). A glyph that's only in a kept Change
+  (`drafts.json` in the `glossary` bucket). A glyph that's only in an approved Change
   Request is drawn alone, from the request's file. Visitors can comment on a
   draft: to ask for comments, send them `https://jianzipufont.com/vnext#coming`,
   which opens the page with **Show only these** on, listing just the drafts.
@@ -229,7 +229,7 @@ your own edits in Glyphs › Glossary ──Save──▶ a glossary version (no
   Review › Feedback links the requests for it to the row by that id (below), and
   the update email links to the row on the font page. Published, the page shows
   it as written, with the `*` (it names no glyph, so it waits for none). Once the glyph is drawn
-  (by a tester, kept from their Change Request, or by you) and the row names it,
+  (by a tester, approved in their Change Request, or by you) and the row names it,
   publishing puts it on the page as a draft. See
   [releasing.md](releasing.md#characters-on-their-way).
 - **History…** lists every version with its author and note. **Bring back**
@@ -321,25 +321,25 @@ the page, and writes the same rows.
 | Status | Meaning | Set by |
 | --- | --- | --- |
 | Sent | Waiting for review | the tester, by sending |
-| In review | Decisions saved; kept changes wait for the next release | you, Save decisions |
-| In Next | Its kept changes are in Next, the line the next release is made from. It goes into the next release started (one already open holds it for the release after) | Add to Next ([releasing.md](releasing.md#next)) |
+| In review | Decisions saved; approved changes wait for the next release | you, Save decisions |
+| In Next | Its approved changes are in Next, the line the next release is made from. It goes into the next release started (one already open holds it for the release after) | Add to Next ([releasing.md](releasing.md#next)) |
 | Declined | Every change rejected | you, Save decisions |
-| Withdrawn | Taken back by the tester | the tester, until a change is kept |
-| In a release candidate | Its kept changes are in `v<version>-rc.N` | Build candidate |
-| Released | Its kept changes are in `v<version>` | Publish |
-| In the glossary | Its kept changes were all glossary ones, saved in the glossary (stored as Released, with no version) | you, Save decisions |
+| Withdrawn | Taken back by the tester | the tester, until a change is approved |
+| In a release candidate | Its approved changes are in `v<version>-rc.N` | Build candidate |
+| Released | Its approved changes are in `v<version>` | Publish |
+| In the glossary | Its approved changes were all glossary ones, saved in the glossary (stored as Released, with no version) | you, Save decisions |
 
-A request can be partly kept. The tester sees, for example, "3 of 5 changes in
+A request can be partly approved. The tester sees, for example, "3 of 5 changes in
 v3.300". The tester can keep working on any of it meanwhile: a later change
 comes in a new request, on top of this one. If you open
-the request again and switch a skipped change to Keep, the request's own copy
+the request again and switch a rejected change to Approve, the request's own copy
 of it is what goes into the font, not the tester's later edits.
 
 These rules are enforced in the database (`supabase/004_change_requests.sql`),
 not just by the app:
 
 - a tester can only create requests with status Sent;
-- a tester can only withdraw while nothing in the request is kept;
+- a tester can only withdraw while nothing in the request is approved;
 - only admins change anything else.
 
 ## Testers' drafts, without a request
@@ -348,7 +348,7 @@ Below the requests, **Current drafts** lists what each tester is working on
 right now, whether or not they've sent it. Someone can also send you a draft
 `.zip` (Export from their ⋯ menu); open it with **Open a .zip…**.
 
-Either way, choose Keep or Skip for each change, then **Apply**. The kept
+Either way, choose Approve or Reject for each change, then **Apply**. The approved
 changes become one undoable step of unsaved changes, glyph files included. A
 **Conflict** means you changed the same thing since their draft started, so
 pick whose version to use.

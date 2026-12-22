@@ -579,7 +579,7 @@ class DesignState {
   }
   private hintCache = new Map<string, string>();
   private hintStamp = '';
-  /** Spellings and drawings of glyphs this Builder hasn't got, from the Change Requests with kept changes (admins). */
+  /** Spellings and drawings of glyphs this Builder hasn't got, from the Change Requests with approved changes (admins). */
   private async keptGlyphs(names: string[]): Promise<{ typing: T.Typing; svgs: SvgMap }> {
     const out = { typing: {} as T.Typing, svgs: {} as SvgMap }, c = hosted.client;
     if (!names.length || !c || !hosted.isAdmin) return out;

@@ -127,7 +127,7 @@
     <button onclick={openPublish} disabled={onPage && !app.glossaryDirty} title="See what would go on jianzipufont.com, then publish it or cancel">Review and publish…</button>
   {:else if hosted.isHosted}
     <span class="pill info"><I.Draft size={14} />In your draft</span>
-    <span class="muted small">Your glossary changes stay in your draft. Send them in a Change Request; an admin keeps them and publishes the glossary.</span>
+    <span class="muted small">Your glossary changes stay in your draft. Send them in a Change Request; an admin approves them and publishes the glossary.</span>
   {:else}
     <span class="pill info"><I.Info size={14} />The repository's copy</span>
     <span class="muted small">The glossary is kept online, apart from the font.

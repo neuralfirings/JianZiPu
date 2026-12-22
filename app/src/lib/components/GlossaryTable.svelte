@@ -1093,7 +1093,7 @@
                       {/if}
                     {/each}
                   </div>
-                {#if gone.length}<span class="muted small waits" data-tip="This Builder's font has no {gone.join(', ')}. A glyph kept from a Change Request arrives with its release: until then the font page leaves this row out. If the glyph was renamed or deleted, edit the row or remove it."><I.Draft size={12} /> waits for {gone.join(', ')}</span>{/if}
+                {#if gone.length}<span class="muted small waits" data-tip="This Builder's font has no {gone.join(', ')}. A glyph approved in a Change Request arrives with its release: until then the font page leaves this row out. If the glyph was renamed or deleted, edit the row or remove it."><I.Draft size={12} /> waits for {gone.join(', ')}</span>{/if}
                 {#if usageBusy === key}<span class="small muted"><I.Working size={12} /> typing it…</span>{/if}
                 {#if disagree(r, s) && usageNote?.key !== key}
                   {@const [la, lz] = lines(r, s)}

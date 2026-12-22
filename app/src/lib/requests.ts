@@ -1,6 +1,6 @@
 // Change Requests (supabase/004_change_requests.sql): a tester sends chosen changes from their
-// draft, with a title, notes and how they'd like to be credited; an admin keeps or skips each
-// change and replies; kept changes go into a release candidate, then a release. Nothing is locked: like
+// draft, with a title, notes and how they'd like to be credited; an admin approves or rejects each
+// change and replies; approved changes go into a release candidate, then a release. Nothing is locked: like
 // commits on a pull request, a change edited after it was sent is a new change on top of the sent one
 // (stackOf, rebase), sent in a later request that shows only what changed since.
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -322,7 +322,7 @@ export function keptGlossary(r: Pick<ChangeRequest, 'bundle'>, kept: string[], f
   return { glossary: m.glossary ?? cur.glossary, glossaryLayout: m.glossaryLayout ?? cur.glossaryLayout, n: m.applied.length };
 }
 
-/** Admin: save the Keep / Skip decisions and the reply. All skipped declines the request. `inGlossary`:
+/** Admin: save the Approve / Reject decisions and the reply. All rejected declines the request. `inGlossary`:
  *  everything kept was a glossary change and is saved in the glossary already, so the request is done
  *  (released, with no font version): nothing of it waits for a release. */
 export async function saveDecisions(c: SupabaseClient, r: ChangeRequest, decisions: Record<string, Decision>, reply: string, inGlossary = false) {

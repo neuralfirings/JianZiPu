@@ -1,6 +1,6 @@
 <script lang="ts">
   // Review (docs/PILOT-UX.md "Review"). Signed in as an admin (local, or online): testers' Change
-  // Requests (Keep / Skip each change and reply; saved on the request, applied later in a release
+  // Requests (Approve / Reject each change and reply; saved on the request, applied later in a release
   // candidate, see /release, which is local only), their current drafts, or a .zip, applied into your
   // unsaved changes (online: into your own draft).
   // Hosted, not an admin: a tester's Your changes (?mine) or an imported .zip (set by the ⋯ menu through `pilot.review`).
@@ -72,7 +72,7 @@
       requests = [];
     }
   }
-  // ---- your draft of a request's review (Save draft, and as you go): Keep / Skip, notes, glyphs looked at, the reply
+  // ---- your draft of a request's review (Save draft, and as you go): Approve / Reject, notes, glyphs looked at, the reply
   let draft = $state<ReviewDraft | null>(null);        // as it was when the request opened (null while loading)
   let notes = $state<Record<string, string>>({});
   let seen = $state<string[]>([]);
@@ -185,7 +185,7 @@
     leaveAfter = undefined;
     if (to) { leaving = true; void goto(to).finally(() => (leaving = false)); }
   }
-  // Keep / Skip, the notes and the reply are saved in your draft as you go, and on leaving. Only when the draft can't
+  // Approve / Reject, the notes and the reply are saved in your draft as you go, and on leaving. Only when the draft can't
   // be saved (no review_drafts table yet, or Supabase out of reach) does leaving ask first.
   let edited = $state(false);
   let choices = $state<Record<string, DraftPick>>({});

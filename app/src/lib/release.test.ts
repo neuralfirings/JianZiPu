@@ -50,10 +50,10 @@ describe('release candidate', () => {
   });
   it('writes the Add to Next commit message from the requests', () => {
     expect(nextMessage([req({ id: 'a' }), req({ id: 'b', title: 'Wider 7', author_name: 'Lin' })]))
-      .toBe('Next: Hui spacing; Wider 7\n\n- Hui spacing (Mei, 1 of 2 kept)\n- Wider 7 (Lin, 1 of 2 kept)');
+      .toBe('Next: Hui spacing; Wider 7\n\n- Hui spacing (Mei, 1 of 2 approved)\n- Wider 7 (Lin, 1 of 2 approved)');
     expect(nextMessage([])).toBe('Next: design changes');
   });
-  it('knows when a request’s kept changes are in, and leaves its skipped ones out', () => {
+  it('knows when a request’s approved changes are in, and leaves its rejected ones out', () => {
     const r = req({});
     const cur = { design: design(), typing: {}, svgs: {} };
     const todo = missing(r, {}, cur);
@@ -92,7 +92,7 @@ describe('release candidate', () => {
     const rs = [req({}), req({ id: 'r2', title: 'New glyph 歴', credit: '' })];
     expect(releaseNotes(rs)).toBe('### Changed\n\n- Hui spacing (thanks to Mei Chen)\n- New glyph 歴\n');
     expect(commitMessage('3.200', rs).split('\n')[0]).toBe('3.200: changes from 2 Change Requests');
-    expect(commitMessage('3.200', rs)).toContain('- Hui spacing (Mei, 1 of 2 kept)');
+    expect(commitMessage('3.200', rs)).toContain('- Hui spacing (Mei, 1 of 2 approved)');
   });
 });
 

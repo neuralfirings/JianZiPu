@@ -201,7 +201,7 @@ write its **Example** and any **Comments**, and **Save**. Once the glossary is
 published, the page shows the row as written, with the `*`. A second request for
 the same character links to the same row.
 
-Once its glyph is drawn and kept, **Publish glossary** shows the row on the font
+Once its glyph is drawn and approved, **Publish glossary** shows the row on the font
 page as a faded **Draft (not live yet)** row, and the release brings the real
 one. Then set the request to **Done** and write to the person who asked with
 **Email them an update…** ([releasing.md](releasing.md#characters-on-their-way)).

@@ -1,14 +1,14 @@
 <script lang="ts">
   // One draft's changes, item by item (docs/PILOT-UX.md "Review"). Three uses:
-  //   owner  — Nancy reviewing a tester's draft or .zip: Keep / Skip, pick conflicts, Apply
+  //   owner  — Nancy reviewing a tester's draft or .zip: Approve / Reject, pick conflicts, Apply
   //   import — a tester opening a .zip into their own draft: the same, into their draft
   //   mine   — a tester's "Your changes" (against what the draft started from): Undo this change
   //            puts one item, or one spacing rule, back the way the draft started (or, for a change
   //            made after it was sent, the way it was sent); what changed since each Change Request
   //            is what Send offers (requests.ts stacked)
   //   sent   — a Change Request as it was sent (read-only, against what it started from)
-  //   decide — an admin's review of a Change Request: Keep / Skip each change, saved on the
-  //            request (nothing is applied; kept changes go into a release candidate later)
+  //   decide — an admin's review of a Change Request: Approve / Reject each change, saved on the
+  //            request (nothing is applied; approved changes go into a release candidate later)
   // Apply and each Undo make one undo step of unsaved changes (glyph files included); nothing is
   // written until Save.
   import { phone } from '$lib/phone.svelte';
@@ -44,7 +44,7 @@
     /** owner: what a conflict's two buttons say (default: Use <name>'s / Keep your Builder's). */
     sides?: { theirs: string; mine: string };
     /** owner: only look (Release's Preview): the changes against your Builder, conflicts with what your Builder
-     *  has now beside them, but no Keep / Skip, picks or Apply. */
+     *  has now beside them, but no Approve / Reject, picks or Apply. */
     preview?: boolean;
     onexport?: () => void;
     /** What to say when there's nothing to show (Release's What it adds: "Nothing saved since…"). */
@@ -69,7 +69,7 @@
     ondraft?: () => void;
     draftState?: string | null;
     draftBusy?: boolean;
-    /** decide: whether Keep / Skip moved since the request opened, and the picks as Save decisions would send them. */
+    /** decide: whether Approve / Reject moved since the request opened, and the picks as Save decisions would send them. */
     edited?: boolean;
     choices?: Record<string, DraftPick>;
   } = $props();
@@ -93,12 +93,12 @@
   const heldBy = (it: Item) => st?.held[it.id];
   const since = (it: Item) => ahead.has(it.id) && !!heldBy(it);
   const undoFontTip = 'Back the way the font has it, in your draft only: the request keeps what you sent, and its review goes on. That makes a change on top of it, to send like any other.';
-  /** Where a held change is now, for its badge: "Sent Dec 10", "Kept", "In the 3.400 candidate", "Released in 3.400". */
+  /** Where a held change is now, for its badge: "Sent Dec 10", "Approved", "In the 3.400 candidate", "Released in 3.400". */
   function heldWhere(r: ChangeRequest, id: string): string {
     if (r.status === 'in_candidate') return r.release ? `In the ${r.release} candidate` : 'In a release candidate';
     if (r.status === 'in_next') return 'In Next';
     if (r.status === 'released') return r.release ? `Released in ${r.release}` : 'In the glossary';
-    if (r.status === 'in_review') return r.decisions[id] === 'keep' ? 'Kept' : 'In review';
+    if (r.status === 'in_review') return r.decisions[id] === 'keep' ? 'Approved' : 'In review';
     return `Sent ${day(r.created_at)}`;
   }
   /** mine: the request that declined a change (skipped it, or declined it whole) when no request holds it now:
@@ -114,7 +114,7 @@
   function revertText(r: ChangeRequest, id: string, what: string): string {
     const kept = r.status === 'in_review' && r.decisions[id] === 'keep';
     const where = r.status === 'sent' ? `was sent ${day(r.created_at)} and is waiting for review`
-      : r.status === 'in_review' ? (kept ? 'is being reviewed, and the maintainer kept this change' : 'is being reviewed')
+      : r.status === 'in_review' ? (kept ? 'is being reviewed, and the maintainer approved this change' : 'is being reviewed')
       : r.status === 'in_next' ? 'is in Next, the line the next release is made from'
       : r.status === 'in_candidate' ? `is in the ${r.release ?? 'next'} release candidate` : `was released in ${r.release ?? 'the font'}`;
     const stop = r.status === 'released' ? '' : kept || r.status === 'in_next' || r.status === 'in_candidate' ? ' Reverting here won\'t take it out of the release.' : ' Reverting here won\'t stop its review.';
@@ -181,7 +181,7 @@
   const afterLabel = $derived(after ?? (readOnly ? 'yours' : mode === 'decide' || preview ? 'request' : 'draft'));
   const who = $derived(mode === 'owner' ? `${name}'s` : mode === 'mine' || mode === 'sent' ? 'Your' : 'The draft’s');
   /** decide: the request's changes your Builder has changed too since the request was sent (main, or a
-   *  request you tried), compared three ways (before, the request's, your Builder now). Keep / Skip
+   *  request you tried), compared three ways (before, the request's, your Builder now). Approve / Reject
    *  stay as they are; the Release screen's Copy them in asks which wins when the release takes them. */
   let clashes = $derived.by(() => {
     if (mode !== 'decide' || !app.design) return new Map<string, Item>();
@@ -334,8 +334,6 @@
   let listed = $derived(find.trim() ? glyphGroups.filter((g) => `${g.glyph} ${typedAs(g.glyph)}`.toLowerCase().includes(find.trim().toLowerCase())) : glyphGroups);
   /** The glyph open on the right ('' = Other changes); null = the first one. */
   const OTHER = '';
-  /** decide: a Change Request's changes are approved or rejected; elsewhere kept or skipped (brought into the Builder or not). */
-  let KEEP = $derived(mode === 'decide' ? 'Approve' : 'Keep'), SKIP = $derived(mode === 'decide' ? 'Reject' : 'Skip');
   let sel = $state<string | null>(null);
   let selected = $derived(sel === OTHER ? null : (glyphGroups.find((g) => g.glyph === sel) ?? (sel === null || !others.length ? glyphGroups[0] : null) ?? null));
   let selAt = $derived(selected ? listed.findIndex((g) => g.glyph === selected!.glyph) : -1);
@@ -358,16 +356,11 @@
     if (fbn === n) return { cls: 'fb', text: `Feedback · ${n}`, tip: `Feedback to give on all ${parts}` };
     if (open) return { cls: 'info', text: `${n - open} of ${n} decided`, tip: `${open} still undecided` };
     if (fbn) return { cls: 'fb', text: `Feedback ${fbn} of ${n}`, tip: 'Feedback to give on some of it' };
-    if (mode === 'decide') {
-      if (kept === n) return { cls: 'saved', text: `Approved · ${n}`, tip: `Approving all ${parts}` };
-      if (!kept) return { cls: 'danger', text: `Rejected · ${n}`, tip: `Rejecting all ${parts}` };
-      return { cls: 'info', text: `Approved ${kept} of ${n}`, tip: 'Approving some of it' };
-    }
-    if (kept === n) return { cls: 'saved', text: `Keep · ${n}`, tip: `Keeping all ${parts}` };
-    if (!kept) return { cls: 'danger', text: `Skip · ${n}`, tip: `Skipping all ${parts}` };
-    return { cls: 'info', text: `Keep ${kept} of ${n}`, tip: 'Keeping some of it' };
+    if (kept === n) return { cls: 'saved', text: `Approved · ${n}`, tip: `Approving all ${parts}` };
+    if (!kept) return { cls: 'danger', text: `Rejected · ${n}`, tip: `Rejecting all ${parts}` };
+    return { cls: 'info', text: `Approved ${kept} of ${n}`, tip: 'Approving some of it' };
   }
-  /** A pick: Keep (Approve) or Skip (Reject); decide also has Feedback and Undecided. */
+  /** A pick: Approve (true) or Reject (false); decide also has Feedback and Undecided. */
   type V = boolean | 'feedback' | null;
   function setPicks(ids: string[], v: V) {
     const next = { ...picks }, f = { ...fb };
@@ -377,7 +370,7 @@
     }
     picks = next; fb = f;
   }
-  /** Keep or Skip all of a glyph (a conflict waits for its own pick). */
+  /** Approve or Reject all of a glyph (a conflict waits for its own pick). */
   function pickGroup(its: Item[], v: V) { setPicks(its.filter((it) => !it.conflict).map((it) => it.id), v); }
   /** decide: what all of a glyph is, if it's all one thing. */
   const allAre = (its: Item[]): Stand | null => { const s = new Set(its.filter((i) => !i.conflict).map((i) => standOf(i.id))); return s.size === 1 ? [...s][0] : null; };
@@ -387,7 +380,7 @@
     if (gi?.kind === 'glyph') return gi.theirs ?? gi.base ?? gi.current;
     return current.svgs[g.glyph] ?? app.svgs[g.glyph];
   }
-  /** The request: every change it makes, whatever you decide (a skipped glyph still shows as it was sent, for the
+  /** The request: every change it makes, whatever you decide (a rejected glyph still shows as it was sent, for the
    *  note on why): its spellings and drawings, which the Builder hasn't got (the server shapes with the rows and the
    *  drawings it lacks). Try in Build & test is where the decisions are tried together. */
   const newOnly = (svgs: Record<string, string>) => Object.fromEntries(Object.entries(svgs).filter(([n]) => !(n in app.serverSvgs)));
@@ -463,7 +456,7 @@
     onapplied?.({ count: m.applied.length, message: commitMessage(m.applied) });
   }
 
-  /** decide: try the request before deciding. The changes ticked Keep come into the Builder as unsaved
+  /** decide: try the request before deciding. The changes approved (and the undecided ones) come into the Builder as unsaved
    *  changes (one undo step), compared with the Builder as it is now: a change it already has is left
    *  alone, and one that clashes with it (main, or another request tried, changed the same thing) comes
    *  in as the request has it, since that's what you want to see. Build & test opens on its words.
@@ -607,24 +600,24 @@
               </tbody>
             </table>
           {:else if v.kind === 'glossary-row'}
-            <p class="muted small">{v.status === 'added' ? 'A new row' : v.status === 'deleted' ? 'Taken out' : 'Its definition or example changed'}. Kept or skipped on its own; a new row goes in between the same rows as in the draft.</p>
+            <p class="muted small">{v.status === 'added' ? 'A new row' : v.status === 'deleted' ? 'Taken out' : 'Its definition or example changed'}. Approved or rejected on its own; a new row goes in between the same rows as in the draft.</p>
             <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base ? [v.base] : [] }, { title: afterLabel, rows: v.theirs ? [v.theirs] : [] },
               ...(v.conflict && !readOnly ? [{ title: 'your Builder now', rows: v.current ? [v.current] : [] }] : [])]} />
           {:else if v.kind === 'glossary'}
-            <p class="muted small">{[...(v.meta ? metaSummary(v.meta.base, v.meta.theirs) : []), ...(v.whole ? sectionSummary(v.base, v.theirs) : v.order ? ['rows in a new order'] : [])].join(' · ')}. {v.whole ? 'A new or removed subtitle is one item: you keep its rows, title and description whole.' : 'Its rows, added or taken out, are items of their own.'}</p>
+            <p class="muted small">{[...(v.meta ? metaSummary(v.meta.base, v.meta.theirs) : []), ...(v.whole ? sectionSummary(v.base, v.theirs) : v.order ? ['rows in a new order'] : [])].join(' · ')}. {v.whole ? 'A new or removed subtitle is one item: its rows, title and description go together.' : 'Its rows, added or taken out, are items of their own.'}</p>
             {#if v.meta?.theirs?.description && v.meta.theirs.description !== v.meta.base?.description}
               <div class="desc">{@html markdown(v.meta.theirs.description)}</div>
             {/if}
             <GlossaryRowsDiff typing={{ ...current.typing, ...bundle.typing }} columns={[{ title: 'before', rows: v.base }, { title: afterLabel, rows: v.theirs },
               ...(v.conflict && !readOnly ? [{ title: 'your Builder now', rows: v.current }] : [])]} />
           {:else if v.kind === 'glossary-footer'}
-            <p class="muted small">The footnotes at the foot of the page, one item, kept whole.</p>
+            <p class="muted small">The footnotes at the foot of the page, one item, approved whole.</p>
             <div class="footdiff">
               <div><span class="muted small">before</span>{#if v.base}<div class="desc">{@html footerHtml(v.base)}</div>{:else}<p class="muted small">none</p>{/if}</div>
               <div><span class="muted small">{afterLabel}</span>{#if v.theirs}<div class="desc">{@html footerHtml(v.theirs)}</div>{:else}<p class="muted small">none</p>{/if}</div>
             </div>
           {:else if v.kind === 'glossary-titles'}
-            <p class="muted small">{titlesSummary(v.base, v.theirs).join(' · ')}. The section titles are one item, kept whole.</p>
+            <p class="muted small">{titlesSummary(v.base, v.theirs).join(' · ')}. The section titles are one item, approved whole.</p>
             <ul class="small">{#each v.theirs as g (g.id)}<li><b>{g.title}</b>{#if g.sections.length} · {g.sections.join(', ')}{/if}{#if g.description}<div class="desc">{@html markdown(g.description)}</div>{/if}</li>{/each}</ul>
           {:else}
             <div class="more">
@@ -683,7 +676,7 @@
             <span class="tag {it.status}">{it.status}</span>
             {#if it.conflict && preview}<span class="pill info" data-tip="Changed here after the request was sent: below, before, the request's version, and your Builder's now"><I.Info size={14} />changed here since</span>
             {:else if it.conflict && !readOnly}<span class="pill danger"><I.Problem size={14} />Conflict</span>{/if}
-            {#if clashes.has(it.id)}<span class="pill draft" data-tip="Your Builder has changed this too since the request was sent (on main, or by a request you tried). Below: before, the request's version, and yours. Keep or Skip as usual; when the release adds kept changes, you pick which one wins."><I.Warn size={14} />Changed in your Builder too</span>{/if}
+            {#if clashes.has(it.id)}<span class="pill draft" data-tip="Your Builder has changed this too since the request was sent (on main, or by a request you tried). Below: before, the request's version, and yours. Approve or Reject as usual; when the release adds approved changes, you pick which one wins."><I.Warn size={14} />Changed in your Builder too</span>{/if}
             {#if it.kind === 'design'}<span class="muted sum">{it.summary.join(' · ')}</span>{/if}
             {#if !title && (it.kind === 'glyph' || (it.kind === 'design' && it.unit.type === 'member')) && typedAs(it.kind === 'glyph' ? it.key : it.unit.glyph ?? '')}
               <span class="muted sum typed" data-tip="How it's typed (Latin, symbol, 简体, 繁體)">typed <span class="mono">{typedAs(it.kind === 'glyph' ? it.key : it.unit.glyph ?? '')}</span></span>
@@ -695,7 +688,7 @@
               {@const t = onTop(it)!}
               {@const r0 = requests.find((r) => r.id === t.id)}
               {@const notTaken = !!r0 && (r0.status === 'declined' || r0.status === 'withdrawn' || r0.decisions[it.id] === 'skip')}
-              <a class="pill info" href={mode === 'decide' ? `/review?request=${t.id}` : `/requests#${t.id}`} data-tip="Made after the request “{t.title}” was sent: Before is that request's version, and this change takes it along. Keep this and you keep that change too, even if you skip it there.">On top of “{t.title}”{#if notTaken} · not taken there{/if}</a>
+              <a class="pill info" href={mode === 'decide' ? `/review?request=${t.id}` : `/requests#${t.id}`} data-tip="Made after the request “{t.title}” was sent: Before is that request's version, and this change takes it along. Approve this and that change comes too, even if you reject it there.">On top of “{t.title}”{#if notTaken} · not taken there{/if}</a>
             {/if}
             {#if mode === 'mine'}
               {@const r = heldBy(it)}
@@ -717,8 +710,8 @@
             {/if}
             {#if !readOnly && !preview && !it.conflict}
               <div class="seg">
-                <button class:on={picks[it.id] === true} onclick={() => pick(it, true)}>{KEEP}</button>
-                <button class:on={picks[it.id] === false} class:rej={mode === 'decide' && picks[it.id] === false} onclick={() => pick(it, false)}>{SKIP}</button>
+                <button class:on={picks[it.id] === true} onclick={() => pick(it, true)}>Approve</button>
+                <button class:on={picks[it.id] === false} class:rej={picks[it.id] === false} onclick={() => pick(it, false)}>Reject</button>
                 {#if mode === 'decide'}
                   <button class:on={!!fb[it.id]} class:fbk={!!fb[it.id]} onclick={() => pick(it, 'feedback')} data-tip="Not decided yet: you'll give feedback on it in the email">Feedback</button>
                   <button class:on={standOf(it.id) === 'open'} onclick={() => pick(it, null)} data-tip="Not decided yet">Undecided</button>
@@ -780,7 +773,7 @@
   <label class="note">
     <span class="nlabel"><I.Note size={14} /> Your note {g ? `on ${g}` : 'on the other changes'} <span class="muted small">for the email Save decisions writes: what to change, why it isn't taken. Only you see it until then.</span></span>
     <textarea rows="2" maxlength="4000" value={noteOf(g)} oninput={(e) => setNote(g, e.currentTarget.value)}
-      placeholder={g ? `e.g. The strokes are too thin next to 上: thicken them and send it again.` : 'e.g. The spacing change is kept.'}></textarea>
+      placeholder={g ? `e.g. The strokes are too thin next to 上: thicken them and send it again.` : 'e.g. The spacing change is approved.'}></textarea>
   </label>
 {/snippet}
 {#snippet sectionList(secs: { title: string; items: Item[] }[])}
@@ -856,11 +849,11 @@
         <button class:on={filter === 'all'} onclick={() => (filter = 'all')}>All {items.length}</button>
         <button class:on={filter === 'conflicts'} onclick={() => (filter = 'conflicts')}>{preview ? 'Changed here since' : 'Conflicts'} {conflicts.length}</button>
         {#if mode === 'decide'}<button class:on={filter === 'feedback'} onclick={() => (filter = 'feedback')}>Feedback {feedback.length}</button><button class:on={filter === 'undecided'} onclick={() => (filter = 'undecided')}>Undecided {undecided.length}</button>{/if}
-        {#if !preview}<button class:on={filter === 'skipped'} onclick={() => (filter = 'skipped')}>{mode === 'decide' ? 'Rejected' : 'Skipped'} {skipped.length}</button>{/if}
+        {#if !preview}<button class:on={filter === 'skipped'} onclick={() => (filter = 'skipped')}>Rejected {skipped.length}</button>{/if}
       </div>
       {#if !preview}
-        <button onclick={() => setAll(true)}>{KEEP} all</button>
-        <button onclick={() => setAll(false)}>{SKIP} all</button>
+        <button onclick={() => setAll(true)}>Approve all</button>
+        <button onclick={() => setAll(false)}>Reject all</button>
       {/if}
     {/if}
   </div>
@@ -919,8 +912,8 @@
             <button class="sm" onclick={() => go(1)} disabled={selAt < 0 || selAt >= listed.length - 1}>Next <I.Next size={14} /></button>
             {#if !readOnly && !preview}
               <div class="seg" role="group" aria-label="All of {selected.glyph}">
-                <button class:on={st.cls === 'saved'} onclick={() => pickGroup(selected!.items, true)} data-tip="{KEEP} all of {selected.glyph}">{KEEP}</button>
-                <button class:on={st.cls === 'danger'} class:rej={mode === 'decide' && st.cls === 'danger'} onclick={() => pickGroup(selected!.items, false)} data-tip="{SKIP} all of {selected.glyph}">{SKIP}</button>
+                <button class:on={st.cls === 'saved'} onclick={() => pickGroup(selected!.items, true)} data-tip="Approve all of {selected.glyph}">Approve</button>
+                <button class:on={st.cls === 'danger'} class:rej={st.cls === 'danger'} onclick={() => pickGroup(selected!.items, false)} data-tip="Reject all of {selected.glyph}">Reject</button>
                 {#if mode === 'decide'}
                   {@const all = allAre(selected.items)}
                   <button class:on={all === 'feedback'} class:fbk={all === 'feedback'} onclick={() => pickGroup(selected!.items, 'feedback')} data-tip="Feedback on all of {selected.glyph}: not decided yet, with your note in the email">Feedback</button>
@@ -1000,7 +993,7 @@
     </div>
   {:else if !readOnly && !preview && items.length}
     <div class="applybar">
-      <span>Keeping {keeping.length} of {items.length}{#if unpicked.length} · <b class="warn">{unpicked.length} conflict{unpicked.length === 1 ? '' : 's'} to pick</b>{/if}</span>
+      <span>Approved {keeping.length} of {items.length}{#if unpicked.length} · <b class="warn">{unpicked.length} conflict{unpicked.length === 1 ? '' : 's'} to pick</b>{/if}</span>
       <span class="muted small">{mode === 'owner' ? 'Applied changes become unsaved changes in your Builder. Nothing is written until you Save.' : 'Applied changes go into your draft as unsaved changes.'}</span>
       <span class="spacer"></span>
       <button class="primary" onclick={apply} disabled={!!unpicked.length || (!keeping.length && !doneLabel)}

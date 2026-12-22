@@ -106,7 +106,7 @@ word over sample sets, and a **Test the font file** view, running text with liga
 switches, vertical columns and an optional second font side by side; the old
 `/tester?build=…` links land on the font-file view),
 **Review** (a tester's draft, from Supabase or a `.zip`, item by item: glyphs before / after / overlay,
-spellings, design units with sample words and the JSON diff; Keep / Skip, conflicts picked by hand;
+spellings, design units with sample words and the JSON diff; Approve / Reject, conflicts picked by hand;
 Apply makes them unsaved changes; see "Hosted pilot" below). Edits are held in the
 browser until **Save (⌘S)**, which writes `design.json` and/or `components.csv` (and glyph files a Review
 Apply brought in); Save refuses to clobber a file that
@@ -189,29 +189,29 @@ Request…: title, notes, how to credit them). Before it goes, the draft is save
 are checked and a font is built from just those changes. Nothing is locked once sent: a change made
 after it stacks on the sent one, and the next request carries only what changed since (`stacked` in
 `requests.ts`; it records the earlier request in `manifest.onTop`). A request can be withdrawn until
-an admin keeps one of its changes. Table, row rules and the two RPCs: `supabase/004_change_requests.sql`; app side
+an admin approves one of its changes. Table, row rules and the two RPCs: `supabase/004_change_requests.sql`; app side
 `app/src/lib/requests.ts`; emails `supabase/functions/notify/` (its README has the setup). **Save as draft** in the Send form keeps it unsent in `drafts.request_draft` (`supabase/005_request_drafts.sql`), shown on Your Change Requests with Continue.
 
-Review (local, signed in as the admin) lists them: Keep or Skip each change, reply, **Save
+Review (local, signed in as the admin) lists them: Approve or Reject each change, reply, **Save
 decisions**; nothing goes into the font until a release candidate. The maintainer's side is in
 [docs/maintainers/reviewing.md](../docs/maintainers/reviewing.md).
 
 ### Merging a tester's draft directly
 
-Review → Current drafts → the tester's row (or Open a .zip) → each item shows what changed; Keep or
-Skip it (a conflict, where your Builder also changed the same thing since the draft started, needs a
-pick). **Apply** turns the kept items into one undoable step of unsaved changes, glyph files
+Review → Current drafts → the tester's row (or Open a .zip) → each item shows what changed; Approve or
+Reject it (a conflict, where your Builder also changed the same thing since the draft started, needs a
+pick). **Apply** turns the approved items into one undoable step of unsaved changes, glyph files
 included. Look them over in Layouts and Build & test, **Save**, then commit with the message the
 toast copies ("Apply Mei Chen's draft: …"). The row is marked "reviewed" in this browser; a later
 save by the tester shows "new since you looked".
 
 ## Releases
 
-A release turns kept changes into a new version of the font, from the local Builder's **Release**
+A release turns approved changes into a new version of the font, from the local Builder's **Release**
 screen (`jzpbuild/release.py`; the same steps on the command line: `python3 -m jzpbuild.release
-status|next-start|next-add|start|switch|candidate|publish`): kept changes added to `next` as you go (Add to
+status|next-start|next-add|start|switch|candidate|publish`): approved changes added to `next` as you go (Add to
 Next: the line the next release is made from, main merged in first), a `release/<version>` branch from
-`next` (from main while there's none) with main merged in, any kept change added to it on purpose, a
+`next` (from main while there's none) with main merged in, any approved change added to it on purpose, a
 candidate tagged `v<version>-rc.N` (two commits: the design, then the font built from it, which
 records the design commit's hash), the pull request merged with a merge commit, then Publish tags
 `v<version>` on main. Each candidate is merged into `next`, and main after Publish, so Next is the open release plus what's held for the one after. Add to Next and each merge into

@@ -39,7 +39,7 @@ Deno.test('the new-request email escapes what the tester wrote and links to Revi
   assertStringIncludes(m.text, '3 changes');
 });
 
-Deno.test('status emails say how much was kept and where it went', () => {
+Deno.test('status emails say how much was approved and where it went', () => {
   const decided = { 'design:area:hui': 'keep', 'spelling:md_7': 'keep', 'glyph:md_7': 'skip' } as const;
   const rel = statusChanged(ctx(row({ status: 'released', release: '3.200', decisions: decided, reply: 'Lovely, thank you' })));
   assertEquals(rel.subject, 'Released in v3.200: Hui spacing');

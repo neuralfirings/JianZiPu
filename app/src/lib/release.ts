@@ -1,5 +1,5 @@
 // The Release screen's helpers (routes/release): which Change Requests a release candidate takes,
-// whether their kept changes are in the Builder yet, and the changelog entry they make.
+// whether their approved changes are in the Builder yet, and the changelog entry they make.
 import type { SvgMap } from './bundle';
 import { diffBundle, type Current, type Item } from './merge';
 import { keptIds, snapshot, throughEarlier, type ChangeRequest } from './requests';
@@ -18,7 +18,7 @@ const oldestFirst = (a: ChangeRequest, b: ChangeRequest) => a.created_at.localeC
  *  (set by Start release for what's in Next then, or by Add to this release); none: held for a later one. */
 const waitingKept = (r: ChangeRequest) => keptIds(r).length > 0 && (r.status === 'in_review' || r.status === 'in_next');
 
-/** Requests with kept changes that belong in this release: the ones in Next when it started, the ones you
+/** Requests with approved changes that belong in this release: the ones in Next when it started, the ones you
  *  added to it, and the ones in its candidate. Oldest first, the order they're applied in. */
 export function forRelease(reqs: ChangeRequest[], version: string): ChangeRequest[] {
   return reqs.filter((r) => r.release === version && (waitingKept(r) || r.status === 'in_candidate')).sort(oldestFirst);
@@ -35,7 +35,7 @@ export function inNextNow(reqs: ChangeRequest[], open: string[] = []): ChangeReq
   return reqs.filter((r) => r.status === 'in_next' && !(r.release && open.includes(r.release)));
 }
 
-/** Requests with kept changes that Add to Next takes: reviewed ones not in Next yet, and ones in it already
+/** Requests with approved changes that Add to Next takes: reviewed ones not in Next yet, and ones in it already
  *  (they show as in; a change that went back since comes in again). Not one you added to an open release:
  *  that comes into Next with its candidate. Oldest first. */
 export function forNext(reqs: ChangeRequest[]): ChangeRequest[] {
@@ -46,17 +46,17 @@ export function forNext(reqs: ChangeRequest[]): ChangeRequest[] {
 export function nextMessage(reqs: ChangeRequest[]): string {
   const titles = reqs.map((r) => r.title.trim()).filter(Boolean);
   if (!titles.length) return 'Next: design changes';
-  return [`Next: ${titles.join('; ')}`, '', ...reqs.map((r) => `- ${r.title.trim()} (${r.author_name ?? 'a tester'}, ${keptIds(r).length} of ${r.item_ids.length} kept)`)].join('\n');
+  return [`Next: ${titles.join('; ')}`, '', ...reqs.map((r) => `- ${r.title.trim()} (${r.author_name ?? 'a tester'}, ${keptIds(r).length} of ${r.item_ids.length} approved)`)].join('\n');
 }
 
-/** A request's kept changes that the Builder doesn't have yet (empty: all in). A change made on top of an
+/** A request's approved changes that the Builder doesn't have yet (empty: all in). A change made on top of an
  *  earlier request (`reqs`: every request) takes that one's change with it, kept or not: no clash. */
 export function missing(r: ChangeRequest, fontSvgs: SvgMap, cur: Current, reqs: ChangeRequest[] = []): Item[] {
   const { bundle } = snapshot(r.bundle, fontSvgs, keptIds(r));
   return throughEarlier(diffBundle(bundle, cur), bundle, r.bundle.manifest.onTop, reqs, fontSvgs, cur);
 }
 
-/** Whether a request still has kept changes to bring in, given what `missing` found. Once a request is
+/** Whether a request still has approved changes to bring in, given what `missing` found. Once a request is
  *  in (`wasIn`: it showed all in, or you picked through its clashes), a change that differs from both the
  *  request and its start is yours, made here since (Check and adjust: a spelling added, a gap moved): it
  *  stays as you made it. A change back as it started (Discard, Undo) still has to come in. */
@@ -111,7 +111,7 @@ export function unreleasedLines(text: string | null | undefined): string[] {
 /** The commit message for the design changes a candidate takes. */
 export function commitMessage(version: string, reqs: ChangeRequest[]): string {
   const head = `${version}: changes from ${reqs.length} Change Request${reqs.length === 1 ? '' : 's'}`;
-  return [head, '', ...reqs.map((r) => `- ${r.title.trim()} (${r.author_name ?? 'a tester'}, ${keptIds(r).length} of ${r.item_ids.length} kept)`)].join('\n');
+  return [head, '', ...reqs.map((r) => `- ${r.title.trim()} (${r.author_name ?? 'a tester'}, ${keptIds(r).length} of ${r.item_ids.length} approved)`)].join('\n');
 }
 
 /** The files a release branch and Next carry (release.py's FONT_PATHS). Switch to Next brings these along when

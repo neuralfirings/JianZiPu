@@ -1,6 +1,6 @@
 // An admin's review of a Change Request while it's under way, and the email that ends it
 // (supabase/015_review_drafts.sql).
-//   Save draft      the admins' own copy: Keep / Skip so far, a note on each glyph (and example words to draw with it),
+//   Save draft      the admins' own copy: Approve / Reject so far, a note on each glyph (and example words to draw with it),
 //                   the glyphs looked at, the reply.
 //                   The author never sees it. It saves as the admin goes too (routes/review/+page.svelte).
 //   Save decisions  the request itself, then the email to its author (ReviewMail.svelte): written here from the

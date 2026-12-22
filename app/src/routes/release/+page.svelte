@@ -26,13 +26,13 @@
   let requests = $state<ChangeRequest[] | null>(null);
   let notes = $state('');
   let notesFor: string | null = null;
-  /** A request whose kept changes clash with what's already in: picked in Review's view. */
+  /** A request whose approved changes clash with what's already in: picked in Review's view. */
   let resolving = $state<{ r: ChangeRequest; bundle: ChangeRequest['bundle']; count: number } | null>(null);
   /** Requests that are in: they showed all in, or you picked through their clashes. A change that differs
    *  from theirs after that is your adjustment (Check and adjust), not one still to add. Kept in this
    *  browser per release, so a reload or a restarted Builder remembers. */
   let settled = $state<string[]>([]);
-  /** A request whose kept changes are shown without copying anything (Preview). */
+  /** A request whose approved changes are shown without copying anything (Preview). */
   let previewing = $state<ChangeRequest | null>(null);
   let previewBundle = $derived(previewing ? snapshot(previewing.bundle, app.lineSvgs, keptIds(previewing)).bundle : null);
 
@@ -46,11 +46,11 @@
   /** The requests a release takes, and the ones Add to Next takes. */
   let forRel = $derived(requests && rel ? forRelease(requests, rel) : []);
   let forNxt = $derived(requests ? forNext(requests) : []);
-  /** Kept, not in this release: held for the one after (In Next, or in no line yet). */
+  /** Approved, not in this release: held for the one after (In Next, or in no line yet). */
   let held = $derived(onRelease && requests && rel ? heldBack(requests, rel) : []);
   /** Release branches here not released yet, but the one you're on. */
   let otherOpen = $derived((g?.open_releases ?? []).filter((v) => v !== g?.release));
-  /** Kept in Review, not in Next yet. */
+  /** Approved in Review, not in Next yet. */
   let notInNext = $derived(forNxt.filter((r) => r.status === 'in_review'));
   /** What Add to Next commits: the files saved on next and not committed yet. */
   let nextAdds = $derived(nextChanges(g?.dirty ?? [], (n) => n in app.svgs));
@@ -79,7 +79,7 @@
   /** Where `settled` is remembered: this release, or Next. */
   const lineKey = $derived(onNext ? 'next' : rel);
   const cur = () => ({ design: app.design!, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout });
-  /** Each request's kept changes not in the Builder (as `missing` finds them). */
+  /** Each request's approved changes not in the Builder (as `missing` finds them). */
   let lefts = $derived(app.design ? Object.fromEntries(taking.map((r) => [r.id, missing(r, app.lineSvgs, cur(), requests ?? [])])) : {} as Record<string, Item[]>);
   let waiting = $derived(taking.filter((r) => lefts[r.id] && stillToAdd(lefts[r.id], settled.includes(r.id))));
   /** Changes you made here to a request's after it came in (they stay as you made them). */
@@ -188,7 +188,7 @@
   async function switchToNext() {
     const along = (g?.dirty.length ?? 0) > 0;
     if (await step('next-start')) pilot.say(along ? `On Next now, with main's code merged in and your saved changes brought along: check them under What it adds, then Add to Next.`
-      : `On Next now, with main's code merged in. Copy the kept changes in, Save, then Add to Next.`);
+      : `On Next now, with main's code merged in. Copy the approved changes in, Save, then Add to Next.`);
   }
 
   /** Commit the saved design on next and push it; the requests in it become In Next (their authors get an email). */
@@ -222,7 +222,7 @@
     if (await step('switch', { branch: `release/${v}` })) pilot.say(`On release ${v} now.`);
   }
 
-  /** A kept request held back goes into this release after all (an important fix): Copy them in brings it. */
+  /** An approved request held back goes into this release after all (an important fix): Copy them in brings it. */
   async function addToRelease(rs: ChangeRequest[]) {
     err = null; here = null;
     try { await setRelease(hosted.client!, rs.map((r) => r.id), rel); requests = null; }
@@ -244,7 +244,7 @@
     return '';
   }
 
-  /** Bring every kept change in, request by request (oldest first); stop at the first that clashes. */
+  /** Bring every approved change in, request by request (oldest first); stop at the first that clashes. */
   function addKept(copied = 0) {
     previewing = null;
     for (const r of waiting) {
@@ -259,8 +259,8 @@
       app.applyChanges(`From ${r.author_name}: ${r.title}`, m);
       copied += m.applied.length;
     }
-    if (copied) pilot.say(`The changes you kept are copied in, as unsaved changes. Look them over, then Save.`, { undo: true });
-    else pilot.say(`Every change you kept is in ${onNext ? "Next's" : "this release's"} files. Nothing new to save.`);
+    if (copied) pilot.say(`The changes you approved are copied in, as unsaved changes. Look them over, then Save.`, { undo: true });
+    else pilot.say(`Every change you approved is in ${onNext ? "Next's" : "this release's"} files. Nothing new to save.`);
   }
   function resolved(r: { count: number }) {
     if (resolving && !settled.includes(resolving.r.id)) { settled = [...settled, resolving.r.id]; if (lineKey) saveIn(lineKey, settled); }
@@ -339,7 +339,7 @@
   {:else if requests === null}
     <p class="muted">Loading Change Requests…</p>
   {:else if !taking.length}
-    <p class="muted">{#if onNext}No reviewed Change Request has kept changes waiting for Next. Review them on <a href="/review">Review</a> first.{:else}No Change Request is in this release yet.{/if}</p>
+    <p class="muted">{#if onNext}No reviewed Change Request has approved changes waiting for Next. Review them on <a href="/review">Review</a> first.{:else}No Change Request is in this release yet.{/if}</p>
   {:else}
     <ul class="reqs">
       {#each taking as r (r.id)}
@@ -347,7 +347,7 @@
         {@const toCopy = left.filter((i) => !i.conflict).length}
         {@const since = left.filter((i) => i.conflict).length}
         {@const mine = adjusted(r)}
-        <li><RequestStatusPill status={r.status} release={r.release} /> <b>{r.title}</b> <span class="muted">· {r.author_name} · {keptIds(r).length} of {r.item_ids.length} kept · sent {day(r.created_at)}</span>
+        <li><RequestStatusPill status={r.status} release={r.release} /> <b>{r.title}</b> <span class="muted">· {r.author_name} · {keptIds(r).length} of {r.item_ids.length} approved · sent {day(r.created_at)}</span>
           {#if left.length}
             {#if toCopy}<span class="pill draft"><I.Draft size={14} />{toCopy} to copy in</span>{/if}
             {#if since}<span class="pill info" data-tip="Changed here after the request was sent (by you, or by an earlier request): Copy them in asks which version to keep."><I.Info size={14} />{since} changed here since: pick</span>{/if}
@@ -357,7 +357,7 @@
       {/each}
     </ul>
     {#if previewing && previewBundle && !resolving}
-      <div class="banner info"><span class="ic"><I.Info /></span><span>Preview of "{previewing.title}": the changes you kept that your Builder doesn't have as the request does. Nothing is copied in.</span>
+      <div class="banner info"><span class="ic"><I.Info /></span><span>Preview of "{previewing.title}": the changes you approved that your Builder doesn't have as the request does. Nothing is copied in.</span>
         <span class="spacer"></span><button class="sm" onclick={() => (previewing = null)}>Close preview</button></div>
       <ReviewView bundle={previewBundle} mode="owner" name={previewing.author_name ?? 'the tester'} preview />
     {/if}
@@ -366,7 +366,7 @@
       <ReviewView bundle={resolving.bundle} mode="owner" name={resolving.r.author_name ?? 'the tester'} onapplied={resolved} sides={{ theirs: "Use the request's", mine: "Keep your Builder's" }} doneLabel="Done: keep your Builder's" />
     {:else}
       <div class="row"><button class="primary" onclick={() => addKept()} disabled={!active || !waiting.length}>{waiting.some((r) => lefts[r.id]?.some((i) => !i.conflict)) || !waiting.length ? 'Copy them in' : 'Pick versions…'}</button>
-        {#if !waiting.length}<span class="muted small">Every change you kept is in {onNext ? "Next's" : "this release's"} files.</span>{/if}</div>
+        {#if !waiting.length}<span class="muted small">Every change you approved is in {onNext ? "Next's" : "this release's"} files.</span>{/if}</div>
     {/if}
   {/if}
 {/snippet}
@@ -394,7 +394,7 @@
 
     <section class="next" class:off={onRelease}>
       <h3><I.Line /> Next</h3>
-      <p class="muted">Next (the branch <code>next</code>) is the line the next release is made from. Add the changes you kept in Review to it whenever you like, a few requests at a time: builders can bring Next into their drafts and build on it, and the next release starts from it. While a release is open, Next is that release plus what's held for the one after: each candidate is brought into Next when it's built, and the release when it's published.</p>
+      <p class="muted">Next (the branch <code>next</code>) is the line the next release is made from. Add the changes you approved in Review to it whenever you like, a few requests at a time: builders can bring Next into their drafts and build on it, and the next release starts from it. While a release is open, Next is that release plus what's held for the one after: each candidate is brought into Next when it's built, and the release when it's published.</p>
       {#if admin}
         <p class="small">Online: {#if nextOnline === undefined}…{:else if nextOnline}{lineWithDate(nextOnline)} (<code>{nextOnline.commit?.slice(0, 7)}</code>){#if g?.next?.commit && nextOnline.commit && !nextOnline.commit.startsWith(g.next.commit)} · <span class="warn">not the Next you have here</span>{/if}{:else}not yet: builders online start on Stable{/if}
           <button class="sm quiet" onclick={putNextOnline} disabled={running || puttingNext || !g?.next} data-tip="Put Next's files and font in the lines bucket, so the online Builder's drafts can be on it. Add to Next, Build candidate and Publish do it themselves.">{puttingNext ? 'Putting it online…' : 'Put Next online'}</button></p>
@@ -428,19 +428,19 @@
               <p class="muted small">Nothing saved since Next's last commit{#if g?.next?.unpushed}, but that commit isn't on GitHub yet: Add to Next pushes it{:else}: Add to Next has nothing to add{/if}.</p>
             {/if}
             <div class="row"><button class="primary" onclick={addToNext} disabled={running || !admin || !!waiting.length}>Add to Next</button>
-              {#if waiting.length}<span class="muted small">Copy in the changes you kept first.</span>{/if}</div>
+              {#if waiting.length}<span class="muted small">Copy in the changes you approved first.</span>{/if}</div>
             {@render stepOut(['next-start', 'next-add'])}</li>
         </ol>
       {:else}
         <div class="row">
           <button class={onRelease ? '' : 'primary'} onclick={switchToNext} disabled={running || !!blocksNext.length || app.dirty}>Switch to Next</button>
           {#each otherOpen as v (v)}<button onclick={() => switchTo(v)} disabled={running || !!g?.dirty.length}>Switch to release {v}</button>{/each}
-          {#if admin && requests}<span class="muted small">{notInNext.length ? `${notInNext.length} reviewed request${notInNext.length === 1 ? '' : 's'} with kept changes not in Next yet.` : 'Every kept change is in Next.'}</span>{/if}
+          {#if admin && requests}<span class="muted small">{notInNext.length ? `${notInNext.length} reviewed request${notInNext.length === 1 ? '' : 's'} with approved changes not in Next yet.` : 'Every approved change is in Next.'}</span>{/if}
         </div>
         {@render stepOut(['next-start', 'switch'])}
         {#if app.dirty}<p class="muted small">Save first: Switch to Next brings saved changes along.</p>
         {:else if blocksNext.length}<p class="muted small">Commit (or put aside) {blocksNext.slice(0, 3).join(', ')}{blocksNext.length > 3 ? ` and ${blocksNext.length - 3} more` : ''} first: Switch to Next brings only font files along.</p>
-        {:else if g?.dirty.length}<p class="muted small">{g.dirty.length} saved font file{g.dirty.length === 1 ? '' : 's'} not committed (changes kept in Review): Switch to Next brings {g.dirty.length === 1 ? 'it' : 'them'} along, for Add to Next.</p>{/if}
+        {:else if g?.dirty.length}<p class="muted small">{g.dirty.length} saved font file{g.dirty.length === 1 ? '' : 's'} not committed (changes approved in Review): Switch to Next brings {g.dirty.length === 1 ? 'it' : 'them'} along, for Add to Next.</p>{/if}
       {/if}
     </section>
 
@@ -466,18 +466,18 @@
       </li>
 
       <li class:off={!onRelease}>
-        <h3>Add the changes you kept in Review</h3>
+        <h3>Add the changes you approved in Review</h3>
         <p class="muted">This release holds the requests that were in Next when it started; their changes are in its files already. A request you add to it here (an important fix that can't wait) is copied in, as unsaved changes. Nothing reaches git until you Save.</p>
         {#if !onRelease}<p class="muted">{onNext ? "You're on Next now. " : ''}Start a release, or switch to one, first.</p>
         {:else}
           {@render copyIn(true)}
           {#if held.length}
             <div class="held">
-              <h4>Kept, not in this release</h4>
+              <h4>Approved, not in this release</h4>
               <p class="muted small">Held for the release after. The ones In Next stay there: Next is this release plus them. Add one here only if it can't wait.</p>
               <ul class="reqs">
                 {#each held as r (r.id)}
-                  <li><RequestStatusPill status={r.status} release={r.release} /> <b>{r.title}</b> <span class="muted">· {r.author_name} · {keptIds(r).length} of {r.item_ids.length} kept</span>
+                  <li><RequestStatusPill status={r.status} release={r.release} /> <b>{r.title}</b> <span class="muted">· {r.author_name} · {keptIds(r).length} of {r.item_ids.length} approved</span>
                     <button class="sm" onclick={() => addToRelease([r])} disabled={running || !admin}>Add to this release</button></li>
                 {/each}
               </ul>
@@ -506,7 +506,7 @@
         </label>
         <div class="row">
           <button class="primary" onclick={buildCandidate} disabled={!onRelease || running || !admin || !!waiting.length}>Build candidate</button>
-          {#if waiting.length}<span class="muted small">Copy in the changes you kept first.</span>{/if}
+          {#if waiting.length}<span class="muted small">Copy in the changes you approved first.</span>{/if}
         </div>
         {@render stepOut(['candidate'])}
         {#if g?.candidates.length}{@const last = g.candidates[g.candidates.length - 1].replace(/^v/, '')}

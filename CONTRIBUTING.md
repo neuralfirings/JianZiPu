@@ -19,7 +19,7 @@ Glyphs, spellings and spacing are designed in the JZP Font Builder, and you
 don't need git for any of it. Ask for an invite on
 [builder.jianzipufont.com](https://builder.jianzipufont.com). There you work
 in your own draft and send your changes as a **Change Request**. The
-maintainer reviews each change, and kept changes go into the next release
+maintainer reviews each change, and approved changes go into the next release
 with your name in the release notes. The Builder's Help page explains each
 step.
 
