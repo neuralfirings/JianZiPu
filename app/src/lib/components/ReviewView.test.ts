@@ -300,6 +300,26 @@ describe('ReviewView', () => {
       expect(lines()[1]).toEqual([true, 'Changed since saved']);
       unmount(c);
     });
+    it('decide: once your draft is saved with it, a decided glyph is no longer bold and says In your draft', () => {
+      let choices = box<Record<string, string>>({}), drafted = box<Record<string, string> | null>(null);
+      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', decisions: { 'glyph:md_o': 'keep' }, saved: { 'glyph:md_o': 'keep' },
+        get choices() { return choices.v; }, set choices(v) { choices.v = v; }, get drafted() { return drafted.v; } } as never });
+      flushSync();
+      const lines = () => [...document.querySelectorAll('.glist ul .gname')].map((x) => [x.classList.contains('pending'), x.querySelector('.sv')?.textContent?.trim() ?? '']);
+      const head = (t: string) => { button(t, document.querySelector('.ghead')!).click(); flushSync(); };
+      const save = () => { drafted.v = { ...choices.v }; flushSync(); };           // Save draft
+      head('Reject');
+      expect(lines()[0]).toEqual([true, 'Not saved yet']);
+      save();
+      expect(lines()).toEqual([[false, 'In your draft'], [false, 'Saved']]);
+      head('Approve');                                               // changed again: bold until the draft has it
+      expect(lines()[0]).toEqual([true, 'Not saved yet']);
+      button('Next').click(); flushSync(); head('Undecided');
+      expect(lines()[1]).toEqual([true, 'Changed since saved']);
+      save();
+      expect(lines()).toEqual([[false, 'In your draft'], [false, 'Changed, in your draft']]);
+      unmount(c);
+    });
     it('decide: Select all, and Reviewed, not emailed: a decision, Feedback or a note the emails have not said', async () => {
       let sum: { emailed?: Record<string, string> } | null = null;
       const open = (p: object) => { const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', decisions: { 'glyph:md_o': 'keep' }, saved: { 'glyph:md_o': 'keep' }, ondecide: (_d: unknown, s: { emailed?: Record<string, string> }) => { sum = s; }, ...p } }); flushSync(); return c; };

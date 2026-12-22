@@ -80,6 +80,8 @@
   let draftErr = $state<string | null>(null);
   let draftAt = $state<string | null>(null);
   let draftBusy = $state(false);
+  /** The picks in the draft as last saved. */
+  let drafted = $state<Record<string, DraftPick> | null>(null);
   let lastSaved = '';
   let timer: ReturnType<typeof setTimeout> | undefined;
   const draftOf = () => ({ picks: choices, notes, examples, seen, reply, emailed_at: draft?.emailed_at ?? null, emailed: draft ? draft.emailed : {} });
@@ -88,12 +90,12 @@
     pilot.review = null;
     current = r;
     reply = r.reply;
-    round = 0; draft = null; draftErr = null; draftAt = null; notes = {}; examples = {}; seen = []; lastSaved = '';
+    round = 0; draft = null; draftErr = null; draftAt = null; drafted = null; notes = {}; examples = {}; seen = []; lastSaved = '';
     let d: ReviewDraft | null = null;
     try { d = await loadReviewDraft(hosted.client!, r.id); } catch (e) { draftErr = (e as Error).message; }
     if (current?.id !== r.id) return;
     draft = d ?? emptyDraft();
-    if (d) { reply = d.reply || r.reply; notes = { ...d.notes }; examples = { ...d.examples }; seen = [...d.seen]; draftAt = d.updated_at; }
+    if (d) { reply = d.reply || r.reply; notes = { ...d.notes }; examples = { ...d.examples }; seen = [...d.seen]; draftAt = d.updated_at; drafted = { ...d.picks }; }
   }
   /** Save the draft now (Save draft, leaving, or a while after a change). */
   async function saveDraft(quiet = true) {
@@ -103,8 +105,10 @@
     const key = draftKey();
     if (quiet && key === lastSaved) return;
     draftBusy = true;
+    const now = draftOf(), picks = { ...now.picks };
     try {
-      draftAt = await saveReviewDraft(hosted.client!, r.id, draftOf());
+      const at = await saveReviewDraft(hosted.client!, r.id, now);
+      if (current?.id === r.id) { draftAt = at; drafted = picks; }
       lastSaved = key; draftErr = null;
       if (!quiet) pilot.say(`Saved your draft of "${r.title}": only admins see it. Save decisions… sends the email.`);
     } catch (e) { draftErr = (e as Error).message; } finally { draftBusy = false; }
@@ -299,7 +303,7 @@
       {#key current.id}
         {#key round}
         <ReviewView bundle={current.bundle} mode="decide" name={current.title} requests={requests ?? []} decisions={{ ...current.decisions, ...(round ? choices : draft.picks) }} saved={current.decisions}
-          ondecide={decide} bind:edited bind:choices bind:notes bind:seen bind:examples emailed={draft.emailed} ondraft={() => saveDraft(false)} {draftState} {draftBusy} />
+          ondecide={decide} bind:edited bind:choices bind:notes bind:seen bind:examples emailed={draft.emailed} ondraft={() => saveDraft(false)} {draftState} {draftBusy} {drafted} />
         {/key}
       {/key}
     {:else}

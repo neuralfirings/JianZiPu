@@ -37,7 +37,7 @@
   import { exampleLine, fitToInk } from '$lib/exampleSvg';
 
   let { bundle, mode, name, requests = [], onapplied, doneLabel, sides, preview = false, onexport, empty = null, after = null, decisions = {}, saved = null, ondecide, send = false, edited = $bindable(false), choices = $bindable({}),
-    notes = $bindable(null), seen = $bindable(null), examples = $bindable(null), emailed = {}, ondraft, draftState = null, draftBusy = false }: {
+    notes = $bindable(null), seen = $bindable(null), examples = $bindable(null), emailed = {}, ondraft, draftState = null, draftBusy = false, drafted = null }: {
     bundle: Bundle; mode: 'owner' | 'import' | 'mine' | 'sent' | 'decide'; name: string;
     /** decide: every Change Request, for a change made on top of an earlier one (it takes that one's change with it). */
     requests?: ChangeRequest[];
@@ -75,6 +75,8 @@
     ondraft?: () => void;
     draftState?: string | null;
     draftBusy?: boolean;
+    /** decide: the picks in your draft as last saved (null: none saved): a pick that's in it isn't unsaved. */
+    drafted?: Record<string, DraftPick> | null;
     /** decide: whether Approve / Reject moved since the request opened, and the picks as Save decisions would send them. */
     edited?: boolean;
     choices?: Record<string, DraftPick>;
@@ -364,11 +366,14 @@
   /** What Save decisions + email… covers: the ticked glyphs, or (none ticked, or By kind) everything. */
   const covers = (): Set<string> => new Set(grouped && ticked.length ? ticked : items.flatMap(keysOf));
   /** A glyph's picks against the request's saved decisions: all saved as they are, changed since, or approved or
-   *  rejected and not on the request yet (Feedback and Undecided are never saved on it). */
-  function savedState(its: Item[]): 'saved' | 'changed' | 'unsaved' | '' {
+   *  rejected and not on the request yet (Feedback and Undecided are never saved on it). The last two are in your
+   *  draft (`draft`, `redraft`) once it's saved with them. */
+  type Saved = 'saved' | 'changed' | 'unsaved' | 'draft' | 'redraft' | '';
+  function savedState(its: Item[]): Saved {
     const was = (i: Item) => saved?.[i.id];
-    if (its.some((i) => was(i) && standOf(i.id) !== was(i))) return 'changed';
-    if (its.some((i) => !was(i) && picks[i.id] !== undefined) && (decidedOwn(its) || its.some(was))) return 'unsaved';
+    const kept = its.every((i) => { const s = standOf(i.id); return s === was(i) || (s === 'open' ? !was(i) || drafted?.[i.id] === 'undecided' : drafted?.[i.id] === s); });
+    if (its.some((i) => was(i) && standOf(i.id) !== was(i))) return kept ? 'redraft' : 'changed';
+    if (its.some((i) => !was(i) && picks[i.id] !== undefined) && (decidedOwn(its) || its.some(was))) return kept ? 'draft' : 'unsaved';
     return its.length && its.every(was) ? 'saved' : '';
   }
   /** What Save decisions + email… covers, a glyph at a time, for the email (whatever the filters show). */
@@ -447,8 +452,10 @@
   const clashed = (it: Item) => (mode === 'decide' ? clashes.has(it.id) : it.conflict);
   const SAVED = {
     saved: { text: 'Saved', tip: 'These decisions are saved on the request' },
-    changed: { text: 'Changed since saved', tip: 'Changed since the decisions saved on the request: Save decisions + email… saves them' },
-    unsaved: { text: 'Not saved yet', tip: 'Decided, but not on the request yet: Save decisions + email… saves it' }
+    changed: { text: 'Changed since saved', tip: 'Changed since the decisions saved on the request, and not in your draft yet: Save draft keeps it, Save decisions + email… puts it on the request' },
+    unsaved: { text: 'Not saved yet', tip: 'Decided, but not in your draft yet: Save draft keeps it, Save decisions + email… puts it on the request' },
+    draft: { text: 'In your draft', tip: "Saved in your draft, which only admins see. It isn't on the request yet: Save decisions + email… puts it there" },
+    redraft: { text: 'Changed, in your draft', tip: 'Changed since the decisions saved on the request, and saved in your draft: Save decisions + email… puts it on the request' }
   };
   /** Why a glyph's line in the list says Conflict, under what's decided. */
   let conflictTip = $derived(mode === 'decide' ? 'Your Builder has changed some of it too since the request was sent' : preview ? 'Your Builder has changed some of it too' : 'Your Builder has changed some of it too: pick a side');
@@ -1160,7 +1167,7 @@
   {/if}
 </div>
 
-{#snippet savedLine(sv: 'saved' | 'changed' | 'unsaved' | '')}
+{#snippet savedLine(sv: Saved)}
   {#if sv}<span class="sv {sv}" data-tip={SAVED[sv].tip}>{#if sv === 'saved'}<I.Check size={11} />{:else}<I.Draft size={11} />{/if} {SAVED[sv].text}</span>{/if}
 {/snippet}
 
@@ -1203,6 +1210,7 @@
   .sv { display: inline-flex; align-items: center; gap: 2px; font-size: var(--t-caption); }
   .sv.saved { color: var(--status-saved); }
   .gname.pending .key { font-weight: 700; }
+  .sv.draft, .sv.redraft { color: var(--ink-muted); }
   .sv.changed, .sv.unsaved { color: var(--status-draft); }
   .counts .c { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; white-space: nowrap; }
   .counts .c.app { color: var(--status-saved); }

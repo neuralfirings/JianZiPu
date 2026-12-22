@@ -119,8 +119,10 @@ the tester's guide. In short:
    *Conflict* under it when your Builder has changed the glyph too), and
    **Feedback** and **Undecided** at the top list them. A glyph whose decisions
    are saved on the request says *Saved*; a **bold** name is one you've approved
-   or rejected that isn't on the request yet (*Not saved yet*), or have changed
-   since (*Changed since saved*). Drag the list's right edge to make it wider or
+   or rejected that isn't saved anywhere yet (*Not saved yet*), or have changed
+   since (*Changed since saved*). Once your draft is saved with it (Save draft, or
+   by itself after a couple of seconds) it isn't bold any more and says *In your
+   draft* or *Changed, in your draft*: the request still doesn't have it. Drag the list's right edge to make it wider or
    narrower.
    In By glyph, write **Your note** on a glyph as you go (too thin, not needed,
    send it again): the notes go into the email at step 7, and only admins see
