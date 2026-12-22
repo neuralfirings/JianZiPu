@@ -94,6 +94,11 @@ export function rowCells(c: Spelled, r: GRow, s: Sec): RowCells {
     output: word ? [{ word, glyphs: red ? glyphs.flatMap((g) => [g, T.get(c.typing, g).vert_variant].filter(Boolean)) : [] }] : []
   };
 }
+/** The glyphs to draw red in a row's output: the row's own, or what a custom row's marked text types (its other form too). */
+export function redGlyphs(t: T.Typing, words: Record<string, { glyphs: string[] }>, o: RowCells['output'][number]): string[] {
+  const p = T.partners(t);
+  return o.glyphs ?? (o.marked ?? []).flatMap((m) => words[m]?.glyphs ?? []).flatMap((g) => [g, T.get(t, g).vert_variant, p[g]].filter(Boolean) as string[]);
+}
 /** The words to lay out to draw a row: its output, the text marked red in it, and the {{u}} in its definition. */
 export const cellWords = (x: RowCells): string[] =>
   [...new Set([...x.output.flatMap((o) => [o.word, ...(o.marked ?? [])]), ...[...x.meaning.matchAll(JZP_WORD)].map((m) => m[1].trim())])].filter(Boolean);

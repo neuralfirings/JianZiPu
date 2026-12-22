@@ -1,7 +1,7 @@
 <script lang="ts">
   // Review › a Change Request › Save decisions…: the email to the request's author, written from your notes
-  // (lib/reviewDrafts.ts reviewEmail): a card for each glyph with a note or not kept as sent, its drawing, the decision
-  // and your note; the rest named in a line; the other changes; your reply at the top. From (hi@jianzipufont.com; replies
+  // (lib/reviewDrafts.ts reviewEmail): a card for each glyph, its drawing, the decision, your note,
+  // its example, and a card in it for its character entry and each glossary row; the other changes; your reply at the top. From (hi@jianzipufont.com; replies
   // go to it), To (the author), BCC (a copy, to you) and Subject, and the email is yours to edit in place. Send now
   // saves the decisions on the request, then sends it through the send-update Edge Function (Resend), in place of the
   // automatic "reviewed" email; Save without an email saves them and sends nothing. Same look as FeedbackMail.svelte.
@@ -10,7 +10,7 @@
   import { pilot } from '$lib/pilot.svelte';
   import { addressIn, addressList, fromOurDomain, MAIL_DOMAIN, UPDATE_BCC, UPDATE_FROM } from '$lib/feedback';
   import { uploadExample } from '$lib/feedbackFonts';
-  import { carded, drawGlyph, exampleKey, reviewEmail, reviewSubject, type Outgoing, type ReviewSummary } from '$lib/reviewDrafts';
+  import { drawGlyph, mailPictures, reviewEmail, reviewSubject, type Outgoing, type ReviewSummary } from '$lib/reviewDrafts';
   import { onMount } from 'svelte';
 
   let { summary, title, requestId, name, to, reply, onsend, onsaveonly, onclose }: {
@@ -40,15 +40,14 @@
   onMount(() => {
     void (async () => {
       try {
-        // the drawings the email shows: the glyphs it has a card for, and their examples
-        for (const g of summary.glyphs) {
-          // an example at 96 px to the em (its frame is in font units, 1000 to the em), so a stacked word stands taller
-          if (g.exampleSvg) { const vh = +(g.exampleSvg.match(/viewBox="[^"]*?([\d.]+)"/)?.[1] ?? 1000); const d = await drawGlyph(g.exampleSvg, Math.min(240, Math.max(40, Math.round(vh * 0.096)))); pics = { ...pics, [exampleKey(g.glyph)]: { ...d, url: URL.createObjectURL(d.blob) } }; }
-          if (!g.svg || !carded(g)) continue;
-          const d = await drawGlyph(g.svg);
-          pics = { ...pics, [g.glyph]: { ...d, url: URL.createObjectURL(d.blob) } };
+        // the drawings the email shows: each glyph's, its example's, and the glossary's words
+        const got: Record<string, Pic> = {};
+        for (const p of mailPictures(summary)) {
+          // one that can't be drawn doesn't take the others with it
+          try { const d = await drawGlyph(p.svg, p.px); got[p.key] = { ...d, url: URL.createObjectURL(d.blob) }; } catch (e) { err = (e as Error).message; }
         }
-      } catch (e) { err = (e as Error).message; } finally { drawing = false; }
+        pics = got;
+      } finally { drawing = false; }
     })();
     return () => { for (const p of Object.values(pics)) URL.revokeObjectURL(p.url); };
   });
@@ -58,13 +57,13 @@
   async function finished(): Promise<{ html: string; text: string }> {
     let html = el!.innerHTML;
     const text = (el!.innerText ?? el!.textContent ?? '').replace(/\n{3,}/g, '\n\n').trim() + '\n';
-    for (const [g, p] of Object.entries(pics)) {
-      if (!html.includes(p.url)) continue;
-      const url = hosted.config?.supabase_url;
-      if (!hosted.client || !url) throw new Error('Sign in to put the drawings on the web.');
-      if (!uploaded.has(g)) uploaded.set(g, await uploadExample(hosted.client, url, p.blob));
-      html = html.replaceAll(p.url, uploaded.get(g)!);
+    const shown = Object.entries(pics).filter(([, p]) => html.includes(p.url)), url = hosted.config?.supabase_url, c = hosted.client;
+    if (shown.length && (!c || !url)) throw new Error('Sign in to put the drawings on the web.');
+    // a few at a time: a long request has a drawing for every glyph
+    for (let i = 0; i < shown.length; i += 6) {
+      await Promise.all(shown.slice(i, i + 6).map(async ([g, p]) => { if (!uploaded.has(g)) uploaded.set(g, await uploadExample(c!, url!, p.blob)); }));
     }
+    for (const [g, p] of shown) html = html.replaceAll(p.url, uploaded.get(g)!);
     return { html, text };
   }
 

@@ -46,6 +46,24 @@ export function exampleLine(words: { pieces: WordPiece[] }[], svgs: SvgMap, gap 
   return out.length ? exampleSvg(out, svgs, []) : null;
 }
 
+/** A glyph's frame (its viewBox: x, y, width, height), grown to hold its ink: a stroke can reach past the frame it's drawn
+ *  in, and a picture of the frame alone would cut it off. `inner`: its shapes. As it is where nothing can measure it. */
+export function frameWithInk([x, y, w, h]: number[], inner: string, doc: Document | undefined = typeof document === 'undefined' ? undefined : document): number[] {
+  if (!doc) return [x, y, w, h];
+  const host = doc.createElement('div');
+  host.style.cssText = 'position:absolute;left:-10000px;top:0;visibility:hidden';
+  host.innerHTML = `<svg viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}"><g>${inner}</g></svg>`;
+  doc.body.append(host);
+  try {
+    const b = (host.querySelector('g') as SVGGraphicsElement | null)?.getBBox?.();
+    if (!b || !b.width || !b.height) return [x, y, w, h];
+    const pad = 0.01 * Math.max(w, h), x0 = Math.min(x, b.x - pad), y0 = Math.min(y, b.y - pad);
+    return [x0, y0, Math.max(x + w, b.x + b.width + pad) - x0, Math.max(y + h, b.y + b.height + pad) - y0].map(r2);
+  } finally {
+    host.remove();
+  }
+}
+
 /** The example's frame moved onto its ink (measured in the page), a little padding round it, so no
  *  stroke that reaches past its part's box is cut off. In a browser only; elsewhere it comes back as is. */
 export function fitToInk(svg: string, doc: Document | undefined = typeof document === 'undefined' ? undefined : document): string {

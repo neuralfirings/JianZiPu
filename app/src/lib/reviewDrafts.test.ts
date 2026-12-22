@@ -1,6 +1,6 @@
 // The email Save decisions + email… writes from a review's notes (lib/reviewDrafts.ts).
 import { describe, it, expect } from 'vitest';
-import { decisionText, emptyDraft, loadReviewDraft, reviewEmail, reviewSubject, saveReviewDraft, standing, type GlyphSummary, type ReviewSummary } from './reviewDrafts';
+import { decisionText, emptyDraft, loadReviewDraft, mailPictures, reviewEmail, reviewSubject, saveReviewDraft, standing, type GlyphSummary, type ReviewSummary } from './reviewDrafts';
 
 const g = (o: Partial<GlyphSummary>): GlyphSummary => ({ glyph: 'md_x', typed: 'x', status: 'added', svg: '<svg/>', parts: [{ title: 'Drawing', kept: true }], note: '', ...o });
 const sum = (o: Partial<ReviewSummary> = {}): ReviewSummary => ({
@@ -28,13 +28,13 @@ describe('the review email', () => {
     expect(standing(fbk)).toBe('feedback');
     expect([standing(s.glyphs[0]), standing(s.glyphs[1]), standing(s.glyphs[2]), standing(open)]).toEqual(['rejected', 'rejected', 'approved', 'open']);
   });
-  it('Approved in a line (a card for one with a note), then Not approved this time, a card each; the reply first', () => {
-    const m = reviewEmail(sum(), { name: 'Yoyo Lee', title: 'New characters', reply: 'Thank you.\nMost are in.', requestId: 'r1', image: (x) => (x === 'cao1_md' ? { src: 'blob:p', width: 30, height: 72 } : null) });
+  it('Approved, then Not approved this time, a card with its drawing for each glyph; the reply first', () => {
+    const m = reviewEmail(sum(), { name: 'Yoyo Lee', title: 'New characters', reply: 'Thank you.\nMost are in.', requestId: 'r1', image: (x) => (x === 'cao1_md' || x === 'ying2_md' ? { src: `blob:${x}`, width: 30, height: 72 } : null) });
     expect(m.subject).toBe('Reviewed: New characters');
     expect(m.text).toContain('Hi Yoyo Lee,');
     expect(m.text).toContain('approved 5 of its 9 changes');
     expect(m.text.indexOf('Most are in.')).toBeLessThan(m.text.indexOf('Approved:'));
-    expect(m.text).toContain('Approved:\n\nying2_md (ying2), yin1_md\n\n- dang4_md · dang4 (a new glyph): Approved\n  Lovely <b>work</b>');
+    expect(m.text).toContain('Approved:\n\n- dang4_md · dang4 (a new glyph): Approved\n  Lovely <b>work</b>\n\n- ying2_md · ying2 (a new glyph): Approved\n\n- yin1_md (a new glyph): Approved');
     expect(m.text).toContain('Not approved this time:\n\n- cao1_md · cao (a new glyph): Not approved this time\n  Too thin: thicken it.');
     expect(m.text).toContain('- zhu4_md · zhu4 (a new glyph): Approved: drawing. Not approved this time: character entry.');
     expect(m.text).not.toContain('Still deciding');
@@ -42,7 +42,9 @@ describe('the review email', () => {
     expect(m.text).toContain('https://builder.jianzipufont.com/requests#r1');
     // what they wrote is escaped; the drawing is there for the glyph that has one drawn
     expect(m.html).toContain('Lovely &lt;b&gt;work&lt;/b&gt;');
-    expect(m.html).toContain('<img src="blob:p" width="30" height="72" alt="cao1_md"');
+    expect(m.html).toContain('<img src="blob:cao1_md" width="30" height="72" alt="cao1_md"');
+    // an approved glyph with no note or example is drawn too
+    expect(m.html).toContain('<img src="blob:ying2_md" width="30" height="72" alt="ying2_md"');
     expect(m.html).toContain('Thank you.<br>Most are in.');
     expect(m.text).not.toMatch(/!/);
   });
@@ -63,7 +65,26 @@ describe('the review email', () => {
     expect(quiet.text).not.toContain('Other changes');
     expect(quiet.text).toContain("Here's where 3 of its glyphs stand");
   });
-  it('an example on a glyph: its words, and their picture when it drew; an approved glyph with one gets a card', () => {
+  it('a card in the glyph\'s for its character entry and glossary row: what each says, before where it changed, words as pictures', () => {
+    const entry = { title: 'Character entry', kept: true, cells: [{ label: 'Latin Entry', now: [{ text: 'du' }], was: [{ text: 'duo <b>' }] }, { label: '简体', now: [{ text: '度' }] }] };
+    const pic = { key: 'word:after:48:du', svg: '<svg viewBox="0 0 1 1"/>', px: 48 };
+    const row = { title: 'Glossary row · du4_md', kept: false, cells: [{ label: 'Input', now: [{ text: 'du 度', html: '<b>du</b>' }, { text: ':du' }], lines: true }, { label: 'Output', now: [{ text: 'du', pic }] },
+      { label: 'Definition', now: [{ text: 'Pass ', html: '<em>Pass</em> ' }, { text: 'du', pic }] }] };
+    const s = sum({ glyphs: [g({ glyph: 'du4_md', typed: 'du', parts: [{ title: 'Drawing', kept: true }, entry, row] }), g({ glyph: 'lg_mo', typed: 'j', parts: [entry] })],
+      others: [{ title: 'Word type · Standard', kept: true }, { ...row, title: 'Glossary row · md_o', gone: true }] });
+    const m = reviewEmail(s, { title: 'T', reply: '', requestId: 'r1', image: (x) => (x === pic.key ? { src: 'blob:w', width: 20, height: 48 } : null) });
+    expect(m.html).toContain('<strong>Character entry</strong>: <span style="color:#2f6b3a">Approved</span>');
+    expect(m.html).toContain('<strong>Glossary row · du4_md</strong>: <span style="color:#a3352b">Not approved this time</span>');
+    expect(m.html).toContain('before: duo &lt;b&gt;');
+    expect(m.html).toContain('<b>du</b><br>:du');
+    expect(m.html).toContain('<em>Pass</em> <img src="blob:w" width="20" height="48" alt="du"');
+    expect(m.html).toContain("The drawing isn't changed.");             // lg_mo: only its character entry did
+    expect(m.html).toContain('<strong>Glossary row · md_o</strong> (taken out)');
+    expect(m.text).toContain('  Character entry: Approved\n    Latin Entry: du (before: duo <b>)\n    简体: 度\n  Glossary row · du4_md: Not approved this time\n    Input: du 度 / :du\n    Output: du\n    Definition: Pass du');
+    // each picture once, however many cards show it
+    expect(mailPictures(s).map((p) => [p.key, p.px])).toEqual([['du4_md', 72], ['word:after:48:du', 48], ['lg_mo', 72]]);
+  });
+  it('an example on a glyph: its words, and their picture when it drew', () => {
     const s = sum();
     s.glyphs[0].example = 'cao shangcaoxia';
     s.glyphs[3].example = 'ying2 shang';
@@ -71,7 +92,6 @@ describe('the review email', () => {
     expect(m.text).toContain('  Too thin: thicken it.\n  For example, cao shangcaoxia (drawn in the HTML email)');
     expect(m.html).toContain('<img src="blob:e" width="150" height="64" alt="cao shangcaoxia"');
     expect(m.text).toContain('- ying2_md · ying2 (a new glyph): Approved\n  For example, ying2 shang');
-    expect(m.text).toContain('Approved:\n\nyin1_md\n');
   });
   it('nothing approved: not taken this time, and no word of a release; a name that is an email address isn\'t used', () => {
     const s = sum({ glyphs: [g({ parts: [{ title: 'Drawing', kept: false }] })], others: [], kept: 0, total: 1 });

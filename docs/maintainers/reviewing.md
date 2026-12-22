@@ -157,10 +157,11 @@ the tester's guide. In short:
    opens the email
    to the author, written from your notes, much like Review › Feedback's update
    email:
-   - your reply first, then **Approved** (the glyphs in one line, a card for one
-     with a note or example), **Not approved this time**, **No decision yet
-     (have feedback)** and **Still deciding**
-     (a card each: its drawing, the decision, your note and example), and the
+   - your reply first, then **Approved**, **Not approved this time**,
+     **No decision yet (have feedback)** and **Still deciding** (a card for each
+     glyph: its drawing, the decision, your note and example if there are any,
+     then a card for its character entry and each glossary row, with what it says
+     and, where that changed, what it said before), and the
      other changes (word types, areas, the glossary's subtitles) with your note
      on them; while some changes are still undecided it says you're still going
      through the rest (subject "An update on your Change Request: …");

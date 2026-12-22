@@ -260,7 +260,7 @@ describe('ReviewView', () => {
       expect(s.glyphs.map((x) => x.glyph)).toEqual(['md_n']);
       expect(s.glyphs[0].note).toBe('Too thin');
       expect((s.glyphs[0] as { example?: string }).example).toBe('nn shang,nn,xia');
-      expect(s.glyphs[0].parts).toEqual([{ title: 'Drawing', kept: true }, { title: 'Character entry', kept: false }, { title: 'Area · Left', kept: true }]);
+      expect(s.glyphs[0].parts).toEqual([{ title: 'Drawing', kept: true }, { title: 'Character entry', kept: false, cells: expect.any(Array) }, { title: 'Area · Left', kept: true }]);
       expect(s.others).toEqual([]);
       expect([s.kept, s.total, (s as { rest?: number }).rest]).toEqual([2, 5, 2]);      // md_o and the word type still undecided
       // nothing ticked: it takes everything, the undecided as Still deciding
@@ -322,6 +322,19 @@ describe('ReviewView', () => {
       expect(lines()[1]).toEqual([true, 'Unsaved']);
       save();
       expect(lines()[1]).toEqual([false, 'In your draft']);
+      unmount(c);
+    });
+    it('decide: the email gets the drawing of a glyph whose spelling alone changed too', async () => {
+      const font = { md_7: SVG('M7 7h7v7z') }, row = (latin: string) => ({ md_7: { latin } }) as never;
+      app.lineSvgs = font;
+      const bundle = makeBundle({ design, typing: row('qi7'), svgs: font, baseDesign: design, baseTyping: row('qi'), baseSvgs: font, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+      let sum: { glyphs: { glyph: string; svg: string | null }[] } | null = null;
+      const c = mount(ReviewView, { target: document.body, props: { bundle, mode: 'decide', name: 'Mei', ondecide: (_d: unknown, s: unknown) => { sum = s as typeof sum; } } });
+      flushSync();
+      button('Approve', document.querySelector('.ghead')!).click(); flushSync();
+      button('Save decisions + email…').click();
+      await vi.waitFor(() => expect(sum).not.toBeNull());
+      expect(sum!.glyphs.map((x) => [x.glyph, x.svg])).toEqual([['md_7', font.md_7]]);
       unmount(c);
     });
     it('decide: Try in Build & test asks the page first, which knows of unsaved changes', () => {

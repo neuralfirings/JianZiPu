@@ -15,7 +15,7 @@
   import * as I from '$lib/icons';
   import type { Bundle } from '$lib/bundle';
   import type { Area, GapEntry, Layout } from '$lib/api';
-  import { applyMerge, companions, diffBundle, glossarySection, glossaryWhat, itemName, gapText, hunks, lineDiff, pretty, revertItems, revertRule, ruleChanges, usesOfGlyph, type DesignItem, type Item, type RuleChange } from '$lib/merge';
+  import { applyMerge, companions, diffBundle, glossarySection, glossaryWhat, itemName, gapText, hunks, lineDiff, pretty, revertItems, revertRule, ruleChanges, usesOfGlyph, type DesignItem, type GlossaryRowItem, type Item, type RuleChange } from '$lib/merge';
   import { app } from '$lib/state.svelte';
   import { hosted } from '$lib/hosted.svelte';
   import { inTheFont, releasedItems, stacked, startSvgs, throughEarlier, tryWords, undrawn, untilDrawn, type ChangeRequest } from '$lib/requests';
@@ -26,6 +26,7 @@
   import SendRequestDialog from './SendRequestDialog.svelte';
   import { sideView, SideWords } from '$lib/rowSides.svelte';
   import type { GRow } from '$lib/glossary';
+  import { glossaryCells, spellingCells, type Cell } from '$lib/reviewCells';
   import GlossaryRowFull from './GlossaryRowFull.svelte';
   import GlossaryRowsDiff from './GlossaryRowsDiff.svelte';
   import { footerHtml, glyphsOfRow, markdown, metaSummary, sectionSummary, titlesSummary } from '$lib/glossary';
@@ -386,18 +387,19 @@
     return its.length && its.every(was) ? 'saved' : '';
   }
   /** What Save decisions + email… covers, a glyph at a time, for the email (whatever the filters show). */
-  function summary(cover: Set<string> = covers()): ReviewSummary {
+  function summary(cover: Set<string> = covers(), cells: Map<string, Cell[]> = new Map()): ReviewSummary {
     const kept = (it: Item) => picks[it.id] === true, open = (it: Item) => picks[it.id] === undefined;
-    const part = (it: Item, title: string) => ({ title, kept: kept(it), ...(open(it) ? { open: true } : {}), ...(fb[it.id] ? { feedback: true } : {}) });
+    const part = (it: Item, title: string) => ({ title, kept: kept(it), ...(open(it) ? { open: true } : {}), ...(fb[it.id] ? { feedback: true } : {}),
+      ...(cells.has(it.id) ? { cells: cells.get(it.id), ...(it.status === 'deleted' ? { gone: true } : {}) } : {}) });
     const glyphs: GlyphSummary[] = byGlyph(items).filter((g) => cover.has(g.glyph)).map(({ glyph, items: its }) => {
       const gi = its.find((i) => i.kind === 'glyph');
       const status = gi ? gi.status as GlyphSummary['status'] : 'changed';
-      const svg = gi?.kind === 'glyph' ? (gi.theirs ?? gi.base ?? null) : null;
-      return { glyph, typed: typedAs(glyph), status, svg, parts: its.map((i) => part(i, partTitle(i))), note: noteOf(glyph),
+      const svg = thumbOf({ glyph, items: its }) ?? null;           // its drawing, even when only its spelling changed
+      return { glyph, typed: typedAs(glyph), status, svg, parts: its.map((i) => part(i, i.kind === 'glossary-row' && i.row.startsWith('g:') ? 'Glossary row' : partTitle(i))), note: noteOf(glyph),
         example: examples?.[glyph]?.trim() || undefined };
     });
     const other = cover.has(OTHER);
-    const others = other ? items.filter((i) => !glyphsOf(i).length).map((i) => part(i, nameOf(i))) : [];
+    const others = other ? items.filter((i) => !glyphsOf(i).length).map((i) => part(i, i.kind === 'glossary-row' ? `Glossary row · ${nameOf(i)}` : nameOf(i))) : [];
     const covered = items.filter((i) => coveredBy(cover, i));
     // undecided once this is saved: the covered ones still open, and the rest with nothing saved yet
     const rest = items.filter((i) => (coveredBy(cover, i) ? open(i) : !saved?.[i.id])).length;
@@ -560,9 +562,19 @@
     const svg = r.ok ? exampleLine(r.words, v.svgs) : null;
     return svg ? fitToInk(svg) : null;
   }
+  /** What the character entries and glossary rows say, cell by cell, for their cards in the email, the rows' words laid out. */
+  async function cellsOf(its: Item[]): Promise<Map<string, Cell[]>> {
+    const out = new Map<string, Cell[]>(), v = rowViews, rows: GlossaryRowItem[] = [];
+    for (const it of its) if (it.kind === 'spelling') out.set(it.id, spellingCells(it)); else if (it.kind === 'glossary-row') rows.push(it);
+    if (!v || !rows.length) return out;
+    const before = new SideWords(), after = new SideWords(), of = (k: 'base' | 'theirs') => rows.flatMap((i) => (i[k] ? [{ section: i.section, row: i[k]! }] : []));
+    await Promise.all([before.load(v.before, of('base'), newOnly(v.before.svgs)), after.load(v.after, of('theirs'), newOnly(v.after.svgs))]);
+    for (const it of rows) out.set(it.id, glossaryCells(it, { view: v.before, words: before.words }, { view: v.after, words: after.words }, app.control));
+    return out;
+  }
   /** Save decisions + email…: the covered changes as they stand (null: undecided), and the email's summary, examples drawn. */
   async function decideNow() {
-    const cover = covers(), s = summary(cover);
+    const cover = covers(), s = summary(cover, await cellsOf(items.filter((i) => coveredBy(cover, i))));
     const d = Object.fromEntries(items.filter((i) => coveredBy(cover, i)).map((i) => [i.id, picks[i.id] === undefined ? null : picks[i.id] ? 'keep' : 'skip'] as const));
     for (const g of s.glyphs) if (g.example) { try { g.exampleSvg = await drawExample(g.example); } catch { g.exampleSvg = null; } }
     ondecide?.(d, s);

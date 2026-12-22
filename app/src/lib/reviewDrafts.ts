@@ -8,6 +8,8 @@
 //                   automatic "reviewed" email.
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Decision } from './requests';
+import { frameWithInk } from './exampleSvg';
+import type { Bit, Cell } from './reviewCells';
 import { parseSvg } from './svg';
 
 const TABLE = 'review_drafts';
@@ -61,10 +63,12 @@ export async function saveReviewDraft(c: SupabaseClient, requestId: string, d: O
 
 /** A part of a glyph's change (its drawing, character entry, area, glossary row): approved (kept), rejected, or not
  *  decided yet (open), with feedback to give (feedback). */
-export type Part = { title: string; kept: boolean; open?: boolean; feedback?: boolean };
+export type Part = { title: string; kept: boolean; open?: boolean; feedback?: boolean;
+  /** What a character entry or a glossary row says, for its own card; `gone`: the request takes it out. */
+  cells?: Cell[]; gone?: boolean };
 export type GlyphSummary = {
   glyph: string; typed: string; status: 'added' | 'changed' | 'deleted';
-  /** The request's drawing (for a glyph it takes out, the one it had), or null when the glyph's drawing didn't change. */
+  /** Its drawing as the request has it (for a glyph it takes out, the one it had), whether or not the drawing changed. */
   svg: string | null; parts: Part[]; note: string;
   /** The words typed as its example, and their drawing (an SVG, as the request has them), if any. */
   example?: string; exampleSvg?: string | null;
@@ -77,6 +81,20 @@ export type ReviewSummary = { glyphs: GlyphSummary[]; others: Part[]; otherNote:
 /** The email's picture keys: a glyph's drawing is its name, its example's exampleKey(glyph). */
 export const exampleKey = (glyph: string) => `example:${glyph}`;
 export type MailImage = { src: string; width: number; height: number };
+/** Every picture the email shows, once each, and how tall: the glyphs' drawings, their examples and the glossary's words. */
+export function mailPictures(s: ReviewSummary): { key: string; svg: string; px: number }[] {
+  const out = new Map<string, { key: string; svg: string; px: number }>();
+  const add = (key: string, svg: string | null | undefined, px: number) => { if (svg && !out.has(key)) out.set(key, { key, svg, px }); };
+  const cells = (ps: Part[]) => { for (const b of ps.flatMap((p) => p.cells ?? []).flatMap((c) => [...c.now, ...(c.was ?? [])])) if (b.pic) add(b.pic.key, b.pic.svg, b.pic.px); };
+  for (const g of s.glyphs) {
+    add(g.glyph, g.svg, 72);
+    // an example at 96 px to the em (its frame is in font units, 1000 to the em), so a stacked word stands taller
+    add(exampleKey(g.glyph), g.exampleSvg, Math.min(240, Math.max(40, Math.round(Number(g.exampleSvg?.match(/viewBox="[^"]*?([\d.]+)"/)?.[1] ?? 1000) * 0.096))));
+    cells(g.parts);
+  }
+  cells(s.others);
+  return [...out.values()];
+}
 /** The email as the dialog sends it. */
 export type Outgoing = { from: string; to: string; bcc: string[]; subject: string; html: string; text: string };
 
@@ -110,8 +128,6 @@ export function decisionText(g: GlyphSummary): string {
   return [[APPROVED, ok], [REJECTED, no], [FEEDBACK, fbk], [OPEN, open]].filter(([, ps]) => (ps as Part[]).length)
     .map(([t, ps]) => `${t}: ${list(ps as Part[])}.`).join(' ');
 }
-/** The glyphs the email gives a card: a note, an example, or not simply approved. */
-export const carded = (g: GlyphSummary) => !!(g.note.trim() || g.example?.trim() || standing(g) !== 'approved');
 const what = (g: GlyphSummary) => g.status === 'added' ? 'a new glyph' : g.status === 'deleted' ? 'taken out' : 'changed';
 /** How to greet them: their name, unless it's an email address. */
 const greet = (name: string | undefined) => `Hi${name && !name.includes('@') ? ' ' + name.trim() : ''},`;
@@ -121,9 +137,9 @@ export function reviewSubject(s: Pick<ReviewSummary, 'kept' | 'rest'>, title: st
   return s.kept ? `Reviewed: ${title}` : `Not taken this time: ${title}`;
 }
 
-/** The email to a request's author once decisions are saved, in four parts: Approved (a line, and a card for one with a
- *  note or example), Not approved this time, No decision yet (have feedback) and Still deciding (a card each: its drawing, the decision, the
- *  note, the example; an undecided glyph only with a note or example); then the other changes and where to see it.
+/** The email to a request's author once decisions are saved, in four parts: Approved, Not approved this time, No decision yet
+ *  (have feedback) and Still deciding (a card each: its drawing, the decision, the note, the example, then a card
+ *  in it for its character entry and each glossary row, with what it says; an undecided glyph only with a note or example); then the other changes and where to see it.
  *  With `rest`, it says the review goes on. */
 export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string; reply: string; requestId: string; image?: (key: string) => MailImage | null }): { subject: string; html: string; text: string } {
   const ink = '#2b2724', muted = '#5c5650', faint = '#78716a', line = '#ddd8d1', red = '#a3352b', green = '#2f6b3a';
@@ -146,35 +162,42 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
       + (img ? `<p style="margin:0"><img src="${esc(img.src)}" width="${Math.round(img.width)}" height="${Math.round(img.height)}" alt="${esc(words.trim())}" style="display:block;border:0"></p>` : '');
   };
   const exampleText = (words: string | undefined) => words?.trim() ? [`  For example, ${words.trim()} (drawn in the HTML email)`] : [];
+  const word = (p: Part) => (p.feedback ? FEEDBACK : p.open ? OPEN : p.kept ? APPROVED : REJECTED);
+  const colourOf = (p: Part) => (p.open ? muted : p.kept ? green : red);
+  const bitHtml = (b: Bit) => {
+    const img = b.pic ? o.image?.(b.pic.key) ?? null : null;
+    return img ? `<img src="${esc(img.src)}" width="${Math.round(img.width)}" height="${Math.round(img.height)}" alt="${esc(b.text)}" style="border:0;vertical-align:middle">` : b.html ?? esc(b.text);
+  };
+  const cellHtml = (c: Cell, bits: Bit[]) => bits.map(bitHtml).join(c.lines ? '<br>' : bits.every((b) => b.pic) ? ' ' : '');
+  const cellText = (c: Cell, bits: Bit[]) => bits.map((b) => b.text).join(c.lines ? ' / ' : bits.every((b) => b.pic) ? ' ' : '').replace(/\s*\n\s*/g, ' ');
+  /** A part's own card: its name and decision, then what it says, a cell a line, with what it said before. */
+  const partHtml = (p: Part) => `<div style="border:1px solid ${line};border-radius:6px;padding:10px 14px;margin:12px 0 0">`
+    + `<p style="margin:0"><strong>${esc(p.title)}</strong>${p.gone ? ' (taken out)' : ''}: <span style="color:${colourOf(p)}">${word(p)}</span></p>`
+    + (p.cells?.length ? `<table cellpadding="0" cellspacing="0" style="margin:6px 0 0;font-size:14px;color:${ink}">` + p.cells.map((c) =>
+      `<tr valign="top"><td style="padding:3px 14px 3px 0;color:${faint};white-space:nowrap">${esc(c.label)}</td><td style="padding:3px 0">${cellHtml(c, c.now)}`
+      + `${c.was ? `<div style="color:${faint}">before: ${cellHtml(c, c.was)}</div>` : ''}</td></tr>`).join('') + '</table>' : '') + '</div>';
+  const partText = (p: Part) => [`  ${p.title}${p.gone ? ' (taken out)' : ''}: ${word(p)}`, ...(p.cells ?? []).map((c) => `    ${c.label}: ${cellText(c, c.now)}${c.was ? ` (before: ${cellText(c, c.was)})` : ''}`)];
   const card = (g: GlyphSummary) => {
-    const img = g.svg ? o.image?.(g.glyph) ?? null : null, st = standing(g);
+    const img = g.svg ? o.image?.(g.glyph) ?? null : null, drawing = g.parts.find((p) => p.title === 'Drawing');
     const title = [g.glyph, g.typed].filter(Boolean).join(' · ');
-    const colour = st === 'approved' ? green : st === 'rejected' && g.parts.every((p) => !p.kept) ? red : ink;
     return {
       html: [
         `<div style="border:1px solid ${line};border-radius:6px;padding:14px 18px;margin:0 0 14px">`,
         `<p style="margin:0 0 2px;font-size:18px;color:${ink}"><strong>${esc(title)}</strong></p>`,
         `<p style="margin:0 0 8px;font-size:13px;color:${faint}">${esc(what(g))}</p>`,
         img ? `<p style="margin:0 0 10px"><img src="${esc(img.src)}" width="${Math.round(img.width)}" height="${Math.round(img.height)}" alt="${esc(g.glyph)}" style="display:block;border:0"></p>` : '',
-        `<p style="margin:0 0 10px;color:${colour}"><strong>${esc(decisionText(g))}</strong></p>`,
+        drawing ? `<p style="margin:0 0 10px;color:${colourOf(drawing)}"><strong>${word(drawing)}</strong></p>` : `<p style="margin:0 0 10px;font-size:13px;color:${faint}">The drawing isn't changed.</p>`,
         g.note.trim() ? `<p style="margin:0">${html(g.note)}</p>` : '',
         exampleHtml(g.glyph, g.example),
+        ...g.parts.filter((p) => p !== drawing).map(partHtml),
         '</div>'
       ].filter(Boolean).join(''),
-      text: [`- ${title} (${what(g)}): ${decisionText(g)}`, ...g.note.trim().split('\n').filter(Boolean).map((l) => '  ' + l), ...exampleText(g.example)].join('\n')
+      text: [`- ${title} (${what(g)}): ${decisionText(g)}`, ...g.note.trim().split('\n').filter(Boolean).map((l) => '  ' + l), ...exampleText(g.example), ...g.parts.filter((p) => p.cells?.length).flatMap(partText)].join('\n')
     };
   };
   const heading = (t: string) => `<p style="margin:20px 0 10px;font-size:17px;color:${ink}"><strong>${esc(t)}</strong></p>`;
   const parts: string[] = [], texts: string[] = [];
-  const approved = glyphs.filter((g) => standing(g) === 'approved');
-  if (approved.length) {
-    const plain = approved.filter((g) => !carded(g)).map((g) => g.typed ? `${g.glyph} (${g.typed})` : g.glyph);
-    parts.push(heading(APPROVED));
-    texts.push(`${APPROVED}:`);
-    if (plain.length) { parts.push(`<p style="margin:0 0 14px">${esc(plain.join(', '))}</p>`); texts.push(plain.join(', ')); }
-    for (const g of approved.filter(carded)) { const c = card(g); parts.push(c.html); texts.push(c.text); }
-  }
-  for (const [st, t] of [['rejected', REJECTED], ['feedback', FEEDBACK_HEAD], ['open', OPEN]] as const) {
+  for (const [st, t] of [['approved', APPROVED], ['rejected', REJECTED], ['feedback', FEEDBACK_HEAD], ['open', OPEN]] as const) {
     const gs = glyphs.filter((g) => standing(g) === st);
     if (!gs.length) continue;
     parts.push(heading(t));
@@ -182,17 +205,17 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
     for (const g of gs) { const c = card(g); parts.push(c.html); texts.push(c.text); }
   }
   if (others.length || s.otherNote.trim()) {
-    const word = (p: Part) => (p.feedback ? FEEDBACK.toLowerCase() : p.open ? OPEN.toLowerCase() : p.kept ? APPROVED.toLowerCase() : REJECTED.toLowerCase());
-    const col = (p: Part) => (p.open ? muted : p.kept ? green : red);
+    const plain = others.filter((p) => !p.cells?.length), rich = others.filter((p) => p.cells?.length);
     parts.push([
       `<div style="border:1px solid ${line};border-radius:6px;padding:14px 18px;margin:14px 0">`,
       `<p style="margin:0 0 8px;font-size:18px;color:${ink}"><strong>Other changes</strong></p>`,
-      ...others.map((p) => `<p style="margin:0 0 4px;color:${muted}">${esc(p.title)}: <span style="color:${col(p)}">${word(p)}</span></p>`),
+      ...plain.map((p) => `<p style="margin:0 0 4px;color:${muted}">${esc(p.title)}: <span style="color:${colourOf(p)}">${word(p).toLowerCase()}</span></p>`),
       s.otherNote.trim() ? `<p style="margin:10px 0 0">${html(s.otherNote)}</p>` : '',
+      ...rich.map(partHtml),
       '</div>'
     ].filter(Boolean).join(''));
-    texts.push(['Other changes:', ...others.map((p) => `- ${p.title}: ${word(p)}`),
-      ...s.otherNote.trim().split('\n').filter(Boolean).map((l) => '  ' + l)].join('\n'));
+    texts.push(['Other changes:', ...plain.map((p) => `- ${p.title}: ${word(p).toLowerCase()}`),
+      ...s.otherNote.trim().split('\n').filter(Boolean).map((l) => '  ' + l), ...rich.flatMap(partText)].join('\n'));
   }
   const next = s.kept
     ? 'The changes I approved go into the next release candidate. You can go on changing them in your draft: what you change from now on goes in a new request, on top of this one.'
@@ -209,19 +232,20 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
   return { subject, html: out, text };
 }
 
-/** A glyph's drawing as a PNG for the email (email apps show no SVG), `px` tall, in the email's ink. Browser only. */
+/** A glyph's drawing as a PNG for the email (email apps show no SVG), `px` tall (more where its strokes reach past its
+ *  frame), in the email's ink. Browser only. */
 export async function drawGlyph(svg: string, px = 72): Promise<{ blob: Blob; width: number; height: number }> {
   const scale = 2, p = parseSvg(svg);
   if (!p) throw new Error("The glyph's drawing couldn't be read");
   // a fresh root in the email's ink, as SvgText draws it: the file's own root can say fill="none" (its paths use currentColor)
-  const [, , vw, vh] = p.viewBox.split(/[\s,]+/).map(Number);
-  const inked = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${p.viewBox}" width="${vw || 1000}" height="${vh || 1000}" color="#2b2724" fill="#2b2724">${p.inner}</svg>`;
+  const was = p.viewBox.split(/[\s,]+/).map(Number), box = frameWithInk(was, p.inner), [, , vw, vh] = box;
+  const inked = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.join(' ')}" width="${vw || 1000}" height="${vh || 1000}" color="#2b2724" fill="#2b2724">${p.inner}</svg>`;
   const url = URL.createObjectURL(new Blob([inked], { type: 'image/svg+xml' }));
   try {
     const img = new Image();
     await new Promise<void>((ok, no) => { img.onload = () => ok(); img.onerror = () => no(new Error("The glyph's drawing couldn't be read")); img.src = url; });
     const ratio = img.naturalWidth && img.naturalHeight ? img.naturalWidth / img.naturalHeight : 1;
-    const h = px * scale, w = Math.round(h * ratio);
+    const h = Math.round(px * scale * (was[3] ? vh / was[3] : 1)), w = Math.round(h * ratio);
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     c.getContext('2d')!.drawImage(img, 0, 0, w, h);

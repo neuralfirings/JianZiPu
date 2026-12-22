@@ -4,11 +4,10 @@
   // (lib/rowSides.svelte.ts). A cell that isn't as it was before is marked. A new or removed subtitle shows all its rows.
   import { exampleSvg, fitToInk } from '$lib/exampleSvg';
   import { meaningHtml, notesOf, rowKey, rowName, type GRow } from '$lib/glossary';
-  import { rowCells, type RowCells } from '$lib/glossaryCells';
+  import { redGlyphs, rowCells, type RowCells } from '$lib/glossaryCells';
   import { drawnStyle } from '$lib/glossaryDrafts';
   import type { SideView, SideWords } from '$lib/rowSides.svelte';
   import { app } from '$lib/state.svelte';
-  import * as T from '$lib/typing';
   import GlossaryExample from './GlossaryExample.svelte';
 
   type Side = { title: string; rows: GRow[]; view: SideView; words: SideWords };
@@ -22,11 +21,6 @@
   function changed(n: number, key: string, c: RowCells, part: keyof typeof PARTS): boolean {
     const was = n > 0 ? lines[0].find((l) => l.key === key) : null;
     return !!was && JSON.stringify(PARTS[part](was.c)) !== JSON.stringify(PARTS[part](c));
-  }
-  /** The glyphs to draw red: the row's own, or what a custom row's marked text types (its other form too). */
-  function red(s: Side, o: RowCells['output'][number]): string[] {
-    const t = s.view.typing, p = T.partners(t);
-    return o.glyphs ?? (o.marked ?? []).flatMap((m) => s.words.words[m]?.glyphs ?? []).flatMap((g) => [g, T.get(t, g).vert_variant, p[g]].filter(Boolean) as string[]);
   }
   const attr = (x: string) => x.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const unesc = (x: string) => x.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
@@ -58,7 +52,7 @@
               {#each c.input as l, k (k)}<div class:zh={l.zh} class:mono={!l.zh}>{@html l.html}</div>{/each}
               {#if c.shared && c.input.length}<span class="muted small" data-tip="It has no example of its own, so it shows its subtitle's, with this glyph in it">default example</span>{/if}</td>
             <td class="out" class:chg={changed(n, key, c, 'output')}>
-              <div class="outs">{#each c.output as o, k (k)}{@const w = s.words.words[o.word]}{#if w}<GlossaryExample pieces={w.pieces} svgs={s.view.svgs} mark={red(s, o)} scale={SCALE} />{:else}<span class="muted mono small">{o.word}</span>{/if}{/each}</div></td>
+              <div class="outs">{#each c.output as o, k (k)}{@const w = s.words.words[o.word]}{#if w}<GlossaryExample pieces={w.pieces} svgs={s.view.svgs} mark={redGlyphs(s.view.typing, s.words.words, o)} scale={SCALE} />{:else}<span class="muted mono small">{o.word}</span>{/if}{/each}</div></td>
             <td class="def" class:chg={changed(n, key, c, 'meaning')}>{#if c.meaning}{@html definition(s, c.meaning)}{:else}<span class="muted">none</span>{/if}</td>
           </tr>
         {:else}
