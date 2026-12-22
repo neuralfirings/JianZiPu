@@ -26,7 +26,7 @@
   import SendRequestDialog from './SendRequestDialog.svelte';
   import { sideView, SideWords } from '$lib/rowSides.svelte';
   import type { GRow } from '$lib/glossary';
-  import { glossaryCells, spellingCells, type Cell } from '$lib/reviewCells';
+  import { glossaryCard, spellingCells, type Cell, type RowCard } from '$lib/reviewCells';
   import GlossaryRowFull from './GlossaryRowFull.svelte';
   import GlossaryRowsDiff from './GlossaryRowsDiff.svelte';
   import { footerHtml, glyphsOfRow, markdown, metaSummary, sectionSummary, titlesSummary } from '$lib/glossary';
@@ -387,10 +387,10 @@
     return its.length && its.every(was) ? 'saved' : '';
   }
   /** What Save decisions + email… covers, a glyph at a time, for the email (whatever the filters show). */
-  function summary(cover: Set<string> = covers(), cells: Map<string, Cell[]> = new Map()): ReviewSummary {
+  function summary(cover: Set<string> = covers(), says: Map<string, Says> = new Map()): ReviewSummary {
     const kept = (it: Item) => picks[it.id] === true, open = (it: Item) => picks[it.id] === undefined;
     const part = (it: Item, title: string) => ({ title, kept: kept(it), ...(open(it) ? { open: true } : {}), ...(fb[it.id] ? { feedback: true } : {}),
-      ...(cells.has(it.id) ? { cells: cells.get(it.id), ...(it.status === 'deleted' ? { gone: true } : {}) } : {}) });
+      ...(says.has(it.id) ? { ...says.get(it.id), ...(it.status === 'deleted' ? { gone: true } : {}) } : {}) });
     const glyphs: GlyphSummary[] = byGlyph(items).filter((g) => cover.has(g.glyph)).map(({ glyph, items: its }) => {
       const gi = its.find((i) => i.kind === 'glyph');
       const status = gi ? gi.status as GlyphSummary['status'] : 'changed';
@@ -562,19 +562,23 @@
     const svg = r.ok ? exampleLine(r.words, v.svgs) : null;
     return svg ? fitToInk(svg) : null;
   }
-  /** What the character entries and glossary rows say, cell by cell, for their cards in the email, the rows' words laid out. */
-  async function cellsOf(its: Item[]): Promise<Map<string, Cell[]>> {
-    const out = new Map<string, Cell[]>(), v = rowViews, rows: GlossaryRowItem[] = [];
-    for (const it of its) if (it.kind === 'spelling') out.set(it.id, spellingCells(it)); else if (it.kind === 'glossary-row') rows.push(it);
+  type Says = { cells?: Cell[]; row?: RowCard };
+  /** What the character entries and glossary rows say, for their cards in the email, the rows' words laid out. */
+  async function saysOf(its: Item[]): Promise<Map<string, Says>> {
+    const out = new Map<string, Says>(), v = rowViews, rows: GlossaryRowItem[] = [];
+    for (const it of its) if (it.kind === 'spelling') out.set(it.id, { cells: spellingCells(it) }); else if (it.kind === 'glossary-row') rows.push(it);
     if (!v || !rows.length) return out;
     const before = new SideWords(), after = new SideWords(), of = (k: 'base' | 'theirs') => rows.flatMap((i) => (i[k] ? [{ section: i.section, row: i[k]! }] : []));
     await Promise.all([before.load(v.before, of('base'), newOnly(v.before.svgs)), after.load(v.after, of('theirs'), newOnly(v.after.svgs))]);
-    for (const it of rows) out.set(it.id, glossaryCells(it, { view: v.before, words: before.words }, { view: v.after, words: after.words }, app.control));
+    for (const it of rows) {
+      const row = glossaryCard(it, { view: v.before, words: before.words }, { view: v.after, words: after.words }, app.control);
+      if (row) out.set(it.id, { row });
+    }
     return out;
   }
   /** Save decisions + email…: the covered changes as they stand (null: undecided), and the email's summary, examples drawn. */
   async function decideNow() {
-    const cover = covers(), s = summary(cover, await cellsOf(items.filter((i) => coveredBy(cover, i))));
+    const cover = covers(), s = summary(cover, await saysOf(items.filter((i) => coveredBy(cover, i))));
     const d = Object.fromEntries(items.filter((i) => coveredBy(cover, i)).map((i) => [i.id, picks[i.id] === undefined ? null : picks[i.id] ? 'keep' : 'skip'] as const));
     for (const g of s.glyphs) if (g.example) { try { g.exampleSvg = await drawExample(g.example); } catch { g.exampleSvg = null; } }
     ondecide?.(d, s);

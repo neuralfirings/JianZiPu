@@ -11,8 +11,12 @@ import * as T from './typing';
 
 /** A piece of a cell: its text, its HTML (when it isn't just the text), or its picture: an SVG `px` tall, by `key`. */
 export type Bit = { text: string; html?: string; pic?: { key: string; svg: string; px: number } };
-/** A cell of a change: what the request says and, where that differs, what it said before. */
-export type Cell = { label: string; now: Bit[]; was?: Bit[]; /** Between its bits: a line each, or one run. */ lines?: boolean };
+/** A field of a character entry: what the request says and, where it had one, what it said before. */
+export type Cell = { label: string; now: Bit[]; was?: Bit[] };
+/** A glossary row's cells as the font page has them; `changed`: the ones that aren't as they were before. */
+export type RowSide = { zh: string[]; pinyin: string; ascii: string[]; input: Bit[]; output: Bit[]; meaning: Bit[]; changed: (keyof typeof PARTS)[] };
+/** A glossary row for its card, laid out as on the font page; `was` when the request changes one that was there. */
+export type RowCard = { section: string; now: RowSide; was?: RowSide };
 type Words = Record<string, { pieces: WordPiece[]; glyphs: string[] }>;
 /** One side of a change: how its rows are read and drawn, and their words laid out (rowSides.svelte.ts). */
 export type CellSide = { view: SideView; words: Words };
@@ -46,20 +50,17 @@ function definition(s: CellSide, side: string, meaning: string, control: string[
   });
 }
 
-/** A glossary row whole, as the font page shows it, with what each changed cell said before. */
-export function glossaryCells(it: Pick<GlossaryRowItem, 'section' | 'title' | 'status' | 'base' | 'theirs' | 'kind' | 'row'>, before: CellSide, after: CellSide, control: string[] = []): Cell[] {
+const PARTS = { zh: (c: RowCells) => [c.zh, c.pinyin], ascii: (c: RowCells) => c.ascii, example: (c: RowCells) => [c.input, c.output.map((o) => o.word)], meaning: (c: RowCells) => c.meaning };
+/** A glossary row as the font page shows it, and as it was where the request changes it. */
+export function glossaryCard(it: Pick<GlossaryRowItem, 'section' | 'title' | 'base' | 'theirs'>, before: CellSide, after: CellSide, control: string[] = []): RowCard | null {
   const read = (s: CellSide, r: GRow | undefined) => (r ? rowCells(s.view, r, s.view.layout?.sections[it.section] ?? {}) : null);
-  const show: [string, (c: RowCells) => unknown, (c: RowCells, s: CellSide, side: string) => Bit[], boolean?][] = [
-    ['中文', (c) => c.zh, (c) => text(c.zh.join(' · '))],
-    ['ASCII', (c) => c.ascii, (c) => text(c.ascii.join(', '))],
-    ['拼音', (c) => c.pinyin, (c) => text(c.pinyin)],
-    ['Input', (c) => c.input, (c) => (c.input.length ? c.input.map((l) => ({ text: strip(l.html), html: l.html.replaceAll('class="red"', 'style="color:#a3352b"') })) : NONE), true],
-    ['Output', (c) => c.output.map((o) => o.word), (c, s, side) => (c.output.length ? c.output.map((o) => drawn(s, side, o.word, redGlyphs(s.view.typing, s.words, o), 48, control)) : NONE)],
-    ['Definition', (c) => c.meaning, (c, s, side) => (c.meaning.trim() ? definition(s, side, c.meaning, control) : NONE)]
-  ];
   const was = read(before, it.base), now = read(after, it.theirs);
-  const [c, s, side] = now ? [now, after, 'after'] as const : [was, before, 'before'] as const;     // a row taken out: as it was
-  if (!c) return [];
-  return [{ label: 'Section', now: text(it.title || it.section) }, ...show.map(([label, of, bits, lines]): Cell => ({ label, now: bits(c, s, side), ...(lines ? { lines } : {}),
-    ...(now && was && JSON.stringify(of(now)) !== JSON.stringify(of(was)) ? { was: bits(was, before, 'before') } : {}) }))];
+  const changed = now && was ? (Object.keys(PARTS) as (keyof typeof PARTS)[]).filter((k) => JSON.stringify(PARTS[k](now)) !== JSON.stringify(PARTS[k](was))) : [];
+  const side = (s: CellSide, name: string, c: RowCells): RowSide => ({ zh: c.zh, pinyin: c.pinyin, ascii: c.ascii, changed,
+    input: c.input.map((l) => ({ text: strip(l.html), html: l.html.replaceAll('class="red"', 'style="color:#a3352b"') })),
+    output: c.output.map((o) => drawn(s, name, o.word, redGlyphs(s.view.typing, s.words, o), 48, control)),
+    meaning: c.meaning.trim() ? definition(s, name, c.meaning, control) : [] });
+  const section = it.title || it.section;
+  if (now) return { section, now: side(after, 'after', now), ...(was && changed.length ? { was: side(before, 'before', was) } : {}) };
+  return was ? { section, now: side(before, 'before', was) } : null;       // a row taken out: as it was
 }

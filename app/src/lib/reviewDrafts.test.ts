@@ -68,19 +68,27 @@ describe('the review email', () => {
   it('a card in the glyph\'s for its character entry and glossary row: what each says, before where it changed, words as pictures', () => {
     const entry = { title: 'Character entry', kept: true, cells: [{ label: 'Latin Entry', now: [{ text: 'du' }], was: [{ text: 'duo <b>' }] }, { label: '简体', now: [{ text: '度' }] }] };
     const pic = { key: 'word:after:48:du', svg: '<svg viewBox="0 0 1 1"/>', px: 48 };
-    const row = { title: 'Glossary row · du4_md', kept: false, cells: [{ label: 'Input', now: [{ text: 'du 度', html: '<b>du</b>' }, { text: ':du' }], lines: true }, { label: 'Output', now: [{ text: 'du', pic }] },
-      { label: 'Definition', now: [{ text: 'Pass ', html: '<em>Pass</em> ' }, { text: 'du', pic }] }] };
+    const side = (o = {}) => ({ zh: ['度', '渡'], pinyin: 'dù', ascii: ['du', 'd<'], input: [{ text: 'du 度', html: '<b>du</b>' }, { text: ':du' }], output: [{ text: 'du', pic }], meaning: [], changed: [], ...o });
+    const row = { title: 'Glossary row · du4_md', kept: false, row: { section: '1.3. Left hand', now: side({ changed: ['meaning'], meaning: [{ text: 'Pass ', html: '<em>Pass</em> ' }, { text: 'du', pic }] }), was: side({ changed: ['meaning'] }) } };
+    const alone = { title: 'Glossary row · md_o', kept: false, gone: true, row: { section: '1.4. Slides', now: side() } };
     const s = sum({ glyphs: [g({ glyph: 'du4_md', typed: 'du', parts: [{ title: 'Drawing', kept: true }, entry, row] }), g({ glyph: 'lg_mo', typed: 'j', parts: [entry] })],
-      others: [{ title: 'Word type · Standard', kept: true }, { ...row, title: 'Glossary row · md_o', gone: true }] });
+      others: [{ title: 'Word type · Standard', kept: true }, alone] });
     const m = reviewEmail(s, { title: 'T', reply: '', requestId: 'r1', image: (x) => (x === pic.key ? { src: 'blob:w', width: 20, height: 48 } : null) });
     expect(m.html).toContain('<strong>Character entry</strong>: <span style="color:#2f6b3a">Approved</span>');
     expect(m.html).toContain('<strong>Glossary row · du4_md</strong>: <span style="color:#a3352b">Not approved this time</span>');
     expect(m.html).toContain('before: duo &lt;b&gt;');
-    expect(m.html).toContain('<b>du</b><br>:du');
-    expect(m.html).toContain('<em>Pass</em> <img src="blob:w" width="20" height="48" alt="du"');
+    // the row laid out as on the font page: a header, then Before and After, what changed tinted
+    const [changed, taken] = [m.html.split('Glossary row · du4_md')[1].split('Glossary row · md_o')[0], m.html.split('Glossary row · md_o')[1]];
+    expect([...changed.matchAll(/<th[^>]*>([^<]*)/g)].map((x) => x[1])).toEqual(['中文', 'ASCII', 'Example', 'Definition']);
+    expect(changed.indexOf('>Before<')).toBeLessThan(changed.indexOf('>After<'));
+    expect(changed).toContain('d&lt;');
+    expect(changed).toMatch(/<b>du<\/b><br>:du<\/td><td[^>]*>→<\/td><td align="center"><img src="blob:w"/);
+    expect(changed.match(/background:#f8ebd0;[^>]*>/g)?.length).toBe(1);
+    expect(changed).toMatch(/background:#f8ebd0;"><em>Pass<\/em> <img src="blob:w" width="20" height="48" alt="du"/);
+    expect(taken).not.toMatch(/>Before<|>After<|>Definition<|#f8ebd0/);     // one row; no definition, so no column for it
     expect(m.html).toContain("The drawing isn't changed.");             // lg_mo: only its character entry did
     expect(m.html).toContain('<strong>Glossary row · md_o</strong> (taken out)');
-    expect(m.text).toContain('  Character entry: Approved\n    Latin Entry: du (before: duo <b>)\n    简体: 度\n  Glossary row · du4_md: Not approved this time\n    Input: du 度 / :du\n    Output: du\n    Definition: Pass du');
+    expect(m.text).toContain('  Character entry: Approved\n    Latin Entry: du (before: duo <b>)\n    简体: 度\n  Glossary row · du4_md: Not approved this time\n    1.3. Left hand\n    Before: 度 渡 dù | du, d< | du 度 / :du → du\n    After: 度 渡 dù | du, d< | du 度 / :du → du | Pass du');
     // each picture once, however many cards show it
     expect(mailPictures(s).map((p) => [p.key, p.px])).toEqual([['du4_md', 72], ['word:after:48:du', 48], ['lg_mo', 72]]);
   });

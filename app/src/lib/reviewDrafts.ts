@@ -9,7 +9,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Decision } from './requests';
 import { frameWithInk } from './exampleSvg';
-import type { Bit, Cell } from './reviewCells';
+import type { Bit, Cell, RowCard, RowSide } from './reviewCells';
 import { parseSvg } from './svg';
 
 const TABLE = 'review_drafts';
@@ -65,7 +65,8 @@ export async function saveReviewDraft(c: SupabaseClient, requestId: string, d: O
  *  decided yet (open), with feedback to give (feedback). */
 export type Part = { title: string; kept: boolean; open?: boolean; feedback?: boolean;
   /** What a character entry or a glossary row says, for its own card; `gone`: the request takes it out. */
-  cells?: Cell[]; gone?: boolean };
+  cells?: Cell[]; row?: RowCard; gone?: boolean };
+const detailed = (p: Part) => !!(p.cells?.length || p.row);
 export type GlyphSummary = {
   glyph: string; typed: string; status: 'added' | 'changed' | 'deleted';
   /** Its drawing as the request has it (for a glyph it takes out, the one it had), whether or not the drawing changed. */
@@ -85,14 +86,14 @@ export type MailImage = { src: string; width: number; height: number };
 export function mailPictures(s: ReviewSummary): { key: string; svg: string; px: number }[] {
   const out = new Map<string, { key: string; svg: string; px: number }>();
   const add = (key: string, svg: string | null | undefined, px: number) => { if (svg && !out.has(key)) out.set(key, { key, svg, px }); };
-  const cells = (ps: Part[]) => { for (const b of ps.flatMap((p) => p.cells ?? []).flatMap((c) => [...c.now, ...(c.was ?? [])])) if (b.pic) add(b.pic.key, b.pic.svg, b.pic.px); };
+  const words = (ps: Part[]) => { for (const b of ps.flatMap((p) => [p.row?.was, p.row?.now]).flatMap((r) => (r ? [...r.output, ...r.meaning] : []))) if (b.pic) add(b.pic.key, b.pic.svg, b.pic.px); };
   for (const g of s.glyphs) {
     add(g.glyph, g.svg, 72);
     // an example at 96 px to the em (its frame is in font units, 1000 to the em), so a stacked word stands taller
     add(exampleKey(g.glyph), g.exampleSvg, Math.min(240, Math.max(40, Math.round(Number(g.exampleSvg?.match(/viewBox="[^"]*?([\d.]+)"/)?.[1] ?? 1000) * 0.096))));
-    cells(g.parts);
+    words(g.parts);
   }
-  cells(s.others);
+  words(s.others);
   return [...out.values()];
 }
 /** The email as the dialog sends it. */
@@ -139,7 +140,7 @@ export function reviewSubject(s: Pick<ReviewSummary, 'kept' | 'rest'>, title: st
 
 /** The email to a request's author once decisions are saved, in four parts: Approved, Not approved this time, No decision yet
  *  (have feedback) and Still deciding (a card each: its drawing, the decision, the note, the example, then a card
- *  in it for its character entry and each glossary row, with what it says; an undecided glyph only with a note or example); then the other changes and where to see it.
+ *  in it for its character entry, a field a line, and each glossary row, laid out as on the font page; an undecided glyph only with a note or example); then the other changes and where to see it.
  *  With `rest`, it says the review goes on. */
 export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string; reply: string; requestId: string; image?: (key: string) => MailImage | null }): { subject: string; html: string; text: string } {
   const ink = '#2b2724', muted = '#5c5650', faint = '#78716a', line = '#ddd8d1', red = '#a3352b', green = '#2f6b3a';
@@ -168,15 +169,37 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
     const img = b.pic ? o.image?.(b.pic.key) ?? null : null;
     return img ? `<img src="${esc(img.src)}" width="${Math.round(img.width)}" height="${Math.round(img.height)}" alt="${esc(b.text)}" style="border:0;vertical-align:middle">` : b.html ?? esc(b.text);
   };
-  const cellHtml = (c: Cell, bits: Bit[]) => bits.map(bitHtml).join(c.lines ? '<br>' : bits.every((b) => b.pic) ? ' ' : '');
-  const cellText = (c: Cell, bits: Bit[]) => bits.map((b) => b.text).join(c.lines ? ' / ' : bits.every((b) => b.pic) ? ' ' : '').replace(/\s*\n\s*/g, ' ');
-  /** A part's own card: its name and decision, then what it says, a cell a line, with what it said before. */
+  const said = (bits: Bit[], sep = '') => bits.map((b) => b.text).join(sep).replace(/\s*\n\s*/g, ' ');
+  /** A glossary row as the font page lays it out: 中文 with its 拼音 under it, ASCII, what to type → the glyph, Definition
+   *  (left out where the row has none). One the request changes: Before, then After with what changed on the draft tint. */
+  const rowHtml = (r: RowCard) => {
+    const def = !!(r.now.meaning.length || r.was?.meaning.length), mono = 'font-family:Menlo,Consolas,monospace;font-size:13px';
+    const nw = (x: string) => `<span style="white-space:nowrap">${esc(x)}</span>`;
+    const td = (x: string, style = '', on = false) => `<td style="padding:8px 10px 8px 6px;border-bottom:1px solid ${line};${on ? 'background:#f8ebd0;' : ''}${style}">${x}</td>`;
+    const tr = (c: RowSide, tint: boolean) => {
+      const on = (k: RowSide['changed'][number]) => tint && c.changed.includes(k);
+      return '<tr valign="top">'
+        + td(c.zh.map(nw).join('<br>') + (c.pinyin ? `<div style="font-size:13px;color:${faint}">${esc(c.pinyin)}</div>` : ''), 'font-size:16px', on('zh'))
+        + td(c.ascii.map(nw).join('<br>'), mono, on('ascii'))
+        + td(c.input.length || c.output.length ? `<table cellpadding="0" cellspacing="0"><tr valign="middle"><td align="center" style="${mono};white-space:nowrap">${c.input.map(bitHtml).join('<br>')}</td>`
+          + `<td style="padding:0 10px;color:${faint}">→</td><td align="center">${c.output.map(bitHtml).join(' ')}</td></tr></table>` : '', '', on('example'))
+        + (def ? td(c.meaning.map(bitHtml).join(''), '', on('meaning')) : '') + '</tr>';
+    };
+    const side = (t: string) => `<tr><td colspan="${def ? 4 : 3}" style="padding:8px 6px 0;font-size:13px;color:${faint}">${t}</td></tr>`;
+    return `<p style="margin:2px 0 0;font-size:13px;color:${faint}">${esc(r.section)}</p>`
+      + `<table cellpadding="0" cellspacing="0" width="100%" style="margin:8px 0 0;border-collapse:collapse;font-size:14px;color:${ink}"><tr>`
+      + ['中文', 'ASCII', 'Example', ...(def ? ['Definition'] : [])].map((h) => `<th align="left" style="white-space:nowrap;padding:4px 10px 4px 6px;border-bottom:1px solid ${ink}">${h}</th>`).join('') + '</tr>'
+      + (r.was ? side('Before') + tr(r.was, false) + side('After') : '') + tr(r.now, !!r.was) + '</table>';
+  };
+  const rowText = (r: RowSide) => [[...r.zh, r.pinyin].filter(Boolean).join(' '), r.ascii.join(', '), [said(r.input, ' / '), said(r.output, ' ')].filter(Boolean).join(' → '), said(r.meaning)].filter(Boolean).join(' | ');
+  /** A part's own card: its name and decision, then what it says: a glossary row, or a character entry's fields. */
   const partHtml = (p: Part) => `<div style="border:1px solid ${line};border-radius:6px;padding:10px 14px;margin:12px 0 0">`
     + `<p style="margin:0"><strong>${esc(p.title)}</strong>${p.gone ? ' (taken out)' : ''}: <span style="color:${colourOf(p)}">${word(p)}</span></p>`
     + (p.cells?.length ? `<table cellpadding="0" cellspacing="0" style="margin:6px 0 0;font-size:14px;color:${ink}">` + p.cells.map((c) =>
-      `<tr valign="top"><td style="padding:3px 14px 3px 0;color:${faint};white-space:nowrap">${esc(c.label)}</td><td style="padding:3px 0">${cellHtml(c, c.now)}`
-      + `${c.was ? `<div style="color:${faint}">before: ${cellHtml(c, c.was)}</div>` : ''}</td></tr>`).join('') + '</table>' : '') + '</div>';
-  const partText = (p: Part) => [`  ${p.title}${p.gone ? ' (taken out)' : ''}: ${word(p)}`, ...(p.cells ?? []).map((c) => `    ${c.label}: ${cellText(c, c.now)}${c.was ? ` (before: ${cellText(c, c.was)})` : ''}`)];
+      `<tr valign="top"><td style="padding:3px 14px 3px 0;color:${faint};white-space:nowrap">${esc(c.label)}</td><td style="padding:3px 0">${c.now.map(bitHtml).join('')}`
+      + `${c.was ? `<div style="color:${faint}">before: ${c.was.map(bitHtml).join('')}</div>` : ''}</td></tr>`).join('') + '</table>' : '') + (p.row ? rowHtml(p.row) : '') + '</div>';
+  const partText = (p: Part) => [`  ${p.title}${p.gone ? ' (taken out)' : ''}: ${word(p)}`, ...(p.cells ?? []).map((c) => `    ${c.label}: ${said(c.now)}${c.was ? ` (before: ${said(c.was)})` : ''}`),
+    ...(p.row ? [`    ${p.row.section}`, ...(p.row.was ? [`    Before: ${rowText(p.row.was)}`, `    After: ${rowText(p.row.now)}`] : [`    ${rowText(p.row.now)}`])] : [])];
   const card = (g: GlyphSummary) => {
     const img = g.svg ? o.image?.(g.glyph) ?? null : null, drawing = g.parts.find((p) => p.title === 'Drawing');
     const title = [g.glyph, g.typed].filter(Boolean).join(' · ');
@@ -192,7 +215,7 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
         ...g.parts.filter((p) => p !== drawing).map(partHtml),
         '</div>'
       ].filter(Boolean).join(''),
-      text: [`- ${title} (${what(g)}): ${decisionText(g)}`, ...g.note.trim().split('\n').filter(Boolean).map((l) => '  ' + l), ...exampleText(g.example), ...g.parts.filter((p) => p.cells?.length).flatMap(partText)].join('\n')
+      text: [`- ${title} (${what(g)}): ${decisionText(g)}`, ...g.note.trim().split('\n').filter(Boolean).map((l) => '  ' + l), ...exampleText(g.example), ...g.parts.filter(detailed).flatMap(partText)].join('\n')
     };
   };
   const heading = (t: string) => `<p style="margin:20px 0 10px;font-size:17px;color:${ink}"><strong>${esc(t)}</strong></p>`;
@@ -205,7 +228,7 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
     for (const g of gs) { const c = card(g); parts.push(c.html); texts.push(c.text); }
   }
   if (others.length || s.otherNote.trim()) {
-    const plain = others.filter((p) => !p.cells?.length), rich = others.filter((p) => p.cells?.length);
+    const plain = others.filter((p) => !detailed(p)), rich = others.filter(detailed);
     parts.push([
       `<div style="border:1px solid ${line};border-radius:6px;padding:14px 18px;margin:14px 0">`,
       `<p style="margin:0 0 8px;font-size:18px;color:${ink}"><strong>Other changes</strong></p>`,

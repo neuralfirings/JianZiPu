@@ -160,8 +160,9 @@ the tester's guide. In short:
    - your reply first, then **Approved**, **Not approved this time**,
      **No decision yet (have feedback)** and **Still deciding** (a card for each
      glyph: its drawing, the decision, your note and example if there are any,
-     then a card for its character entry and each glossary row, with what it says
-     and, where that changed, what it said before), and the
+     then a card for its character entry, with what a changed field said before,
+     and one for each glossary row, laid out as on the font page, Before and
+     After where it changed), and the
      other changes (word types, areas, the glossary's subtitles) with your note
      on them; while some changes are still undecided it says you're still going
      through the rest (subject "An update on your Change Request: …");
