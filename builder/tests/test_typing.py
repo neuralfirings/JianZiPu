@@ -743,6 +743,31 @@ def test_numbers_in_digits_read_like_the_chinese(built_font):
     assert {m: shape(m) for _, m in MIXED} == {m: shape(z) for z, m in MIXED}
 
 
+# ---------------------------------------------------------------- words that start with a point (点子)
+
+def test_a_word_that_starts_with_a_point_is_read_before_the_numbers():
+    rs = [row("md_dian", simplified="点子", traditional="點子"), row("md_x", simplified="勾点子"), row("md_y", simplified="点二"), row("lg_gou", simplified="勾")]
+    assert features.point_entries(rs) == [("勾点子", "md_x"), ("点子", "md_dian"), ("點子", "md_dian")]   # not 点二: a decimal
+    assert features.point_entries(rs[2:]) == [] and features.gen_c2j_point_word(rs[2:], {}) == []
+
+
+def test_a_word_that_starts_with_a_point_types_after_a_number():
+    pytest.importorskip("uharfbuzz")
+    # 点子's second character stands in by one the font has: 勾
+    recs = [dict(r, simplified="点勾", traditional="點勾") if r["glyph_name"] == "lg_tuo" else r for r in csv_records()]
+    p = tp.FONTS.get(config.SITE_FONT, tp.rows_from(recs, DESIGN), DESIGN)
+
+    def shape(w):
+        return tp.shape(p, [w])[0]["glyphs"]
+    for w in ("名九点勾七", "名九點勾七", "名9点勾7"):
+        assert shape(w) == ["md_ming", "md_9", "lg_tuo", "md_7"], w
+    assert shape("名十二点勾七") == ["md_ming", "md_12", "lg_tuo", "md_7"]
+    # a point before a number, or at its end, reads as before
+    assert shape("名十点二勾五") == ["md_ming", "md_10.2", "lg_gou", "md_5"]
+    assert shape("名九点七弦") == ["md_ming", "md_9", "md_7"]
+    assert shape("名十点托五")[:2] == ["md_ming", "md_10"]
+
+
 # ---------------------------------------------------------------- variants: ~ and a number at the end
 
 def test_a_variant_spelling_ends_in_a_tilde_and_its_number():

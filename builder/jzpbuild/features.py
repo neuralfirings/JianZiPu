@@ -419,6 +419,25 @@ def gen_c2j_char_left(rows: list[GlyphRow], c2g: dict[str, str]) -> list[str]:
     return lines
 
 
+def point_entries(rows: list[GlyphRow]) -> list[tuple[str, str]]:
+    """(spelling, glyph) of the words that start with a point (点子), and any longer spelling with one further in,
+    the longest first. Not one with a number after the point: 点二 is a decimal (十点二 = 10.2)."""
+    entries = {**chinese_entries(rows, "traditional"), **chinese_entries(rows, "simplified")}
+    first = [k for k in entries if len(k) > 1 and k[0] in "点點徽。" and k[1] not in CH_NUMERIC]
+    return sorted(((k, g) for k, g in entries.items() if any(p in k for p in first)), key=lambda e: (-len(e[0]), e[0]))
+
+
+def gen_c2j_point_word(rows: list[GlyphRow], c2g: dict[str, str]) -> list[str]:
+    """A word that starts with a point is read whole before the numbers: 三点子轻连 is 3, 点子, 轻, 连, where 三点
+    would otherwise be 3 with its point and leave 子. Empty when no spelling is such a word."""
+    entries = point_entries(rows)
+    if not entries:
+        return []
+    return ["lookup c2j_point_word {",
+            *[f"  sub {' '.join(c2g[c] for c in k)} by {g}; # {k}" for k, g in entries],
+            "} c2j_point_word;"]
+
+
 def gen_c2j_hui_before_word(rows: list[GlyphRow], c2g: dict[str, str]) -> list[str]:
     """徽 before a word that starts with 半 (半轮, 半扶…) ends the hui number, as a comma does: 名九徽半轮六
     is 9, then 半轮 (名九，半轮六), where 徽半 would otherwise be .5. So does a point (徽 点 點 。 or a dot)
@@ -735,7 +754,7 @@ def gen_word_mark() -> list[str]:
 # feature block
 
 
-def gen_liga_feature(digit_lookup: bool = True, bracket_lookup: bool = False) -> list[str]:
+def gen_liga_feature(digit_lookup: bool = True, bracket_lookup: bool = False, point_lookup: bool = False) -> list[str]:
     wild_repeat = lambda n: " ".join(["@area_wild"] * n)
     lines = [
         "feature liga {",
@@ -769,6 +788,9 @@ def gen_liga_feature(digit_lookup: bool = True, bracket_lookup: bool = False) ->
     if digit_lookup:
         lines += ["  # latin spellings with a digit (zhi4, xi4): before the numbers read the digit",
                   "  lookup l2j_digit_liga;", ""]
+    if point_lookup:
+        lines += ["  # words that start with a point (点子): before a number takes the point",
+                  "  lookup c2j_point_word; # 三点子", ""]
     lines += [
         "  # a point that ends the hui number (名九徽半轮, 名9徽7弦): before any decimal reads it",
         "  lookup c2j_hui_before_word; # 名九徽半轮 = 名九，半轮",
@@ -849,6 +871,7 @@ def gen_gsub(rows: list[GlyphRow] | None = None, validate: bool = True) -> list[
         # defined before the number lookups: lookups run in definition order
         gen_c2j_bracket_symbols(rows),
         gen_l2j_digit_liga(rows), [""],
+        gen_c2j_point_word(rows, c2g),
         gen_c2j_hui_before_word(rows, c2g),
         gen_s2j_lat_ch_period_liga(),
         gen_s2j_liga(),
@@ -867,7 +890,8 @@ def gen_gsub(rows: list[GlyphRow] | None = None, validate: bool = True) -> list[
         gen_hui_and_commas(rows),
         gen_string_marks(rows), [""],
         gen_auto_colon_insert(rows), [""],
-        gen_liga_feature(digit_lookup=bool(digit_entries(rows)), bracket_lookup=bool(gen_c2j_bracket_symbols(rows))),
+        gen_liga_feature(digit_lookup=bool(digit_entries(rows)), bracket_lookup=bool(gen_c2j_bracket_symbols(rows)),
+                         point_lookup=bool(point_entries(rows))),
     ]
     out = []
     for s in sections:

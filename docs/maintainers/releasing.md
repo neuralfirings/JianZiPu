@@ -1,6 +1,6 @@
 # Releasing the font
 
-How a new version of JianZiPu goes from kept Change Requests to a font people
+How a new version of JianZiPu goes from approved Change Requests to a font people
 download. Everything here runs from the **local** Builder's Release screen
 (`/release`) on the maintainer's computer. The online Builder can't make a
 release.
@@ -13,14 +13,14 @@ one looks like.
 
 1. On Review, online or on your computer, decide on the Change Requests (see [reviewing.md](reviewing.md)):
    try each one first with **Try in Build & test** (Test the design, then
-   Undo). Kept glossary rows go into the glossary at once; if you like, put
+   Undo). Approved glossary rows go into the glossary at once; if you like, put
    them on the font page as drafts for comments with **Review and publish…**
    in Glyphs › Glossary.
 2. As often as you like: Release → **Switch to Next**, **Copy them in** (the
-   changes you kept in Review), check them, **Save**, then **Add to Next**. The
+   changes you approved in Review), check them, **Save**, then **Add to Next**. The
    requests become **In Next** ([Next](#next)).
 3. Release → **Start release** `3.300`: it starts from Next, and the requests
-   In Next are in it. A request kept since stays held for the release after
+   In Next are in it. A request approved since stays held for the release after
    (add it to Next); **Add to this release** only if it can't wait, then **Copy
    them in**, check in Layouts and Build & test, and **Save**.
 4. **Publish glossary** if the release's new glyphs have glossary rows you
@@ -45,21 +45,21 @@ three lines in all:
 | --- | --- | --- |
 | Stable | `main` (font files arrive only through a release) | the released font |
 | Candidate | `release/<version>`, tagged `v<version>-rc.N` | a test version of the next release |
-| Next | the branch `next` | every change kept for the next release, from the day you add it |
+| Next | the branch `next` | every change approved for the next release, from the day you add it |
 
-You don't have to wait for a release to take kept changes in. On the Release
+You don't have to wait for a release to take approved changes in. On the Release
 screen's **Next** section:
 
 1. **Switch to Next.** The Builder fetches from GitHub, switches to `next`
    (making it from main the first time), and merges main into it, so it has
-   today's code. Font files saved and not committed (changes you kept in
+   today's code. Font files saved and not committed (changes you approved in
    Review before switching) come along: they're put aside, and brought back
    on `next`. Anything else not committed (code) stops the switch. If what you
    bring clashes with Next (Next already has some of it), Next is left as it
-   was and your files stay in `git stash`: Keep them again in Review on Next,
+   was and your files stay in `git stash`: Approve them again in Review on Next,
    Save, then `git stash drop`.
-2. **Copy them in**: the same step as a release's ([step 2](#2-add-the-changes-you-kept-in-review)),
-   over the requests that are In review with kept changes. A request already In
+2. **Copy them in**: the same step as a release's ([step 2](#2-add-the-changes-you-approved-in-review)),
+   over the requests that are In review with approved changes. A request already In
    Next shows **In Next**.
 3. Look them over and **Save**.
 4. **Add to Next.** The Builder builds the font to check it (nothing is kept),
@@ -78,7 +78,7 @@ and the requests In Next then are the release's.
 Next is then "the open release + what's held for the one after":
 
 - **A request for the release after** (the usual case): add it to Next as
-  above. The release doesn't see it: its step 2 lists it under **Kept, not in
+  above. The release doesn't see it: its step 2 lists it under **Approved, not in
   this release**, and it stays **In Next** when the release is published.
 - **An important fix that can't wait**: on the release branch, choose **Add to
   this release** on it, then **Copy them in**. It reaches Next with the
@@ -99,7 +99,7 @@ Release screen. Either needs your changes saved and committed first.
 ### The lines online
 
 Testers' drafts are on one of the three lines, and a new draft starts on Next,
-so what they make goes on top of everyone else's kept changes. The online
+so what they make goes on top of everyone else's approved changes. The online
 Builder reads Candidate and Next from the public Supabase bucket `lines`
 (`supabase/014_next.sql`), which the Release screen fills from your computer:
 
@@ -176,12 +176,12 @@ A release branch holds **only font files**:
 
 Builder code goes to main on its own branch (see [Scope rules](#scope-rules)).
 
-### 2. Add the changes you kept in Review
+### 2. Add the changes you approved in Review
 
-In Review you chose Keep or Skip for each change in a Change Request. The
+In Review you chose Approve or Reject for each change in a Change Request. The
 release holds the requests that were In Next when it started (Start release
 records them, which is why it needs the admin sign-in); their changes are in its
-files already. Others you kept are listed under **Kept, not in this release**,
+files already. Others you approved are listed under **Approved, not in this release**,
 held for the one after: **Add to this release** puts one in (**Add all** for
 every one, as when there's no Next), and **Leave out** takes a request you added
 back out before it's in. **Copy them in** copies the release's requests'
@@ -189,11 +189,15 @@ changes into its files, oldest request first, as
 unsaved changes; nothing reaches git until you **Save**. Each request's row
 says where it stands:
 
-- **In this release**: your Builder has every change you kept from it.
+- **In this release**: your Builder has every change you approved in it.
 - **N to copy in**: changes still to copy.
 - **N changed here since: pick**: changes your Builder has changed since the
   request was sent (main, or an earlier request). The button then says **Pick
   versions…**.
+- **Waits for a drawing: _glyph_**: you approved how that new glyph is typed, or
+  its place in an area, but not its drawing. The font can't be built with a glyph
+  that has no drawing, so that part isn't copied in; it comes in with a later
+  request whose drawing you approve.
 
 For changes changed here since, the screen opens that request with each marked
 **Conflict**: before, the request's version and your Builder's now, side by
@@ -207,11 +211,11 @@ the request does (the ones to copy in, and the ones changed here since, with
 your Builder's version beside them) without copying anything in. It stays
 there once a request is in, for the ones you changed since.
 
-Only kept changes come in. Skipped ones stay in the tester's draft, to send
+Only approved changes come in. Rejected ones stay in the tester's draft, to send
 again. A request on top of an earlier one (**On top of** in Review) holds that
 one's change too, like a commit holds its parent's: a glyph 5 long, 5 → 8 in
-the first request and 8 → 7 in the second. Keep the second and it comes in at
-7, whether you kept the first or not; there's nothing to pick. Only when your
+the first request and 8 → 7 in the second. Approve the second and it comes in at
+7, whether you approved the first or not; there's nothing to pick. Only when your
 Builder changed it some other way since (6, say) is it a conflict here.
 
 **Seeing a clash before this step.** You don't have to wait for Copy them in
@@ -554,10 +558,10 @@ their spellings are the font's:
   as one).
   A word can go in any section: among example words it shows typed on its own
   after a colon, as in a vertical section.
-- A Change Request carries the glossary a row at a time: Review keeps or skips
-  each row added, taken out or edited on its own (a kept new row goes between
+- A Change Request carries the glossary a row at a time: Review approves or rejects
+  each row added, taken out or edited on its own (an approved new row goes between
   the same rows as in the draft), with its example shown under it; a
-  subtitle's title, description, example and order are one more change. Kept
+  subtitle's title, description, example and order are one more change. Approved
   glossary changes are saved into the glossary at Save decisions; they don't
   wait for a release.
 - A glyph only a vertical word can hold (上, 退…) gets its colon from the font,
@@ -593,7 +597,7 @@ when a row can't be shown, or when an example anywhere on the page (the lessons
 too) doesn't type what it shows. A glyph with spellings and no row is only a
 note: a shorthand can be typed without being listed. Check the glossary and
 Publish glossary list them, and the glossary command prints them as `note:`
-lines. To list a new glyph, its row goes in the **published** glossary: keep
+lines. To list a new glyph, its row goes in the **published** glossary: approve
 its row in Review, then **Publish glossary** (the Release screen offers it when
 the saved glossary isn't the published one). The row waits, off the live page,
 until the release.
@@ -645,8 +649,9 @@ glossary** draws it (`drafts.json` beside `published.json` in the public
 | --- | --- | --- |
 | a request | A visitor presses **Request a character** (中文, pinyin, meaning, where seen, photo, email). You get an email; it's in Review › Feedback as a **Character request**. | nothing |
 | a glossary row | In Glyphs › Glossary, add its row: a custom row (+ Add an entry's Advanced) with a `*` for its glyph until it's drawn. **Save** gives it its id (`r7kq2m`). | once the glossary is published, the row as you wrote it, its Output the `*` (a custom row names no glyph, so it doesn't wait for one) |
-| a draft | A tester draws the glyph and sends it with its row in a Change Request; you keep it in Review (or draw it yourself and put the glyph in the row). **Review and publish…** › **Publish glossary**. | on `/vnext`, a faded **Draft (not live yet)** row with its example as the font will set it; visitors can comment |
-| in Next | **Add to Next** puts the glyph in Next and Next's font online (or **Put Next online**). | the same draft row on `/vnext`, its badge **Draft (vNext)**: the font `/vnext` draws with and its Download give have the glyph |
+| a draft | A tester draws the glyph and sends it with its row in a Change Request; you approve it in Review (or draw it yourself and put the glyph in the row). **Review and publish…** › **Publish glossary**. | on `/vnext`, a faded **Draft (not live yet)** row with its example as the font will set it; visitors can comment |
+| not yet available | You approve the row in Review but reject its glyph's drawing, or its character entry, then publish the glossary. | on `/vnext`, a faded **Not yet available** row that says what it waits for, without what you rejected ([reviewing.md](reviewing.md), "The glossary") |
+| in Next | **Add to Next** puts the glyph in Next and Next's font online (or **Put Next online**). | the same draft row on `/vnext`, its badge **Draft (vNext)**: the font `/vnext` draws with and its Download give have the glyph, so its example is typed in that font, not shown as the picture stored at Publish (a custom row keeps its picture) |
 | in a candidate | **Build candidate** puts the glyph in the candidate's font: its glossary page (`?rc=3.300-rc.1`) and `/vnext` draw the row with it. | the same draft on `/vnext`, drawn in the candidate's font |
 | released | **Publish** writes the published glossary for the new font. | the real row, on jianzipufont.com too |
 
@@ -768,7 +773,7 @@ and the font it built.
 - you're not on a `release/` branch;
 - you're not signed in as the admin (Review → Sign in; your local
   `builder/.env` needs `SUPABASE_URL` and `SUPABASE_ANON_KEY`);
-- kept changes are still waiting to be added.
+- approved changes are still waiting to be added.
 
 **I pulled, but the Builder doesn't show the latest changes.** Check that
 you're on main (`git branch --show-current`). Publish switches you back to main
@@ -782,7 +787,7 @@ such as new typing rules, also need a Build before a preview shows them.
 
 **"On Next now, but your saved changes clash with what Next has".** Switch to
 Next brought saved font files along and Next already had some of the same
-lines. Next is as it was and the files are in `git stash`: Keep the changes
+lines. Next is as it was and the files are in `git stash`: Approve the changes
 again in Review (it now compares with Next's files), Save, then `git stash drop`.
 
 **"v3.300-rc.N isn't on main yet".** Either the pull request isn't merged, or it

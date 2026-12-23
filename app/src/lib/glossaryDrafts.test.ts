@@ -1,9 +1,9 @@
 // The published glossary's drafts: rows whose glyphs aren't in the released font, drawn for the page.
 import { describe, expect, it } from 'vitest';
-import { draftId, draftRow, drawDrafts, drawnStyle, isDraftId, jzpWords, planDrafts, publishedDrafts, withDrawnWords } from './glossaryDrafts';
+import { BOX, draftId, draftRow, drawDrafts, drawnStyle, isDraftId, jzpWords, planDrafts, publishedDrafts, trialDesign, trialTyping, withDrawnWords } from './glossaryDrafts';
 import type { Typing } from './typing';
 import * as T from './typing';
-import type { WordPiece } from './api';
+import type { Design, WordPiece } from './api';
 
 const SVG = (d: string) => `<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`;
 const sp = (o: Record<string, string>) => ({ common: '', latin: '', latin_alt: '', simplified: '', traditional: '', pinyin: '', vert_variant: '', ...o });
@@ -44,14 +44,74 @@ describe('drafts for rows that wait for the font', () => {
     expect(drafts[0]).not.toHaveProperty('word');
     expect(undrawn).toEqual([{ section: '9', name: '索铃 · 索鈴', why: "its example :suoling couldn't be drawn (check it in Build & test)" }]);
   });
-  it("a glyph only a kept Change Request has is drawn alone, from the request's file", () => {
+  it("a glyph only a kept Change Request has is drawn in its example like the rest, from the request's file; alone when that can't be laid out", () => {
     const mine = { lg_gou: typing.lg_gou } as Typing;
     const { plans, undrawn } = planDrafts([waiting[0], waiting[1]], rows, layout, mine, { lg_gou: svgs.lg_gou }, new Set(),
       { typing: { md_fu: typing.md_fu }, svgs: { md_fu: svgs.md_fu } });
     expect(plans).toHaveLength(1);
-    expect(plans[0]).toMatchObject({ id: 'g-md-fu', zh: '伏', alone: 'md_fu', example: null });
-    expect(undrawn[0].name).toBe('剌伏');                                // a word needs this Builder's design
-    expect(drawDrafts(plans, {}, { lg_gou: svgs.lg_gou }, { md_fu: svgs.md_fu }, []).drafts[0].svg).toBe(svgs.md_fu);
+    expect(plans[0]).toMatchObject({ id: 'g-md-fu', zh: '伏', example: ['散<r>伏</r>五', '0<r>fu2</r>5'], word: '0fu25', mark: ['md_fu'], trial: true, alone: 'md_fu' });
+    expect(plans[0]).not.toHaveProperty('waits');
+    expect(undrawn[0].name).toBe('剌伏');                                // nothing knows its md_la
+    const draw = (laid: Record<string, WordPiece[]>) => drawDrafts(plans, {}, { lg_gou: svgs.lg_gou }, { md_fu: svgs.md_fu }, [], undefined, laid).drafts[0];
+    const d = draw({ '0fu25': [piece('lg_gou'), piece('md_fu', 400)] });
+    expect(d).toMatchObject({ example: ['散<r>伏</r>五', '0<r>fu2</r>5'] });
+    expect(d.svg).toContain('M0 0h9v9z');                               // the whole word…
+    expect(d.svg).toContain('#a3352b');                                 // …its glyph red
+    for (const k of ['trial', 'alone', 'word', 'mark']) expect(d).not.toHaveProperty(k);
+    // not laid out, or laid out without it (its area went): the glyph alone, and no example that says otherwise
+    expect(draw({})).toMatchObject({ svg: svgs.md_fu, example: null });
+    expect(draw({ '0fu25': [piece('lg_gou')] })).toMatchObject({ svg: svgs.md_fu, example: null });
+  });
+  it("puts a request's glyphs in the areas it puts them in, the design here untouched", () => {
+    const design = { areas: { a: { glyphs: ['lg_gou'] }, b: { glyphs: ['md_fu'] } }, layouts: [] } as unknown as Design;
+    const d = trialDesign(design, { typing: {}, svgs: {}, areas: { md_fu: ['a', 'b', 'gone'] } });
+    expect(d.areas).toEqual({ a: { glyphs: ['lg_gou', 'md_fu'] }, b: { glyphs: ['md_fu'] } });
+    expect(design.areas.a.glyphs).toEqual(['lg_gou']);
+  });
+  describe('an approved row whose glyph was rejected', () => {
+    const mine = { lg_gou: typing.lg_gou } as Typing, drawn = { lg_gou: svgs.lg_gou };
+    const plan = (w: number, extra: Parameters<typeof planDrafts>[6]) => planDrafts([waiting[w]], rows, layout, mine, drawn, new Set(), extra);
+    it('one character, nothing of it approved: its name and definition, no picture, no spelling', () => {
+      const { plans, undrawn } = plan(0, { typing: {}, svgs: {}, names: { md_fu: typing.md_fu } });
+      expect(undrawn).toEqual([]);
+      expect(drawDrafts(plans, {}, drawn, {}, []).drafts).toEqual([{ id: 'g-md-fu', zh: '伏', pinyin: 'fú', ascii: null, meaning: 'tap the strings', section: '2a',
+        after: '勾', glyphs: ['md_fu'], example: null, svg: null, waits: 'drawing', note: 'Its drawing is still being worked on.' }]);
+    });
+    it('one character, its spelling approved: how to type it, no picture', () => {
+      const { plans } = plan(0, { typing: { md_fu: typing.md_fu }, svgs: {}, names: { md_fu: typing.md_fu } });
+      expect(drawDrafts(plans, {}, drawn, {}, []).drafts[0]).toMatchObject({ ascii: 'fu2', example: ['散<r>伏</r>五', '0<r>fu2</r>5'], svg: null, waits: 'drawing' });
+    });
+    it('one character, only its drawing approved: the drawing, and that how to type it is open', () => {
+      const { plans } = plan(0, { typing: {}, svgs: { md_fu: svgs.md_fu }, names: { md_fu: typing.md_fu } });
+      expect(drawDrafts(plans, {}, drawn, { md_fu: svgs.md_fu }, []).drafts[0]).toMatchObject({ zh: '伏', ascii: null, example: null, svg: svgs.md_fu,
+        waits: 'spelling', note: "How to type it isn't decided yet." });
+    });
+    it('several characters: the ones that stand drawn, an empty box for the rejected one; no picture when it is not in the layout', () => {
+      const extra = { typing: { md_la: typing.md_la }, svgs: { md_la: svgs.md_la }, names: { md_la: typing.md_la, md_fu: typing.md_fu } };
+      const { plans } = plan(1, extra);
+      expect(plans[0]).toMatchObject({ word: ':lafu2', trial: true, boxes: ['md_fu'], ascii: null, example: null, note: '伏’s drawing is still being worked on.' });
+      const d = drawDrafts(plans, {}, drawn, extra.svgs, [], undefined, { ':lafu2': [piece('md_la'), piece('md_fu', 400)] }).drafts[0];
+      expect(d).toMatchObject({ waits: 'drawing', whole: true });
+      expect(d.svg).toContain('M2 2h9v9z');
+      expect(d.svg).toContain('stroke-dasharray');
+      expect(d.svg).not.toContain('M1 1h9v9z');                            // never the rejected drawing
+      expect(d).not.toHaveProperty('trial');
+      expect(drawDrafts(plans, {}, drawn, extra.svgs, [], undefined, { ':lafu2': [piece('md_la')] }).drafts[0]).toMatchObject({ svg: null, waits: 'drawing' });
+    });
+    it('several characters, all approved but not here yet: an ordinary draft, laid out with them added', () => {
+      const extra = { typing: { md_la: typing.md_la, md_fu: typing.md_fu }, svgs: { md_la: svgs.md_la, md_fu: svgs.md_fu }, names: {} };
+      const { plans } = plan(1, extra), laid = { ':lafu2': [piece('md_la'), piece('md_fu', 400)] };
+      const d = drawDrafts(plans, {}, drawn, extra.svgs, [], undefined, laid).drafts[0];
+      expect(d).toMatchObject({ ascii: 'lafu2' });
+      expect(d).not.toHaveProperty('waits');
+      expect(drawDrafts(plans, {}, drawn, extra.svgs, []).undrawn[0].why).toContain('only in a Change Request');
+    });
+    it("lays a word out with a spelling of its own when the rejected one is typed for something else", () => {
+      const t = trialTyping(mine, { typing: {}, svgs: {}, names: { md_fu: { ...typing.md_fu, latin: 'k' }, md_la: typing.md_la } }, ['md_fu', 'md_la']);
+      expect(t.md_fu.latin).toBe('zzqaa');
+      expect(t.md_la.latin).toBe('la');
+      expect(BOX).toContain('viewBox="0 0 350 350"');
+    });
   });
   it('gives each a link id of letters, digits and hyphens', () => {
     expect(draftId({ glyph: 'la4fu2_md' })).toBe('g-la4fu2-md');

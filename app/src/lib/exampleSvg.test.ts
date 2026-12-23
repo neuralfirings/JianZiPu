@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { exampleSvg } from './exampleSvg';
+import { afterEach, describe, expect, it } from 'vitest';
+import { exampleSvg, frameWithInk } from './exampleSvg';
 
 const SVG = '<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><path d="M0 0h9v9z"/></svg>';
 
@@ -13,5 +13,19 @@ describe('an example word drawn', () => {
     expect(svg).toContain('translate(0 -1050) scale(1)');                    // its drawing in its part's box, as a group (the ink can be measured)
     expect(svg).toContain('viewBox="-70 -1120 490 840"');                     // the word's box, padded a tenth
     expect(exampleSvg([], {}, [])).toBe(null);
+  });
+});
+
+describe('frameWithInk', () => {
+  const at = (b: object) => { (SVGElement.prototype as unknown as { getBBox?: () => object }).getBBox = () => b; };
+  afterEach(() => { delete (SVGElement.prototype as unknown as { getBBox?: unknown }).getBBox; });
+  it("grows a glyph's frame where a stroke reaches past it, and only there", () => {
+    at({ x: -20, y: 10, width: 130, height: 50 });
+    expect(frameWithInk([0, 0, 100, 100], '<path d="M0 0"/>')).toEqual([-21, 0, 132, 100]);
+    at({ x: 10, y: 10, width: 50, height: 50 });
+    expect(frameWithInk([0, 0, 100, 100], '<path d="M0 0"/>')).toEqual([0, 0, 100, 100]);
+  });
+  it('stays as it is where nothing can measure it', () => {
+    expect(frameWithInk([0, 0, 100, 100], '<path d="M0 0"/>')).toEqual([0, 0, 100, 100]);
   });
 });
