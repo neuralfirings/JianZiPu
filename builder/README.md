@@ -460,7 +460,8 @@ font) are the two columns the build actually reads; two more,
   constant somewhere in `features.py` or `edge_cases.fea` (e.g. `ch_1`
   through `ch_10` in `hui_ch()`, `ch_ban`/`ch_wai` for the special hui
   values, `PERIOD_SUBS` (。 点 點 徽, decimal points: 十徽二 = 10.2; alone at
-  the end they close the number, 十徽 = 10; 徽 before a 半 that starts a word
+  the end they close the number, 十徽 = 10; a spelling that starts with one, 点子, is read
+  before the numbers, `gen_c2j_point_word()`; 徽 before a 半 that starts a word
   ends it, 名九徽半轮 = 9 then 半轮), `HUI_END` (徽), `FEN` (分, which may close
   a decimal: 十徽二分 = 10.2), `XIAN` (弦/絃, marking the number before
   it as a string: 名九七弦 = hui 9, string 7), `ch_v`/`ch_cuo` in

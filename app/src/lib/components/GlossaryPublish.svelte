@@ -122,7 +122,7 @@
     <span class="muted small">
       {#if !v}This is the font files' copy of the glossary. Save puts it online as version 1; from then on it's edited here, apart from the font's releases.
       {:else}Version {v.id}{v.author ? ` by ${v.author}` : ''}, {when(v.created_at)}.
-        {#if live && !onPage}The page has version {live.id}{live.published_at ? `, published ${when(live.published_at)}` : ''}.{:else if !live}Nothing is published yet: the page shows the glossary of its last release.{/if}{/if}
+        {#if live && !onPage}The page has version {live.id}{live.published_at ? `, published ${when(live.published_at)}` : ''}.{:else if live?.published_at}Published {when(live.published_at)}.{:else if !live}Nothing is published yet: the page shows the glossary of its last release.{/if}{/if}
     </span>
     <span class="spacer"></span>
     <button onclick={openHistory} disabled={!v}>History…</button>
