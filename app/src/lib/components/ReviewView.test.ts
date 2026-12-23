@@ -390,6 +390,42 @@ describe('ReviewView', () => {
       expect(ticks()).toEqual([true, false, false]);
       unmount(c);
     });
+    it('decide: the filters show the glyphs asked for, and the open one stays until another is opened', () => {
+      const seen = box<string[] | null>(['md_o']);
+      const picks = { 'glyph:md_n': 'feedback', 'glyph:md_o': 'keep' } as const;
+      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', decisions: picks, emailed: {}, notes: { md_n: 'too thin' },
+        drafted: { picks, notes: { md_n: 'too thin' }, examples: {}, seen: ['md_o'] }, get seen() { return seen.v; }, set seen(x) { seen.v = x; } } });
+      flushSync();
+      const chips = () => [...document.querySelectorAll('.gfilters .chip')].map((x) => x.textContent?.replace(/\s+/g, ' ').trim());
+      const chip = (t: string) => { [...document.querySelectorAll<HTMLButtonElement>('.gfilters .chip')].find((x) => x.textContent?.startsWith(t))!.click(); flushSync(); };
+      const names = () => [...document.querySelectorAll('.glist ul .gli .key')].map((x) => x.textContent?.trim());
+      expect(chips()).toEqual(['Unread 1', 'Undecided 1', 'Approved 1', 'Feedback 1', 'Saved, not emailed 2', 'With a note 1']);   // none with no glyphs
+      expect(button('Conflicts 0')).toBeUndefined();                     // By kind's own filter isn't here
+      chip('Approved');
+      expect(names()).toEqual(['md_o']);
+      expect(document.querySelector('.ghead')?.textContent).toContain('not in the list shown');
+      document.querySelector<HTMLInputElement>('.tickall input')!.click(); flushSync();      // Select all: the ones shown
+      chip('Feedback');                                                  // of a kind: either
+      expect(names()).toEqual(['md_n', 'md_o']);
+      chip('With a note');                                               // another kind: both
+      expect(names()).toEqual(['md_n']);
+      expect(document.querySelector('.tickall')?.textContent).toContain('1 selected, 1 not shown');
+      button('Clear filters').click(); flushSync();
+      expect(names()).toEqual(['md_n', 'md_o']);
+      chip('Approved');
+      button('Next').click(); flushSync();                               // from one not shown to the first shown
+      expect(document.querySelector('.ghead .key')?.textContent).toBe('md_o');
+      button('Reject', document.querySelector('.ghead')!).click(); flushSync();
+      expect(names()).toEqual(['md_o']);                                 // no longer approved, but open
+      chip('Rejected'); chip('Approved'); chip('Unread');
+      expect(names()).toEqual([]);
+      chip('Rejected');
+      expect(names()).toEqual(['md_n']);
+      document.querySelector<HTMLButtonElement>('.glist ul .gli')!.click(); flushSync();
+      expect(seen.v).toContain('md_n');
+      expect(names()).toEqual(['md_n']);                                 // read now, but open
+      unmount(c);
+    });
     it('decide: Mark as unread puts only the dot back, on the open glyph or the ticked; opening it again takes it off', () => {
       const seen = box<string[] | null>([]);
       const props = { bundle: mk(), mode: 'decide' as const, name: 'Mei', get seen() { return seen.v; }, set seen(x) { seen.v = x; } };
