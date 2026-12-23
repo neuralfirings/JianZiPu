@@ -173,8 +173,11 @@ the tester's guide. In short:
 
    **Send now** saves the decisions on the request (it becomes **In review**, or
    **Declined** once everything is rejected), then sends the email. With changes
-   still undecided, the request stays open for the next round. It replaces the
-   automatic "Your Change Request has been reviewed" email, so the author gets
+   still undecided, the request stays open for the next round, and in the list
+   under **To review**, even once its approved changes are In Next or released.
+   Approving more puts it back to In review, for the next Add to Next (or Copy
+   them in, when it's in an open release); a round that approves nothing more
+   leaves it In Next. The email replaces the automatic "Your Change Request has been reviewed" email, so the author gets
    only yours. **Save without an email** saves them and sends nothing; **Copy
    email** copies it to send yourself.
    - An approved **character entry** or **place in an area** whose new glyph's

@@ -1094,7 +1094,7 @@
               <td class="out" class:def={shared(r, s)}>
                 {#if gone.length && drawn[exampleOf(r, s)]}
                   <!-- not in this font: no glyph panel to open -->
-                  <GlossaryExample pieces={drawn[exampleOf(r, s)]} mark={marked(r, s) ? marks(r) : []} scale={OUT_SCALE} svgs={trialSvgs} />
+                  <span class="outline"><GlossaryExample pieces={drawn[exampleOf(r, s)]} mark={marked(r, s) ? marks(r) : []} scale={OUT_SCALE} svgs={trialSvgs} /></span>
                 {:else if drawn[exampleOf(r, s)]}
                   <button class="ga vert" data-picks onclick={(e) => openGlyph(r, `${key}:out`, e)} aria-label={isWord(r) ? `Choose a glyph of ${rowName(r)} to show` : `Show ${glyphsOfRow(r)[0]}`}
                     aria-haspopup={isWord(r) ? 'menu' : undefined} aria-expanded={isWord(r) ? picking?.key === `${key}:out` : undefined}

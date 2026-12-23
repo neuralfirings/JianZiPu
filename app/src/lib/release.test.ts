@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Design } from './api';
 import { makeBundle } from './bundle';
-import { commitMessage, forNext, forRelease, heldBack, heldFor, inNextNow, missing, nextMessage, nextVersion, releaseNotes, stillToAdd, unreleasedLines, nextChanges, notFontFiles } from './release';
+import { commitMessage, forNext, forRelease, heldBack, heldFor, inId, inNextNow, isIn, missing, nextMessage, nextVersion, releaseNotes, stillToAdd, unreleasedLines, nextChanges, notFontFiles } from './release';
 import { draftItems, requestGlyphs, type ChangeRequest } from './requests';
 import { applyMerge } from './merge';
 
@@ -171,6 +171,21 @@ describe('changes queued for the next release', () => {
     const todo = missing(r2, {}, cur, [r1, r2]);
     expect(todo.map((i) => i.conflict)).toEqual([false]);
     expect(applyMerge(todo, { 'design:area:hui': true }, cur).design.areas.hui.size).toEqual([370, 350]);
+  });
+});
+
+describe('a request in Next, reviewed in rounds', () => {
+  it('has more to bring in once more of it is approved', () => {
+    const first = req({ status: 'in_next', decisions: { 'design:area:hui': 'keep' } });
+    const more = req({ status: 'in_review', decisions: { 'design:area:hui': 'keep', 'design:area:left': 'keep' } });
+    const ids = [inId(first)];
+    expect(isIn(first, ids)).toBe(true);
+    expect(isIn(more, ids)).toBe(false);
+    expect(isIn(more, [...ids, inId(more)])).toBe(true);
+    expect(forNext([more])).toEqual([more]);
+    // a plain id, as remembered before
+    expect(isIn(first, ['r1'])).toBe(true);
+    expect(isIn(more, ['r1'])).toBe(false);
   });
 });
 

@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Design } from './api';
 import { makeBundle } from './bundle';
-import { buildInputs, tryWords, canWithdraw, draftItems, inTheFont, openRequestOf, releasedItems, snapshot, stacked, stackedSnapshot, stackOf, startingTicks, rebase, throughEarlier, upgradeItems, type ChangeRequest } from './requests';
+import { buildInputs, tryWords, canWithdraw, draftItems, inTheFont, openRequestOf, releasedItems, saveDecisions, snapshot, stacked, stackedSnapshot, stackOf, startingTicks, rebase, throughEarlier, toReview, upgradeItems, type ChangeRequest } from './requests';
 import { applyMerge, diffBundle } from './merge';
 import * as T from './typing';
 
@@ -288,5 +288,39 @@ describe('a change on top of an earlier request takes that one’s change with i
     const st = stackOf(d, [r1, r2], f);
     expect(st.held['glyph:md_7']?.id).toBe('r2');
     expect(st.base.svgs.md_7).toBe(A(7));
+  });
+});
+
+describe('a request reviewed in rounds', () => {
+  const ids = ['glyph:md_7', 'glyph:md_new', 'glossary:1a'];
+  const client = () => {
+    const sent: Record<string, unknown>[] = [];
+    return { sent, c: { from: () => ({ update: (p: Record<string, unknown>) => { sent.push(p); return { eq: async () => ({ error: null }) }; } }) } as never };
+  };
+  it('stays to review while a change has no decision, wherever its approved ones are', () => {
+    const some = { 'glyph:md_7': 'keep' } as const, all = { ...some, 'glyph:md_new': 'skip', 'glossary:1a': 'skip' } as const;
+    for (const status of ['in_next', 'in_candidate', 'released'] as const) {
+      expect(toReview(req({ item_ids: ids, status, decisions: some }))).toBe(true);
+      expect(toReview(req({ item_ids: ids, status, decisions: all }))).toBe(false);
+    }
+    expect(toReview(req({ item_ids: ids, status: 'sent' }))).toBe(true);
+    expect(toReview(req({ item_ids: ids, status: 'in_review', decisions: all }))).toBe(true);
+    for (const status of ['withdrawn', 'declined'] as const) expect(toReview(req({ item_ids: ids, status }))).toBe(false);
+  });
+  it('goes back to In review only when a round changes the approved font changes', async () => {
+    const { c, sent } = client(), first = { 'glyph:md_7': 'keep' } as const;
+    const r = req({ item_ids: ids, status: 'in_next', decisions: first });
+    expect(await saveDecisions(c, r, { ...first, 'glyph:md_new': 'skip' }, '')).toEqual({ status: 'in_next', release: null });
+    expect(await saveDecisions(c, r, { ...first, 'glossary:1a': 'keep' }, '')).toEqual({ status: 'in_next', release: null });
+    expect(await saveDecisions(c, r, { ...first, 'glyph:md_new': 'keep' }, '')).toEqual({ status: 'in_review', release: null });
+    expect(sent.map((p) => p.status)).toEqual(['in_next', 'in_next', 'in_review']);
+    expect(await saveDecisions(c, req({ item_ids: ids, status: 'sent' }), { 'glyph:md_new': 'skip' }, '')).toMatchObject({ status: 'in_review' });
+  });
+  it('after its release, more approved ones wait for a later release', async () => {
+    const { c, sent } = client(), r = req({ item_ids: ids, status: 'released', release: '4.100', decisions: { 'glyph:md_7': 'keep' } });
+    expect(await saveDecisions(c, r, { 'glyph:md_7': 'keep', 'glyph:md_new': 'skip' }, '')).toEqual({ status: 'released', release: '4.100' });
+    expect('release' in sent[0]).toBe(false);
+    expect(await saveDecisions(c, r, { 'glyph:md_7': 'keep', 'glyph:md_new': 'keep' }, '')).toEqual({ status: 'in_review', release: null });
+    expect(sent[1]).toMatchObject({ release: null, released_at: null });
   });
 });

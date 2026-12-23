@@ -91,6 +91,17 @@ export function stillToAdd(left: Item[], wasIn: boolean): boolean {
   return wasIn ? left.some((i) => !i.conflict) : left.length > 0;
 }
 
+/** What `loadIn` remembers of a request that's in: which of its changes were approved then. Reviewed in rounds, it
+ *  has more to bring in later, and one of those that clashes has to be looked at, not taken for your own change. */
+export const inId = (r: Pick<ChangeRequest, 'id' | 'item_ids' | 'decisions'>): string => {
+  let h = 5381;
+  for (const ch of keptIds(r).join('\n')) h = ((h * 33) ^ ch.codePointAt(0)!) >>> 0;
+  return `${r.id}~${h.toString(36)}`;
+};
+/** The request is in with what's approved now. A plain id (from before rounds were told apart) counts unless it was reviewed since. */
+export const isIn = (r: Pick<ChangeRequest, 'id' | 'item_ids' | 'decisions' | 'status'>, ids: string[]): boolean =>
+  ids.includes(inId(r)) || (r.status !== 'in_review' && ids.includes(r.id));
+
 /** The requests that are in for a release, kept in this browser so a reload remembers them. */
 export const inKey = (version: string) => `jzp-release-in-${version}`;
 export function loadIn(version: string): string[] {
