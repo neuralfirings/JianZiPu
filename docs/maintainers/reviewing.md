@@ -290,7 +290,9 @@ What the page shows, and when:
   them again from the published glossary ([releasing.md](releasing.md), "The
   glossary").
 - The published glossary is written with the released font's spellings, and the
-  page uses it only while that is the font it serves. After a release, the
+  page uses it only while that is the font it serves. That holds on whatever branch
+  you publish from: on Next or a release branch, the local Builder reads the released
+  font's files from `origin/main`. After a release, the
   Release screen's Publish step writes it again for the new font.
 
 ## Feedback

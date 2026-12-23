@@ -832,7 +832,7 @@ def glossary_render(body: dict) -> dict:
     try:
         sections, groups = glossary.with_layout({}, layout, g)
         footer = glossary.clean_footer(layout.get("footer"))
-        # for the live page: the released font's spellings, whatever branch this Builder is on (on a release
+        # for the live page: the released font's spellings, whatever branch this Builder is on (on Next or a release
         # branch the files here are the next font's); `for: candidate` asks for these files
         released = None if body.get("for") == "candidate" else _released_files()
         rows = released[0] if released else glossary.load_rows()
@@ -850,13 +850,14 @@ def glossary_render(body: dict) -> dict:
 
 
 def _released_files():
-    """On a release branch (the local Builder): the released font's spellings, version and font file, from
+    """On Next or a release branch (the local Builder): the released font's spellings, version and font file, from
     origin/main, as (rows, version, a temporary copy of the font or None). None anywhere else: the files
     here are the released ones (main, a code branch, the hosted server)."""
     if SETTINGS.hosted:
         return None
     try:
-        if not release.current_branch().startswith(release.PREFIX):
+        branch = release.current_branch()
+        if branch != release.NEXT and not branch.startswith(release.PREFIX):
             return None
         text = release.git("show", "origin/main:builder/inputs/components.csv")
         version = release.git("show", "origin/main:builder/VERSION").strip()
@@ -876,7 +877,7 @@ def _released_files():
 
 
 def released_payload() -> dict:
-    """What the font page's font has when it isn't the files here: on a release branch, the released font's
+    """What the font page's font has when it isn't the files here: on Next or a release branch, the released font's
     spellings and glyph names (origin/main's), so that Publish glossary draws the words only the next font
     types. `release: false` anywhere else (the files here are the released ones)."""
     released = _released_files()

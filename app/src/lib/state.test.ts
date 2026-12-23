@@ -55,7 +55,7 @@ vi.mock('./glossaryStore', async (orig) => {
       return meta(v);
     }),
     loadVersion: vi.fn(async (_c: unknown, id: number) => { const v = online.versions.find((x) => x.id === id)!; return { rows: v.rows, layout: v.layout }; }),
-    publishedVersion: vi.fn(async () => { const v = [...online.versions].reverse().find((x) => x.published_at); return v ? meta(v) : null; }),
+    publishedVersion: vi.fn(async () => { const v = online.versions.filter((x) => x.published_at).sort((a, b) => (a.published_at! < b.published_at! ? 1 : -1))[0]; return v ? meta(v) : null; }),
     publish: vi.fn(async (_c: unknown, _u: unknown, doc: unknown, r: unknown, id: number) => { online.published.push({ doc, r, id }); online.versions.find((x) => x.id === id)!.published_at = '2026-12-01T11:00:00Z'; return '2026-12-01T11:00:00Z'; })
   };
 });
@@ -581,6 +581,35 @@ describe('the glossary kept online', () => {
     expect(await app.keepGlossaryFrom(r, [id])).toBe(0);              // saving the decisions again brings nothing twice
     expect(online.versions).toHaveLength(2);
     expect(online.published).toHaveLength(0);                          // kept isn't published
+  });
+  it("undoing an edit from before a Change Request's rows came in keeps the rows", async () => {
+    const { makeBundle } = await import('./bundle');
+    const { snapshot } = await import('./requests');
+    hosted.isAdmin = true;
+    online.versions = [version(5, { '1a': [{ id: 'raaaaa', glyph: 'md_ming' }] })];
+    await app.load();
+    app.applyChanges('Copy in 1 change', { typing: { ...app.typing, md_7: { latin: '7' } } as never });
+    app.editGlossary('Definition of md_ming', (g) => ({ ...g, '1a': g['1a'].map((x) => ({ ...x, meaning: 'ring finger' })) }));
+    const d = design();
+    const draft = makeBundle({ design: d, typing: {}, svgs: {}, baseDesign: d, baseTyping: {}, baseSvgs: {}, base: { commit: null, design_hash: '', csv_hash: '' }, author: {},
+      glossary: { '1a': [{ id: 'raaaaa', glyph: 'md_ming' }, { glyph: 'md_new' }] }, baseGlossary: { '1a': [{ id: 'raaaaa', glyph: 'md_ming' }] }, glossaryLayout: layout, baseGlossaryLayout: layout });
+    const id = 'glossary-row:1a:g:md_new';
+    expect(await app.keepGlossaryFrom({ id: 'r1', title: '新', bundle: snapshot(draft, {}, [id]).bundle } as never, [id])).toBe(1);
+    const saved = app.glossary['1a'].find((x) => 'glyph' in x && x.glyph === 'md_new');
+    expect(saved?.id).toBeTruthy();
+    app.undo();                                                        // the definition goes back; the row that came in stays, with its id
+    expect(app.glossary['1a'][0]).toEqual({ id: 'raaaaa', glyph: 'md_ming' });
+    expect(app.glossary['1a']).toContainEqual(saved);
+    app.undo();
+    expect(app.typing.md_7).toBeUndefined();
+    expect(app.glossary['1a']).toContainEqual(saved);
+  });
+  it('the version on the page is the last one published, not the newest', async () => {
+    hosted.isAdmin = true;
+    online.versions = [{ ...version(5, { '1a': [{ glyph: 'md_ming' }] }), published_at: '2026-12-23T00:59:46Z' }, { ...version(6, { '1a': [] }), published_at: '2026-12-23T00:59:10Z' }];
+    await app.load();
+    expect(app.glossaryVersion?.id).toBe(6);
+    expect(app.glossaryPublished?.id).toBe(5);
   });
   it("an admin's draft from before this held glossary changes: they come over as unsaved changes and stay in the draft until Save", async () => {
     const { makeBundle, toJson } = await import('./bundle');

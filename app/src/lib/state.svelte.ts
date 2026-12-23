@@ -415,7 +415,8 @@ class DesignState {
       this.mainGlossary = g.rows;
       this.mainLayout = g.layout;
       this.glossaryVersion = { id: g.id, created_at: g.created_at, author: g.author, note: g.note, published_at: g.published_at };
-      this.glossaryPublished = g.published_at ? this.glossaryVersion : await publishedVersion(c);
+      // the last one published, which may be an older version published again after this one
+      this.glossaryPublished = (await publishedVersion(c)) ?? (g.published_at ? this.glossaryVersion : null);
     } catch (e) {
       console.warn('the online glossary could not be loaded', e);
     }
@@ -480,6 +481,15 @@ class DesignState {
     if (!(await this.saveGlossaryNow()))
       throw new Error(this.glossaryConflict ? 'The glossary was saved somewhere else meanwhile: choose which one stays, then save the decisions again.'
         : `The glossary couldn't be saved, so the decisions weren't either. ${this.error ?? ''}`.trim());
+    // Undo goes back to steps from before these rows came in: they're saved, so each step has them too (undoing an
+    // earlier edit would otherwise take them out again, and the next Save would remove them)
+    const withRows = (s: Step): Step => {
+      if (!s.glossary || !s.layout) return s;
+      const g = keptGlossary(r, kept, this.lineSvgs, { design: this.design!, typing: this.typing, svgs: this.svgs, glossary: JSON.parse(s.glossary), glossaryLayout: JSON.parse(s.layout) });
+      return g ? { ...s, glossary: JSON.stringify(withIds(g.glossary, this.glossary)), layout: JSON.stringify(g.glossaryLayout) } : s;
+    };
+    this.undoStack = this.undoStack.map(withRows);
+    this.redoStack = this.redoStack.map(withRows);
     return got.n;
   }
   private forceGlossary = false;
@@ -567,7 +577,7 @@ class DesignState {
     return Object.fromEntries(words.flatMap((w) => { const svg = this.wordCache.get(w)?.svg; return svg ? [[w, svg]] : []; }));
   }
   private wordCache = new Map<string, { svg: string | null; drew: Record<string, string> }>();
-  /** On a release branch (the local Builder): the released font's spellings and glyph names, which the font page
+  /** On Next or a release branch (the local Builder): the released font's spellings and glyph names, which the font page
    *  types with; null elsewhere, where the server's files are the released ones. Asked each time: Start release
    *  changes the branch while the Builder is open. */
   private async releasedFont(): Promise<{ rows: Record<string, string>[]; glyphs: Set<string> | null } | null> {

@@ -132,7 +132,10 @@
   const changed = (sid: string, i: number) => JSON.stringify(saved[sid]?.[i] ?? null) !== JSON.stringify(rowsOf(sid)[i]);
   const matches = (r: GRow, s: Section) => {
     const t = q.trim().toLowerCase();
-    return !t || [rowName(r), ...glyphsOfRow(r), ascii(r, s), chinese(r, s), pinyin(r), r.meaning ?? ''].join(' ').toLowerCase().includes(t);
+    // a row whose glyph this font hasn't got has no spellings here: found by what was typed to add it, and by its
+    // glyph's name without its tones (dui4an4_md: duian)
+    const bare = glyphsOfRow(r).map((g) => g.replace(/_[a-z]+$/, '').replace(/\d/g, ''));
+    return !t || [rowName(r), ...glyphsOfRow(r), ...bare, r.typed ?? '', ascii(r, s), chinese(r, s), pinyin(r), r.meaning ?? ''].join(' ').toLowerCase().includes(t);
   };
 
   // ---------------------------------------------------------------- edits

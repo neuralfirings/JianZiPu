@@ -126,7 +126,7 @@
     </span>
     <span class="spacer"></span>
     <button onclick={openHistory} disabled={!v}>History…</button>
-    <button onclick={openPublish} disabled={onPage && !app.glossaryDirty} title="See what would go on jianzipufont.com, then publish it or cancel">Review and publish…</button>
+    <button onclick={openPublish} title={onPage && !app.glossaryDirty ? 'This version is on the page: publish it again, such as to draw its drafts again' : 'See what would go on jianzipufont.com, then publish it or cancel'}>Review and publish…</button>
   {:else if hosted.isHosted}
     <span class="pill info"><I.Draft size={14} />In your draft</span>
     <span class="muted small">Your glossary changes stay in your draft. Send them in a Change Request; an admin approves them and publishes the glossary.</span>
