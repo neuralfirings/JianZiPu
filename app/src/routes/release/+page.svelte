@@ -9,7 +9,7 @@
   import { hosted } from '$lib/hosted.svelte';
   import { applyMerge, type Item } from '$lib/merge';
   import { day, pilot } from '$lib/pilot.svelte';
-  import { commitMessage, forNext, nextChanges, notFontFiles, forRelease, heldBack, heldFor, inNextNow, loadIn, missing, nextMessage, nextVersion, releaseNotes, saveIn, stillToAdd } from '$lib/release';
+  import { commitMessage, forNext, nextChanges, notFontFiles, forRelease, heldBack, heldFor, inNextNow, loadIn, missing, nextMessage, nextVersion, releaseNotes, saveIn, stillToAdd, inId, isIn } from '$lib/release';
   import { allRequests, approvedFor, keptIds, setRelease, setStatus, type ChangeRequest } from '$lib/requests';
   import { app } from '$lib/state.svelte';
   import { candidatePage, offerCandidate, previewPage, publishCandidate } from '$lib/glossaryStore';
@@ -81,14 +81,14 @@
   const cur = () => ({ design: app.design!, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout });
   /** Each request's approved changes not in the Builder (as `missing` finds them). */
   let lefts = $derived(app.design ? Object.fromEntries(taking.map((r) => [r.id, missing(r, app.lineSvgs, cur(), requests ?? [])])) : {} as Record<string, Item[]>);
-  let waiting = $derived(taking.filter((r) => lefts[r.id] && stillToAdd(lefts[r.id], settled.includes(r.id))));
+  let waiting = $derived(taking.filter((r) => lefts[r.id] && stillToAdd(lefts[r.id], isIn(r, settled))));
   /** Changes you made here to a request's after it came in (they stay as you made them). */
-  const adjusted = (r: ChangeRequest) => (settled.includes(r.id) ? (lefts[r.id] ?? []).filter((i) => i.conflict).length : 0);
+  const adjusted = (r: ChangeRequest) => (isIn(r, settled) ? (lefts[r.id] ?? []).filter((i) => i.conflict).length : 0);
   $effect(() => { if (lineKey) settled = loadIn(lineKey); });
   // a request all in is remembered as in
   $effect(() => {
     if (!lineKey) return;
-    const now = taking.filter((r) => lefts[r.id] && !lefts[r.id].length && !settled.includes(r.id)).map((r) => r.id);
+    const now = taking.filter((r) => lefts[r.id] && !lefts[r.id].length && !isIn(r, settled)).map(inId);
     if (now.length) { settled = [...settled, ...now]; saveIn(lineKey, settled); }
   });
 
@@ -249,7 +249,7 @@
     previewing = null;
     for (const r of taking) {          // each afresh: one may bring the drawing a later one's changes need
       // (a request in before: what you changed here since stays, only what went back comes in again)
-      const todo = missing(r, app.lineSvgs, cur(), requests ?? []).filter((i) => !settled.includes(r.id) || !i.conflict);
+      const todo = missing(r, app.lineSvgs, cur(), requests ?? []).filter((i) => !isIn(r, settled) || !i.conflict);
       if (!todo.length) continue;
       if (todo.some((i) => i.conflict)) {
         resolving = { r, bundle: approvedFor(r, app.lineSvgs, app.svgs).bundle, count: todo.filter((i) => i.conflict).length };
@@ -263,7 +263,7 @@
     else pilot.say(`Every change you approved is in ${onNext ? "Next's" : "this release's"} files. Nothing new to save.`);
   }
   function resolved(r: { count: number }) {
-    if (resolving && !settled.includes(resolving.r.id)) { settled = [...settled, resolving.r.id]; if (lineKey) saveIn(lineKey, settled); }
+    if (resolving && !isIn(resolving.r, settled)) { settled = [...settled, inId(resolving.r)]; if (lineKey) saveIn(lineKey, settled); }
     resolving = null;
     addKept(r.count);
   }
@@ -355,7 +355,7 @@
           {:else}<span class="pill saved"><I.Check size={14} />{onNext ? 'In Next' : 'In this release'}</span>{#if mine}<span class="muted small" data-tip="You changed these after the request came in. They stay as you saved them.">{mine} changed by you since</span>{/if}{/if}
           {#if held.length}<span class="pill info" data-tip="You approved how it's typed or where it goes, but no drawing of it. A font can't be built with a glyph that has no drawing, so that part waits, and comes in with a Change Request whose drawing you approve."><I.Info size={14} />Waits for a drawing: {held.join(', ')}</span>{/if}
           {#if lefts[r.id]?.length && !resolving}<button class="sm quiet" aria-pressed={previewing?.id === r.id} onclick={() => (previewing = previewing?.id === r.id ? null : r)} data-tip="See these changes beside your Builder's, without copying anything in">{previewing?.id === r.id ? 'Close preview' : 'Preview'}</button>{/if}
-          {#if !onNext && r.status === 'in_review' && !settled.includes(r.id)}<button class="sm quiet" onclick={() => leaveOut(r)} disabled={running} data-tip="Hold it for the release after instead. Changes already copied in stay until you undo them.">Leave out</button>{/if}</li>
+          {#if !onNext && r.status === 'in_review' && !isIn(r, settled)}<button class="sm quiet" onclick={() => leaveOut(r)} disabled={running} data-tip="Hold it for the release after instead. Changes already copied in stay until you undo them.">Leave out</button>{/if}</li>
       {/each}
     </ul>
     {#if previewing && previewBundle && !resolving}
