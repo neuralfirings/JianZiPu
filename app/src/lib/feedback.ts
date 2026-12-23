@@ -256,7 +256,8 @@ export async function updateFeedback(c: SupabaseClient, id: string, patch: Feedb
 
 /** An update to send: from, to one person, a copy to `bcc`, on the messages `ids` (the function checks they are that
  *  person's). */
-export type UpdateToSend = { from: string; to: string; bcc: string[]; subject: string; html: string; text: string; ids: string[] };
+/** `ids`: the feedback messages it's about; or `request`: the Change Request it's about (Review's Save decisions), to its author. */
+export type UpdateToSend = { from: string; to: string; bcc: string[]; subject: string; html: string; text: string; ids: string[]; request?: string };
 /** The Edge Function that sends an update through Resend (supabase/functions/send-update), for admins. */
 export const SEND_FUNCTION = 'send-update';
 /** Send an update by email; throws with the reason it wasn't sent. */

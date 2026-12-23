@@ -160,6 +160,15 @@ deploy the `send-update` function too: `supabase functions deploy send-update`
 It sends from `hi@jianzipufont.com` unless you change From, with a copy to the
 same address, and replies go to it: give that address an inbox or forwarding.
 
+The same function sends the email Review's **Save decisions…** writes about a
+Change Request, to its author. For that, and for **Save draft**: run
+`supabase/015_review_drafts.sql` in the SQL editor (the admins' `review_drafts`
+table), and deploy both `send-update` and `notify` again
+(`supabase functions deploy send-update`, `supabase functions deploy notify
+--no-verify-jwt`). The new `notify` sends no automatic "reviewed" email for a
+Save decisions, since the Builder sends yours instead; until it's redeployed,
+the author gets both.
+
 ### Spam check (Cloudflare Turnstile)
 
 The form runs Cloudflare Turnstile once it has a site key; until then it works
@@ -192,7 +201,7 @@ write its **Example** and any **Comments**, and **Save**. Once the glossary is
 published, the page shows the row as written, with the `*`. A second request for
 the same character links to the same row.
 
-Once its glyph is drawn and kept, **Publish glossary** shows the row on the font
+Once its glyph is drawn and approved, **Publish glossary** shows the row on the font
 page as a faded **Draft (not live yet)** row, and the release brings the real
 one. Then set the request to **Done** and write to the person who asked with
 **Email them an update…** ([releasing.md](releasing.md#characters-on-their-way)).

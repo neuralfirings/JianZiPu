@@ -7,7 +7,6 @@
 // of the reference weight with round ends, and turned into filled outlines
 // on export (the font build ignores stroke attributes).
 import paper from 'paper';
-import { offsetStroke } from 'paperjs-offset';
 
 export type Box = [number, number];
 export type PathLike = paper.Path | paper.CompoundPath;
@@ -174,7 +173,7 @@ export class Scene {
     if (p.closed || p.segments.length < 2) return null;
     const idx = p.index;
     let r: PathLike;
-    try { r = offsetStroke(p, this.weight / 2, { cap: 'round', join: 'round', insert: false } as any) as PathLike; }
+    try { r = p.outline({ width: this.weight, cap: 'round', join: 'round', insert: false }) as PathLike; }
     catch { return null; }
     p.remove();
     this.adopt(r);
@@ -201,7 +200,7 @@ export class Scene {
       let temp: PathLike | null = null;
       if (p instanceof paper.Path && !p.closed) {
         if (p.segments.length < 2) continue;
-        try { temp = offsetStroke(p, this.weight / 2, { cap: 'round', join: 'round', insert: false } as any) as PathLike; item = temp; }
+        try { temp = p.outline({ width: this.weight, cap: 'round', join: 'round', insert: false }) as PathLike; item = temp; }
         catch { continue; }
       }
       const rule = item.fillRule === 'evenodd' ? ' fill-rule="evenodd" clip-rule="evenodd"' : '';

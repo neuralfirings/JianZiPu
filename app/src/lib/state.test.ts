@@ -55,7 +55,7 @@ vi.mock('./glossaryStore', async (orig) => {
       return meta(v);
     }),
     loadVersion: vi.fn(async (_c: unknown, id: number) => { const v = online.versions.find((x) => x.id === id)!; return { rows: v.rows, layout: v.layout }; }),
-    publishedVersion: vi.fn(async () => { const v = [...online.versions].reverse().find((x) => x.published_at); return v ? meta(v) : null; }),
+    publishedVersion: vi.fn(async () => { const v = online.versions.filter((x) => x.published_at).sort((a, b) => (a.published_at! < b.published_at! ? 1 : -1))[0]; return v ? meta(v) : null; }),
     publish: vi.fn(async (_c: unknown, _u: unknown, doc: unknown, r: unknown, id: number) => { online.published.push({ doc, r, id }); online.versions.find((x) => x.id === id)!.published_at = '2026-12-01T11:00:00Z'; return '2026-12-01T11:00:00Z'; })
   };
 });
@@ -275,6 +275,56 @@ describe('hosted draft', () => {
     await app.load();
     expect(app.error).toMatch(/taking a break/);
     expect(app.errorFix).toBe('load');
+  });
+
+  it("edits closed before their first save keep what they started from: rows the glossary gained since aren't taken out", async () => {
+    const layout = { groups: [{ id: 'g', title: 'G', sections: ['s'] }], sections: { s: { title: 'Notes' } } };
+    const put = (id: number, rows: { glyph: string }[]) => online.versions.push({ id, created_at: '2026-12-01T10:00:00Z', author: 'Kat', note: '', published_at: null, rows: { s: rows }, layout });
+    put(1, [{ glyph: 'md_ming' }]);
+    await app.load();
+    app.edit('Page center', (d) => { d.center.x = 510; });
+    app.editGlossary('Add 7', (rows) => { rows.s.push({ glyph: 'md_7' }); return rows; });
+    // the tab closes before the draft is saved; meanwhile the glossary gains a row and the font a wider box
+    put(2, [{ glyph: 'md_ming' }, { glyph: 'md_wu' }]);
+    const moved = design();
+    moved.areas.left.size = [360, 350];
+    serve(moved);
+    api.base.mockResolvedValue({ commit: 'def', version: '3.200', date: '2026-10-18T10:00:00Z', design_hash: 'd2', csv_hash: 'c0', svg_hashes: {} });
+    await app.load();
+    expect(app.draftRestored).toBe(true);
+    const { diffBundle } = await import('./merge');
+    const mine = () => { const b = app.bundle(); return diffBundle(b, { design: b.base.design, typing: b.base.typing, svgs: app.lineSvgs, glossary: b.base.glossary, glossaryLayout: b.base.glossaryLayout }).map((i) => [i.id, i.status]); };
+    expect(mine()).toEqual([['design:center', 'changed'], ['glossary-row:s:g:md_7', 'added']]);
+    expect(app.fontMoved).toBe(true);                       // and the font's own change is offered as an update
+    app.discard();
+    expect(mine()).toEqual([]);
+    // nothing kept: the next visit starts from the font and the glossary as they are now
+    await app.load();
+    expect(app.fontMoved).toBe(false);
+    expect(app.glossary.s.map((r) => 'glyph' in r && r.glyph)).toEqual(['md_ming', 'md_wu']);
+  });
+
+  it("an update that couldn't be saved comes back whole, and Discard takes back what it started from too", async () => {
+    await app.load();
+    app.edit('Page center', (d) => { d.center.x = 510; });
+    await app.save();
+    const moved = design();
+    moved.areas.left.size = [360, 350];
+    serve(moved);
+    api.base.mockResolvedValue({ commit: 'def', version: '3.200', date: '2026-10-18T10:00:00Z', design_hash: 'd2', csv_hash: 'c0', svg_hashes: {} });
+    await app.load();
+    const drafts = await import('./drafts');
+    vi.mocked(drafts.saveDraft).mockRejectedValueOnce(new Error('Failed to fetch'));
+    const items = app.fontUpdate();
+    await app.updateToFont(items, { 'design:area:left': true }, 'Update to 3.200');
+    expect(app.offline).toBe(true);
+    const changed = async () => { const { diffBundle } = await import('./merge'); const b = app.bundle(); return diffBundle(b, { design: b.base.design, typing: b.base.typing, svgs: app.lineSvgs }).map((i) => i.id); };
+    await app.load();
+    expect(app.fontMoved).toBe(false);
+    expect(await changed()).toEqual(['design:center']);     // not the font's own wider box
+    app.discard();
+    expect(app.fontMoved).toBe(true);
+    expect(await changed()).toEqual(['design:center']);
   });
 
   it('notices the font moved and updates the draft in one undo step', async () => {
@@ -532,6 +582,35 @@ describe('the glossary kept online', () => {
     expect(online.versions).toHaveLength(2);
     expect(online.published).toHaveLength(0);                          // kept isn't published
   });
+  it("undoing an edit from before a Change Request's rows came in keeps the rows", async () => {
+    const { makeBundle } = await import('./bundle');
+    const { snapshot } = await import('./requests');
+    hosted.isAdmin = true;
+    online.versions = [version(5, { '1a': [{ id: 'raaaaa', glyph: 'md_ming' }] })];
+    await app.load();
+    app.applyChanges('Copy in 1 change', { typing: { ...app.typing, md_7: { latin: '7' } } as never });
+    app.editGlossary('Definition of md_ming', (g) => ({ ...g, '1a': g['1a'].map((x) => ({ ...x, meaning: 'ring finger' })) }));
+    const d = design();
+    const draft = makeBundle({ design: d, typing: {}, svgs: {}, baseDesign: d, baseTyping: {}, baseSvgs: {}, base: { commit: null, design_hash: '', csv_hash: '' }, author: {},
+      glossary: { '1a': [{ id: 'raaaaa', glyph: 'md_ming' }, { glyph: 'md_new' }] }, baseGlossary: { '1a': [{ id: 'raaaaa', glyph: 'md_ming' }] }, glossaryLayout: layout, baseGlossaryLayout: layout });
+    const id = 'glossary-row:1a:g:md_new';
+    expect(await app.keepGlossaryFrom({ id: 'r1', title: '新', bundle: snapshot(draft, {}, [id]).bundle } as never, [id])).toBe(1);
+    const saved = app.glossary['1a'].find((x) => 'glyph' in x && x.glyph === 'md_new');
+    expect(saved?.id).toBeTruthy();
+    app.undo();                                                        // the definition goes back; the row that came in stays, with its id
+    expect(app.glossary['1a'][0]).toEqual({ id: 'raaaaa', glyph: 'md_ming' });
+    expect(app.glossary['1a']).toContainEqual(saved);
+    app.undo();
+    expect(app.typing.md_7).toBeUndefined();
+    expect(app.glossary['1a']).toContainEqual(saved);
+  });
+  it('the version on the page is the last one published, not the newest', async () => {
+    hosted.isAdmin = true;
+    online.versions = [{ ...version(5, { '1a': [{ glyph: 'md_ming' }] }), published_at: '2026-12-23T00:59:46Z' }, { ...version(6, { '1a': [] }), published_at: '2026-12-23T00:59:10Z' }];
+    await app.load();
+    expect(app.glossaryVersion?.id).toBe(6);
+    expect(app.glossaryPublished?.id).toBe(5);
+  });
   it("an admin's draft from before this held glossary changes: they come over as unsaved changes and stay in the draft until Save", async () => {
     const { makeBundle, toJson } = await import('./bundle');
     hosted.isHosted = true; hosted.isAdmin = true;
@@ -647,6 +726,29 @@ describe('the lines a draft can be on (lib/lines.ts)', () => {
     expect(app.fontMoved).toBe(false);
     expect(Object.keys(app.buildInputs()!.svgs ?? {})).toEqual(['md_7']);   // only Next has it: the server doesn't
     expect(app.bundle().svgs).toEqual({});                             // the draft itself changed nothing on Next
+  });
+
+  it("a glossary row's glyph this font hasn't got is read from Next, with its other form, and nothing goes into the draft", async () => {
+    online();
+    const ghosts = nextDesign();
+    ghosts.areas.left.glyphs = [...ghosts.areas.left.glyphs, 'md_new', 'md_new_v'];
+    const plain = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.endsWith('/lines/next/n1.json')
+      ? new Response(JSON.stringify({ design: ghosts, svgs: { ...disk, md_new: NEXT_7, md_new_v: NEXT_7 },
+        glyphs: [{ glyph: 'md_new', svg: true, areas: ['left'], latin: 'xin', simplified: '新', vert_variant: 'md_new_v' }, { glyph: 'md_new_v', svg: true, areas: ['left'] }] })) : plain(url))));
+    await app.load();
+    const toStable = app.fontUpdate('stable');
+    await app.updateToFont(toStable, Object.fromEntries(toStable.map((i) => [i.id, true])), 'Move my draft to Stable', 'stable');
+    expect('md_new_v' in app.typing || 'md_new_v' in app.svgs).toBe(false);
+    app.lineData = { stable: app.lineData.stable };                    // Next's files not loaded yet
+    const before = JSON.stringify([app.typing, app.svgs, app.design]);
+    const x = await app.waitingGlyphs(['md_new_v', 'md_gone']);
+    expect(x.typing.md_new).toMatchObject({ latin: 'xin', simplified: '新', vert_variant: 'md_new_v' });
+    expect(x.svgs.md_new_v).toBe(NEXT_7);
+    expect(x.areas?.md_new_v).toEqual(['left']);
+    expect('md_gone' in x.svgs || 'md_gone' in x.typing).toBe(false);
+    expect(JSON.stringify([app.typing, app.svgs, app.design])).toBe(before);
+    expect(app.lineName).toBe('stable');
   });
 
   it('starts on Stable while there is no Next online', async () => {

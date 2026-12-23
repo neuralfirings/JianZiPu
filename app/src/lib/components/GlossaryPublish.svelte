@@ -25,6 +25,8 @@
   let draftOnPage = $state<Set<string>>(new Set());
   let inRequests = $state<Record<string, { title: string; status: string }[]>>({});
   let nNew = $derived(drafts.filter((d) => !draftOnPage.has(d.id)).length);
+  /** The ones that go on as Not yet available: their glyph's drawing was rejected, or its spelling. */
+  let nWaits = $derived(drafts.filter((d) => d.waits).length);
   let nCr = $derived(drafts.filter((d) => inRequests[d.id]).length);
   let versions = $state<GlossaryVersion[]>([]);
 
@@ -120,14 +122,14 @@
     <span class="muted small">
       {#if !v}This is the font files' copy of the glossary. Save puts it online as version 1; from then on it's edited here, apart from the font's releases.
       {:else}Version {v.id}{v.author ? ` by ${v.author}` : ''}, {when(v.created_at)}.
-        {#if live && !onPage}The page has version {live.id}{live.published_at ? `, published ${when(live.published_at)}` : ''}.{:else if !live}Nothing is published yet: the page shows the glossary of its last release.{/if}{/if}
+        {#if live && !onPage}The page has version {live.id}{live.published_at ? `, published ${when(live.published_at)}` : ''}.{:else if live?.published_at}Published {when(live.published_at)}.{:else if !live}Nothing is published yet: the page shows the glossary of its last release.{/if}{/if}
     </span>
     <span class="spacer"></span>
     <button onclick={openHistory} disabled={!v}>History…</button>
-    <button onclick={openPublish} disabled={onPage && !app.glossaryDirty} title="See what would go on jianzipufont.com, then publish it or cancel">Review and publish…</button>
+    <button onclick={openPublish} title={onPage && !app.glossaryDirty ? 'This version is on the page: publish it again, such as to draw its drafts again' : 'See what would go on jianzipufont.com, then publish it or cancel'}>Review and publish…</button>
   {:else if hosted.isHosted}
     <span class="pill info"><I.Draft size={14} />In your draft</span>
-    <span class="muted small">Your glossary changes stay in your draft. Send them in a Change Request; an admin keeps them and publishes the glossary.</span>
+    <span class="muted small">Your glossary changes stay in your draft. Send them in a Change Request; an admin approves them and publishes the glossary.</span>
   {:else}
     <span class="pill info"><I.Info size={14} />The repository's copy</span>
     <span class="muted small">The glossary is kept online, apart from the font.
@@ -170,11 +172,13 @@
         {#if drafts.length}
           <div class="banner info"><span class="ic"><I.Info /></span>
             <div><strong>{drafts.length} {drafts.length === 1 ? 'row goes' : 'rows go'} on the next release's page as {drafts.length === 1 ? 'a draft' : 'drafts'}.</strong> The released font hasn't got their glyphs, so the page can't type them: on jianzipufont.com/vnext each shows as a faded row marked <em>Draft (not live yet)</em>, with a picture drawn from this Builder's glyphs, until a release has the glyph (jianzipufont.com itself leaves them out).
+              {#if nWaits}<strong>{nWaits} of them {nWaits === 1 ? 'is' : 'are'} marked <em>Not yet available</em></strong>: you approved the row but not its glyph's drawing, or not how it's typed, so the page keeps its place and says what it waits for.{/if}
               Of these, {nNew} {nNew === 1 ? 'is' : 'are'} <strong>new</strong> to the page and {drafts.length - nNew} {drafts.length - nNew === 1 ? 'is a' : 'are'} <strong>draft{drafts.length - nNew === 1 ? '' : 's'} on the page</strong> already{nCr ? `; ${nCr} ${nCr === 1 ? 'has its glyph' : 'have their glyphs'} in a Change Request (sent, in review or in a release candidate)` : ''}.
               <details class="drafts"><summary>Show them</summary>
-                <ul class="pics">{#each drafts as d (d.id)}<li><img src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg)} alt="" /><span>{d.zh.split(' · ')[0]}<span class="muted small"> · {title(d.section)}</span><span class="badges">
+                <ul class="pics">{#each drafts as d (d.id)}<li>{#if d.svg}<img src={'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(d.svg)} alt="" />{:else}<span class="nopic" aria-hidden="true"></span>{/if}<span>{d.zh.split(' · ')[0]}<span class="muted small"> · {title(d.section)}</span><span class="badges">
                   {#if draftOnPage.has(d.id)}<span class="tag" data-tip="The page shows it as a draft already">draft on the page</span>
                   {:else}<span class="tag new" data-tip="Not on the page yet: this publish puts it there">new</span>{/if}
+                  {#if d.waits}<span class="tag" data-tip={d.note}>not yet available</span>{/if}
                   {#if inRequests[d.id]}<span class="tag cr" data-tip={inRequests[d.id].map((r) => `"${r.title}" (${r.status})`).join(' · ')}>in a Change Request</span>{/if}
                 </span></span></li>{/each}</ul>
               </details></div></div>
@@ -238,6 +242,7 @@
   .tag.new { color: var(--status-saved); border-color: currentColor; }
   .tag.cr { color: var(--status-info); border-color: currentColor; }
   .pics img { height: 40px; width: auto; max-width: 64px; flex: none; }
+  .nopic { width: 40px; height: 40px; flex: none; border: 1px dashed var(--border-strong); border-radius: var(--radius-sm); }
   .wait { margin: var(--space-2) 0 0; padding-left: var(--space-5); font-size: var(--t-small); }
   .modal.wide { width: min(720px, 94vw); }
   .versions { list-style: none; margin: var(--space-3) 0; padding: 0; max-height: 50vh; overflow: auto; border-top: 1px solid var(--border); }

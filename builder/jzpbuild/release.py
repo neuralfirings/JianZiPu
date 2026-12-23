@@ -14,7 +14,7 @@ command line does the same:
 
 A release branch carries only font files (FONT_PATHS); Builder code goes to main on its own
 branches. Each candidate is merged into `next`, and so is main after a release, so Next is always
-"the open release + what's held for the one after". `next` is the line the next release is made from: kept changes go there as soon as you
+"the open release + what's held for the one after". `next` is the line the next release is made from: approved changes go there as soon as you
 choose (Add to Next), and it differs from main only in font files too; main's code comes into it
 only by merging main. `scope` checks both directions, here and in CI (.github/workflows/scope.yml). CHANGELOG.md
 is open to both: a code change that alters the built font adds a line under "## [Unreleased]", and
@@ -262,7 +262,7 @@ def next_start(repo: Path = REPO, log: Log = print) -> dict:
         raise ReleaseError("On Next now, but your saved changes clash with what Next has"
                            + (f" ({', '.join(clash[:6])})" if clash else "")
                            + ", likely because Next already has some of them. They're kept in git's stash and Next is left"
-                           " as it was: Keep them again in Review (it now compares with Next's files, so only what's new"
+                           " as it was: Approve them again in Review (it now compares with Next's files, so only what's new"
                            " shows), Save, then git stash drop.")
     log(f"brought the {len(dirty)} saved file{'s' if len(dirty) != 1 else ''} along")
     return out

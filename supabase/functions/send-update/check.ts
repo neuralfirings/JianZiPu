@@ -12,7 +12,9 @@ export function addressIn(s: string): string | null {
   return ADDRESS.test(a) ? a : null;
 }
 
-export type Update = { from: string; to: string; bcc: string[]; subject: string; html: string; text: string; ids: string[] };
+/** `ids`: the feedback messages it's about (Review › Feedback); `request`: else the Change Request it's about (Review's
+ *  Save decisions), to its author. */
+export type Update = { from: string; to: string; bcc: string[]; subject: string; html: string; text: string; ids: string[]; request?: string };
 export type Parsed = { ok: true; update: Update } | { ok: false; error: string };
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -32,6 +34,11 @@ export function parseUpdate(body: unknown): Parsed {
   if (!subject || subject.length > LIMITS.subject) return { ok: false, error: `The subject must be 1 to ${LIMITS.subject} characters.` };
   if (!html.trim() || html.length > LIMITS.html) return { ok: false, error: 'The email is empty, or too long to send.' };
   if (text.length > LIMITS.text) return { ok: false, error: 'The email is too long to send.' };
+  const request = str(b.request).trim();
+  if (request) {
+    if (!UUID.test(request) || ids.length) return { ok: false, error: 'Say which Change Request it is about (its id), and no messages.' };
+    return { ok: true, update: { from, to, bcc, subject, html, text, ids: [], request } };
+  }
   if (!ids.length || ids.length > LIMITS.ids || !ids.every((x) => UUID.test(x))) return { ok: false, error: 'Say which messages it is about (their ids).' };
   return { ok: true, update: { from, to, bcc, subject, html, text, ids: [...new Set(ids)] } };
 }
@@ -45,6 +52,13 @@ export function checkRecipient(u: Pick<Update, 'to' | 'ids'>, rows: { id: string
   const other = u.ids.filter((id) => found.get(id) !== u.to.toLowerCase());
   if (other.length) return `${other.map((x) => '#' + x.slice(0, 8)).join(', ')} ${other.length === 1 ? "isn't" : "aren't"} from ${u.to}.`;
   return null;
+}
+
+/** An email about a Change Request goes only to its author: their address (profiles.email), case aside. Null when it
+ *  may go, else why not. */
+export function checkAuthor(u: Pick<Update, 'to'>, author: { email: string | null } | null): string | null {
+  if (!author) return 'No such Change Request.';
+  return (author.email ?? '').trim().toLowerCase() === u.to.toLowerCase() ? null : `The Change Request isn't from ${u.to}.`;
 }
 
 /** What Resend is asked to send: replies go to the From address. */

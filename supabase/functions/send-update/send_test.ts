@@ -1,6 +1,6 @@
 // deno test supabase/functions/send-update
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { addressIn, checkRecipient, LIMITS, parseUpdate, resendBody } from './check.ts';
+import { addressIn, checkAuthor, checkRecipient, LIMITS, parseUpdate, resendBody } from './check.ts';
 
 const id1 = 'e8171032-0000-4000-8000-000000000001', id2 = '64ebf90b-0000-4000-8000-000000000002';
 const good = { from: 'hi@jianzipufont.com', to: 'yo@example.com', bcc: ['hi@jianzipufont.com'], subject: 'Updates on your JianZiPu Font feedback',
@@ -46,4 +46,15 @@ Deno.test('Resend is asked to send it, replies to the From address', () => {
     subject: 'Updates on your JianZiPu Font feedback', html: '<p>Hi</p>', text: 'Hi\n' });
   const q = parseUpdate({ ...good, bcc: [] });
   assert(q.ok && !('bcc' in resendBody(q.update)));
+});
+
+Deno.test('an email about a Change Request goes only to its author', () => {
+  const p = parseUpdate({ ...good, ids: [], request: id2 });
+  assert(p.ok);
+  assertEquals(p.update.request, id2);
+  assertEquals(parseUpdate({ ...good, request: 'nope', ids: [] }), { ok: false, error: 'Say which Change Request it is about (its id), and no messages.' });
+  assert(!parseUpdate({ ...good, request: id2 }).ok);    // a request or messages, not both
+  assertEquals(checkAuthor({ to: 'Yo@example.com' }, { email: 'yo@example.com' }), null);
+  assertEquals(checkAuthor({ to: 'yo@example.com' }, { email: 'kim@x.org' }), "The Change Request isn't from yo@example.com.");
+  assertEquals(checkAuthor({ to: 'yo@example.com' }, null), 'No such Change Request.');
 });

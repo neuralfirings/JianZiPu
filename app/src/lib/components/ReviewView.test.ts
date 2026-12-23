@@ -1,13 +1,17 @@
 // Review's list of changes: a glyph's Before / After / overlay, and Your changes' Show menu.
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import ReviewView from './ReviewView.svelte';
 import { makeBundle } from '$lib/bundle';
 import { app } from '$lib/state.svelte';
+import { pilot } from '$lib/pilot.svelte';
 import type { Design } from '$lib/api';
 import { snapshot, type ChangeRequest } from '$lib/requests';
+import { box } from './testBox.svelte';
 
-afterEach(() => { document.body.innerHTML = ''; });
+// the tests below are about each change's card, listed By kind; By glyph has its own tests at the end
+beforeEach(() => { localStorage.setItem('jzp-review-by', 'kind'); });
+afterEach(() => { document.body.innerHTML = ''; localStorage.removeItem('jzp-review-by'); });
 
 const SVG = (d: string) => `<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><path d="${d}"/></svg>`;
 const design = { version: 2, center: { x: 500, y: 300 }, areas: {}, layouts: [] } as unknown as Design;
@@ -130,7 +134,7 @@ describe('ReviewView', () => {
     app.requests = [];
     unmount(c);
   });
-  it('Your changes: a change the maintainer skipped is back in the current draft, marked Declined', () => {
+  it('Your changes: a change the maintainer rejected is back in the current draft, marked Declined', () => {
     const row = (latin: string) => ({ md_7: { vert_variant: '', common: '7', latin, latin_alt: '', simplified: '七', traditional: '', pinyin: '' } });
     app.lineSvgs = {};
     const mk = (latin: string) => makeBundle({ design, typing: row(latin), svgs: {}, baseDesign: design, baseTyping: row(''),
@@ -160,11 +164,384 @@ describe('ReviewView', () => {
     const pills = [...document.querySelectorAll('.item')].map((it) => [...it.querySelectorAll('.ihead .pill')].map((p) => p.textContent?.trim()));
     expect(pills).toEqual([['changed here since'], []]);
     expect(captions().slice(0, 3)).toEqual(['Before', 'The request', 'Your Builder now']);
-    // only looking: no Keep / Skip, no picking a side, no Apply
+    // only looking: no Approve / Reject, no picking a side, no Apply
     const buttons = [...document.querySelectorAll('button')].map((b) => b.textContent?.trim());
-    for (const t of ['Keep', 'Skip', 'Keep all', 'Skip all', "Use Nancy's", "Keep your Builder's"]) expect(buttons).not.toContain(t);
+    for (const t of ['Approve', 'Reject', 'Approve all', 'Reject all', "Use Nancy's", "Keep your Builder's"]) expect(buttons).not.toContain(t);
     expect(document.querySelector('.applybar')).toBeNull();
     expect(document.querySelector('.pickrow')).toBeNull();
     unmount(c);
+  });
+  describe('By glyph', () => {
+    // a Change Request adding md_n (drawing, spelling, a place in area a), changing md_o's drawing, and a word type's label
+    const row = { vert_variant: '', common: '', latin: 'nn', latin_alt: '', simplified: '你', traditional: '', pinyin: '' };
+    const d0 = { version: 2, center: { x: 500, y: 300 }, areas: { a: { label: 'Left', size: [350, 350], glyphs: ['md_o'] } },
+      layouts: [{ name: 'w', label: 'Word', slots: [], relationships: [] }] } as unknown as Design;
+    const d1 = JSON.parse(JSON.stringify(d0)) as Design;
+    d1.areas.a.glyphs.push('md_n'); (d1.layouts[0] as unknown as { label: string }).label = 'Word 2';
+    const font = { md_o: SVG('M0 0h5v5z') };
+    const mk = () => makeBundle({ design: d1, typing: { md_n: row }, svgs: { ...font, md_o: SVG('M1 1h5v5z'), md_n: SVG('M0 0h9v9z') },
+      baseDesign: d0, baseTyping: {}, baseSvgs: font, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+    const list = () => [...document.querySelectorAll('.glist ul .gli')].map((b) => b.querySelector('.key')?.textContent);
+    const parts = () => [...document.querySelectorAll('.gdetail .ihead .part')].map((p) => p.textContent);
+    const button = (t: string, root: ParentNode = document) => [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === t)!;
+    beforeEach(() => {
+      localStorage.removeItem('jzp-review-by'); localStorage.removeItem('jzp-review-list');
+      app.lineSvgs = font; app.design = d0; app.typing = {}; app.svgs = font; app.requests = [];
+    });
+
+    it('lists each glyph once, with everything about it together, and the rest under Other changes', () => {
+      let choices: Record<string, 'keep' | 'skip'> = {};
+      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', get choices() { return choices; }, set choices(v) { choices = v; } } });
+      flushSync();
+      expect(button('By glyph').getAttribute('aria-pressed')).toBe('true');
+      expect(list()).toEqual(['md_n', 'md_o']);
+      expect(document.querySelector('.gfind')?.textContent).toContain('2 glyphs');
+      // nothing decided yet
+      expect([...document.querySelectorAll('.glist .gst')].map((x) => x.textContent)).toEqual(['Undecided · 3', 'Undecided · 1']);
+      expect(document.querySelector('.applybar .counts')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Approved 0 · Rejected 0 · Feedback 0 · Undecided 5');
+      // the first glyph is open: its drawing, how it's typed, its area, then words drawn with what's kept
+      expect(parts()).toEqual(['Drawing', 'Character entry', 'Area · Left', 'Words']);
+      expect(document.querySelector('.ghead')?.textContent).toContain('typed nn');
+      expect((document.querySelector('.gdetail .words input') as HTMLInputElement).value).toBe('nn shang,nn,xia');
+      // Reject on the glyph rejects all of it; the list says so
+      button('Reject', document.querySelector('.ghead')!).click(); flushSync();
+      expect(choices).toEqual({ 'glyph:md_n': 'skip', 'spelling:md_n': 'skip', 'design:member:a:md_n': 'skip' });   // only what's decided
+      expect(document.querySelector('.glist .gli .gst')?.textContent).toBe('Rejected · 3');
+      // one part approved again: the glyph is approved in part
+      button('Approve', document.querySelectorAll('.gdetail .item')[1]).click(); flushSync();
+      expect(document.querySelector('.glist .gli .gst')?.textContent).toBe('Approved 1 of 3');
+      // Next, then Other changes: only the kinds that have some
+      button('Next').click(); flushSync();
+      expect(document.querySelector('.ghead .key')?.textContent).toBe('md_o');
+      expect(parts()).toEqual(['Drawing', 'Words']);
+      expect(document.querySelector('.others')?.textContent).toContain('Layout 1');
+      (document.querySelector('.others') as HTMLButtonElement).click(); flushSync();
+      expect([...document.querySelectorAll('.gdetail h3')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Layout 1']);
+      unmount(c);
+    });
+    it('decide: a note, an example, the glyphs looked at; Save decisions + email… hands over the ticked glyphs only', async () => {
+      const notes = box<Record<string, string>>({}), seen = box<string[]>([]), examples = box<Record<string, string>>({});
+      let got: unknown = null, gotD: unknown = null;
+      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei',
+        get notes() { return notes.v; }, set notes(v) { notes.v = v!; }, get seen() { return seen.v; }, set seen(v) { seen.v = v!; },
+        get examples() { return examples.v; }, set examples(v) { examples.v = v!; },
+        ondecide: (d: unknown, s: unknown) => { got = s; gotD = d; } } });
+      flushSync();
+      expect(seen.v).toEqual(['md_n']);                               // the glyph open counts as looked at
+      expect(document.querySelector('.gfind')?.textContent).toContain('2 glyphs · 1 unread');
+      expect(document.querySelectorAll('.glist .unseen')).toHaveLength(1);
+      const ta = document.querySelector('.gdetail .note textarea') as HTMLTextAreaElement;
+      ta.value = 'Too thin'; ta.dispatchEvent(new Event('input', { bubbles: true })); flushSync();
+      expect(notes.v).toEqual({ md_n: 'Too thin' });
+      expect(document.querySelector('.glist .hasnote')).not.toBeNull();
+      // the Words tester's After: Add example to email puts its words on the glyph's card
+      const tick = [...document.querySelectorAll('.gdetail .emailopt input')][0] as HTMLInputElement;
+      tick.click(); flushSync();
+      expect(examples.v).toEqual({ md_n: 'nn shang,nn,xia' });
+      button('Approve', document.querySelectorAll('.gdetail .item')[0]).click(); flushSync();  // its drawing (and with it the rest of a new glyph)
+      button('Reject', document.querySelectorAll('.gdetail .item')[1]).click(); flushSync();   // its character entry
+      expect(document.querySelector('.glist .gst')?.textContent).toBe('Approved 2 of 3');
+      // Feedback on md_o: undecided, with feedback to give; Undecided takes it back
+      button('Next').click(); flushSync();
+      button('Feedback', document.querySelector('.ghead')!).click(); flushSync();
+      expect([...document.querySelectorAll('.glist .gst')].map((x) => x.textContent?.trim())).toEqual(['Approved 2 of 3', 'Feedback · 1']);
+      expect(document.querySelector('.applybar .counts')?.textContent?.replace(/\s+/g, ' ').trim()).toBe('Approved 2 · Rejected 1 · Feedback 1 · Undecided 1');
+      button('Undecided', document.querySelector('.ghead')!).click(); flushSync();
+      expect(document.querySelectorAll('.glist .gst')[1].textContent?.trim()).toBe('Undecided · 1');
+      button('Feedback', document.querySelector('.ghead')!).click(); flushSync();
+      button('Previous').click(); flushSync();
+      // tick md_n only: Save decisions + email… takes it, and md_o and the other changes stay as they are
+      (document.querySelector('.glist li .tick input') as HTMLInputElement).click(); flushSync();
+      expect(document.querySelector('.tickall')?.textContent).toContain('1 selected');
+      button('Save decisions + email…').click(); flushSync();
+      await vi.waitFor(() => expect(got).not.toBeNull());
+      expect(gotD).toEqual({ 'glyph:md_n': 'keep', 'spelling:md_n': 'skip', 'design:member:a:md_n': 'keep' });
+      const s = got as { glyphs: { glyph: string; note: string; parts: { title: string; kept: boolean }[] }[]; others: { title: string; kept: boolean }[]; kept: number; total: number };
+      expect(s.glyphs.map((x) => x.glyph)).toEqual(['md_n']);
+      expect(s.glyphs[0].note).toBe('Too thin');
+      expect((s.glyphs[0] as { example?: string }).example).toBe('nn shang,nn,xia');
+      expect(s.glyphs[0].parts).toEqual([{ title: 'Drawing', kept: true }, { title: 'Character entry', kept: false, cells: expect.any(Array) }, { title: 'Area · Left', kept: true }]);
+      expect(s.others).toEqual([]);
+      expect([s.kept, s.total, (s as { rest?: number }).rest]).toEqual([2, 5, 2]);      // md_o and the word type still undecided
+      // nothing ticked: it takes everything, the undecided as Still deciding
+      button('Clear').click(); flushSync();
+      got = null;
+      button('Save decisions + email…').click(); flushSync();
+      await vi.waitFor(() => expect(got).not.toBeNull());
+      const all = got as typeof s;
+      expect(all.glyphs.map((x) => x.glyph)).toEqual(['md_n', 'md_o']);
+      expect(all.glyphs[1].parts).toEqual([{ title: 'Drawing', kept: false, open: true, feedback: true }]);
+      expect(gotD).toMatchObject({ 'glyph:md_o': null });                                 // feedback stays undecided on the request
+      expect(all.others).toEqual([{ title: 'Word type · Word 2', kept: false, open: true }]);
+      unmount(c);
+    });
+    it('decide: a glyph your Builder changed too says Conflict under what you decided', () => {
+      app.svgs = { md_o: SVG('M2 2h5v5z') };                          // changed here since, another way
+      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei' } });
+      flushSync();
+      const states = () => [...document.querySelectorAll('.glist .gsts')].map((x) => [...x.querySelectorAll('.gst')].map((y) => y.textContent?.trim()));
+      expect(states()).toEqual([['Undecided · 3'], ['Undecided · 1', 'Conflict']]);
+      button('Next').click(); flushSync();
+      button('Feedback', document.querySelector('.ghead')!).click(); flushSync();
+      expect(states()[1]).toEqual(['Feedback · 1', 'Conflict']);
+      unmount(c);
+    });
+    it('decide: bold is unsaved: a pick, a note, an example or a mark as unread, until your draft is saved with it', () => {
+      const v = { choices: box<Record<string, string>>({}), notes: box<Record<string, string> | null>({}), examples: box<Record<string, string> | null>({}), seen: box<string[] | null>([]), edited: box(false) };
+      const drafted = box<object | null>(null);
+      const props = { bundle: mk(), mode: 'decide', name: 'Mei', decisions: { 'glyph:md_o': 'keep' }, saved: { 'glyph:md_o': 'keep' }, ondraft: () => {}, get drafted() { return drafted.v; } };
+      for (const [k, b] of Object.entries(v)) Object.defineProperty(props, k, { enumerable: true, get: () => b.v, set: (x) => { (b as { v: unknown }).v = x; } });
+      const c = mount(ReviewView, { target: document.body, props: props as never });
+      flushSync();
+      const lines = () => [...document.querySelectorAll('.glist ul .gname')].map((x) => [x.classList.contains('pending'), x.querySelector('.sv')?.textContent?.trim() ?? '']);
+      const head = (t: string) => { button(t, document.querySelector('.ghead')!).click(); flushSync(); };
+      const save = () => { drafted.v = { picks: { ...v.choices.v }, notes: { ...v.notes.v }, examples: { ...v.examples.v }, seen: [...v.seen.v!] }; flushSync(); };
+      expect(lines()).toEqual([[false, ''], [false, 'Decided']]);        // opening a glyph is no change
+      expect(v.edited.v).toBe(false);
+      head('Reject');
+      expect(lines()[0]).toEqual([true, 'Unsaved']);
+      expect(v.edited.v).toBe(true);
+      save();
+      expect(lines()).toEqual([[false, 'Decided'], [false, 'Decided']]);
+      expect(v.edited.v).toBe(false);
+      head('Undecided');                                               // taken back: the draft still has Reject
+      expect(lines()[0]).toEqual([true, 'Unsaved']);
+      head('Feedback'); save();                                        // not decided, and not emailed: nothing to say
+      expect(lines()[0]).toEqual([false, '']);
+      v.notes.v = { md_n: 'Too thin' }; flushSync();
+      expect(lines()).toEqual([[true, 'Unsaved'], [false, 'Decided']]);
+      save();
+      expect(lines()[0]).toEqual([false, '']);
+      v.examples.v = { md_n: 'cao' }; flushSync();
+      expect(lines()[0]).toEqual([true, 'Unsaved']);
+      save(); head('Mark as unread');
+      expect(lines()[0]).toEqual([true, 'Unsaved']);
+      head('Mark as read');
+      expect(lines()[0]).toEqual([false, '']);
+      button('Next').click(); flushSync(); head('Undecided');          // the request says approved
+      expect(lines()[1]).toEqual([true, 'Unsaved']);
+      save();
+      expect(lines()[1]).toEqual([false, '']);
+      unmount(c);
+    });
+    it('decide: the email gets the drawing of a glyph whose spelling alone changed too', async () => {
+      const font = { md_7: SVG('M7 7h7v7z') }, row = (latin: string) => ({ md_7: { latin } }) as never;
+      app.lineSvgs = font;
+      const bundle = makeBundle({ design, typing: row('qi7'), svgs: font, baseDesign: design, baseTyping: row('qi'), baseSvgs: font, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+      let sum: { glyphs: { glyph: string; svg: string | null }[] } | null = null;
+      const c = mount(ReviewView, { target: document.body, props: { bundle, mode: 'decide', name: 'Mei', ondecide: (_d: unknown, s: unknown) => { sum = s as typeof sum; } } });
+      flushSync();
+      button('Approve', document.querySelector('.ghead')!).click(); flushSync();
+      button('Save decisions + email…').click(); flushSync();
+      expect(button('Writing the email…').disabled).toBe(true);        // it can take a few seconds
+      await vi.waitFor(() => expect(sum).not.toBeNull());
+      await vi.waitFor(() => expect(button('Save decisions + email…').disabled).toBe(false));
+      expect(sum!.glyphs.map((x) => [x.glyph, x.svg])).toEqual([['md_7', font.md_7]]);
+      unmount(c);
+    });
+    it('decide: Try in Build & test asks the page first, which knows of unsaved changes', () => {
+      const beforeTry = vi.fn();
+      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', beforeTry } });
+      flushSync();
+      button('Try in Build & test').click(); flushSync();
+      expect(beforeTry).toHaveBeenCalledOnce();
+      expect(typeof beforeTry.mock.calls[0][0]).toBe('function');
+      unmount(c);
+    });
+    it('decide: Select all, and Reviewed, not emailed: a decision, Feedback or a note the emails have not said', async () => {
+      let sum: { emailed?: Record<string, string> } | null = null;
+      const open = (p: object) => { const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', decisions: { 'glyph:md_o': 'keep' }, saved: { 'glyph:md_o': 'keep' }, ondecide: (_d: unknown, s: { emailed?: Record<string, string> }) => { sum = s; }, ...p } }); flushSync(); return c; };
+      const ticks = () => [...document.querySelectorAll<HTMLInputElement>('.tick input')].map((x) => x.checked);
+      const reviewed = () => button('Reviewed, not emailed');
+      const labels = () => [...document.querySelectorAll('.glist ul .gname')].map((x) => x.querySelector('.sv')?.textContent?.trim() ?? '');
+      // md_o was saved without an email
+      let c = open({});
+      expect(labels()).toEqual(['', 'Decided']);
+      reviewed().click(); flushSync();
+      expect(ticks()).toEqual([false, true, false]);
+      document.querySelector<HTMLInputElement>('.tickall input')!.click(); flushSync();
+      expect(ticks()).toEqual([true, true, true]);
+      button('Feedback', document.querySelector('.ghead')!).click(); flushSync();
+      reviewed().click(); flushSync();
+      expect(ticks()).toEqual([true, true, false]);
+      button('Save decisions + email…').click(); flushSync();
+      await vi.waitFor(() => expect(sum).not.toBeNull());
+      const emailed = sum!.emailed!;
+      expect(Object.keys(emailed)).toEqual(['md_n', 'md_o']);
+      unmount(c);
+      // the next round: both have gone, until something about one changes
+      const fbk = { 'glyph:md_n': 'feedback', 'spelling:md_n': 'feedback', 'design:member:a:md_n': 'feedback', 'glyph:md_o': 'keep' };
+      c = open({ decisions: fbk, emailed, drafted: { picks: fbk, notes: {}, examples: {}, seen: [] } });
+      expect(labels()).toEqual(['Emailed', 'Emailed']);                  // Feedback too
+      expect(reviewed().disabled).toBe(true);
+      button('Reject', document.querySelector('.ghead')!).click(); flushSync();
+      reviewed().click(); flushSync();
+      expect(ticks()).toEqual([true, false, false]);
+      expect(labels()).toEqual(['Unsaved', 'Emailed']);
+      unmount(c);
+      // changed and saved since its email: not emailed as it is now
+      const no = { ...fbk, 'glyph:md_n': 'skip', 'spelling:md_n': 'skip', 'design:member:a:md_n': 'skip' };
+      c = open({ decisions: no, emailed, drafted: { picks: no, notes: {}, examples: {}, seen: [] } });
+      expect(labels()).toEqual(['Decided', 'Emailed']);
+      unmount(c);
+      // emailed before this was kept: what's saved on the request counts as gone
+      c = open({ decisions: fbk, emailed: null });
+      reviewed().click(); flushSync();
+      expect(ticks()).toEqual([true, false, false]);
+      unmount(c);
+    });
+    it('decide: Mark as unread puts only the dot back, on the open glyph or the ticked; opening it again takes it off', () => {
+      const seen = box<string[] | null>([]);
+      const props = { bundle: mk(), mode: 'decide' as const, name: 'Mei', get seen() { return seen.v; }, set seen(x) { seen.v = x; } };
+      let c = mount(ReviewView, { target: document.body, props });
+      flushSync();
+      const dots = () => [...document.querySelectorAll('.glist ul .gli')].map((x) => !!x.querySelector('.unseen'));
+      const rows = () => [...document.querySelectorAll<HTMLButtonElement>('.glist ul .gli')];
+      expect(dots()).toEqual([false, true]);                             // the first is open
+      button('Reject', document.querySelector('.ghead')!).click(); flushSync();
+      button('Mark as unread').click(); flushSync();
+      expect(dots()).toEqual([true, true]);
+      expect(rows()[0].querySelector('.gst')?.textContent?.trim()).toBe('Rejected · 3');   // its decisions stay
+      button('Mark as read').click(); flushSync();
+      expect(dots()).toEqual([false, true]);
+      button('Mark as unread').click(); flushSync();
+      rows()[0].click(); flushSync();                                   // clicked in the list, though it's open
+      expect(dots()).toEqual([false, true]);
+      rows()[1].click(); flushSync();
+      document.querySelector<HTMLInputElement>('.tickall input')!.click(); flushSync();
+      button('Mark as unread', document.querySelector('.tickall')!).click(); flushSync();
+      expect(dots()).toEqual([true, true]);
+      expect(button('Clear')).toBeUndefined();                          // nothing ticked any more
+      rows()[1].click(); flushSync();
+      unmount(c);
+      c = mount(ReviewView, { target: document.body, props }); flushSync();   // coming back: the first opens by itself, still unread
+      expect(dots()).toEqual([true, false]);
+      unmount(c);
+    });
+    it('decide: one marked as unread is not reviewed, so Reviewed, not emailed leaves it out; there is no Mark unreviewed', () => {
+      const seen = box<string[] | null>([]);
+      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', get seen() { return seen.v; }, set seen(x) { seen.v = x; } } });
+      flushSync();
+      button('Reject', document.querySelector('.ghead')!).click(); flushSync();
+      expect(button('Reviewed, not emailed').disabled).toBe(false);
+      button('Mark as unread').click(); flushSync();
+      expect(button('Reviewed, not emailed').disabled).toBe(true);
+      document.querySelector<HTMLInputElement>('.tickall input')!.click(); flushSync();
+      expect(button('Mark unreviewed')).toBeUndefined();
+      unmount(c);
+    });
+    it('a glossary row goes with the new glyphs in it, as one change; one about no glyph changed here is under Other changes', async () => {
+      const layout = { groups: [{ id: 'g', title: 'G', sections: ['s'] }], sections: { s: { id: 's', title: 'Notes' } } };
+      const word = (w: string, glyphs: string[]) => ({ word: w, glyphs });
+      const b = makeBundle({ design: d0, typing: {}, svgs: { ...font, md_n: SVG('M0 0h9v9z'), md_p: SVG('M0 0h8v8z') }, baseDesign: d0, baseTyping: {}, baseSvgs: font,
+        glossary: { s: [{ glyph: 'md_o', meaning: 'new words' }, word('foobar', ['md_n', 'md_p', 'md_o']), word('foo', ['md_n']), word('old', ['md_o', 'md_q'])] },
+        baseGlossary: { s: [{ glyph: 'md_o', meaning: 'old words' }] }, glossaryLayout: layout, baseGlossaryLayout: layout,
+        base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+      let sum: { glyphs: { glyph: string }[]; kept: number; total: number; emailed?: Record<string, string> } | null = null, dec: Record<string, string | null> = {};
+      const c = mount(ReviewView, { target: document.body, props: { bundle: b, mode: 'decide', name: 'Mei', ondecide: (d, s) => { dec = d; sum = s; } } });
+      flushSync();
+      expect(list()).toEqual(['md_n', 'md_p']);
+      expect(parts()).toEqual(['Drawing', 'Glossary row · foobar', 'Glossary row · foo', 'Words']);
+      expect([...document.querySelectorAll('.sharedrow')].map((x) => x.textContent?.replace(/\s+/g, ' ').trim()))
+        .toEqual(["Contains multiple new characters: md_n, md_p. It's one change: what you set here applies under each of them."]);
+      // deciding it under one decides it under the other, which isn't reviewed for that
+      const rowCard = () => [...document.querySelectorAll('.gdetail .item')].find((x) => x.textContent?.includes('foobar'))!;
+      button('Approve', rowCard()).click(); flushSync();
+      button('md_p', document.querySelector('.sharedrow')!).click(); flushSync();
+      expect(document.querySelector('.ghead .key')?.textContent).toBe('md_p');
+      expect(button('Approve', rowCard()).classList.contains('on')).toBe(true);
+      expect(document.querySelectorAll('.glist .gst')[1].textContent?.trim()).toBe('1 of 2 decided');
+      expect(document.querySelectorAll('.glist ul .gname')[1].querySelector('.sv')?.textContent?.trim()).toBe('Unsaved');   // the one change, listed under both
+      button('Reject', rowCard()).click(); flushSync();
+      button('Previous').click(); flushSync();
+      expect(button('Reject', rowCard()).classList.contains('on')).toBe(true);
+      // saving one glyph takes the row along, once
+      button('Approve', document.querySelector('.ghead')!).click(); flushSync();
+      button('Reviewed, not emailed').click(); flushSync();
+      button('Save decisions + email…').click(); flushSync();
+      await vi.waitFor(() => expect(sum).not.toBeNull());
+      expect(sum!.glyphs.map((x) => x.glyph)).toEqual(['md_n']);
+      expect(dec).toEqual({ 'glyph:md_n': 'keep', 'glossary-row:s:w:foobar': 'keep', 'glossary-row:s:w:foo': 'keep' });
+      expect([sum!.kept, sum!.total]).toEqual([3, 6]);
+      // the rest of the glossary: a character that was there already
+      (document.querySelector('.gli.others') as HTMLButtonElement).click(); flushSync();
+      const other = document.querySelector('.gdetail')!.textContent!;
+      expect(document.querySelectorAll('.gdetail .item').length).toBe(2);
+      expect(other).toContain('md_o');
+      expect(other).toContain('old');
+      expect(other).not.toContain('foobar');
+      unmount(c);
+    });
+    it("says what an approved entry, place or glossary row waits for when its new glyph isn't approved with it", () => {
+      const layout = { groups: [{ id: 'g', title: 'G', sections: ['s'] }], sections: { s: { id: 's', title: 'Notes' } } };
+      const b = makeBundle({ design: d1, typing: { md_n: row }, svgs: { ...font, md_n: SVG('M0 0h9v9z') }, baseDesign: d0, baseTyping: {}, baseSvgs: font,
+        glossary: { s: [{ glyph: 'md_n', meaning: 'words' }] }, baseGlossary: { s: [] }, glossaryLayout: layout, baseGlossaryLayout: layout,
+        base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+      const c = mount(ReviewView, { target: document.body, props: { bundle: b, mode: 'decide', name: 'Mei' } });
+      flushSync();
+      const notes = () => [...document.querySelectorAll('.sharedrow')].map((x) => x.textContent?.trim());
+      const card = (t: string) => [...document.querySelectorAll('.gdetail .item')].find((x) => x.querySelector('.part')?.textContent?.startsWith(t))!;
+      button('Approve', document.querySelector('.ghead')!).click(); flushSync();
+      expect(notes()).toEqual([]);
+      for (const t of ['Character entry', 'Area', 'Glossary row']) expect(card(t)).toBeTruthy();
+      button('Reject', card('Drawing')).click(); flushSync();             // takes the rest with it
+      expect(notes()).toEqual([]);
+      for (const t of ['Character entry', 'Area', 'Glossary row']) button('Approve', card(t)).click();
+      flushSync();
+      expect(notes()).toEqual([...Array(2).fill('Waits for its drawing: this goes into the font once a drawing of md_n is approved, here or in a later Change Request.'),
+        'Shows as “Not yet available” on jianzipufont.com/vnext, without the rejected drawing, until a drawing of md_n is approved.']);
+      button('Approve', card('Drawing')).click(); button('Reject', card('Character entry')).click(); flushSync();
+      expect(notes()).toEqual(["Shows as “Not yet available” on jianzipufont.com/vnext until there's an approved way to type md_n."]);
+      unmount(c);
+    });
+    it("a glossary row shows whole on each side, with that side's spellings, and marks the cells that changed", () => {
+      const layout = { groups: [{ id: 'g', title: 'G', sections: ['s'] }], sections: { s: { title: 'Notes' } } };
+      const sp = (latin: string, pinyin: string) => ({ latin, pinyin, simplified: '字' }) as never;
+      const b = makeBundle({ design: d0, typing: { md_o: sp('new', 'zì') }, svgs: font, baseDesign: d0, baseTyping: { md_o: sp('old', 'zì') }, baseSvgs: font,
+        glossary: { s: [{ glyph: 'md_o', meaning: 'Same start, **new** end' }, { glyph: 'md_q', meaning: 'added' }] },
+        baseGlossary: { s: [{ glyph: 'md_o', meaning: 'Old words' }] }, glossaryLayout: layout, baseGlossaryLayout: layout,
+        base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+      const was = app.design;
+      app.design = d0;
+      localStorage.setItem('jzp-review-by', 'kind');
+      const c = mount(ReviewView, { target: document.body, props: { bundle: b, mode: 'decide', name: 'Mei' } });
+      flushSync();
+      const rows = (name: string) => [...[...document.querySelectorAll('.item')].find((x) => x.textContent?.includes(name) && x.querySelector('.def'))!.querySelectorAll('tbody tr')]
+        .map((tr) => [...tr.children].map((x) => (x.classList.contains('chg') ? '*' : '') + x.textContent!.replace(/\s+/g, ' ').trim()));
+      expect(rows('md_o')).toEqual([
+        ['before', ':字', ':old', 'zì', ':字:old', ':old', 'Old words'],
+        ['request', ':字', '*:new', 'zì', '*:字:new', '*:new', '*Same start, new end']]);
+      expect(rows('md_q')[0]).toEqual(['before', 'none']);
+      expect(rows('md_q')[1].at(-1)).toBe('added');
+      unmount(c);
+      app.design = was;
+    });
+    it('the list resizes by its edge (arrow keys, Home puts it back), and the width is kept', () => {
+      const go = () => { const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei' } }); flushSync(); return c; };
+      const width = () => (document.querySelector('.bg') as HTMLElement).style.getPropertyValue('--list-w');
+      const key = (k: string) => { document.querySelector('.vresize')!.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); flushSync(); };
+      let c = go();
+      expect(width()).toBe('min(280px, 50%)');
+      key('ArrowRight'); key('ArrowRight');
+      expect(width()).toBe('min(312px, 50%)');
+      unmount(c); c = go();
+      expect(width()).toBe('min(312px, 50%)');
+      key('Home');
+      expect(width()).toBe('min(280px, 50%)');
+      unmount(c);
+    });
+    it('Find narrows the list by name or spelling; By kind is the list as before, and stays picked', () => {
+      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei' } });
+      flushSync();
+      const find = document.querySelector('.gfind input') as HTMLInputElement;
+      find.value = '你'; find.dispatchEvent(new Event('input')); flushSync();
+      expect(list()).toEqual(['md_n']);
+      button('By kind').click(); flushSync();
+      expect(document.querySelector('.glist')).toBeNull();
+      expect([...document.querySelectorAll('h3')].map((h) => h.textContent?.replace(/\s+/g, ' ').trim()))
+        .toEqual(['Glyph design 2', 'Character entry 1', 'Area: edit character assigned to areas 1', 'Layout 1', 'Glossary 0']);
+      expect(localStorage.getItem('jzp-review-by')).toBe('kind');
+      unmount(c);
+    });
   });
 });

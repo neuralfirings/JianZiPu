@@ -31,6 +31,48 @@ export function exampleSvg(pieces: WordPiece[], svgs: SvgMap, mark: string[], co
 }
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
+/** Words in a row as one SVG (Review's example beside a note: `cao shangcaoxia`), each word's parts where the live
+ *  preview put them, the words a third of an em apart. Null when nothing in them has a drawing. */
+export function exampleLine(words: { pieces: WordPiece[] }[], svgs: SvgMap, gap = 330): string | null {
+  const out: WordPiece[] = [];
+  let at = 0;
+  for (const w of words) {
+    const els = w.pieces.flatMap((p) => p.elements).filter((e) => e.glyph && parseSvg(drawingOf(e.glyph, svgs)));
+    if (!els.length) continue;
+    const x0 = Math.min(...els.map((e) => e.x)), x1 = Math.max(...els.map((e) => e.x + e.size[0]));
+    out.push(...w.pieces.map((p) => ({ ...p, elements: p.elements.map((e) => ({ ...e, x: e.x - x0 + at })) })));
+    at += x1 - x0 + gap;
+  }
+  return out.length ? exampleSvg(out, svgs, []) : null;
+}
+
+/** One glyph's drawing as a picture of its own: its file, the frame grown to hold strokes that reach past it. */
+export function glyphSvg(svg: string): string {
+  const g = parseSvg(svg);
+  if (!g) return svg;
+  const box = g.viewBox.split(/[\s,]+/).map(Number), grown = frameWithInk(box, g.inner);
+  if (grown.every((n, i) => n === box[i])) return svg;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${grown.join(' ')}" width="${grown[2]}" height="${grown[3]}">${g.inner}</svg>\n`;
+}
+
+/** A glyph's frame (its viewBox: x, y, width, height), grown to hold its ink: a stroke can reach past the frame it's drawn
+ *  in, and a picture of the frame alone would cut it off. `inner`: its shapes. As it is where nothing can measure it. */
+export function frameWithInk([x, y, w, h]: number[], inner: string, doc: Document | undefined = typeof document === 'undefined' ? undefined : document): number[] {
+  if (!doc) return [x, y, w, h];
+  const host = doc.createElement('div');
+  host.style.cssText = 'position:absolute;left:-10000px;top:0;visibility:hidden';
+  host.innerHTML = `<svg viewBox="${x} ${y} ${w} ${h}" width="${w}" height="${h}"><g>${inner}</g></svg>`;
+  doc.body.append(host);
+  try {
+    const b = (host.querySelector('g') as SVGGraphicsElement | null)?.getBBox?.();
+    if (!b || !b.width || !b.height) return [x, y, w, h];
+    const pad = 0.01 * Math.max(w, h), x0 = Math.min(x, b.x - pad), y0 = Math.min(y, b.y - pad);
+    return [x0, y0, Math.max(x + w, b.x + b.width + pad) - x0, Math.max(y + h, b.y + b.height + pad) - y0].map(r2);
+  } finally {
+    host.remove();
+  }
+}
+
 /** The example's frame moved onto its ink (measured in the page), a little padding round it, so no
  *  stroke that reaches past its part's box is cut off. In a browser only; elsewhere it comes back as is. */
 export function fitToInk(svg: string, doc: Document | undefined = typeof document === 'undefined' ? undefined : document): string {

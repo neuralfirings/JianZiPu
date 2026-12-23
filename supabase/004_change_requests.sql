@@ -1,17 +1,17 @@
 -- Change Requests: a tester sends chosen changes from their draft, with a title, notes and how
--- they'd like to be credited; an admin keeps or skips each change, replies, and takes the kept ones
+-- they'd like to be credited; an admin approves or rejects each change, replies, and takes the approved ones
 -- into a release. Run once in the SQL editor after 002_drafts_table.sql. Safe to run again.
 --
 -- What it makes:
 --   profiles.credit                 how a tester likes to be credited (prefills the Send form)
 --   set_my_credit(text)             the only way to change it (so nobody can change their own role)
 --   change_requests                 one row per Change Request
---   withdraw_change_request(uuid)   the author takes a request back, until an admin keeps a change
+--   withdraw_change_request(uuid)   the author takes a request back, until an admin approves a change
 --
 -- Emails (new request, withdrawn, status changes): supabase/functions/notify (see its README).
 --
 -- Status: sent → in_review → in_candidate → released, or declined / withdrawn.
--- decisions: {"<item id>": "keep" | "skip"} (item ids from app/src/lib/merge.ts).
+-- decisions: {"<item id>": "keep" (approved) | "skip" (rejected)} (item ids from app/src/lib/merge.ts).
 
 -- ---------------------------------------------------------------- credit
 
@@ -75,8 +75,8 @@ drop policy if exists "requests: admins update" on public.change_requests;
 create policy "requests: admins update" on public.change_requests for update to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
--- The author takes a request back while nothing in it has been kept yet. Returns true if it was
--- withdrawn, false if it can no longer be (an admin kept a change, or it is already finished).
+-- The author takes a request back while nothing in it has been approved yet. Returns true if it was
+-- withdrawn, false if it can no longer be (an admin approved a change, or it is already finished).
 create or replace function public.withdraw_change_request(p_id uuid) returns boolean
   language plpgsql security definer set search_path = public as $$
 declare

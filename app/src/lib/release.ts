@@ -1,8 +1,8 @@
 // The Release screen's helpers (routes/release): which Change Requests a release candidate takes,
-// whether their kept changes are in the Builder yet, and the changelog entry they make.
+// whether their approved changes are in the Builder yet, and the changelog entry they make.
 import type { SvgMap } from './bundle';
 import { diffBundle, type Current, type Item } from './merge';
-import { keptIds, snapshot, throughEarlier, type ChangeRequest } from './requests';
+import { approvedFor, keptIds, throughEarlier, type ChangeRequest } from './requests';
 
 /** 3.100 → 3.200: the next minor release. */
 export function nextVersion(v: string | null | undefined): string {
@@ -18,7 +18,7 @@ const oldestFirst = (a: ChangeRequest, b: ChangeRequest) => a.created_at.localeC
  *  (set by Start release for what's in Next then, or by Add to this release); none: held for a later one. */
 const waitingKept = (r: ChangeRequest) => keptIds(r).length > 0 && (r.status === 'in_review' || r.status === 'in_next');
 
-/** Requests with kept changes that belong in this release: the ones in Next when it started, the ones you
+/** Requests with approved changes that belong in this release: the ones in Next when it started, the ones you
  *  added to it, and the ones in its candidate. Oldest first, the order they're applied in. */
 export function forRelease(reqs: ChangeRequest[], version: string): ChangeRequest[] {
   return reqs.filter((r) => r.release === version && (waitingKept(r) || r.status === 'in_candidate')).sort(oldestFirst);
@@ -35,7 +35,7 @@ export function inNextNow(reqs: ChangeRequest[], open: string[] = []): ChangeReq
   return reqs.filter((r) => r.status === 'in_next' && !(r.release && open.includes(r.release)));
 }
 
-/** Requests with kept changes that Add to Next takes: reviewed ones not in Next yet, and ones in it already
+/** Requests with approved changes that Add to Next takes: reviewed ones not in Next yet, and ones in it already
  *  (they show as in; a change that went back since comes in again). Not one you added to an open release:
  *  that comes into Next with its candidate. Oldest first. */
 export function forNext(reqs: ChangeRequest[]): ChangeRequest[] {
@@ -46,17 +46,44 @@ export function forNext(reqs: ChangeRequest[]): ChangeRequest[] {
 export function nextMessage(reqs: ChangeRequest[]): string {
   const titles = reqs.map((r) => r.title.trim()).filter(Boolean);
   if (!titles.length) return 'Next: design changes';
-  return [`Next: ${titles.join('; ')}`, '', ...reqs.map((r) => `- ${r.title.trim()} (${r.author_name ?? 'a tester'}, ${keptIds(r).length} of ${r.item_ids.length} kept)`)].join('\n');
+  return [`Next: ${titles.join('; ')}`, '', ...reqs.map((r) => `- ${r.title.trim()} (${r.author_name ?? 'a tester'}, ${keptIds(r).length} of ${r.item_ids.length} approved)`)].join('\n');
 }
 
-/** A request's kept changes that the Builder doesn't have yet (empty: all in). A change made on top of an
- *  earlier request (`reqs`: every request) takes that one's change with it, kept or not: no clash. */
+/** A request's approved changes that the Builder doesn't have yet (empty: all in). A change made on top of an
+ *  earlier request (`reqs`: every request) takes that one's change with it, kept or not: no clash. An approved
+ *  spelling or place whose new glyph has no approved drawing isn't in it (`heldFor`); a drawing it approves for
+ *  a glyph an earlier request was waiting on brings what waited. */
 export function missing(r: ChangeRequest, fontSvgs: SvgMap, cur: Current, reqs: ChangeRequest[] = []): Item[] {
-  const { bundle } = snapshot(r.bundle, fontSvgs, keptIds(r));
-  return throughEarlier(diffBundle(bundle, cur), bundle, r.bundle.manifest.onTop, reqs, fontSvgs, cur);
+  const { bundle } = approvedFor(r, fontSvgs, cur.svgs);
+  const items = throughEarlier(diffBundle(bundle, cur), bundle, r.bundle.manifest.onTop, reqs, fontSvgs, cur);
+  return [...items, ...waited(r, fontSvgs, cur, reqs).filter((i) => !items.some((x) => x.id === i.id))];
 }
 
-/** Whether a request still has kept changes to bring in, given what `missing` found. Once a request is
+/** The new glyphs a request's approved spellings and places wait for: no drawing of them is approved yet, in the
+ *  Builder or in the requests coming in with it (`taking`). */
+export const heldFor = (r: ChangeRequest, fontSvgs: SvgMap, cur: Current, taking: ChangeRequest[] = []): string[] =>
+  approvedFor(r, fontSvgs, { ...cur.svgs, ...Object.fromEntries(taking.flatMap((t) => Object.entries(t.bundle.svgs).filter(([g]) => t.decisions[`glyph:${g}`] === 'keep'))) }).held;
+
+/** What earlier requests' approvals were waiting for `r`'s drawings with: each glyph `r` draws that an earlier one
+ *  had rejected, its approved spelling, places and links as a vertical form there. */
+function waited(r: ChangeRequest, fontSvgs: SvgMap, cur: Current, reqs: ChangeRequest[]): Item[] {
+  const drawn = Object.keys(r.bundle.svgs).filter((g) => r.decisions[`glyph:${g}`] === 'keep'), out = new Map<string, Item>();
+  if (!drawn.length) return [];
+  for (const e of reqs.filter((x) => x.id !== r.id && x.created_at < r.created_at && x.status !== 'declined' && x.status !== 'withdrawn').sort(oldestFirst)) {
+    const now = new Set(drawn.filter((g) => e.bundle.svgs[g] && e.decisions[`glyph:${g}`] !== 'keep'));
+    if (!now.size) continue;
+    const { bundle } = approvedFor(e, fontSvgs, { ...cur.svgs, ...r.bundle.svgs });
+    for (const i of diffBundle(bundle, cur)) {
+      if (i.kind === 'spelling') {
+        const fields = now.has(i.key) ? i.fields : i.fields.filter((f) => f.field === 'vert_variant' && now.has(f.theirs));
+        if (fields.length && !fields.some((f) => f.conflict)) out.set(i.id, { ...i, fields, conflict: false });
+      } else if (i.kind === 'design' && i.unit.type === 'member' && now.has(i.unit.glyph!) && i.status === 'added' && !i.conflict) out.set(i.id, i);
+    }
+  }
+  return [...out.values()];
+}
+
+/** Whether a request still has approved changes to bring in, given what `missing` found. Once a request is
  *  in (`wasIn`: it showed all in, or you picked through its clashes), a change that differs from both the
  *  request and its start is yours, made here since (Check and adjust: a spelling added, a gap moved): it
  *  stays as you made it. A change back as it started (Discard, Undo) still has to come in. */
@@ -111,7 +138,7 @@ export function unreleasedLines(text: string | null | undefined): string[] {
 /** The commit message for the design changes a candidate takes. */
 export function commitMessage(version: string, reqs: ChangeRequest[]): string {
   const head = `${version}: changes from ${reqs.length} Change Request${reqs.length === 1 ? '' : 's'}`;
-  return [head, '', ...reqs.map((r) => `- ${r.title.trim()} (${r.author_name ?? 'a tester'}, ${keptIds(r).length} of ${r.item_ids.length} kept)`)].join('\n');
+  return [head, '', ...reqs.map((r) => `- ${r.title.trim()} (${r.author_name ?? 'a tester'}, ${keptIds(r).length} of ${r.item_ids.length} approved)`)].join('\n');
 }
 
 /** The files a release branch and Next carry (release.py's FONT_PATHS). Switch to Next brings these along when

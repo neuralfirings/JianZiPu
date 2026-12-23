@@ -24,7 +24,7 @@
     page = [0, 1000], pageHeight = [-500, 1100], center = null, emBox = null, selected = null, hoverable = false,
     arrows = [], hotBar = null, labels = false, fit = true, maxHeight = 0, handles = false, selectedArrow = null,
     dimmed = [], dragOnly = null, lockAxis = null, overlay = {}, baseMark = null, marked = [], ghosts = [],
-    holdToDrag = false, cells = false, picked = null, bare = false, spill = false,
+    holdToDrag = false, cells = false, picked = null, bare = false, spill = false, drawings = null,
     onselect, ondrag, onlink, onselectarrow, onopen
   }: {
     elements: El[]; width?: number; height?: number; showBoxes?: boolean; showGlyphs?: boolean; showPage?: boolean;
@@ -50,6 +50,8 @@
     spill?: boolean;
     /** The part picked in a word strip, outlined clearly. */
     picked?: string | null;
+    /** Drawings to use before the app's (Review: a request's glyphs, not in the Builder). */
+    drawings?: Record<string, string> | null;
     /** A part double-clicked (word strips: open its glyph's editor). */
     onopen?: (name: string) => void;
     onselect?: (name: string | null) => void;
@@ -59,8 +61,8 @@
   } = $props();
 
   /** A glyph's drawing: the glyph editor's unsaved outline first (app.preview, while it's open), so the
-   *  editor's Tester shows the work in progress before Save, then the saved file. */
-  const svgOf = (g: string): string | undefined => drawingOf(g, app.preview, app.svgs);
+   *  editor's Tester shows the work in progress before Save, then the saved file. `drawings` (Review) come first. */
+  const svgOf = (g: string): string | undefined => drawingOf(g, drawings, app.preview, app.svgs);
   // viewBox in canvas units (y flipped: sy = -y)
   let box = $derived(canvasBox(elements, { page, pageHeight, showPage, fit, spill }, (g) => !!svgOf(g)));
   let w = $derived(maxHeight > 0 ? Math.min(width, Math.round((maxHeight * box.w) / box.h)) : width);

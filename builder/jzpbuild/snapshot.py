@@ -80,6 +80,9 @@ def freeze(page: str, version: str, date: str = "", notes_url: str = "", publish
         page = _setting(page, name)
     # the next release's page draws with its own font file; as a version's page, with the version's
     page = page.replace("JianZiPu-vnext.ttf", "JianZiPu.ttf")
+    # the tab icon is the font page's, from the site's root: the version's folder has no copy (vnext's dotted one
+    # would say "next release")
+    page = re.sub(r'href="\./(?:vnext-)?(favicon|apple-touch-icon)', r'href="../\1', page)
     page = re.sub(r'\s*<p class="vnext-note"[^>]*>.*?</p>', "", page, count=1, flags=re.S)
     page = re.sub(r'\s*<span class="vnext-badge">.*?</span>', "", page, count=1, flags=re.S)
     # the title, and search engines: the current page, not this one

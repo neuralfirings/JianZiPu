@@ -15,11 +15,12 @@ class Pilot {
   /** The font-updated banner was dismissed (once per sign-in). */
   updateDismissed = $state(false);
   /** A one-line note after an action ("Saved lg_gou to your draft…"), with an optional Undo. */
-  toast = $state<{ text: string; undo?: boolean; copy?: string; onundo?: () => void } | null>(null);
+  toast = $state<{ text: string; undo?: boolean; copy?: string; onundo?: () => void; revert?: () => void } | null>(null);
   review = $state<{ bundle: Bundle; source: ReviewSource } | null>(null);
 
-  /** `onundo`: what else the toast's Undo does (a rename goes back to the old name's page). */
-  say(text: string, o: { undo?: boolean; copy?: string; onundo?: () => void } = {}) {
+  /** `onundo`: what else the toast's Undo does (a rename goes back to the old name's page).
+   *  `revert`: an Undo of its own, for something that isn't one of the Builder's undo steps (a review's picks). */
+  say(text: string, o: { undo?: boolean; copy?: string; onundo?: () => void; revert?: () => void } = {}) {
     this.toast = { text, ...o };
   }
 }

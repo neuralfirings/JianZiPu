@@ -4,10 +4,13 @@
   import type { WordPiece } from '$lib/api';
   import { app } from '$lib/state.svelte';
   import { parseSvg } from '$lib/svg';
+  import { drawingOf } from '$lib/twins';
   import { tick } from 'svelte';
   /** `scale`: px per font unit, so every character is the same size (a vertical word grows taller); else `height`. */
   /** `mark`: the glyphs drawn red (the row's glyph or its word's), none when the example is only the row. */
-  let { pieces, mark, height = 56, scale = 0 }: { pieces: WordPiece[]; mark: string[]; height?: number; scale?: number } = $props();
+  /** `svgs`: the drawings to use, the Builder's own by default (Review draws a row as the request has it). */
+  let { pieces, mark, height = 56, scale = 0, svgs }: { pieces: WordPiece[]; mark: string[]; height?: number; scale?: number; svgs?: Record<string, string> } = $props();
+  let from = $derived(svgs ?? app.svgs);
   // the blank control glyphs (the colon before a vertical word, the chord bar's space) draw nothing: leave
   // them out of the size, or a vertical word sits under an empty gap
   let els = $derived(pieces.flatMap((p) => p.elements).filter((e) => e.glyph && !app.control.includes(e.glyph)));
@@ -26,7 +29,7 @@
     return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad };
   });
   $effect(() => {
-    void els; void app.svgs;
+    void els; void from;
     ink = null;
     const el = root;
     if (!el) return;
@@ -50,7 +53,7 @@
   {@const h = scale ? Math.min(160, Math.round(box.h * scale)) : height}
   <svg class="ex" bind:this={root} viewBox="{box.x} {box.y} {box.w} {box.h}" height={h} width={Math.max(16, Math.round((h * box.w) / box.h))} aria-hidden="true">
     {#each els as e, i (i)}
-      {@const g = parseSvg(app.svgs[e.glyph])}
+      {@const g = parseSvg(drawingOf(e.glyph, from))}
       {#if g}<svg x={e.x} y={-(e.y + e.size[1])} width={e.size[0]} height={e.size[1]} viewBox={g.viewBox} class:mark={mark.includes(e.glyph)}>{@html g.inner}</svg>{/if}
     {/each}
   </svg>

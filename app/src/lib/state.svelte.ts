@@ -11,10 +11,10 @@ import { deleteDraft, DraftConflict, draftStamp, loadDraft, loadRequestDraft, sa
 import { hosted } from './hosted.svelte';
 import { applyMerge, fontUpdateItems, glossaryItems, same, unitOf, type Item } from './merge';
 import { day, fontOf, pilot } from './pilot.svelte';
-import { allRequests, keptGlossary, myRequests, openRequestOf, stacked, type ChangeRequest, type RequestDraft } from './requests';
+import { allRequests, keptGlossary, myRequests, openRequestOf, requestGlyphs, stacked, type ChangeRequest, type RequestDraft, type RequestGlyphs } from './requests';
 import { isNetworkError } from './net';
 import { renameIn, renameProblem, type RenameImpact } from './rename';
-import { drawDrafts, jzpWords, piecesGlyphs, planDrafts, type PageDraft, type Undrawn } from './glossaryDrafts';
+import { BOX, drawDrafts, jzpWords, piecesGlyphs, planDrafts, trialDesign, trialTyping, type DraftPlan, type PageDraft, type Undrawn } from './glossaryDrafts';
 import { exampleSvg, fitToInk } from './exampleSvg';
 import { drawingOf, drawnAs } from './twins';
 import { changeNote, GlossaryConflict, loadGlossary, loadVersion, publish as publishGlossaryFile, publishedVersion, saveGlossary, type GlossaryDoc, type GlossaryVersion, type Rendered, type Waiting } from './glossaryStore';
@@ -35,6 +35,8 @@ export type Changes = { design: Design; typing: T.Typing; svgWrites: SvgMap; svg
 /** A line's files as the app holds them (`commit`: the one they're from, for Candidate and Next). */
 export type LineFiles = { design: Design | null; typing: T.Typing; svgs: SvgMap; commit?: string | null };
 export type DraftBase = { version: BaseVersion; design: Design; typing: T.Typing; svgs: SvgMap; glossary?: GlossaryRows; glossaryLayout?: GlossaryLayout };
+/** Unsaved edits as this browser keeps them. `base`: what the draft had started from then (hosted). */
+type Buffer = { hash?: string; stamp?: string | null; base?: DraftBase; design: Design; changes: string[]; csvHash?: string; typing?: T.Typing; svgs?: PendingSvgs; glossaryHash?: string; glossaryVersion?: number | null; glossary?: GlossaryRows; glossaryLayout?: GlossaryLayout };
 /** An undo step. `svgs`: the unsaved glyph files then; `all`: every glyph file then, kept by a step that moves the
  *  draft's base (bringing in the font's updates, or moving to another line), which Save may write before an undo. */
 type Step = { label: string; json: string; typing: string; svgs: string; glossary?: string; layout?: string; base?: string; all?: string };
@@ -181,6 +183,8 @@ class DesignState {
   }
   /** What the draft started from; null until loaded (and in local mode). */
   draftBase = $state<DraftBase | null>(null);
+  /** The one the draft had when it was last loaded or saved: Discard goes back to it, with the rest. */
+  private savedBase: DraftBase | null = null;
   /** The stored draft's updated_at as last loaded or saved here (null: no draft yet). */
   draftStamp = $state<string | null>(null);
   /** Save could not reach Supabase: the edits wait in this browser. */
@@ -373,7 +377,7 @@ class DesignState {
         await this.loadDraft();
       } else {
         this.lines = {};
-        this.draftBase = null;
+        this.draftBase = this.savedBase = null;
         this.setSaved(d.design, typing, svgs);
       }
       this.restoreBuffer();
@@ -411,7 +415,8 @@ class DesignState {
       this.mainGlossary = g.rows;
       this.mainLayout = g.layout;
       this.glossaryVersion = { id: g.id, created_at: g.created_at, author: g.author, note: g.note, published_at: g.published_at };
-      this.glossaryPublished = g.published_at ? this.glossaryVersion : await publishedVersion(c);
+      // the last one published, which may be an older version published again after this one
+      this.glossaryPublished = (await publishedVersion(c)) ?? (g.published_at ? this.glossaryVersion : null);
     } catch (e) {
       console.warn('the online glossary could not be loaded', e);
     }
@@ -476,6 +481,15 @@ class DesignState {
     if (!(await this.saveGlossaryNow()))
       throw new Error(this.glossaryConflict ? 'The glossary was saved somewhere else meanwhile: choose which one stays, then save the decisions again.'
         : `The glossary couldn't be saved, so the decisions weren't either. ${this.error ?? ''}`.trim());
+    // Undo goes back to steps from before these rows came in: they're saved, so each step has them too (undoing an
+    // earlier edit would otherwise take them out again, and the next Save would remove them)
+    const withRows = (s: Step): Step => {
+      if (!s.glossary || !s.layout) return s;
+      const g = keptGlossary(r, kept, this.lineSvgs, { design: this.design!, typing: this.typing, svgs: this.svgs, glossary: JSON.parse(s.glossary), glossaryLayout: JSON.parse(s.layout) });
+      return g ? { ...s, glossary: JSON.stringify(withIds(g.glossary, this.glossary)), layout: JSON.stringify(g.glossaryLayout) } : s;
+    };
+    this.undoStack = this.undoStack.map(withRows);
+    this.redoStack = this.redoStack.map(withRows);
     return got.n;
   }
   private forceGlossary = false;
@@ -502,21 +516,35 @@ class DesignState {
     return api.glossaryRender(this.glossary, this.glossaryLayout);
   }
   /** The rows a publish leaves out because the font lacks a glyph, drawn as drafts for the page: each one's
-   *  example laid out by the design here, from the drawings here (a draft's included). A glyph that's only in
-   *  a kept Change Request is drawn alone from that request's file. `undrawn`: the rows that stay off the page. */
+   *  example laid out by the design here, from the drawings here (a draft's included), so any Builder draws them alike:
+   *  a glyph that's only in a kept Change Request is laid out from that request's file, in the areas it puts it in. A row whose
+   *  glyph was rejected goes as not yet available, never with the rejected drawing. `undrawn`: the rows that stay off the page. */
   async glossaryDrafts(doc: GlossaryDoc, waiting: Waiting[]): Promise<{ drafts: PageDraft[]; undrawn: Undrawn[] }> {
     if (!this.design || !waiting.length) return { drafts: [], undrawn: [] };
     const extra = await this.keptGlyphs(waiting.flatMap((w) => w.glyphs).filter((g) => !this.typing[g] || !this.svgs[g]));
-    const { plans, undrawn } = planDrafts(waiting, doc.rows, doc.layout, this.typing, this.svgs, this.verticalOnly, extra);
-    const words = [...new Set(plans.map((p) => p.word).filter(Boolean))];
+    const { plans, undrawn } = planDrafts(waiting, doc.rows, doc.layout, this.typing, this.svgs, verticalOnlyGlyphs(trialDesign(this.design, extra)), extra);
+    const words = [...new Set(plans.filter((p) => !p.trial).map((p) => p.word).filter(Boolean))];
     const laid: Record<string, WordPiece[]> = {};
     if (words.length) {
       const res = await api.words(this.design, words, { rows: T.toRecords(this.typing), svgs: this.buildInputs()?.svgs ?? {} });
       if (res.ok === false) throw new Error(res.error ?? "the drafts' examples couldn't be laid out");
       words.forEach((w, i) => { if (res.words[i]) laid[w] = res.words[i].pieces; });
     }
-    const drawn = drawDrafts(plans, laid, this.svgs, extra.svgs, this.control, fitToInk);
+    const drawn = drawDrafts(plans, laid, this.svgs, extra.svgs, this.control, fitToInk, await this.trialWords(plans.filter((p) => p.trial), extra));
     return { drafts: drawn.drafts, undrawn: [...undrawn, ...drawn.undrawn] };
+  }
+  /** The drafts' words that use a glyph this Builder hasn't got, laid out with it in the areas its request puts it in
+   *  (an empty box for one with no drawing that stands). Nothing here changes; {} when they can't be. */
+  private async trialWords(plans: DraftPlan[], extra: RequestGlyphs): Promise<Record<string, WordPiece[]>> {
+    const words = [...new Set(plans.map((p) => p.word).filter(Boolean))];
+    if (!this.design || !words.length) return {};
+    const names = [...new Set([...Object.keys(extra.names), ...Object.keys(extra.typing)])];
+    const design = trialDesign(this.design, extra), boxes = [...new Set(plans.flatMap((p) => p.boxes ?? []))];
+    try {
+      const res = await api.words(design, words, { rows: T.toRecords(trialTyping(this.typing, extra, names)),
+        svgs: { ...(this.buildInputs()?.svgs ?? {}), ...extra.svgs, ...Object.fromEntries(boxes.map((g) => [g, BOX])) } });
+      return res.ok === false ? {} : Object.fromEntries(words.flatMap((w, i) => (res.words[i] ? [[w, res.words[i].pieces]] : [])));
+    } catch (e) { console.warn("the drafts' words with a Change Request's glyph couldn't be laid out", e); return {}; }
   }
   /** {{u}} words the font page's font can't write: those that use a glyph it hasn't got (one drawn here but not in
    *  the server's files: a draft's or a kept Change Request's new glyph) or a spelling it hasn't got (one the server's
@@ -549,7 +577,7 @@ class DesignState {
     return Object.fromEntries(words.flatMap((w) => { const svg = this.wordCache.get(w)?.svg; return svg ? [[w, svg]] : []; }));
   }
   private wordCache = new Map<string, { svg: string | null; drew: Record<string, string> }>();
-  /** On a release branch (the local Builder): the released font's spellings and glyph names, which the font page
+  /** On Next or a release branch (the local Builder): the released font's spellings and glyph names, which the font page
    *  types with; null elsewhere, where the server's files are the released ones. Asked each time: Start release
    *  changes the branch while the Builder is open. */
   private async releasedFont(): Promise<{ rows: Record<string, string>[]; glyphs: Set<string> | null } | null> {
@@ -579,21 +607,35 @@ class DesignState {
   }
   private hintCache = new Map<string, string>();
   private hintStamp = '';
-  /** Spellings and drawings of glyphs this Builder hasn't got, from the Change Requests with kept changes (admins). */
-  private async keptGlyphs(names: string[]): Promise<{ typing: T.Typing; svgs: SvgMap }> {
-    const out = { typing: {} as T.Typing, svgs: {} as SvgMap }, c = hosted.client;
-    if (!names.length || !c || !hosted.isAdmin) return out;
-    try {
-      for (const r of await allRequests(c)) {
-        if (!['in_review', 'in_next', 'in_candidate', 'released'].includes(r.status)) continue;
-        for (const g of names) {
-          if (out.svgs[g] || !r.bundle.svgs[g] || !r.bundle.typing[g]) continue;
-          out.svgs[g] = r.bundle.svgs[g];
-          out.typing[g] = r.bundle.typing[g];
+  /** The glyphs glossary rows name that this font hasn't got (approved, on their way into a release), to show the
+   *  rows with: from Next as it is online, else (admins) from the Change Requests, never a rejected drawing or
+   *  spelling. Only to look at: nothing goes into the draft. */
+  async waitingGlyphs(names: string[]): Promise<RequestGlyphs> {
+    const out: RequestGlyphs = { typing: {}, svgs: {}, names: {}, areas: {} };
+    if (!names.length) return out;
+    if (this.lines.next) await this.loadLine('next').catch((e) => console.warn("Next's glyphs could not be read", e));
+    const next = this.lineData.next;
+    if (next) {
+      const partner = T.partners(next.typing);
+      for (const n of names) {
+        if (!next.svgs[n]) continue;
+        // with its other form: a vertical form is typed by its partner's spellings
+        for (const g of [n, partner[n], next.typing[n]?.vert_variant]) {
+          if (!g || g in this.typing || g in this.svgs) continue;
+          if (next.typing[g]) out.typing[g] = next.typing[g];
+          if (next.svgs[g]) out.svgs[g] = next.svgs[g];
+          out.areas![g] = Object.entries(next.design?.areas ?? {}).filter(([, a]) => a.glyphs.includes(g)).map(([a]) => a);
         }
       }
-    } catch (e) { console.warn("kept Change Requests' glyphs could not be read", e); }
-    return out;
+    }
+    const kept = await this.keptGlyphs(names.filter((n) => !out.svgs[n]));
+    return { typing: { ...kept.typing, ...out.typing }, svgs: { ...kept.svgs, ...out.svgs }, names: kept.names, areas: { ...kept.areas, ...out.areas } };
+  }
+  /** What the Change Requests know of glyphs this Builder hasn't got (admins), a rejected drawing or spelling left out. */
+  private async keptGlyphs(names: string[]): Promise<RequestGlyphs> {
+    const c = hosted.client;
+    try { return requestGlyphs(names.length && c && hosted.isAdmin ? await allRequests(c) : [], names); }
+    catch (e) { console.warn("kept Change Requests' glyphs could not be read", e); return requestGlyphs([], []); }
   }
   /** Put the saved glossary on the font page, with the drafts of its waiting rows. Returns when it was published. */
   async publishGlossary(r: Rendered, drafts: PageDraft[] = []): Promise<string> {
@@ -667,15 +709,27 @@ class DesignState {
     this.requests = c && uid ? await myRequests(c, uid).catch(() => []) : [];
     this.requestDraft = c && uid ? await loadRequestDraft(c, uid) : null;
     const got = c && uid ? await loadDraft(c, uid) : null;
+    // edits this browser kept, made on top of this very draft (or of none yet), with what the draft started from then:
+    // compared with anything newer, whatever the font or the glossary gained since would read as taken out by them
+    const kept = this.readBuffer(), base = kept && (kept.stamp ?? null) === (got?.stamp ?? null) && this.editsDraft(kept) ? kept.base! : null;
     // the draft's line (a draft from before lines is on Stable), or Next for a new one
-    let on: LineName = got ? got.bundle.manifest.base.line ?? 'stable' : newDraftLine(this.lines);
+    let on: LineName = got ? got.bundle.manifest.base.line ?? 'stable' : base ? base.version.line ?? 'stable' : newDraftLine(this.lines);
     this.lineError = null;
     try {
       await this.loadLine(on);
+      if (base) await this.loadLine(base.version.line ?? 'stable');
     } catch (e) {
       // a draft stays on its line (its own glyphs and the rest are in it); one not started yet starts on Stable
-      this.lineError = `${lineTitle(this.lines[on] ?? { line: on, version: null })} couldn't be loaded (${(e as Error).message}). ${got ? 'Your draft is shown against Stable until it can be.' : 'Your draft starts on Stable.'}`;
-      if (!got) on = 'stable';
+      this.lineError = `${lineTitle(this.lines[on] ?? { line: on, version: null })} couldn't be loaded (${(e as Error).message}). ${got || base ? 'Your draft is shown against Stable until it can be.' : 'Your draft starts on Stable.'}`;
+      if (!got && !base) on = 'stable';
+    }
+    if (!got && base) {
+      this.draftBase = base;
+      this.savedBase = clone(base);
+      this.draftStamp = null;
+      const own = !this.glossaryDirect;
+      this.setSaved(base.design, base.typing, this.lineSvgs, (own && base.glossary) || this.mainGlossary, (own && base.glossaryLayout) || this.mainLayout);
+      return;
     }
     if (!got) {
       const info = this.lines[on], files = this.held(on);
@@ -683,6 +737,7 @@ class DesignState {
         version: { line: on, commit: info?.commit ?? null, version: info?.version ?? null, date: info?.date ?? null, design_hash: info?.design_hash ?? this.diskHash, csv_hash: info?.csv_hash ?? this.csvHash },
         design: clone(files.design!), typing: clone(files.typing), svgs: {}, glossary: clone(this.mainGlossary), glossaryLayout: clone(this.mainLayout)
       };
+      this.savedBase = clone(this.draftBase);
       this.draftStamp = null;
       this.setSaved(files.design!, files.typing, files.svgs);
       return;
@@ -693,10 +748,13 @@ class DesignState {
     const own = !this.glossaryDirect;
     this.draftBase = { version: b.manifest.base, design: b.base.design, typing: b.base.typing, svgs: b.base.svgs,
       glossary: (own && b.base.glossary) || clone(this.mainGlossary), glossaryLayout: (own && b.base.glossaryLayout) || clone(this.mainLayout) };
+    this.savedBase = clone(this.draftBase);
     this.draftStamp = got.stamp;
     const svgs = { ...this.lineSvgs, ...b.svgs };
     for (const n of b.manifest.svgs.deleted) delete svgs[n];
     this.setSaved(b.design, b.typing, svgs, (own && b.glossary) || this.mainGlossary, (own && b.glossaryLayout) || this.mainLayout);
+    // edits kept from an update that wasn't saved: they're on top of the font it brought in
+    if (base) this.draftBase = base;
     // an admin's draft from before the glossary was kept online may hold glossary changes: bring them onto the
     // glossary as unsaved changes (Save puts them online), and keep them in the stored draft until then
     this.carried = null;
@@ -716,19 +774,32 @@ class DesignState {
     }
   }
 
-  /** Edits that never reached the files or the draft (crash, offline, closed tab). */
-  private restoreBuffer() {
-    let buf: { hash?: string; stamp?: string | null; design: Design; changes: string[]; csvHash?: string; typing?: T.Typing; svgs?: PendingSvgs; glossaryHash?: string; glossaryVersion?: number | null; glossary?: GlossaryRows; glossaryLayout?: GlossaryLayout } | null = null;
+  private readBuffer(): Buffer | null {
     try {
       const raw = localStorage.getItem(this.draftKey);
-      buf = raw ? JSON.parse(raw) : null;
+      return raw ? JSON.parse(raw) : null;
     } catch {
-      buf = null;
+      return null;
     }
+  }
+  /** (Hosted) kept edits that go in the draft, and so need what it started from. Only an admin's glossary changes
+   *  don't: those go online by themselves. */
+  private editsDraft(buf: Buffer): boolean {
+    const b = buf.base;
+    if (!b?.design || !b.typing || !b.version) return false;
+    return !!buf.stamp || !same(buf.design, b.design) || (!!buf.typing && !same(buf.typing, b.typing)) || Object.keys(buf.svgs ?? {}).length > 0
+      || (!this.glossaryDirect && (!same(buf.glossary, b.glossary) || !same(buf.glossaryLayout, b.glossaryLayout)));
+  }
+
+  /** Edits that never reached the files or the draft (crash, offline, closed tab). */
+  private restoreBuffer() {
+    const buf = this.readBuffer();
     if (!buf) return;
     // local: on top of the same files; hosted: on top of the same saved draft
     const same = hosted.isHosted ? (buf.stamp ?? null) === this.draftStamp : buf.hash === this.diskHash;
     if (!same) return;
+    // only an admin's glossary was edited: the design and spellings stay the font's as it is now
+    if (hosted.isHosted && buf.base && !this.editsDraft(buf)) { buf.design = this.design!; buf.typing = this.typing; }
     const typing = buf.typing && (hosted.isHosted || buf.csvHash === this.csvHash) ? buf.typing : null;
     // an admin's unsaved glossary changes: on top of the same online version; else as the draft or the file
     const sameGlossary = this.glossaryDirect ? (buf.glossaryVersion ?? null) === (this.glossaryVersion?.id ?? null)
@@ -953,6 +1024,7 @@ class DesignState {
   }
 
   discard() {
+    if (this.savedBase) this.draftBase = clone(this.savedBase);
     this.design = JSON.parse(this.savedJson);
     this.typing = JSON.parse(this.savedTypingJson);
     this.glossary = JSON.parse(this.savedGlossaryJson);
@@ -969,12 +1041,17 @@ class DesignState {
   persistDraft() {
     try {
       if (this.dirty) {
-        localStorage.setItem(this.draftKey, JSON.stringify({
+        const buf = {
           hash: this.diskHash, stamp: this.draftStamp, design: this.design, changes: this.changes,
           csvHash: this.csvHash, typing: this.typing, svgs: this.pendingSvgs, glossaryHash: this.glossaryHash,
           glossaryVersion: this.glossaryVersion?.id ?? null, glossary: this.glossary,
           glossaryLayout: this.glossaryLayout
-        }));
+        };
+        try {
+          localStorage.setItem(this.draftKey, JSON.stringify(hosted.isHosted && this.draftBase ? { ...buf, base: this.draftBase } : buf));
+        } catch {
+          localStorage.setItem(this.draftKey, JSON.stringify(buf));      // no room for both: the edits matter most
+        }
       } else {
         localStorage.removeItem(this.draftKey);
       }
@@ -1160,6 +1237,7 @@ class DesignState {
         this.savedLayoutJson = JSON.stringify(this.glossaryLayout);
       }
       this.savedSvgs = this.svgs;
+      this.savedBase = this.draftBase && clone(this.draftBase);
       this.pendingSvgs = {};
       this.changes = [];
       this.lastSaved = new Date();

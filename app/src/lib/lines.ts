@@ -64,7 +64,7 @@ export function choosable(lines: Partial<Record<LineName, LineInfo>>, on: LineNa
 export const LINE_HELP: Record<LineName, string> = {
   stable: 'The released font, as people use it.',
   candidate: 'The release being tried out before it comes out: only fixes go in.',
-  next: "Changes kept for the next release. New drafts start here, so your changes go on top of everyone else's."
+  next: "Changes approved for the next release. New drafts start here, so your changes go on top of everyone else's."
 };
 /** A new draft starts on Next when there is one: builders contribute to the next release. */
 export const newDraftLine = (lines: Partial<Record<LineName, LineInfo>>): LineName => (lines.next ? 'next' : 'stable');

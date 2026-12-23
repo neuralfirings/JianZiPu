@@ -20,6 +20,8 @@ PAGE = """<!DOCTYPE html>
   <meta charset="utf-8">
   <meta name="robots" content="noindex">
   <title>JianZiPu Font: next release preview</title>
+  <link rel="icon" href="./vnext-favicon.ico" sizes="any">
+  <link rel="apple-touch-icon" sizes="180x180" href="./vnext-apple-touch-icon.png">
   <style>@font-face { font-family: 'JianZiPu'; src: url('./JianZiPu-vnext.ttf'); }</style>
   <script>window.EO_FORM_ID = 'dc6d7afe';</script>
   <script>window.FEEDBACK_URL = 'https://abc.supabase.co/functions/v1/feedback';
@@ -51,6 +53,14 @@ def test_a_frozen_page_talks_to_nothing_and_says_which_version_it_is():
     assert '<a href="https://github.com/o/r/releases/tag/v3.301">Release notes</a>' in out
     assert out.index("version-page-note") > out.index("<body>")
     assert '<tr id="1">' in out                       # no published glossary given: the page file's tables
+
+
+def test_a_frozen_page_has_the_font_pages_tab_icon_from_the_sites_root():
+    out = snapshot.freeze(PAGE, "3.301")
+    assert '<link rel="icon" href="../favicon.ico" sizes="any">' in out
+    assert 'href="../apple-touch-icon.png"' in out and "vnext-" not in out
+    page = PAGE.replace("./vnext-", "./")             # the font page's own links
+    assert 'href="../favicon.ico"' in snapshot.freeze(page, "3.301")
 
 
 def test_the_published_glossary_is_written_into_the_page():

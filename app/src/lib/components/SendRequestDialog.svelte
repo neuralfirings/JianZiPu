@@ -113,7 +113,7 @@
     onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.key === 'Escape' && step === 'form' && onclose()}>
     <h3 id="send-h">Send a Change Request</h3>
     {#if app.requestDraft}<p class="muted small">Your draft from {new Date(app.requestDraft.saved_at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}. Changes you made since are ticked.</p>{/if}
-    <p class="muted">The font's maintainer reviews it and keeps or skips each change. You can go on changing things after it's sent: a later change goes in a new request, on top of this one, and shows only what changed since.</p>
+    <p class="muted">The font's maintainer reviews it and approves or rejects each change. You can go on changing things after it's sent: a later change goes in a new request, on top of this one, and shows only what changed since.</p>
 
     <fieldset>
       <legend>Changes to send <span class="muted">{picked.length} of {items.length}</span></legend>

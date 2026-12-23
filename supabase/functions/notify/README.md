@@ -9,7 +9,8 @@ change; nothing is stored on the Resend dashboard.
 | --- | --- | --- |
 | A tester sends a Change Request | `new_request` | every admin (`profiles.role = 'admin'`) |
 | A tester withdraws one | `withdrawn` | every admin |
-| An admin reviews it, declines it, or it goes into a release candidate or a release | `status_changed` | the tester who sent it |
+| It goes into Next, a release candidate or a release | `status_changed` | the tester who sent it |
+| An admin saves its decisions (In review, Declined, In the glossary) | none: the admin writes and sends that email in Review's **Save decisions…** (`send-update`) | |
 
 `events.ts` decides which email a database change sends; `templates.ts` writes the
 subject, plain text and HTML (the same look as the auth emails in `supabase/emails/`);

@@ -1,5 +1,6 @@
 // The Builder on your own computer (localhost, 127.0.0.1) shows its tab icon on black instead of seal red, so its
-// tab is easy to tell from builder.jianzipufont.com's. The black copies are app/static/*-local.*.
+// tab is easy to tell from builder.jianzipufont.com's. The black copies are app/static/*-local.*, drawn by
+// scripts/favicons.mjs (`npm run favicons`), which also draws the font pages' (site/, swapped the same way there).
 
 export const isLocalHost = (host: string) => host === 'localhost' || host === '127.0.0.1' || host === '[::1]' || host.endsWith('.localhost');
 

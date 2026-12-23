@@ -31,10 +31,10 @@
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
   function outcome(r: ChangeRequest): string {
     const n = r.item_ids.length, kept = keptIds(r).length;
-    if (r.status === 'released') return r.release ? `${kept} of ${plural(n, 'change')} in v${r.release}` : `${kept} of ${plural(n, 'change')} kept in the glossary`;
+    if (r.status === 'released') return r.release ? `${kept} of ${plural(n, 'change')} in v${r.release}` : `${kept} of ${plural(n, 'change')} in the glossary`;
     if (r.status === 'in_next') return `${kept} of ${plural(n, 'change')} in Next, for the next release`;
     if (r.status === 'in_candidate') return `${kept} of ${plural(n, 'change')} in the v${r.release} release candidate`;
-    if (r.status === 'in_review' && Object.keys(r.decisions).length) return `${kept} of ${plural(n, 'change')} kept so far`;
+    if (r.status === 'in_review' && Object.keys(r.decisions).length) return `${kept} of ${plural(n, 'change')} approved so far`;
     return plural(n, 'change');
   }
   async function dropDraft() {
@@ -51,7 +51,7 @@
     try {
       const ok = await withdraw(hosted.client!, r.id);
       await app.refreshRequests();
-      pilot.say(ok ? `Withdrew "${r.title}". Its changes are your draft's again, to send another time.` : `"${r.title}" can't be withdrawn any more: the maintainer has kept some of its changes.`);
+      pilot.say(ok ? `Withdrew "${r.title}". Its changes are your draft's again, to send another time.` : `"${r.title}" can't be withdrawn any more: the maintainer has approved some of its changes.`);
     } catch (e) {
       err = (e as Error).message;
     }

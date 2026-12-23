@@ -736,6 +736,22 @@ def test_on_a_release_branch_the_live_glossary_is_written_with_the_released_spel
     assert 'data-g="lg_gou"' in cand["html"]                                          # the candidate's page has them
 
 
+def test_next_and_release_branches_take_the_released_files_and_the_others_their_own(monkeypatch):
+    # Publish from the local Builder on Next wrote Next's glyphs on the live page as if they were released
+    from jzpbuild import release, webserver
+    monkeypatch.setattr(webserver.SETTINGS, "hosted", False)
+    shown = {"origin/main:builder/inputs/components.csv": "glyph_name,latin,simplified\nlg_gou,k,勾\n", "origin/main:builder/VERSION": "3.200\n"}
+    monkeypatch.setattr(release, "git", lambda *a, **kw: shown[a[1]])
+    for branch, live in (("next", True), ("release/3.300", True), ("main", False), ("claude/next-page", False)):
+        monkeypatch.setattr(release, "current_branch", lambda *a, b=branch: b)
+        got = webserver._released_files()
+        assert bool(got) == live, branch
+        if got:
+            assert set(got[0]) == {"lg_gou"} and got[1] == "3.200"
+            if got[2]:
+                got[2].unlink()
+
+
 def test_on_a_release_branch_publish_is_told_what_the_released_font_has(monkeypatch, tmp_path):
     from fontTools.fontBuilder import FontBuilder
     from fontTools.ttLib.tables._g_l_y_f import Glyph
