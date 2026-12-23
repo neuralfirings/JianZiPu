@@ -33,6 +33,12 @@ export const STATUS_PILL: Record<RequestStatus, 'info' | 'draft' | 'saved' | 'da
   sent: 'info', in_review: 'info', in_next: 'draft', in_candidate: 'draft', released: 'saved', declined: 'danger', withdrawn: ''
 };
 export const OPEN: RequestStatus[] = ['sent', 'in_review'];
+/** The changes with no decision saved yet. */
+export const undecidedIds = (r: Pick<ChangeRequest, 'item_ids' | 'decisions'>) => r.item_ids.filter((id) => !r.decisions[id]);
+/** Still to review: an open request, or one whose approved changes went on (into Next, a candidate, a release)
+ *  while others in it have no decision yet: a big request reviewed in rounds. */
+export const toReview = (r: Pick<ChangeRequest, 'status' | 'item_ids' | 'decisions'>) =>
+  OPEN.includes(r.status) || (r.status !== 'declined' && r.status !== 'withdrawn' && undecidedIds(r).length > 0);
 
 /** The author can take it back until an admin keeps one of its changes. */
 export function canWithdraw(r: Pick<ChangeRequest, 'status' | 'decisions'>): boolean {
@@ -381,15 +387,22 @@ export function keptGlossary(r: Pick<ChangeRequest, 'bundle'>, kept: string[], f
 
 /** Admin: save the Approve / Reject decisions and the reply. All rejected declines the request. `inGlossary`:
  *  everything kept was a glossary change and is saved in the glossary already, so the request is done
- *  (released, with no font version): nothing of it waits for a release. */
-export async function saveDecisions(c: SupabaseClient, r: ChangeRequest, decisions: Record<string, Decision>, reply: string, inGlossary = false) {
+ *  (released, with no font version): nothing of it waits for a release. A request in Next, a candidate or a release
+ *  stays there while the round approves no more font changes (nor takes one back); with more, it's In review again,
+ *  for the next Add to Next (after its release came out, no longer that release's). Hands back where it stands now. */
+export async function saveDecisions(c: SupabaseClient, r: ChangeRequest, decisions: Record<string, Decision>, reply: string, inGlossary = false): Promise<Pick<ChangeRequest, 'status' | 'release'>> {
   const all = r.item_ids.every((id) => decisions[id] === 'skip');
   const now = new Date().toISOString();
+  const font = (d: Record<string, Decision>) => r.item_ids.filter((id) => d[id] === 'keep' && !isGlossaryId(id)).join('\n');
+  const stays = !OPEN.includes(r.status) && font(decisions) === font(r.decisions);
+  const status: RequestStatus = all ? 'declined' : inGlossary ? 'released' : stays ? r.status : 'in_review';
+  const again = r.status === 'released' && status === 'in_review';
   const { error } = await c.from(TABLE).update({
-    decisions, reply: reply.trim(), status: all ? 'declined' : inGlossary ? 'released' : 'in_review', reviewed_at: now,
+    decisions, reply: reply.trim(), status, reviewed_at: now, ...(again ? { release: null, released_at: null } : {}),
     ...(inGlossary && !all ? { released_at: now } : {})
   }).eq('id', r.id);
   if (error) throw new Error(error.message);
+  return { status, release: again ? null : r.release };
 }
 
 /** Admin: move requests on (into a release candidate, released). */

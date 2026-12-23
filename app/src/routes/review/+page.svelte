@@ -14,7 +14,7 @@
   import { diffBundle } from '$lib/merge';
   import { app } from '$lib/state.svelte';
   import { day, downloadZip, hhmm, markReviewed, pilot, reviewedMarks } from '$lib/pilot.svelte';
-  import { allRequests, isGlossaryId, keptIds, OPEN, saveDecisions, STATUS_LABEL, type ChangeRequest, type RequestStatus } from '$lib/requests';
+  import { allRequests, isGlossaryId, keptIds, saveDecisions, STATUS_LABEL, toReview, undecidedIds, type ChangeRequest, type RequestStatus } from '$lib/requests';
   import ReviewView from '$lib/components/ReviewView.svelte';
   import RequestStatusPill from '$lib/components/RequestStatus.svelte';
   import FeedbackInbox from '$lib/components/FeedbackInbox.svelte';
@@ -57,7 +57,7 @@
   let show = $state<'open' | RequestStatus | 'all'>('open');
   let current = $state<ChangeRequest | null>(null);
   let reply = $state('');
-  let shown = $derived((requests ?? []).filter((r) => show === 'all' || (show === 'open' ? OPEN.includes(r.status) : r.status === show)));
+  let shown = $derived((requests ?? []).filter((r) => show === 'all' || (show === 'open' ? toReview(r) : r.status === show)));
   $effect(() => {
     if (hosted.user && hosted.isAdmin && requests === null && app.design) void loadRequests();
   });
@@ -158,7 +158,8 @@
     const keptAll = Object.keys(d).filter((id) => d[id] === 'keep');
     const allDecided = r.item_ids.every((id) => d[id]);
     const onlyGlossary = app.glossaryDirect && allDecided && keptAll.length > 0 && keptAll.every(isGlossaryId);
-    await saveDecisions(hosted.client!, r, d, reply, onlyGlossary);
+    // where it stands now, too: the next round is saved on top of this one
+    Object.assign(r, await saveDecisions(hosted.client!, r, d, reply, onlyGlossary));
     r.reply = reply; r.decisions = d;
     glossNote = (onlyGlossary || !keptNow.length ? '' : ' Approved font changes go into the next release candidate.')
       + (!gloss.length || !app.glossaryDirect ? '' : ` Its glossary ${gloss.length === 1 ? 'change is' : 'changes are'} saved in the glossary${brought ? '' : ' already'}: Review and publish (Glyphs › Glossary) puts ${gloss.length === 1 ? 'it' : 'them'} on the font page.`);
@@ -216,7 +217,7 @@
   }
   const changesText = (r: ChangeRequest) => {
     const k = keptIds(r).length, n = r.item_ids.length;
-    const open = r.item_ids.filter((id) => !r.decisions[id]).length;
+    const open = undecidedIds(r).length;
     return !Object.keys(r.decisions).length ? `${n}` : open ? `${n} · ${k} approved · ${open} undecided` : `${n} · ${k} approved`;
   };
 
@@ -380,7 +381,7 @@
                 <td>{day(r.created_at)} {hhmm(r.created_at)}</td>
                 <td>{changesText(r)}</td>
                 <td><RequestStatusPill status={r.status} release={r.release} /></td>
-                <td class="acts"><button class={OPEN.includes(r.status) ? 'primary' : ''} onclick={() => openRequest(r)}>{OPEN.includes(r.status) ? 'Review' : 'Open'}</button></td>
+                <td class="acts"><button class={toReview(r) ? 'primary' : ''} onclick={() => openRequest(r)}>{toReview(r) ? 'Review' : 'Open'}</button></td>
               </tr>
             {/each}
           </tbody>
