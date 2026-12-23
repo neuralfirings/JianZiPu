@@ -9,11 +9,12 @@
   // lists the glyphs with spellings that no row shows (what the glossary check asks for); drag one into a
   // section to add it there. A character on its way into the font is a row too (a * for its glyph until it's
   // drawn): Review › Feedback links a request to its row by the row's id.
+  import { untrack } from 'svelte';
   import { fitJzp } from '$lib/jzpBox';
   import * as I from '$lib/icons';
   import { api, type WordPiece } from '$lib/api';
   import { app } from '$lib/state.svelte';
-  import { MARKERS } from '$lib/vertical';
+  import { MARKERS, verticalOnlyGlyphs } from '$lib/vertical';
   import { Hold } from '$lib/hold';
   import * as T from '$lib/typing';
   import { cleanCustom, exampleHtml, exampleText, footerHtml, glyphsOfRow, isCustom, isWord, leftOut, mainSpellings, markdown, markWordIn, meaningHtml, missingNotes, notesOf, marksGlyph, moveRow, newId, refuse, rowKey, rowName, usageFrom, usesOf, verticalTemplate,
@@ -24,7 +25,7 @@
   import { hosted } from '$lib/hosted.svelte';
   import Glyph from './Glyph.svelte';
   import { pageFont } from '$lib/pageFont';
-  import { JZP_WORD, jzpWords, withDrawnWords } from '$lib/glossaryDrafts';
+  import { JZP_WORD, jzpWords, trialDesign, withDrawnWords, type Extra } from '$lib/glossaryDrafts';
 
   let { q = '', focus = null, onnotice, onopen }: {
     q?: string;
@@ -68,11 +69,32 @@
 
   // ---------------------------------------------------------------- what a row shows
 
-  // (lib/glossaryCells.ts, with the Builder's spellings as they are now)
-  const cells = () => ({ typing: app.typing, verticalOnly: app.verticalOnly });
-  const asciiOf = (g: string) => C.asciiOf(app.typing, g);
-  const zhOf = (g: string) => C.zhOf(app.typing, g);
-  const pyOf = (g: string) => C.pyOf(app.typing, g);
+  /** A glyph the row names that this Builder's font hasn't got: kept from a Change Request and not released yet
+   *  (the glossary is saved apart from the font), or renamed or deleted elsewhere. */
+  const lost = (r: GRow) => glyphsOfRow(r).filter((g) => !app.known.has(g) && !(g in app.typing) && !(g in app.svgs));
+  /** Those glyphs as Next (or their approved Change Request) has them, so that their rows show whole. */
+  let extra = $state.raw<Extra>({ typing: {}, svgs: {}, areas: {} });
+  let lostKey = $derived([...new Set(Object.values(app.glossary).flat().flatMap(lost))].sort().join(' '));
+  $effect(() => {
+    void app.lines.next?.commit;
+    const key = lostKey;
+    let stale = false;
+    if (!key) extra = { typing: {}, svgs: {}, areas: {} };
+    else void untrack(() => app.waitingGlyphs(key.split(' '))).then((x) => { if (!stale) extra = x; }).catch(() => {});
+    return () => { stale = true; };
+  });
+  /** The spellings the rows are read with: the Builder's as they are now, and those glyphs'. */
+  let ty = $derived<T.Typing>({ ...extra.typing, ...app.typing });
+  let trial = $derived(app.design ? trialDesign(app.design, extra) : null);
+  let upright = $derived(verticalOnlyGlyphs(trial));
+  /** What a waiting row's words are typed with, and its drawings. */
+  let trialTyped = $derived({ rows: T.toRecords(ty), svgs: { ...app.extraSvgs, ...extra.svgs } });
+  let trialSvgs = $derived({ ...extra.svgs, ...app.svgs });
+  // (lib/glossaryCells.ts, with those spellings)
+  const cells = () => ({ typing: ty, verticalOnly: upright });
+  const asciiOf = (g: string) => C.asciiOf(ty, g);
+  const zhOf = (g: string) => C.zhOf(ty, g);
+  const pyOf = (g: string) => C.pyOf(ty, g);
   const colonFor = (...gs: string[]) => C.colonFor(cells(), ...gs);
   const alone = C.alone;
   const ascii = (r: GRow, s: Section) => C.ascii(cells(), r, s);
@@ -83,8 +105,8 @@
   function zhStack(r: GRow, s: Section): Stack {
     const all = (isCustom(r) ? r.custom.zh ?? '' : chinese(r, s)).split(' · ').map((x) => x.trim()).filter(Boolean);
     if (isCustom(r) || isWord(r)) return { main: all.slice(0, 1), rest: all.slice(1) };
-    const sp = T.get(app.typing, r.glyph), pre = alone(r, s) ? colonFor(r.glyph) : '';
-    const firsts = [T.spells(sp.simplified || T.shown(app.typing, r.glyph, 'simplified').value)[0], T.spells(sp.traditional)[0]];
+    const sp = T.get(ty, r.glyph), pre = alone(r, s) ? colonFor(r.glyph) : '';
+    const firsts = [T.spells(sp.simplified || T.shown(ty, r.glyph, 'simplified').value)[0], T.spells(sp.traditional)[0]];
     const main = [...new Set(firsts.filter(Boolean).map((z) => pre + z))].filter((z) => all.includes(z));
     if (!main.length) main.push(...all.slice(0, 1));
     return { main, rest: all.filter((z) => !main.includes(z)) };
@@ -107,11 +129,12 @@
   /** Why a row's glyph can't be drawn yet: it's in no area (a new glyph not added to one in Layouts). Its
    *  example then also keeps the colon, since only an area the font sets vertically drops it. */
   function noAreaNote(r: GRow): string {
+    if (lost(r).length) return '';                    // not in this font at all: the row says what it waits for
     const areas = Object.values(app.design?.areas ?? {});
-    const lost = glyphsOfRow(r).filter((g) => !areas.some((a) => a.glyphs.includes(g)));
-    if (!lost.length) return '';
-    const one = lost.length === 1;
-    return `${lost.join(', ')} ${one ? "isn't" : "aren't"} in an area yet, so the font can't draw ${one ? 'it' : 'them'}, and the row is typed after a colon. Add ${one ? 'it' : 'them'} to an area in Layouts › Area Properties: in a vertical one, the colon goes.`;
+    const out = glyphsOfRow(r).filter((g) => !areas.some((a) => a.glyphs.includes(g)));
+    if (!out.length) return '';
+    const one = out.length === 1;
+    return `${out.join(', ')} ${one ? "isn't" : "aren't"} in an area yet, so the font can't draw ${one ? 'it' : 'them'}, and the row is typed after a colon. Add ${one ? 'it' : 'them'} to an area in Layouts › Area Properties: in a vertical one, the colon goes.`;
   }
   /** Not in the glossary: glyphs with spellings that no row shows (vertical forms count as their partner),
    *  in the Glyphs screen's order; the search narrows it like the rows. Dragged as section OUT. */
@@ -125,14 +148,11 @@
   let outFolded = $state(false);
   /** The row a drag holds: a glossary row, or a glyph from Not in the glossary (a row of its own). */
   const dragged = (sid: string, i: number): GRow | undefined => (sid === OUT ? (outGlyphs[i] ? { glyph: outGlyphs[i] } : undefined) : rowsOf(sid)[i]);
-  /** A glyph the row names that this Builder's font hasn't got: kept from a Change Request and not released yet
-   *  (the glossary is saved apart from the font), or renamed or deleted elsewhere. */
-  const lost = (r: GRow) => glyphsOfRow(r).filter((g) => !app.known.has(g) && !(g in app.typing) && !(g in app.svgs));
   /** Not in the saved file at this place: marked until Save. */
   const changed = (sid: string, i: number) => JSON.stringify(saved[sid]?.[i] ?? null) !== JSON.stringify(rowsOf(sid)[i]);
   const matches = (r: GRow, s: Section) => {
     const t = q.trim().toLowerCase();
-    // a row whose glyph this font hasn't got has no spellings here: found by what was typed to add it, and by its
+    // a row whose glyph nothing here has spellings for: found by what was typed to add it, and by its
     // glyph's name without its tones (dui4an4_md: duian)
     const bare = glyphsOfRow(r).map((g) => g.replace(/_[a-z]+$/, '').replace(/\d/g, ''));
     return !t || [rowName(r), ...glyphsOfRow(r), ...bare, r.typed ?? '', ascii(r, s), chinese(r, s), pinyin(r), r.meaning ?? ''].join(' ').toLowerCase().includes(t);
@@ -415,25 +435,25 @@
    *  typed on its own after a colon (a vertical section's row, and a word anywhere). */
   const templateOf = (r: GRow, s: Section): [string, string] => {
     if (isCustom(r)) return ['', ''];
-    const t = r.usage || (s.usage && !isWord(r) ? s.usage : verticalTemplate(app.typing, r, app.verticalOnly)) || ['', ''];
+    const t = r.usage || (s.usage && !isWord(r) ? s.usage : verticalTemplate(ty, r, upright)) || ['', ''];
     // a line whose glyph has no spelling in that language (the placeholder * has no Chinese) is empty, not ":"
-    const sp = isWord(r) ? ['', ''] : mainSpellings(app.typing, r.glyph);
+    const sp = isWord(r) ? ['', ''] : mainSpellings(ty, r.glyph);
     return [t[0].includes('{}') && !sp[0] ? '' : t[0], t[1].includes('{}') && !sp[1] ? '' : t[1]];
   };
   /** What {} stands for in each language: the glyph's main spellings (a word has none: it's written out). */
-  const spellsOf = (r: GRow): [string, string] => (isWord(r) ? ['', ''] : mainSpellings(app.typing, r.glyph));
+  const spellsOf = (r: GRow): [string, string] => (isWord(r) ? ['', ''] : mainSpellings(ty, r.glyph));
   /** The example as typed in the font (ASCII, else Chinese), to draw it. */
   function exampleOf(r: GRow, s: Section): string {
     const [a, z] = templateOf(r, s), [sa, sz] = spellsOf(r);
     return a ? exampleText(a, sa) : z ? exampleText(z, sz) : '';
   }
   /** The example as shown: a word's own spelling marked <r>…</r> in it (one saved before words were). */
-  const shownTpl = (r: GRow, s: Section): [string, string] => (isWord(r) ? markWordIn(templateOf(r, s), app.typing, r.glyphs) : templateOf(r, s));
+  const shownTpl = (r: GRow, s: Section): [string, string] => (isWord(r) ? markWordIn(templateOf(r, s), ty, r.glyphs) : templateOf(r, s));
   /** The row's glyphs in red when the example has more in it than the row itself, a glyph or a word alike
    *  (s9k3 for 名, s9k6 daiqi for 带起; not :san or :daiqi on their own). */
   const marked = (r: GRow, s: Section) => marksGlyph(shownTpl(r, s));
   /** The glyphs to draw red: the row's, and their vertical forms (a word is typed after a colon). */
-  const marks = (r: GRow) => glyphsOfRow(r).flatMap((g) => [g, T.get(app.typing, g).vert_variant].filter(Boolean));
+  const marks = (r: GRow) => glyphsOfRow(r).flatMap((g) => [g, T.get(ty, g).vert_variant].filter(Boolean));
   /** Faded: a usage row showing its section's default example, not one of its own. */
   const shared = (r: GRow, s: Section) => !!s.usage && !isWord(r) && !r.usage;
   // ---------------------------------------------------------------- custom rows (every cell written by hand)
@@ -443,7 +463,7 @@
   /** The glyphs to draw red in an Output word: what its marked text types, and their vertical partners (the
    *  text alone may type a glyph's other form). */
   const outMarks = (p: { marked: string[] }) => p.marked.flatMap((m) => (typedAs[m] ?? '').split(' ').filter(Boolean))
-    .flatMap((g) => [g, T.get(app.typing, g).vert_variant, T.partners(app.typing)[g]].filter(Boolean) as string[]);
+    .flatMap((g) => [g, T.get(ty, g).vert_variant, T.partners(ty)[g]].filter(Boolean) as string[]);
   type CustomEdit = { sid: string; i: number; zh: string; ascii: string; pinyin: string; glyphs: string[]; input: string; output: string; pick: string; note: string | null;
     /** Advanced turned off on a custom row: it asks before it goes back to generated rows. */
     leaving?: boolean };
@@ -557,22 +577,30 @@
   /** Both lines typed, and they give different glyphs: the page's two spellings of it disagree. */
   const disagree = (r: GRow, s: Section) => {
     const [a, z] = lines(r, s);
-    return !!a && !!z && a in typedAs && z in typedAs && typedAs[a] !== typedAs[z];
+    if (!a || !z || !(a in typedAs) || !(z in typedAs) || typedAs[a] === typedAs[z]) return false;
+    // a waiting glyph's character may not be in the font built here (度: an empty box), which says nothing about the
+    // row: the box counts as that glyph, and the rest must still agree
+    const gone = lost(r), x = typedAs[a].split(' '), y = typedAs[z].split(' ');
+    const same = (p: string, q: string) => p === q || (p === '.notdef' && gone.includes(q)) || (q === '.notdef' && gone.includes(p));
+    return !(gone.length && x.length === y.length && x.every((g, i) => same(g, y[i])));
   };
   let drawKey = '';
   let drawTimer: ReturnType<typeof setTimeout> | null = null;
   $effect(() => {
-    const words = [...new Set(sections.filter((s) => !isFolded(s.id))
-      .flatMap((s) => rowsOf(s.id).flatMap((r) => [exampleOf(r, s), ...lines(r, s), ...outTokens(r)])).filter((w) => w && !(w in typedAs)))];
-    const typed = app.typedWith, design = app.design;
-    const key = JSON.stringify([words, typed.rows.length, Object.keys(typed.svgs)]);
-    if (!words.length || !design || key === drawKey) return;
+    const shown = sections.filter((s) => !isFolded(s.id)).flatMap((s) => rowsOf(s.id).map((r) => ({ r, s, gone: lost(r) })));
+    const wordsOf = (l: typeof shown) => [...new Set(l.flatMap(({ r, s }) => [exampleOf(r, s), ...lines(r, s), ...outTokens(r)]).filter((w) => w && !(w in typedAs)))];
+    // rows waiting for a glyph are laid out apart, with that glyph added, so that the others are typed as the font here does
+    const words = wordsOf(shown.filter((x) => !x.gone.length)), later = wordsOf(shown.filter((x) => x.gone.length && x.gone.every((g) => extra.svgs[g])));
+    const typed = app.typedWith, design = app.design, with_ = trialTyped, trialD = trial;
+    const key = JSON.stringify([words, later, typed.rows.length, Object.keys(typed.svgs)]);
+    if (!(words.length || later.length) || !design || key === drawKey) return;
     if (drawTimer) clearTimeout(drawTimer);
     drawTimer = setTimeout(async () => {
       drawKey = key;
       try {
-        const r = await api.words(design, words, typed);
-        if (r.ok) {
+        const got = await Promise.all([words.length ? api.words(design, words, typed) : null,
+          later.length && trialD ? api.words(trialD, later, with_).catch(() => null) : null]);
+        for (const r of got) if (r?.ok) {
           drawn = { ...drawn, ...Object.fromEntries(r.words.map((w) => [w.word, w.pieces])) };
           typedAs = { ...typedAs, ...Object.fromEntries(r.words.map((w) => [w.word, glyphsKey(w.glyphs)])) };
         }
@@ -580,7 +608,7 @@
     }, 250);
   });
   // a spelling or a drawing changed: draw the examples again
-  $effect(() => { JSON.stringify(app.typing); Object.keys(app.extraSvgs).join(); drawn = {}; typedAs = {}; drawKey = ''; });
+  $effect(() => { JSON.stringify(ty); Object.keys(trialTyped.svgs).join(); drawn = {}; typedAs = {}; drawKey = ''; });
 
   let editing = $state<string | null>(null);          // `${sid}:${i}:${'a' | 'z'}`
   let usageNote = $state<{ key: string; level: 'error' | 'warn'; text: string } | null>(null);
@@ -607,9 +635,10 @@
     if (!text) { if (r.usage) put(null); return; }
     usageBusy = key;
     try {
-      const typed = (await api.words(app.design, [text], app.typedWith)).words?.[0] as unknown as { glyphs: string[]; texts: string[]; clusters?: number[] } | undefined;
+      const waits = lost(r).length > 0 && trial;
+      const typed = (await api.words(waits || app.design, [text], waits ? trialTyped : app.typedWith)).words?.[0] as unknown as { glyphs: string[]; texts: string[]; clusters?: number[] } | undefined;
       if (!typed?.texts) { usageNote = { key, level: 'error', text: "It couldn't be typed: is the Builder's server running?" }; return; }
-      const u = usageFrom(text, typed, isWord(r) ? r.glyphs : r.glyph, app.typing);
+      const u = usageFrom(text, typed, isWord(r) ? r.glyphs : r.glyph, ty);
       if ('error' in u) { usageNote = { key, level: 'error', text: u.error }; return; }
       const zh = u.zh;                       // the language typed, whichever line it was typed on
       const otherLang = zh ? 'ASCII' : 'Chinese';
@@ -1035,7 +1064,7 @@
               {#if isCustom(r)}
               <td class="use"><div class="lines">{#each r.custom.input ?? [] as l, k (k)}<span class="line cl" class:mono={!/[\u3400-\u9fff]/.test(l)}>{@html C.redHtml(l)}</span>{/each}</div>
                 {#if gone.length}<span class="muted small waits"><I.Draft size={12} /> waits for {gone.join(', ')}</span>{/if}</td>
-              <td class="out">{#each r.custom.output ?? [] as l, k (k)}<span class="outline">{#each C.outParts(l) as p, j (j)}{#if drawn[p.word]}<GlossaryExample pieces={drawn[p.word]} mark={outMarks(p)} scale={OUT_SCALE} />{:else}<span class="muted mono small">{p.word}</span>{/if}{/each}</span>{/each}</td>
+              <td class="out">{#each r.custom.output ?? [] as l, k (k)}<span class="outline">{#each C.outParts(l) as p, j (j)}{#if drawn[p.word]}<GlossaryExample pieces={drawn[p.word]} mark={outMarks(p)} scale={OUT_SCALE} svgs={gone.length ? trialSvgs : undefined} />{:else}<span class="muted mono small">{p.word}</span>{/if}{/each}</span>{/each}</td>
               {:else}
               <td class="use" class:def={shared(r, s)}>
                   <div class="lines">
@@ -1054,7 +1083,7 @@
                       {/if}
                     {/each}
                   </div>
-                {#if gone.length}<span class="muted small waits" data-tip="This Builder's font has no {gone.join(', ')}. A glyph approved in a Change Request arrives with its release: until then the font page leaves this row out. If the glyph was renamed or deleted, edit the row or remove it."><I.Draft size={12} /> waits for {gone.join(', ')}</span>{/if}
+                {#if gone.length}<span class="muted small waits" data-tip="This Builder's font has no {gone.join(', ')}. {gone.every((g) => extra.typing[g] || extra.svgs[g]) ? 'The row shows it as Next or its approved Change Request has it. ' : ''}It arrives with its release: until then the font page leaves this row out. If the glyph was renamed or deleted, edit the row or remove it."><I.Draft size={12} /> waits for {gone.join(', ')}</span>{/if}
                 {#if usageBusy === key}<span class="small muted"><I.Working size={12} /> typing it…</span>{/if}
                 {#if disagree(r, s) && usageNote?.key !== key}
                   {@const [la, lz] = lines(r, s)}
@@ -1063,7 +1092,10 @@
                 {#if usageNote?.key === key}<span class="small note" class:bad={usageNote.level === 'error'} role="status">{#if usageNote.level === 'error'}<I.Problem size={12} />{:else}<I.Warn size={12} />{/if} {usageNote.text}</span>{/if}
               </td>
               <td class="out" class:def={shared(r, s)}>
-                {#if drawn[exampleOf(r, s)]}
+                {#if gone.length && drawn[exampleOf(r, s)]}
+                  <!-- not in this font: no glyph panel to open -->
+                  <GlossaryExample pieces={drawn[exampleOf(r, s)]} mark={marked(r, s) ? marks(r) : []} scale={OUT_SCALE} svgs={trialSvgs} />
+                {:else if drawn[exampleOf(r, s)]}
                   <button class="ga vert" data-picks onclick={(e) => openGlyph(r, `${key}:out`, e)} aria-label={isWord(r) ? `Choose a glyph of ${rowName(r)} to show` : `Show ${glyphsOfRow(r)[0]}`}
                     aria-haspopup={isWord(r) ? 'menu' : undefined} aria-expanded={isWord(r) ? picking?.key === `${key}:out` : undefined}
                     data-tip={picking?.key === `${key}:out` ? null : `${exampleOf(r, s)} as the font sets it · click: ${isWord(r) ? 'choose a glyph to show' : glyphsOfRow(r)[0]} in the glyph panel`}>

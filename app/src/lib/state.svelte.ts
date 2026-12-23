@@ -607,6 +607,30 @@ class DesignState {
   }
   private hintCache = new Map<string, string>();
   private hintStamp = '';
+  /** The glyphs glossary rows name that this font hasn't got (approved, on their way into a release), to show the
+   *  rows with: from Next as it is online, else (admins) from the Change Requests, never a rejected drawing or
+   *  spelling. Only to look at: nothing goes into the draft. */
+  async waitingGlyphs(names: string[]): Promise<RequestGlyphs> {
+    const out: RequestGlyphs = { typing: {}, svgs: {}, names: {}, areas: {} };
+    if (!names.length) return out;
+    if (this.lines.next) await this.loadLine('next').catch((e) => console.warn("Next's glyphs could not be read", e));
+    const next = this.lineData.next;
+    if (next) {
+      const partner = T.partners(next.typing);
+      for (const n of names) {
+        if (!next.svgs[n]) continue;
+        // with its other form: a vertical form is typed by its partner's spellings
+        for (const g of [n, partner[n], next.typing[n]?.vert_variant]) {
+          if (!g || g in this.typing || g in this.svgs) continue;
+          if (next.typing[g]) out.typing[g] = next.typing[g];
+          if (next.svgs[g]) out.svgs[g] = next.svgs[g];
+          out.areas![g] = Object.entries(next.design?.areas ?? {}).filter(([, a]) => a.glyphs.includes(g)).map(([a]) => a);
+        }
+      }
+    }
+    const kept = await this.keptGlyphs(names.filter((n) => !out.svgs[n]));
+    return { typing: { ...kept.typing, ...out.typing }, svgs: { ...kept.svgs, ...out.svgs }, names: kept.names, areas: { ...kept.areas, ...out.areas } };
+  }
   /** What the Change Requests know of glyphs this Builder hasn't got (admins), a rejected drawing or spelling left out. */
   private async keptGlyphs(names: string[]): Promise<RequestGlyphs> {
     const c = hosted.client;

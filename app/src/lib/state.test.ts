@@ -728,6 +728,29 @@ describe('the lines a draft can be on (lib/lines.ts)', () => {
     expect(app.bundle().svgs).toEqual({});                             // the draft itself changed nothing on Next
   });
 
+  it("a glossary row's glyph this font hasn't got is read from Next, with its other form, and nothing goes into the draft", async () => {
+    online();
+    const ghosts = nextDesign();
+    ghosts.areas.left.glyphs = [...ghosts.areas.left.glyphs, 'md_new', 'md_new_v'];
+    const plain = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.endsWith('/lines/next/n1.json')
+      ? new Response(JSON.stringify({ design: ghosts, svgs: { ...disk, md_new: NEXT_7, md_new_v: NEXT_7 },
+        glyphs: [{ glyph: 'md_new', svg: true, areas: ['left'], latin: 'xin', simplified: '新', vert_variant: 'md_new_v' }, { glyph: 'md_new_v', svg: true, areas: ['left'] }] })) : plain(url))));
+    await app.load();
+    const toStable = app.fontUpdate('stable');
+    await app.updateToFont(toStable, Object.fromEntries(toStable.map((i) => [i.id, true])), 'Move my draft to Stable', 'stable');
+    expect('md_new_v' in app.typing || 'md_new_v' in app.svgs).toBe(false);
+    app.lineData = { stable: app.lineData.stable };                    // Next's files not loaded yet
+    const before = JSON.stringify([app.typing, app.svgs, app.design]);
+    const x = await app.waitingGlyphs(['md_new_v', 'md_gone']);
+    expect(x.typing.md_new).toMatchObject({ latin: 'xin', simplified: '新', vert_variant: 'md_new_v' });
+    expect(x.svgs.md_new_v).toBe(NEXT_7);
+    expect(x.areas?.md_new_v).toEqual(['left']);
+    expect('md_gone' in x.svgs || 'md_gone' in x.typing).toBe(false);
+    expect(JSON.stringify([app.typing, app.svgs, app.design])).toBe(before);
+    expect(app.lineName).toBe('stable');
+  });
+
   it('starts on Stable while there is no Next online', async () => {
     online(null);
     await app.load();
