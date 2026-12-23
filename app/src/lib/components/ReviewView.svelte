@@ -377,14 +377,14 @@
     return (byKey.get(k) ?? []).some((i) => standOf(i.id) !== was(i)) || text(notes) !== text(drafted?.notes) || text(examples) !== text(drafted?.examples)
       || (!!seen && !seen.includes(k) && !!drafted?.seen.includes(k));
   }
-  /** What the list says under a glyph: unsaved changes, decisions in your draft that aren't on the request, or all of
-   *  them saved on the request (Feedback and Undecided are never saved on it). */
-  type Saved = 'unsaved' | 'draft' | 'saved' | '';
+  /** What the list says under a glyph: unsaved changes, an email has told the requester what's here now (Feedback
+   *  included), or everything approved or rejected but not emailed yet. Otherwise nothing: what's left is beside it. */
+  type Saved = 'unsaved' | 'emailed' | 'decided' | '';
   function savedState(k: string): Saved {
-    const its = byKey.get(k) ?? [], was = (i: Item) => saved?.[i.id];
+    const its = byKey.get(k) ?? [];
     if (isUnsaved(k)) return 'unsaved';
-    if (its.some((i) => (was(i) ? standOf(i.id) !== was(i) : picks[i.id] !== undefined))) return 'draft';
-    return its.length && its.every(was) ? 'saved' : '';
+    if (wasEmailed(k)) return 'emailed';
+    return its.length && its.every((i) => picks[i.id] !== undefined) ? 'decided' : '';
   }
   /** What Save decisions + email… covers, a glyph at a time, for the email (whatever the filters show). */
   function summary(cover: Set<string> = covers(), says: Map<string, Says> = new Map()): ReviewSummary {
@@ -425,7 +425,7 @@
     return decidedOwn(byKey.get(k) ?? []) || note || example ? JSON.stringify([d, note, example]) : '';
   }
   /** Its email has gone, and said what's here now. A review emailed before that was kept (null): what's saved on the request. */
-  const wasEmailed = (k: string) => (emailed ? !!said(k) && emailed[k] === said(k) : savedState(k) === 'saved');
+  const wasEmailed = (k: string) => (emailed ? !!said(k) && emailed[k] === said(k) : !!byKey.get(k)?.every((i) => saved?.[i.id] && standOf(i.id) === saved[i.id]));
   let osv = $derived(mode === 'decide' ? savedState(OTHER) : '');
   /** Not opened yet, or marked as unread (the blue dot): to come back to, so not reviewed. */
   const unread = (k: string) => k !== OTHER && !!seen && !seen.includes(k);
@@ -454,8 +454,8 @@
   }
   const clashed = (it: Item) => (mode === 'decide' ? clashes.has(it.id) : it.conflict);
   const SAVED = {
-    saved: { text: 'Saved', tip: 'These decisions are saved on the request' },
-    draft: { text: 'In your draft', tip: "Saved in your draft, which only admins see. It isn't on the request yet: Save decisions + email… puts it there" },
+    emailed: { text: 'Emailed', tip: 'An email has told the requester what you have here now' },
+    decided: { text: 'Decided', tip: "All of it is approved or rejected, and saved. No email has told the requester yet: Save decisions + email… does" },
     unsaved: { text: 'Unsaved', tip: 'Has changes that aren\'t saved: Save draft keeps them, Save decisions + email… puts decisions on the request' }
   };
   /** Why a glyph's line in the list says Conflict, under what's decided. */
@@ -577,7 +577,13 @@
     return out;
   }
   /** Save decisions + email…: the covered changes as they stand (null: undecided), and the email's summary, examples drawn. */
+  let writing = $state(false);                           // its words are being laid out: a few seconds on a big request
   async function decideNow() {
+    if (writing) return;
+    writing = true;
+    try { await writeEmail(); } finally { writing = false; }
+  }
+  async function writeEmail() {
     const cover = covers(), s = summary(cover, await saysOf(items.filter((i) => coveredBy(cover, i))));
     const d = Object.fromEntries(items.filter((i) => coveredBy(cover, i)).map((i) => [i.id, picks[i.id] === undefined ? null : picks[i.id] ? 'keep' : 'skip'] as const));
     for (const g of s.glyphs) if (g.example) { try { g.exampleSvg = await drawExample(g.example); } catch { g.exampleSvg = null; } }
@@ -1166,7 +1172,7 @@
         {#if draftState}<span class="small" class:muted={!unsaved} class:dirty={unsaved}>{#if unsaved}<I.Draft size={12} /> {/if}{draftState}</span>{/if}
         <button onclick={ondraft} disabled={draftBusy} data-tip="Your own copy of the review so far: Approve / Reject, your notes, the glyphs you've read and your reply. The requester doesn't see it. Nothing is saved until you press it.">Save draft</button>
       {/if}
-      <button class="primary" onclick={() => void decideNow()} data-tip="Write the email to the requester about the selected glyphs (none selected: all of them) from your notes, then send it and save their decisions on the request">Save decisions + email…</button>
+      <button class="primary" onclick={() => void decideNow()} disabled={writing} aria-busy={writing} data-tip="Write the email to the requester about the selected glyphs (none selected: all of them) from your notes, then send it and save their decisions on the request">{writing ? 'Writing the email…' : 'Save decisions + email…'}</button>
     </div>
   {:else if mode === 'mine' && phone.on && items.length}
     <!-- a phone: Send stays in reach at the bottom while the list scrolls -->
@@ -1188,7 +1194,7 @@
 </div>
 
 {#snippet savedLine(sv: Saved)}
-  {#if sv}<span class="sv {sv}" data-tip={SAVED[sv].tip}>{#if sv === 'saved'}<I.Check size={11} />{:else}<I.Draft size={11} />{/if} {SAVED[sv].text}</span>{/if}
+  {#if sv}<span class="sv {sv}" data-tip={SAVED[sv].tip}>{#if sv === 'emailed'}<I.Mail size={11} />{:else if sv === 'decided'}<I.Check size={11} />{:else}<I.Draft size={11} />{/if} {SAVED[sv].text}</span>{/if}
 {/snippet}
 
 <style>
@@ -1228,9 +1234,9 @@
   .tickall { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border); font-size: var(--t-small); }
   .tickall label { display: inline-flex; align-items: center; gap: var(--space-2); }
   .sv { display: inline-flex; align-items: center; gap: 2px; font-size: var(--t-caption); }
-  .sv.saved { color: var(--status-saved); }
+  .sv.emailed { color: var(--status-saved); }
   .gname.pending .key { font-weight: 700; }
-  .sv.draft { color: var(--ink-muted); }
+  .sv.decided { color: var(--ink-muted); }
   .key.oth { font-family: inherit; }
   .dirty { display: inline-flex; align-items: center; gap: 3px; color: var(--status-draft); }
   .sv.unsaved { color: var(--status-draft); }

@@ -296,20 +296,20 @@ describe('ReviewView', () => {
       const lines = () => [...document.querySelectorAll('.glist ul .gname')].map((x) => [x.classList.contains('pending'), x.querySelector('.sv')?.textContent?.trim() ?? '']);
       const head = (t: string) => { button(t, document.querySelector('.ghead')!).click(); flushSync(); };
       const save = () => { drafted.v = { picks: { ...v.choices.v }, notes: { ...v.notes.v }, examples: { ...v.examples.v }, seen: [...v.seen.v!] }; flushSync(); };
-      expect(lines()).toEqual([[false, ''], [false, 'Saved']]);          // opening a glyph is no change
+      expect(lines()).toEqual([[false, ''], [false, 'Decided']]);        // opening a glyph is no change
       expect(v.edited.v).toBe(false);
       head('Reject');
       expect(lines()[0]).toEqual([true, 'Unsaved']);
       expect(v.edited.v).toBe(true);
       save();
-      expect(lines()).toEqual([[false, 'In your draft'], [false, 'Saved']]);
+      expect(lines()).toEqual([[false, 'Decided'], [false, 'Decided']]);
       expect(v.edited.v).toBe(false);
       head('Undecided');                                               // taken back: the draft still has Reject
       expect(lines()[0]).toEqual([true, 'Unsaved']);
-      head('Feedback'); save();                                        // never saved on the request, so nothing to say
+      head('Feedback'); save();                                        // not decided, and not emailed: nothing to say
       expect(lines()[0]).toEqual([false, '']);
       v.notes.v = { md_n: 'Too thin' }; flushSync();
-      expect(lines()).toEqual([[true, 'Unsaved'], [false, 'Saved']]);
+      expect(lines()).toEqual([[true, 'Unsaved'], [false, 'Decided']]);
       save();
       expect(lines()[0]).toEqual([false, '']);
       v.examples.v = { md_n: 'cao' }; flushSync();
@@ -321,7 +321,7 @@ describe('ReviewView', () => {
       button('Next').click(); flushSync(); head('Undecided');          // the request says approved
       expect(lines()[1]).toEqual([true, 'Unsaved']);
       save();
-      expect(lines()[1]).toEqual([false, 'In your draft']);
+      expect(lines()[1]).toEqual([false, '']);
       unmount(c);
     });
     it('decide: the email gets the drawing of a glyph whose spelling alone changed too', async () => {
@@ -332,8 +332,10 @@ describe('ReviewView', () => {
       const c = mount(ReviewView, { target: document.body, props: { bundle, mode: 'decide', name: 'Mei', ondecide: (_d: unknown, s: unknown) => { sum = s as typeof sum; } } });
       flushSync();
       button('Approve', document.querySelector('.ghead')!).click(); flushSync();
-      button('Save decisions + email…').click();
+      button('Save decisions + email…').click(); flushSync();
+      expect(button('Writing the email…').disabled).toBe(true);        // it can take a few seconds
       await vi.waitFor(() => expect(sum).not.toBeNull());
+      await vi.waitFor(() => expect(button('Save decisions + email…').disabled).toBe(false));
       expect(sum!.glyphs.map((x) => [x.glyph, x.svg])).toEqual([['md_7', font.md_7]]);
       unmount(c);
     });
@@ -351,8 +353,10 @@ describe('ReviewView', () => {
       const open = (p: object) => { const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', decisions: { 'glyph:md_o': 'keep' }, saved: { 'glyph:md_o': 'keep' }, ondecide: (_d: unknown, s: { emailed?: Record<string, string> }) => { sum = s; }, ...p } }); flushSync(); return c; };
       const ticks = () => [...document.querySelectorAll<HTMLInputElement>('.tick input')].map((x) => x.checked);
       const reviewed = () => button('Reviewed, not emailed');
+      const labels = () => [...document.querySelectorAll('.glist ul .gname')].map((x) => x.querySelector('.sv')?.textContent?.trim() ?? '');
       // md_o was saved without an email
       let c = open({});
+      expect(labels()).toEqual(['', 'Decided']);
       reviewed().click(); flushSync();
       expect(ticks()).toEqual([false, true, false]);
       document.querySelector<HTMLInputElement>('.tickall input')!.click(); flushSync();
@@ -367,11 +371,18 @@ describe('ReviewView', () => {
       unmount(c);
       // the next round: both have gone, until something about one changes
       const fbk = { 'glyph:md_n': 'feedback', 'spelling:md_n': 'feedback', 'design:member:a:md_n': 'feedback', 'glyph:md_o': 'keep' };
-      c = open({ decisions: fbk, emailed });
+      c = open({ decisions: fbk, emailed, drafted: { picks: fbk, notes: {}, examples: {}, seen: [] } });
+      expect(labels()).toEqual(['Emailed', 'Emailed']);                  // Feedback too
       expect(reviewed().disabled).toBe(true);
       button('Reject', document.querySelector('.ghead')!).click(); flushSync();
       reviewed().click(); flushSync();
       expect(ticks()).toEqual([true, false, false]);
+      expect(labels()).toEqual(['Unsaved', 'Emailed']);
+      unmount(c);
+      // changed and saved since its email: not emailed as it is now
+      const no = { ...fbk, 'glyph:md_n': 'skip', 'spelling:md_n': 'skip', 'design:member:a:md_n': 'skip' };
+      c = open({ decisions: no, emailed, drafted: { picks: no, notes: {}, examples: {}, seen: [] } });
+      expect(labels()).toEqual(['Decided', 'Emailed']);
       unmount(c);
       // emailed before this was kept: what's saved on the request counts as gone
       c = open({ decisions: fbk, emailed: null });

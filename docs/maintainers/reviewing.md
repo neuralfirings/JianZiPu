@@ -119,9 +119,11 @@ the tester's guide. In short:
    *Conflict* under it when your Builder has changed the glyph too), and
    **Feedback** and **Undecided** at the top list them. A **bold** name with
    *Unsaved* under it has changes you haven't saved: what you decided, its note,
-   its example, or marking it as unread. **Save draft** clears it: a decision then
-   says *In your draft* until it's on the request, and *Saved* once it is. Drag
-   the list's right edge to make it wider or narrower.
+   its example, or marking it as unread. **Save draft** clears it. *Decided* means
+   all of it is approved or rejected, but no email has told the author yet;
+   *Emailed* means one has told them what's there now, Feedback included (change
+   it and it's no longer Emailed). Neither: something is still undecided, or has
+   Feedback you haven't emailed. Drag the list's right edge to make it wider or narrower.
    In By glyph, write **Your note** on a glyph as you go (too thin, not needed,
    send it again): the notes go into the email at step 7, and only admins see
    them until then. A blue dot marks an unread glyph, as in
