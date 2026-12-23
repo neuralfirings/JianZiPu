@@ -14,7 +14,7 @@ import { day, fontOf, pilot } from './pilot.svelte';
 import { allRequests, keptGlossary, myRequests, openRequestOf, requestGlyphs, stacked, type ChangeRequest, type RequestDraft, type RequestGlyphs } from './requests';
 import { isNetworkError } from './net';
 import { renameIn, renameProblem, type RenameImpact } from './rename';
-import { BOX, drawDrafts, jzpWords, piecesGlyphs, planDrafts, trialTyping, type DraftPlan, type PageDraft, type Undrawn } from './glossaryDrafts';
+import { BOX, drawDrafts, jzpWords, piecesGlyphs, planDrafts, trialDesign, trialTyping, type DraftPlan, type PageDraft, type Undrawn } from './glossaryDrafts';
 import { exampleSvg, fitToInk } from './exampleSvg';
 import { drawingOf, drawnAs } from './twins';
 import { changeNote, GlossaryConflict, loadGlossary, loadVersion, publish as publishGlossaryFile, publishedVersion, saveGlossary, type GlossaryDoc, type GlossaryVersion, type Rendered, type Waiting } from './glossaryStore';
@@ -506,13 +506,13 @@ class DesignState {
     return api.glossaryRender(this.glossary, this.glossaryLayout);
   }
   /** The rows a publish leaves out because the font lacks a glyph, drawn as drafts for the page: each one's
-   *  example laid out by the design here, from the drawings here (a draft's included). A glyph that's only in
-   *  a kept Change Request is drawn alone from that request's file, a word with one laid out with it added. A row whose
+   *  example laid out by the design here, from the drawings here (a draft's included), so any Builder draws them alike:
+   *  a glyph that's only in a kept Change Request is laid out from that request's file, in the areas it puts it in. A row whose
    *  glyph was rejected goes as not yet available, never with the rejected drawing. `undrawn`: the rows that stay off the page. */
   async glossaryDrafts(doc: GlossaryDoc, waiting: Waiting[]): Promise<{ drafts: PageDraft[]; undrawn: Undrawn[] }> {
     if (!this.design || !waiting.length) return { drafts: [], undrawn: [] };
     const extra = await this.keptGlyphs(waiting.flatMap((w) => w.glyphs).filter((g) => !this.typing[g] || !this.svgs[g]));
-    const { plans, undrawn } = planDrafts(waiting, doc.rows, doc.layout, this.typing, this.svgs, this.verticalOnly, extra);
+    const { plans, undrawn } = planDrafts(waiting, doc.rows, doc.layout, this.typing, this.svgs, verticalOnlyGlyphs(trialDesign(this.design, extra)), extra);
     const words = [...new Set(plans.filter((p) => !p.trial).map((p) => p.word).filter(Boolean))];
     const laid: Record<string, WordPiece[]> = {};
     if (words.length) {
@@ -529,9 +529,7 @@ class DesignState {
     const words = [...new Set(plans.map((p) => p.word).filter(Boolean))];
     if (!this.design || !words.length) return {};
     const names = [...new Set([...Object.keys(extra.names), ...Object.keys(extra.typing)])];
-    const design = clone(this.design), boxes = [...new Set(plans.flatMap((p) => p.boxes ?? []))];
-    for (const g of new Set(plans.flatMap((p) => p.glyphs)))
-      for (const a of extra.areas[g] ?? []) if (design.areas[a] && !design.areas[a].glyphs.includes(g)) design.areas[a].glyphs.push(g);
+    const design = trialDesign(this.design, extra), boxes = [...new Set(plans.flatMap((p) => p.boxes ?? []))];
     try {
       const res = await api.words(design, words, { rows: T.toRecords(trialTyping(this.typing, extra, names)),
         svgs: { ...(this.buildInputs()?.svgs ?? {}), ...extra.svgs, ...Object.fromEntries(boxes.map((g) => [g, BOX])) } });

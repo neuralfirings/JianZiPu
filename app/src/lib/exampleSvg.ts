@@ -46,6 +46,15 @@ export function exampleLine(words: { pieces: WordPiece[] }[], svgs: SvgMap, gap 
   return out.length ? exampleSvg(out, svgs, []) : null;
 }
 
+/** One glyph's drawing as a picture of its own: its file, the frame grown to hold strokes that reach past it. */
+export function glyphSvg(svg: string): string {
+  const g = parseSvg(svg);
+  if (!g) return svg;
+  const box = g.viewBox.split(/[\s,]+/).map(Number), grown = frameWithInk(box, g.inner);
+  if (grown.every((n, i) => n === box[i])) return svg;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${grown.join(' ')}" width="${grown[2]}" height="${grown[3]}">${g.inner}</svg>\n`;
+}
+
 /** A glyph's frame (its viewBox: x, y, width, height), grown to hold its ink: a stroke can reach past the frame it's drawn
  *  in, and a picture of the frame alone would cut it off. `inner`: its shapes. As it is where nothing can measure it. */
 export function frameWithInk([x, y, w, h]: number[], inner: string, doc: Document | undefined = typeof document === 'undefined' ? undefined : document): number[] {

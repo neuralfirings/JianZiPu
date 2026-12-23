@@ -4,10 +4,10 @@
 // the public `glossary` bucket). The next release's page (site/vnext.html; index.html leaves them out) shows each as a faded Draft row in its place, under Coming next,
 // until a release brings its glyph and the row is typed like the rest.
 import * as T from './typing';
-import { exampleSvg } from './exampleSvg';
+import { exampleSvg, glyphSvg } from './exampleSvg';
 import { glyphsOfRow, isCustom, isWord, marksGlyph, rowExampleMarked, rowName, rowTemplate, type GlossaryLayout, type GlossaryRows, type GRow } from './glossary';
 import type { Waiting } from './glossaryStore';
-import type { WordPiece } from './api';
+import type { Design, WordPiece } from './api';
 
 type SvgMap = Record<string, string>;
 
@@ -32,9 +32,10 @@ export type DraftPlan = Omit<PageDraft, 'svg'> & {
   word: string;
   /** The glyphs drawn red in it. */
   mark: string[];
-  /** A glyph known only from a kept Change Request (not in this Builder's design): drawn alone, from this file. */
+  /** A glyph known only from a kept Change Request (not in this Builder's design): drawn alone, from this file, while
+   *  how to type it isn't settled, or when its example can't be laid out here (`trial`). */
   alone?: string;
-  /** A word with a glyph this Builder hasn't got: laid out with the requests' glyphs added (`trialTyping`), an
+  /** An example with a glyph this Builder hasn't got: laid out with the requests' glyphs added (`trialTyping`), an
    *  empty box standing for each of `boxes`. */
   trial?: true;
   boxes?: string[];
@@ -71,6 +72,14 @@ export function trialTyping(typing: T.Typing, extra: Extra, glyphs: string[]): T
     out[g] = s;
   }
   return out;
+}
+
+/** The design with the requests' glyphs put in the areas their requests put them in, to lay a trial word out. */
+export function trialDesign(design: Design, extra: Extra): Design {
+  const areas = { ...design.areas };
+  for (const [g, at] of Object.entries(extra.areas ?? {}))
+    for (const a of at) if (areas[a] && !areas[a].glyphs.includes(g)) areas[a] = { ...areas[a], glyphs: [...areas[a].glyphs, g] };
+  return { ...design, areas };
 }
 
 /** What a row that isn't available yet waits for, in words: the glyphs with no approved drawing, else no spelling. */
@@ -132,7 +141,12 @@ export function planDrafts(waiting: Waiting[], rows: GlossaryRows, layout: Gloss
       ascii: sp.every((x) => x.latin) ? sp.map((x) => T.main(x.latin)).join('') : null, meaning: row.meaning || null,
       section: w.section, after: before ? short(before, t) || null : null, glyphs, ...later
     };
-    if (!here && !isWord(row)) {                 // known only from a Change Request: no design for it here, so the glyph alone
+    if (!here && !isWord(row)) {                 // known only from a Change Request
+      const typed = lacks.length ? null : rowExampleMarked(row, trial, usage, verticalOnly), word = typed ? plain(typed[1] || typed[0]) : '';
+      if (word) {                                // all of it approved: its example, laid out with the request's glyph added
+        plans.push({ ...base, example, word, mark: marksGlyph(rowTemplate(row, trial, usage, verticalOnly)) ? glyphs : [], trial: true, alone: glyphs[0] });
+        continue;
+      }
       plans.push({ ...base, example: later.waits ? example : null, word: '', mark: [], ...(noDrawing.length ? {} : { alone: glyphs[0] }) });
       continue;
     }
@@ -156,19 +170,21 @@ export function drawDrafts(plans: DraftPlan[], laid: Record<string, WordPiece[]>
     trialLaid: Record<string, WordPiece[]> = {}):
     { drafts: PageDraft[]; undrawn: Undrawn[] } {
   const drafts: PageDraft[] = [], undrawn: Undrawn[] = [];
+  const whole = (g: string) => { const s = svgs[g] ?? extraSvgs[g]; return s ? glyphSvg(s) : null; };
   for (const p of plans) {
     const { word, mark, alone, trial, boxes = [], ...d } = p;
     if (trial || (d.waits && !alone)) {
       const pieces = trial ? trialLaid[word] : undefined, used = pieces ? piecesGlyphs(pieces, control) : [];
       // a picture only when every box is in it: a word missing a part says nothing of what's missing
-      const pic = pieces && boxes.every((g) => used.includes(g))
-        ? exampleSvg(pieces, { ...extraSvgs, ...svgs, ...Object.fromEntries(boxes.map((g) => [g, BOX])) }, [], control) : null;
+      const pic = pieces && [...boxes, ...(alone ? [alone] : [])].every((g) => used.includes(g))
+        ? exampleSvg(pieces, { ...extraSvgs, ...svgs, ...Object.fromEntries(boxes.map((g) => [g, BOX])) }, mark, control) : null;
       if (pic) drafts.push({ ...d, svg: fit(pic), ...(d.example ? {} : { whole: true as const }) });
+      else if (alone && whole(alone)) drafts.push({ ...d, example: null, svg: whole(alone) });
       else if (d.waits) drafts.push({ ...d, svg: null });
       else undrawn.push({ section: p.section, name: p.zh, why: `${d.glyphs.filter((g) => !svgs[g]).join(', ') || 'one of its glyphs'} is only in a Change Request, and the word couldn't be laid out with it here` });
       continue;
     }
-    const svg = alone ? (svgs[alone] ?? extraSvgs[alone] ?? null) : laid[word] ? exampleSvg(laid[word], svgs, mark, control) : null;
+    const svg = alone ? whole(alone) : laid[word] ? exampleSvg(laid[word], svgs, mark, control) : null;
     if (svg) drafts.push({ ...d, svg: alone ? svg : fit(svg) });
     else undrawn.push({ section: p.section, name: p.zh, why: `its example ${word} couldn't be drawn (check it in Build & test)` });
   }

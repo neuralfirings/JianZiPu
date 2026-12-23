@@ -771,10 +771,11 @@
         var offer = latest && latest.tag && latest.ttf && newer(latest.version, released) ? latest : null;
         var next = g[3] && g[3].ttf ? base + '/storage/v1/object/public/lines/' + g[3].ttf : null;
         var url = rc ? files + 'rc/' + encodeURIComponent(rc) + '.ttf' : offer ? files + offer.ttf + '?v=' + encodeURIComponent(offer.date || '') : next || VNEXT;
-        useFont(url);              // loads on its own: fonts.ready waits for it before the notation shows
+        var loaded = useFont(url); // loads on its own: fonts.ready waits for it before the notation shows
         window.JZP_OFFER = offer;
-        // with Next's font: the glyphs it has drawn (what Put Next online lists), for the draft rows it has already
-        return { url: url, offer: offer, nextGlyphs: !rc && !offer && next && Array.isArray(g[3].glyphs) ? g[3].glyphs : null };
+        // with Next's font: the glyphs it has drawn (what Put Next online lists), for the draft rows it has already;
+        // drawn: whether that font is the one the page got (it falls back to ./JianZiPu-vnext.ttf)
+        return { url: url, offer: offer, drawn: loaded.then(function (u) { return u === url; }), nextGlyphs: !rc && !offer && next && Array.isArray(g[3].glyphs) ? g[3].glyphs : null };
       });
       // the glossary: a candidate's (written with its spellings) while the page offers it, else the published one
       window.JZP_GLOSSARY = !base ? Promise.resolve(null) : Promise.all([got, window.JZP_FONT]).then(function (all) {
@@ -4717,7 +4718,7 @@
             + (py ? '<span><span class="k">拼音</span>' + esc(py) + '</span>' : '') + (def ? '<span class="m">' + esc(def) + '</span>' : '') + '</div>';
           ctxBox.hidden = false;
         } else if (comment) {
-          var drawn = !!g.drawing;
+          var drawn = !!(g.drawing || g.typed);
           $('fb-title').textContent = 'Comment on ' + g.zh.split(' · ')[0];
           $('fb-sub').textContent = (g.stage === 'planned' || g.stage === 'waits' ? 'A character on its way into the font.' : g.stage === 'test' ? 'In the test font for ' + g.release + '.' : g.inNext ? 'Its draft design, in the vNext font.' : 'Its draft design.')
             + ' Comments come to me; they aren\'t shown on the page.';
@@ -4903,6 +4904,15 @@
         }).catch(function () { /* left one em wide */ });
       }
       function ghostPicture(g) {
+        // Next's font has it: its example typed in the font this page draws with, as in the rows below. The picture
+        // stored at Publish only if that font couldn't be loaded.
+        if (g.typed) {
+          var j = marked(g.typed, '', 'jzp'); j.className = 'gh-live';
+          if (window.JZP_NO_MARKS) j.textContent = j.textContent;      // Safari: a <r> inside breaks the word up
+          j.appendChild(document.createTextNode(' '));                 // its width, as the page gives every jzp
+          g.fontDrawn.then(function (ok) { if (!ok) { g.typed = null; j.replaceWith(ghostPicture(g)); } });
+          return j;
+        }
         if (g.drawing) {
           var im = document.createElement('img'); im.className = 'gh-draw' + (g.example || g.whole ? ' word' : ''); im.src = g.drawing; im.loading = 'lazy';
           // a whole example word is drawn in the font's units (1000 to the em): show it at the size the
@@ -4915,6 +4925,21 @@
         }
         var nd = document.createElement('div'); nd.className = 'gh-notdrawn'; nd.textContent = g.stage === 'waits' ? 'not yet available' : 'not drawn yet';
         return nd;
+      }
+      // a line as the Builder wrote it: <r>…</r> round what's red (the row's spelling, when the example has
+      // more in it than the row; marks the example makes red, like a chord's |), the rest as plain text
+      function marked(line, own, tag) {
+        var t = el(tag || 'txs');
+        if (line.indexOf('<r>') < 0) {          // from before the marks were sent: the spelling, if there's more
+          var at = own && line.trim() !== own ? line.indexOf(own) : -1;
+          if (at < 0) { t.textContent = line; return t; }
+          line = line.slice(0, at) + '<r>' + own + '</r>' + line.slice(at + own.length);
+        }
+        line.split(/(<r>[^<]*<\/r>)/).forEach(function (part) {
+          var m = /^<r>([^<]*)<\/r>$/.exec(part);
+          if (m) t.appendChild(el('r', '', m[1])); else if (part) t.appendChild(document.createTextNode(part.replace(/<\/?r>/g, '')));
+        });
+        return t;
       }
       function el(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
       // the glossary's own tables (the ones with row IDs), and the subtitle id each sits under (glossary-1e → 1e)
@@ -4970,26 +4995,11 @@
         var inn = slip.appendChild(el('div', 'ex-in'));
         // its example, typed as the page's other rows show it (中文 then ASCII, its own spelling in red);
         // the drawing is then the whole word. Without one, at test, its spelling alone.
-        // a line as the Builder wrote it: <r>…</r> round what's red (the row's spelling, when the example has
-        // more in it than the row; marks the example makes red, like a chord's |), the rest as plain text
-        var marked = function (line, own) {
-          var t = el('txs');
-          if (line.indexOf('<r>') < 0) {          // from before the marks were sent: the spelling, if there's more
-            var at = own && line.trim() !== own ? line.indexOf(own) : -1;
-            if (at < 0) { t.textContent = line; return t; }
-            line = line.slice(0, at) + '<r>' + own + '</r>' + line.slice(at + own.length);
-          }
-          line.split(/(<r>[^<]*<\/r>)/).forEach(function (part) {
-            var m = /^<r>([^<]*)<\/r>$/.exec(part);
-            if (m) t.appendChild(el('r', '', m[1])); else if (part) t.appendChild(document.createTextNode(part.replace(/<\/?r>/g, '')));
-          });
-          return t;
-        };
         if (g.example) {
           if (g.example[0]) inn.appendChild(marked(g.example[0], g.zh.split(' · ')[0]));
           if (g.example[1]) inn.appendChild(marked(g.example[1], g.ascii));
         } else if (g.stage === 'test' && g.ascii) inn.appendChild(el('txs', '', g.ascii));
-        slip.appendChild(el('span', 'ex-arrow', g.drawing ? '→' : ''));
+        slip.appendChild(el('span', 'ex-arrow', g.drawing || g.typed ? '→' : ''));
         slip.appendChild(el('div', 'ex-out')).appendChild(ghostPicture(g));
         var m = tr.appendChild(el('td', 'meaning'));
         m.appendChild(el('span', 'gh-badge ' + g.stage + (g.inNext ? ' in-next' : ''), STAGE[g.stage](g)));
@@ -5094,6 +5104,7 @@
         if (!draftWords) return;
         // and the Output of a custom row, written by hand, when the font can't write it yet (drawn without its red)
         document.querySelectorAll('td.meaning jzp, .glossary-desc jzp, .glossary-subdesc jzp, .glossary-notes jzp, .gh-def jzp, .ex-out jzp').forEach(function (j) {
+          if (j.classList.contains('gh-live')) return;      // a draft row Next's font draws itself
           var w = j.textContent.trim(), svg = Object.prototype.hasOwnProperty.call(draftWords, w) && draftWords[w];   // the page gives each word a space after it
           if (typeof svg !== 'string' || !svg) return;
           var hint = draftHints && Object.prototype.hasOwnProperty.call(draftHints, w) && draftHints[w];
@@ -5122,6 +5133,13 @@
             d.stage = d.waits ? 'waits' : 'draft'; d.glyphs = d.glyphs || [];
             // Next's font (the one this page draws with) has every glyph it's drawn with: Draft (vNext)
             d.inNext = d.glyphs.length > 0 && d.glyphs.every(function (n) { return inFont.indexOf(n) >= 0; });
+            // so its example is typed in that font (one published without an example: its own spelling, 中文 and ASCII).
+            // A custom row's Output is written apart from its example, so it keeps its picture.
+            var custom = ((g.file && g.file.rows && g.file.rows[d.section]) || []).some(function (r) { return r.custom && (r.glyphs || []).join() === d.glyphs.join(); });
+            if (d.inNext && d.stage === 'draft' && !custom) {
+              if (!d.example) d.example = [d.zh.split(' · ')[0], d.ascii || ''];
+              d.typed = d.example[1] || d.example[0]; d.fontDrawn = got[1].drawn;
+            }
             return d;
           });
         });
@@ -5302,6 +5320,7 @@
       const isSafariEngine = isWebKit && (isiOS || isDesktopSafari);
     
       if (isSafariEngine) {
+        window.JZP_NO_MARKS = true;       // for a <jzp> made later (a draft row's)
         function stripR() {
           document.querySelectorAll("jzp").forEach(el => {
             el.innerHTML = el.innerHTML

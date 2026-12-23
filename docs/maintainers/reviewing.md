@@ -242,7 +242,8 @@ your own edits in Glyphs › Glossary ──Save──▶ a glossary version (no
   leaves them out) as a faded **Draft (not live yet)** row, with its
   words and a picture of its example, drawn from the glyphs in your Builder
   (`drafts.json` in the `glossary` bucket). A glyph that's only in a Change Request
-  is drawn from the request. Visitors can comment on a
+  is drawn from the request, its example laid out the same way. Once Next's font has
+  the glyph, `/vnext` types the example in that font instead of showing the picture. Visitors can comment on a
   draft: to ask for comments, send them `https://jianzipufont.com/vnext#coming`,
   which opens the page with **Show only these** on, listing just the drafts.
   Once a release has the glyph, the row is typed like the rest, by
