@@ -27,6 +27,7 @@
   import { sideView, SideWords } from '$lib/rowSides.svelte';
   import type { GRow } from '$lib/glossary';
   import { glossaryCard, spellingCells, type Cell, type RowCard } from '$lib/reviewCells';
+  import DrawingChange from './DrawingChange.svelte';
   import GlossaryRowFull from './GlossaryRowFull.svelte';
   import GlossaryRowsDiff from './GlossaryRowsDiff.svelte';
   import { footerHtml, glyphsOfRow, markdown, metaSummary, sectionSummary, titlesSummary } from '$lib/glossary';
@@ -824,6 +825,7 @@
                 {#if v.status === 'changed'}<SvgText {beside} text={svgOf(v.theirs)} ghost={svgOf(v.base ?? v.current)} label="Before / After" />{/if}
               {/if}
             </div>
+            {#if v.status === 'changed' && svgOf(v.base ?? v.current) && svgOf(v.theirs)}<DrawingChange before={svgOf(v.base ?? v.current)!} after={svgOf(v.theirs)!} />{/if}
           {:else if v.kind === 'spelling'}
             <table class="cells">
               <thead><tr><th></th><th>before</th><th>{afterLabel}</th>{#if v.conflict && !readOnly}<th>your Builder now</th>{/if}</tr></thead>

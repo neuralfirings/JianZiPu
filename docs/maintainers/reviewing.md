@@ -63,7 +63,9 @@ the tester's guide. In short:
    web server.
 3. **Review** a request. You see:
    - at the top: who sent it, their notes, and how they want to be credited;
-   - then each change, before and after: glyphs drawn over each other,
+   - then each change, before and after: glyphs drawn over each other
+     (a line under them says what changed, *Moved 1 unit right, the same shape*,
+     and **Show changes** rings and zooms in on each spot that differs),
      spellings side by side, design changes with sample words and the JSON, and
      glossary rows whole, before and after, as the font page has them (中文,
      ASCII, 拼音, Input, Output, Definition), the cells that changed marked. Each row
