@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { exampleSvg, frameWithInk, pastAll, pastBox } from './exampleSvg';
+import { boxSize, exampleSvg, frameWithInk, pastAll, pastBox } from './exampleSvg';
 
 const SVG = '<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><path d="M0 0h9v9z"/></svg>';
 
@@ -31,7 +31,15 @@ describe('frameWithInk', () => {
     expect(pastBox(svg('a'))).toEqual({ l: 0.22, t: 0.25, r: 0, b: 0 });
     at({ x: 0, y: 0, width: 128, height: 200 });
     expect(pastBox(svg('b'))).toEqual({ l: 0, t: 0, r: 0.3, b: 0 });          // only touching an edge isn't past it
-    expect(pastAll([svg('a'), null, svg('b')])).toEqual({ l: 0.22, t: 0.25, r: 0.3, b: 0 });
+    const room = pastAll([svg('a'), null, svg('b')]);
+    expect([room.l, room.t, room.r, room.b].map((n) => Math.round(n * 100) / 100)).toEqual([0.22, 0.25, 0.3, 0]);
+    // a 350 box beside a 660 one: at its own size, so what reaches past it stays inside the bigger
+    at({ x: 0, y: -70, width: 350, height: 420 });
+    const small = '<svg viewBox="0 0 350 350"><path id="s" d="M0 0"/></svg>';
+    expect(boxSize(small)).toBe(350);
+    expect(pastBox(small).t).toBeGreaterThan(0.2);
+    at({ x: 0, y: 0, width: 660, height: 660 });
+    expect(pastAll([small, '<svg viewBox="0 0 660 660"><path id="t" d="M0 0"/></svg>'])).toEqual({ l: 0, t: 0, r: 0, b: 0 });
     expect(pastBox(undefined)).toEqual({ l: 0, t: 0, r: 0, b: 0 });
   });
   it('stays as it is where nothing can measure it', () => {

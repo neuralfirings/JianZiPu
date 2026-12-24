@@ -88,8 +88,18 @@ export function pastBox(svg: string | null | undefined): Past {
   pasts.set(svg!, out);
   return out;
 }
-/** The room several drawings of one box need between them, so shown side by side their boxes line up. */
-export const pastAll = (svgs: (string | null | undefined)[]): Past => svgs.map(pastBox)
+/** A drawing's box size (its longer side), in its own units, which are the font's: a drawing isn't scaled to its area,
+ *  so one in a 350 box is about half the size of one in a 660 box. 0: no drawing. */
+export function boxSize(svg: string | null | undefined): number {
+  const g = parseSvg(svg ?? undefined), [, , w, h] = g ? g.viewBox.split(/[\s,]+/).map(Number) : [0, 0, 0, 0];
+  return Math.max(w, h) || 0;
+}
+/** The room drawings need round one box as big as the biggest of theirs, each at its own size with its bottom left
+ *  corner on the box's (where the font puts it), so shown side by side they line up. */
+export const pastAll = (svgs: (string | null | undefined)[]): Past => svgs.filter((s) => boxSize(s)).map((s) => {
+  const p = pastBox(s), m = boxSize(s) / Math.max(...svgs.map(boxSize));
+  return { l: p.l * m, b: p.b * m, t: Math.max(0, m * (1 + p.t) - 1), r: Math.max(0, m * (1 + p.r) - 1) };
+})
   .reduce((a, p) => ({ l: Math.max(a.l, p.l), t: Math.max(a.t, p.t), r: Math.max(a.r, p.r), b: Math.max(a.b, p.b) }), { l: 0, t: 0, r: 0, b: 0 });
 
 /** The example's frame moved onto its ink (measured in the page), a little padding round it, so no

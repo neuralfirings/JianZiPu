@@ -35,6 +35,8 @@ describe('what changed, in words', () => {
     expect(changeText(change({ kind: 'moved', dx: 1, dy: -2.04, spots: [spot({})] }))).toBe('Moved 1 unit right and 2 units up, the same shape.');
     expect(changeText(change({ kind: 'moved', dx: -0.1 }))).toBe('Moved 0.1 units left, the same shape.');
     expect(changeText(change({ kind: 'resized', sx: 1.03, sy: 0.99 }))).toBe('The same shape, 3% wider and 1% shorter.');
+    expect(changeText(change({ kind: 'resized', sx: 1.886, sy: 1.886, nearly: true, frames: [[0, 0, 350, 350], [0, 0, 660, 660]] }))).toBe('Nearly the same shape, 1.9 times the size in the font. Its box went from 350 × 350 to 660 × 660.');
+    expect(changeText(change({ kind: 'resized', sx: 0.95, sy: 0.95 }))).toBe('The same shape, 5% smaller in the font.');
     expect(changeText(change({ kind: 'same' }))).toBe('Looks the same: no difference big enough to see, only in the file.');
     expect(changeText(change({ kind: 'same', points: [20, 21] }))).toContain('(1 more point in its outline)');
     expect(changeText(change({ kind: 'same', frames: [[0, 0, 350, 350], [0, 0, 700, 700]] }))).toContain('Its box went from 350 × 350 to 700 × 700.');

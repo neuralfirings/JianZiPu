@@ -68,11 +68,13 @@ export function spots(before: Ink, after: Ink): Spot[] {
 }
 
 export type Change = {
-  /** The area compared: the frame, grown to both drawings' ink. */
+  /** The area compared: both frames, grown to both drawings' ink. */
   area: Box;
   /** same: nothing anyone could see; moved / resized: the whole drawing, its shape as it was; else redrawn in `spots`. */
   kind: 'same' | 'moved' | 'resized' | 'redrawn';
   dx: number; dy: number; sx: number; sy: number;
+  /** moved / resized: its shape changed a little too. */
+  nearly?: boolean;
   /** In the drawing's units, the biggest first. */
   spots: Spot[];
   /** Ink added less ink taken away, as a part of what was there. */
@@ -120,8 +122,10 @@ export function changeText(c: Change): string {
   const [a, b] = c.points, [f, g] = c.frames;
   const frame = f[2] !== g[2] || f[3] !== g[3] ? ` Its box went from ${n1(f[2])} × ${n1(f[3])} to ${n1(g[2])} × ${n1(g[3])}.` : '';
   if (c.kind === 'same') return `Looks the same: no difference big enough to see, only in the file${a === b ? '' : ` (${b > a ? b - a : a - b} ${b > a ? 'more' : 'fewer'} point${Math.abs(b - a) === 1 ? '' : 's'} in its outline)`}.${frame}`;
-  if (c.kind === 'moved') return `Moved ${[c.dx && `${units(n1(c.dx))} ${c.dx > 0 ? 'right' : 'left'}`, c.dy && `${units(n1(c.dy))} ${c.dy > 0 ? 'down' : 'up'}`].filter(Boolean).join(' and ')}, the same shape.${frame}`;
-  if (c.kind === 'resized') return `The same shape, ${[c.sx !== 1 && `${pc(c.sx - 1)} ${c.sx > 1 ? 'wider' : 'narrower'}`, c.sy !== 1 && `${pc(c.sy - 1)} ${c.sy > 1 ? 'taller' : 'shorter'}`].filter(Boolean).join(' and ')}.${frame}`;
+  if (c.kind === 'moved') return `Moved ${[c.dx && `${units(n1(c.dx))} ${c.dx > 0 ? 'right' : 'left'}`, c.dy && `${units(n1(c.dy))} ${c.dy > 0 ? 'down' : 'up'}`].filter(Boolean).join(' and ')}, ${c.nearly ? 'nearly ' : ''}the same shape.${frame}`;
+  const both = Math.abs(c.sx - c.sy) < 0.01 * c.sx, s = (c.sx + c.sy) / 2;
+  if (c.kind === 'resized' && both) return `${c.nearly ? 'Nearly the' : 'The'} same shape, ${s >= 1.5 || s <= 0.67 ? `${n1(s)} times the size` : `${pc(s - 1)} ${s > 1 ? 'bigger' : 'smaller'}`} in the font.${frame}`;
+  if (c.kind === 'resized') return `${c.nearly ? 'Nearly the' : 'The'} same shape, ${[c.sx !== 1 && `${pc(c.sx - 1)} ${c.sx > 1 ? 'wider' : 'narrower'}`, c.sy !== 1 && `${pc(c.sy - 1)} ${c.sy > 1 ? 'taller' : 'shorter'}`].filter(Boolean).join(' and ')}.${frame}`;
   const ink = Math.abs(c.ink) >= 0.01 ? `, ${pc(c.ink)} ${c.ink > 0 ? 'more' : 'less'} ink` : '';
   if (allOver(c)) return `Changed all over${ink}.${frame}`;
   if (c.spots.length === 1) return `${spotText(c.spots[0], c.area)}.${frame}`;
@@ -135,12 +139,13 @@ export function changeText(c: Change): string {
 export const canCompare = () => typeof OffscreenCanvas !== 'undefined' && typeof Image !== 'undefined';
 
 const boxOf = (viewBox: string) => viewBox.split(/[\s,]+/).map(Number) as Box;
-/** A drawing's shapes in the frame `to`: a file whose frame is another size is drawn to fit it, as the font does. */
+/** A drawing's shapes beside one in the frame `to`, where the font puts them: at their own size (the font doesn't scale a
+ *  drawing), the frames' bottom left corners together (builder/jzpbuild/glyphs.py measures up from the bottom). */
 function shapes(svg: string, to: Box): string | null {
   const g = parseSvg(svg);
   if (!g) return null;
   const f = boxOf(g.viewBox);
-  return f.every((n, i) => n === to[i]) ? g.inner : `<g transform="translate(${to[0]} ${to[1]}) scale(${to[2] / f[2]} ${to[3] / f[3]}) translate(${-f[0]} ${-f[1]})">${g.inner}</g>`;
+  return f.every((n, i) => n === to[i]) ? g.inner : `<g transform="translate(${to[0] - f[0]} ${to[1] + to[3] - f[1] - f[3]})">${g.inner}</g>`;
 }
 async function picture(inner: string, [x, y, w, h]: Box, k: number): Promise<Ink> {
   const pw = Math.max(1, Math.round(w * k)), ph = Math.max(1, Math.round(h * k)), img = new Image();
@@ -176,10 +181,11 @@ async function compare(before: string, after: string): Promise<Change | null> {
   const pb = parseSvg(before), pa = parseSvg(after);
   if (!canCompare() || !pb || !pa) return null;
   const frame = boxOf(pb.viewBox), b = shapes(before, frame)!, a = shapes(after, frame)!, ib = inkBox(b), ia = inkBox(a);
-  const area = frameWithInk(frameWithInk(frame, b), a) as Box, k = 1000 / Math.max(area[2], area[3]);
+  const fa = boxOf(pa.viewBox), w = Math.max(frame[2], fa[2]), h = Math.max(frame[3], fa[3]);
+  const area = frameWithInk(frameWithInk([frame[0], frame[1] + frame[3] - h, w, h], b), a) as Box, k = 1000 / Math.max(area[2], area[3]);
   const [was, now] = await Promise.all([picture(b, area, k), picture(a, area, k)]);
   const sum = (i: Ink) => i.a.reduce((n, v) => n + v, 0) / 255;
-  const found = spots(was, now), c: Change = { area, kind: 'redrawn', dx: 0, dy: 0, sx: 1, sy: 1, points: [pointsIn(before), pointsIn(after)], frames: [frame, boxOf(pa.viewBox)],
+  const found = spots(was, now), c: Change = { area, kind: 'redrawn', dx: 0, dy: 0, sx: 1, sy: 1, points: [pointsIn(before), pointsIn(after)], frames: [frame, fa],
     ink: (sum(now) - sum(was)) / Math.max(1, sum(was)), spots: found.map((s) => ({ ...s, x: area[0] + s.x / k, y: area[1] + s.y / k, w: s.w / k, h: s.h / k, at: [area[0] + s.at[0] / k, area[1] + s.at[1] / k] as [number, number] })) };
   if (ib && ia) {
     // moved or resized as a whole: the old drawing put where the new one is looks just like it
@@ -188,7 +194,10 @@ async function compare(before: string, after: string): Promise<Change | null> {
     if (!sameSize || dx || dy) {
       const sx = r(ia[2] - ib[2]) ? ia[2] / ib[2] : 1, sy = r(ia[3] - ib[3]) ? ia[3] / ib[3] : 1;
       const put = `<g transform="translate(${ia[0]} ${ia[1]}) scale(${sx} ${sy}) translate(${-ib[0]} ${-ib[1]})">${b}</g>`;
-      if (!spots(await picture(put, area, k), now).length) return sameSize ? { ...c, kind: 'moved', dx, dy } : { ...c, kind: 'resized', sx, sy };
+      const left = spots(await picture(put, area, k), now), much = (l: Spot[]) => l.reduce((n, s) => n + s.added + s.taken, 0);
+      // what's left is little, and far less than was different: an edge drawn a hair apart, a point moved
+      const nearly = left.length > 0 && !left.some((s) => s.hole) && much(left) < 0.02 * sum(now) && much(left) < much(found) / 4;
+      if (!left.length || nearly) return { ...c, ...(sameSize ? { kind: 'moved', dx, dy } : { kind: 'resized', sx, sy }), ...(nearly && { nearly }) };
     }
   }
   return found.length ? c : { ...c, kind: 'same' };

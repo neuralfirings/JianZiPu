@@ -46,7 +46,9 @@
         <div class="big" style="width:{w * k}px;height:{h * k}px">
           <canvas use:paint={{ area: c.area, size: BIG }} style="width:{w * k}px;height:{h * k}px" aria-label="Before and after, drawn over each other"></canvas>
           <svg viewBox="0 0 {w * k} {h * k}" width={w * k} height={h * k} aria-hidden="true">
-            <rect class="frame" x={(c.frames[0][0] - x) * k} y={(c.frames[0][1] - y) * k} width={c.frames[0][2] * k} height={c.frames[0][3] * k} />
+            {#each c.frames as f, i (i)}
+              {#if i || f[2] !== c.frames[1][2] || f[3] !== c.frames[1][3]}<rect class="frame" class:was={!i} x={(c.frames[0][0] - x) * k} y={(c.frames[0][1] + c.frames[0][3] - f[3] - y) * k} width={f[2] * k} height={f[3] * k} />{/if}
+            {/each}
             {#each ringed as s, i (i)}
               {@const r = Math.max(12, (Math.hypot(s.w, s.h) / 2) * k + 6)}
               {@const cx = (s.x + s.w / 2 - x) * k}
@@ -58,12 +60,12 @@
         </div>
         <div class="side">
           <p class="muted small key"><span class="sw new"></span> added <span class="sw old"></span> taken away <span class="sw both"></span> the same</p>
-          {#if !ringed.length}
+          {#if !ringed.length && !(c.kind === 'resized' && Math.max(Math.abs(c.sx - 1), Math.abs(c.sy - 1)) > 0.05)}
             <figure>
               <canvas use:paint={{ area: closeUp(c), size: SMALL }} style="width:{SMALL}px;height:{SMALL}px" aria-hidden="true"></canvas>
               <figcaption>One edge, close up</figcaption>
             </figure>
-          {:else}
+          {:else if ringed.length}
             <div class="spots">
               {#each ringed as s, i (i)}
                 <figure>
@@ -87,6 +89,7 @@
   .big canvas, .big svg { position: absolute; inset: 0; }
   .big svg { overflow: visible; }
   .frame { fill: none; stroke: var(--border); }
+  .frame.was { stroke: var(--ov-before); stroke-dasharray: 4 3; }
   circle { fill: none; stroke: var(--ov-measure); stroke-width: 2; }
   text { fill: var(--ov-measure); font: 600 var(--t-small) var(--font-serif); }
   .side { flex: 1; min-width: 200px; display: flex; flex-direction: column; gap: var(--space-4); }
