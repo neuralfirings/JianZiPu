@@ -409,6 +409,7 @@
   let others = $derived(shown.filter((i) => !glyphsOf(i).length));
   /** Glyphs: Find, by name or by how it's typed. */
   let find = $state('');
+  const LACKS = "It's approved, but its vertical form is a new glyph in this request that isn't";
   /** decide: the list's filters. Ones of a kind widen the list (Approved or Rejected), different kinds narrow it
    *  (Approved, and Emailed). A glyph is under each decision any part of it has. */
   const FILTERS = [
@@ -421,7 +422,8 @@
     { id: 'saved', kind: 'saved', label: 'Saved, not emailed', tip: 'Has a decision, Feedback, a note or an example, all saved, that no email has told the requester about yet', is: (k: string) => !!said(k) && !wasEmailed(k) && !isUnsaved(k) },
     { id: 'emailed', kind: 'saved', label: 'Emailed', tip: 'An email has told the requester what you have here now', is: (k: string) => wasEmailed(k) && !isUnsaved(k) },
     { id: 'note', kind: 'note', label: 'With a note', tip: 'You wrote a note on it', is: (k: string) => !!noteOf(k).trim() },
-    { id: 'clash', kind: 'clash', label: 'Conflicts', tip: 'Your Builder has changed some of it too since the request was sent', is: (k: string) => (byKey.get(k) ?? []).some(clashed) }
+    { id: 'clash', kind: 'clash', label: 'Conflicts', tip: 'Your Builder has changed some of it too since the request was sent', is: (k: string) => (byKey.get(k) ?? []).some(clashed) },
+    { id: 'lacks', kind: 'lacks', label: 'Needs another glyph', tip: LACKS, is: (k: string) => !!lacks(k) }
   ];
   const stands = (k: string, s: Stand) => (byKey.get(k) ?? []).some((i) => standOf(i.id) === s);
   let filters = $state<string[]>([]);
@@ -536,6 +538,27 @@
     const untyped = news.filter((g) => picks[`spelling:${g}`] === false);
     return untyped.length ? `Shows as “Not yet available” on jianzipufont.com/vnext until there's an approved way to type ${list(untyped)}.` : null;
   }
+  /** decide: the new glyph an entry links to as its vertical form, and what of it isn't approved: its drawing (the link
+   *  is left out of the font until there is one: requests.ts untilDrawn) or its place in an area (it can't be placed). */
+  type Need = { g: string; drawing: boolean; place: boolean; now: Stand | null };
+  function needOf(it: Item): Need | null {
+    if (mode !== 'decide' || it.kind !== 'spelling') return null;
+    const g = it.fields.find((f) => f.field === 'vert_variant')?.theirs, gi = g ? items.find((i) => i.id === `glyph:${g}`) : undefined;
+    if (!g || gi?.status !== 'added') return null;
+    const places = items.filter((i) => i.kind === 'design' && i.unit.type === 'member' && i.unit.glyph === g && i.status === 'added');
+    return { g, drawing: picks[gi.id] === true, place: places.every((i) => picks[i.id] === true), now: allAre([gi, ...places]) };
+  }
+  const met = (n: Need) => n.drawing && n.place;
+  /** The other way round: the glyphs whose entries, in this request, link to a new glyph as their vertical form. */
+  const linkedFrom = (it: Item): string[] => (mode !== 'decide' || it.kind !== 'glyph' || it.status !== 'added' ? []
+    : items.flatMap((i) => (i.kind === 'spelling' && needOf(i)?.g === it.key ? [i.key] : [])));
+  /** The glyph an approved entry of this one needs, that isn't approved (null: none). */
+  const lacks = (k: string): string | null => {
+    for (const i of byKey.get(k) ?? []) { const n = picks[i.id] === true ? needOf(i) : null; if (n && !met(n)) return n.g; }
+    return null;
+  };
+  let lacking = $derived(mode === 'decide' ? glyphGroups.filter((g) => lacks(g.glyph)).map((g) => g.glyph) : []);
+  const STANDS: Record<Stand, string> = { keep: 'approved', skip: 'rejected', feedback: 'marked Feedback', open: 'undecided' };
   /** A glyph's thumbnail: its new drawing, else the one it has. */
   function thumbOf(g: { glyph: string; items: Item[] }): string | undefined {
     const gi = g.items.find((i) => i.kind === 'glyph');
@@ -933,6 +956,20 @@
             <p class="muted small sharedrow"><I.Info size={14} /> Contains multiple new characters: {#each glyphsOf(it) as g, i (g)}{#if i}{', '}{/if}{#if g === selected?.glyph}<b class="mono">{g}</b>{:else}<button class="link mono" onclick={() => { sel = g; staying = null; }}>{g}</button>{/if}{/each}. It's one change: what you set here applies under each of them.</p>
           {/if}
           {#if waitsFor(it)}<p class="muted small sharedrow"><I.Info size={14} /> {waitsFor(it)}</p>{/if}
+          {#if needOf(it)}
+            {@const n = needOf(it)!}
+            {#if picks[it.id] === true && !met(n)}
+              <div class="banner draft needs"><span class="ic"><I.Warn /></span>
+                <span>Needs {@render glyphLink(n.g)}, a new glyph in this request: {n.drawing ? "its place in an area isn't approved, so the font can't place it." : "its drawing isn't approved. Until it is, this link is left out of the font."}</span>
+                <button class="sm" onclick={() => pick(items.find((i) => i.id === `glyph:${n.g}`)!, true)} data-tip="Approve its drawing, its Character entry, its place in an area and its glossary row">Approve {n.g} too</button></div>
+            {:else}
+              <p class="muted small sharedrow"><I.Info size={14} /> Depends on {@render glyphLink(n.g)}, a new glyph in this request ({n.now ? STANDS[n.now] : 'partly approved'}).</p>
+            {/if}
+          {/if}
+          {#each linkedFrom(it) as from (from)}
+            {@const s = standOf(`spelling:${from}`)}
+            <p class="muted small sharedrow"><I.Info size={14} /> The vertical form of {@render glyphLink(from)}, whose Character entry links to it ({STANDS[s]}).{#if s !== 'keep' && picks[it.id] === true}{' '}The font uses it as that once the entry is approved too.{/if}</p>
+          {/each}
           {#if reverting?.id === it.id}
             {@const rv = reverting!}
             <div class="banner draft" role="alert">
@@ -1123,7 +1160,7 @@
               <span class="th"><SvgText text={thumbOf(g)} size={40} /></span>
               <span class="gname" class:pending={sv === 'unsaved'}><span class="key">{#if seen && !seen.includes(g.glyph)}<span class="unseen" data-tip="Unread: not opened yet, or marked as unread" aria-label="Unread"></span>{/if}{g.glyph}{#if noteOf(g.glyph).trim()} <span class="hasnote" data-tip="Has a note" aria-label="Has a note"><I.Note size={12} /></span>{/if}</span><span class="muted small">{(g.items.find((i) => i.kind === 'glyph') ?? g.items[0]).status}{#if typedAs(g.glyph)}{' · '}<span class="mono">{typedAs(g.glyph).split(' · ')[0]}</span>{/if}</span>{@render savedLine(sv)}</span>
               <span class="gsts"><span class="gst {st.cls}" data-tip={st.tip || undefined}>
-                {#if st.cls === 'saved'}<I.Check size={12} />{:else if st.cls === 'danger'}<I.Close size={12} />{:else if st.cls === 'info'}<I.Info size={12} />{:else if st.cls === 'open'}<I.Undecided size={12} />{:else if st.cls === 'fb'}<I.Feedback size={12} />{/if}{st.text}</span>{#if g.items.some(clashed)}<span class="gst draft clash" data-tip={conflictTip}><I.Warn size={12} />Conflict</span>{/if}</span>
+                {#if st.cls === 'saved'}<I.Check size={12} />{:else if st.cls === 'danger'}<I.Close size={12} />{:else if st.cls === 'info'}<I.Info size={12} />{:else if st.cls === 'open'}<I.Undecided size={12} />{:else if st.cls === 'fb'}<I.Feedback size={12} />{/if}{st.text}</span>{#if g.items.some(clashed)}<span class="gst draft clash" data-tip={conflictTip}><I.Warn size={12} />Conflict</span>{/if}{#if lacks(g.glyph)}<span class="gst draft" data-tip="Approved, but its vertical form {lacks(g.glyph)} isn't"><I.Warn size={12} />Needs another</span>{/if}</span>
             </button></li>
           {:else}
             <li class="muted small nomatch">{glyphGroups.length ? 'No glyph matches.' : 'No glyph changes shown.'}</li>
@@ -1213,7 +1250,7 @@
   {#if mode === 'decide' && items.length}
     <div class="applybar" bind:this={barEl}>
       <span class="counts"><span class="c app"><I.Check size={13} /> {`Approved ${keeping.length}`}</span>{' · '}<span class="c rej"><I.Close size={13} /> {`Rejected ${skipped.length}`}</span>{' · '}<span class="c fbk"><I.Feedback size={13} /> {`Feedback ${feedback.length}`}</span>{' · '}<span class="c open"><I.Undecided size={13} /> {`Undecided ${undecided.length}`}</span></span>
-      <span class="muted small grow">{grouped && ticked.length ? `Save decisions + email… saves the ${ticked.length} selected: approved and rejected go on the request, feedback and undecided stay undecided. The rest stay in your draft.` : 'Select glyphs in the list to save and email some of them; none selected takes all of them. Nothing goes into the font yet.'}</span>
+      <span class="muted small grow">{#if grouped && lacking.length}<button class="link small lackbar" onclick={() => { find = ''; setFilters(['lacks']); sel = lacking[0]; staying = null; }} data-tip="{lacking.join(', ')}: {LACKS}. Show {lacking.length === 1 ? 'it' : 'them'}"><I.Warn size={13} /> {lacking.length === 1 ? '1 approved glyph needs' : `${lacking.length} approved glyphs need`} another</button><br />{/if}{grouped && ticked.length ? `Save decisions + email… saves the ${ticked.length} selected: approved and rejected go on the request, feedback and undecided stay undecided. The rest stay in your draft.` : 'Select glyphs in the list to save and email some of them; none selected takes all of them. Nothing goes into the font yet.'}</span>
       <button onclick={() => (beforeTry ? beforeTry(tryIt) : tryIt())} data-tip="Bring the changes you're approving, and the undecided ones, into your Builder as unsaved changes, and see them in Build & test. Undo takes them back out.">Try in Build & test</button>
       {#if ondraft}
         {#if draftState}<span class="small" class:muted={!unsaved} class:dirty={unsaved}>{#if unsaved}<I.Draft size={12} /> {/if}{draftState}</span>{/if}
@@ -1239,6 +1276,10 @@
     </div>
   {/if}
 </div>
+
+{#snippet glyphLink(g: string)}
+  {#if grouped && g !== selected?.glyph}<button class="link mono" onclick={() => { sel = g; staying = null; }}>{g}</button>{:else}<b class="mono">{g}</b>{/if}
+{/snippet}
 
 {#snippet savedLine(sv: Saved)}
   {#if sv}<span class="sv {sv}" data-tip={SAVED[sv].tip}>{#if sv === 'emailed'}<I.Mail size={11} />{:else if sv === 'decided'}<I.Check size={11} />{:else}<I.Draft size={11} />{/if} {SAVED[sv].text}</span>{/if}
@@ -1273,6 +1314,10 @@
   .gname { display: flex; flex-direction: column; min-width: 0; }
   .gname > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .sharedrow { margin: 0; }
+  .needs { align-items: center; }
+  .needs > span:not(.ic) { flex: 1; }
+  .applybar .lackbar { color: var(--status-draft); white-space: nowrap; }
+  .lackbar :global(svg) { vertical-align: -2px; }
   .sharedrow :global(svg) { vertical-align: -2px; }
   .gsts { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1); }
   .gst { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--t-caption); white-space: nowrap; color: var(--ink-muted); }

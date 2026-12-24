@@ -119,7 +119,7 @@ the tester's guide. In short:
    *Conflict* under it when your Builder has changed the glyph too). **Filter**,
    above the list, has a checkbox for each kind of glyph to show: **Unread**; **Undecided**, **Approved**,
    **Rejected**, **Feedback** (any part of it); **Unsaved**, **Saved, not
-   emailed**, **Emailed**; **With a note**; **Conflicts** (By kind has some of
+   emailed**, **Emailed**; **With a note**; **Conflicts**; **Needs another glyph** (By kind has some of
    them at the top). Approved and Rejected together show both; filters of
    different kinds narrow the list. The open glyph stays listed until you open
    another, and ticked glyphs a filter hides stay ticked. A **bold** name with
@@ -190,6 +190,11 @@ the tester's guide. In short:
      named but not drawn. Review says so under it; the Release screen leaves it
      out (**Waits for a drawing**) and brings it in with a later request whose
      drawing you approve, even after this one is released.
+   - An entry that links to a new glyph as its **vertical form** depends on it:
+     Review says so under both, and warns (**Needs**, *Needs another* in the
+     list, a count in the bar at the bottom) while the entry is approved and
+     that glyph's drawing or place in an area isn't. The link is left out of the
+     font until the drawing is approved.
    - Approved **glossary** changes (rows, a subtitle's settings, the titles) are
      saved into the glossary right then, as a new version with the note "Change
      Request: *title*". They aren't public yet: **Review and publish…** (Glyphs › Glossary) does that.

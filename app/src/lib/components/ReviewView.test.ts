@@ -404,7 +404,7 @@ describe('ReviewView', () => {
       face().click(); flushSync();
       const names = () => [...document.querySelectorAll('.glist ul .gli .key')].map((x) => x.textContent?.trim());
       expect(boxes().map((x) => x.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Unread 1', 'Undecided 1', 'Approved 1', 'Rejected 0', 'Feedback 1',
-        'Unsaved 0', 'Saved, not emailed 2', 'Emailed 0', 'With a note 1', 'Conflicts 0']);
+        'Unsaved 0', 'Saved, not emailed 2', 'Emailed 0', 'With a note 1', 'Conflicts 0', 'Needs another glyph 0']);
       expect(button('Conflicts 0')).toBeUndefined();                     // By kind's own filter isn't here
       pick('Approved');
       expect(names()).toEqual(['md_o']);
@@ -537,6 +537,41 @@ describe('ReviewView', () => {
         'Shows as “Not yet available” on jianzipufont.com/vnext, without the rejected drawing, until a drawing of md_n is approved.']);
       button('Approve', card('Drawing')).click(); button('Reject', card('Character entry')).click(); flushSync();
       expect(notes()).toEqual(["Shows as “Not yet available” on jianzipufont.com/vnext until there's an approved way to type md_n."]);
+      unmount(c);
+    });
+    it('decide: an entry whose vertical form is a new glyph here says so, and warns when approved without it', () => {
+      const link = (v: string) => ({ md_o: { latin: 'o', vert_variant: v } }) as never;
+      const b = makeBundle({ design: d1, typing: link('md_n'), svgs: { ...font, md_n: SVG('M0 0h9v9z') }, baseDesign: d0, baseTyping: link(''), baseSvgs: font,
+        base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+      app.typing = link('');
+      const c = mount(ReviewView, { target: document.body, props: { bundle: b, mode: 'decide', name: 'Mei' } });
+      flushSync();
+      const text = (s: string) => [...document.querySelectorAll(s)].map((x) => x.textContent?.replace(/\s+/g, ' ').trim());
+      const open = (g: string) => { [...document.querySelectorAll<HTMLButtonElement>('.glist ul .gli')].find((x) => x.querySelector('.key')?.textContent === g)!.click(); flushSync(); };
+      const head = (t: string) => { button(t, document.querySelector('.ghead')!).click(); flushSync(); };
+      open('md_o');
+      expect(text('.sharedrow')).toEqual(['Depends on md_n, a new glyph in this request (undecided).']);
+      expect(document.querySelector('.lackbar')).toBeNull();
+      head('Approve');
+      expect(text('.needs span:not(.ic)')[0]).toBe("Needs md_n, a new glyph in this request: its drawing isn't approved. Until it is, this link is left out of the font.");
+      expect(text('.lackbar')).toEqual(['1 approved glyph needs another']);
+      expect(text('.glist .gsts').filter((t) => t?.includes('Needs another')).length).toBe(1);
+      // the other way round, from the glyph it links to
+      button('md_n', document.querySelector('.needs')!).click(); flushSync();
+      expect(document.querySelector('.ghead .key')?.textContent).toBe('md_n');
+      expect(text('.sharedrow')).toEqual(['The vertical form of md_o, whose Character entry links to it (approved).']);
+      // drawn, but in no area
+      head('Approve');
+      button('Reject', [...document.querySelectorAll('.gdetail .item')].find((x) => x.querySelector('.part')?.textContent?.startsWith('Area'))!).click(); flushSync();
+      open('md_o');
+      expect(text('.needs span:not(.ic)')[0]).toContain("its place in an area isn't approved");
+      button('Approve md_n too').click(); flushSync();
+      expect(text('.sharedrow')).toEqual(['Depends on md_n, a new glyph in this request (approved).']);
+      expect(document.querySelector('.needs, .lackbar')).toBeNull();
+      // approved without the entry that links to it
+      head('Undecided'); open('md_n');
+      expect(text('.sharedrow')).toEqual(['The vertical form of md_o, whose Character entry links to it (undecided). The font uses it as that once the entry is approved too.']);
+      app.typing = {};
       unmount(c);
     });
     it("a glossary row shows whole on each side, with that side's spellings, and marks the cells that changed", () => {
