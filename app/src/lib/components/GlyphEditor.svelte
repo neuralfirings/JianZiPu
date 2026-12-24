@@ -20,6 +20,7 @@
   import TryIt from './TryIt.svelte';
   import WordTester from './WordTester.svelte';
   import { editorPanels, type EditorPanelId, type Meta } from '$lib/panels.svelte';
+  import { boxOff, boxOffText, sizeText } from '$lib/boxCheck';
   import { EDITOR_HELP } from '$lib/help';
 
   let { name, isNew = false, area = null, from = null, back = null }: {
@@ -85,7 +86,9 @@
 
   // ---- panels: header of each (the frame is PanelWorkspace, the bodies the `body` snippet)
   let glyphErrors = $derived(app.typingErrors.filter((e) => (e.kind === 'clash' ? e.glyphs.includes(name) : e.glyph === name)).length);
-  let checkWarnings = $derived((ed.stats.paths === 0 ? 1 : 0) + (ed.stats.outside ? 1 : 0) + (ed.stats.open ? 1 : 0) + (ed.stats.specks ? 1 : 0));
+  /** The drawing's box isn't its area's: the font would draw it at another size than the previews. */
+  let off = $derived(areaObj && areaName ? boxOff({ [areaName]: { ...areaObj, glyphs: [name] } }, name, [ed.box[0], ed.box[1]]) : null);
+  let checkWarnings = $derived((ed.stats.paths === 0 ? 1 : 0) + (off ? 1 : 0) + (ed.stats.outside ? 1 : 0) + (ed.stats.open ? 1 : 0) + (ed.stats.specks ? 1 : 0));
   function meta(id: EditorPanelId): Meta {
     switch (id) {
       case 'trace': return { title: ed.trace ? `Trace ${ed.trace.file.name}` : 'Trace', hidden: !ed.trace, summary: ed.trace ? `${ed.trace.img.width} × ${ed.trace.img.height}px` : '' };
@@ -375,14 +378,13 @@
       <div class="f"><span>File</span><span class="mono small">inputs/svg/{name}.svg <span class="muted">(new)</span></span></div>
       {#if areaName}<p class="muted small">Joins the area <strong>{app.areaLabel(areaName)}</strong> on the first save (a design change: save the design too).</p>{/if}
     {:else}
-      <GlyphFacts glyph={name} showName={false} showBox={false} />
+      <GlyphFacts glyph={name} showName={false} showBox={false} offBox={false} />
     {/if}
-    {@const want = areaObj?.size ?? null}
-    {#if want && (want[0] !== ed.box[0] || want[1] !== ed.box[1])}
+    {#if off}
       <div class="f"><span>Box</span><span>{ed.box[0]} × {ed.box[1]} units, from its file</span></div>
       <div class="banner draft boxwarn"><span class="ic"><I.Warn /></span>
-        <span>The area <a href="/layouts?area={areaName}&g={encodeURIComponent(name)}">{app.areaLabel(areaName!)}</a> is {want[0]} × {want[1]}. The font scales the drawing into that box, so it looks right, but its lines and the reference weight here are measured in the bigger units.
-          <button class="sm" onclick={() => ed.rescaleBox([want[0], want[1]])}>Scale to {want[0]} × {want[1]}</button></span></div>
+        <span>{boxOffText(off)} <a href="/layouts?area={areaName}&g={encodeURIComponent(name)}">See the area</a>
+          <button class="sm" onclick={() => off && ed.rescaleBox(off.want)}>Scale to {sizeText(off.want)}</button></span></div>
     {:else}
       <div class="f"><span>Box</span><span>{ed.box[0]} × {ed.box[1]} units{#if areaName} · from area <a href="/layouts?area={areaName}&g={encodeURIComponent(name)}" title="Area Properties on the Layouts screen (box size)">{app.areaLabel(areaName)}</a>{/if}</span></div>
     {/if}
@@ -393,6 +395,7 @@
   {:else if id === 'checks'}
     <ul class="checks">
       <li class:bad={ed.stats.paths === 0}>{ed.stats.paths === 0 ? 'Empty: nothing to save yet' : 'Has an outline'}</li>
+      {#if areaObj}<li class:warn={!!off}>{off ? boxOffText(off) : "Its box is its area's size"} {#if off}<button class="sm" onclick={() => off && ed.rescaleBox(off.want)}>Scale to {sizeText(off.want)}</button>{/if}</li>{/if}
       <li class:warn={ed.stats.outside}>{ed.stats.outside ? 'Sticks out of the box (the Layouts screen positions by the box)' : 'Inside the box'}</li>
       <li class:warn={ed.stats.open > 0}>{ed.stats.open ? `${ed.stats.open} open line${ed.stats.open === 1 ? '' : 's'}: outlined on save` : 'No open lines'} {#if ed.stats.open}<button class="sm" onclick={() => ed.outlineLines()}>Outline now</button>{/if}</li>
       <li class:warn={ed.stats.specks > 0}>{ed.stats.specks ? `${ed.stats.specks} speck${ed.stats.specks === 1 ? '' : 's'} under 6 units` : 'No specks'} {#if ed.stats.specks}<button class="sm" onclick={() => ed.removeSpecks()}>Remove them</button>{/if}</li>
@@ -536,6 +539,7 @@
       <div class="status">
         <span class="mono">{ed.cursor ? `${ed.cursor.x}, ${ed.cursor.y}` : '—'}</span>
         <span>{ed.stats.paths} shape{ed.stats.paths === 1 ? '' : 's'} · {ed.stats.nodes} points{ed.stats.selPaths ? ` · ${ed.stats.selPaths} selected` : ''}{ed.stats.selNodes ? ` · ${ed.stats.selNodes} point${ed.stats.selNodes === 1 ? '' : 's'}` : ''}</span>
+        {#if off}<span class="badge-warn" data-tip={boxOffText(off)}>box isn't its area's size</span>{/if}
         {#if ed.stats.outside}<span class="badge-warn">outside the box</span>{/if}
         {#if ed.text}<span class="muted">text: click to move it, Enter {ed.text.ref ? 'adds the reference' : 'makes shapes'}, Esc cancels</span>{/if}
         {#if ed.drawing}<span class="muted">pen: click to add points, click the first point to close, Enter for a line, Esc to stop</span>{/if}

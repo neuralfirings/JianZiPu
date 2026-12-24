@@ -404,7 +404,7 @@ describe('ReviewView', () => {
       face().click(); flushSync();
       const names = () => [...document.querySelectorAll('.glist ul .gli .key')].map((x) => x.textContent?.trim());
       expect(boxes().map((x) => x.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Unread 1', 'Undecided 1', 'Approved 1', 'Rejected 0', 'Feedback 1',
-        'Unsaved 0', 'Saved, not emailed 2', 'Emailed 0', 'With a note 1', 'Conflicts 0', 'Needs another glyph 0', 'Tiny drawing change 0', 'No visible change 0']);
+        'Unsaved 0', 'Saved, not emailed 2', 'Emailed 0', 'With a note 1', 'Conflicts 0', 'Needs another glyph 0', 'Wrong box size 0', 'Tiny drawing change 0', 'No visible change 0']);
       expect(button('Conflicts 0')).toBeUndefined();                     // By kind's own filter isn't here
       pick('Approved');
       expect(names()).toEqual(['md_o']);
@@ -595,6 +595,22 @@ describe('ReviewView', () => {
       expect(rows('md_q')[1].at(-1)).toBe('added');
       unmount(c);
       app.design = was;
+    });
+    it('decide: a drawing whose box is not its area\'s size says so, on the drawing, in the list and in Filter', () => {
+      const areas = { right: { label: 'Right', size: [660, 660], glyphs: ['lg_small', 'lg_fine'] } };
+      const d = { ...design, areas } as unknown as Design;
+      const big = SVG('M1 1h9v9z').replace('0 0 350 350', '0 0 660 660');
+      const b = makeBundle({ design: d, typing: {}, svgs: { lg_small: SVG('M1 1h9v9z'), lg_fine: big }, baseDesign: d, baseTyping: {}, baseSvgs: {}, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+      const c = mount(ReviewView, { target: document.body, props: { bundle: b, mode: 'decide', name: 'Mei' } });
+      flushSync();
+      const li = (g: string) => [...document.querySelectorAll('.glist ul li')].find((x) => x.textContent?.includes(g))!;
+      expect(li('lg_small').textContent).toContain('Wrong box size');
+      expect(li('lg_fine').textContent).not.toContain('Wrong box size');
+      (li('lg_small').querySelector('.gli') as HTMLElement).click(); flushSync();
+      expect(document.querySelector('.offbox')?.textContent).toMatch(/Its box is 350 × 350, but its area Right is 660 × 660\..* at 53% .*Scale to 660 × 660/);
+      (li('lg_fine').querySelector('.gli') as HTMLElement).click(); flushSync();
+      expect(document.querySelector('.offbox')).toBeNull();
+      unmount(c);
     });
     it('the list resizes by its edge (arrow keys, Home puts it back), and the width is kept', () => {
       const go = () => { const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei' } }); flushSync(); return c; };
