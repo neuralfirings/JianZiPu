@@ -392,7 +392,8 @@
   /** What Save decisions + email… covers, a glyph at a time, for the email (whatever the filters show). */
   function summary(cover: Set<string> = covers(), says: Map<string, Says> = new Map()): ReviewSummary {
     const kept = (it: Item) => picks[it.id] === true, open = (it: Item) => picks[it.id] === undefined;
-    const part = (it: Item, title: string) => ({ title, kept: kept(it), ...(open(it) ? { open: true } : {}), ...(fb[it.id] ? { feedback: true } : {}),
+    const area = (it: Item) => (it.kind === 'design' && it.unit.type === 'member' ? { area: partTitle(it).replace(/^Area · /, ''), ...(it.status === 'deleted' ? { gone: true } : {}) } : {});
+    const part = (it: Item, title: string) => ({ title, kept: kept(it), ...area(it), ...(open(it) ? { open: true } : {}), ...(fb[it.id] ? { feedback: true } : {}),
       ...(says.has(it.id) ? { ...says.get(it.id), ...(it.status === 'deleted' ? { gone: true } : {}) } : {}) });
     const glyphs: GlyphSummary[] = byGlyph(items).filter((g) => cover.has(g.glyph)).map(({ glyph, items: its }) => {
       const gi = its.find((i) => i.kind === 'glyph');

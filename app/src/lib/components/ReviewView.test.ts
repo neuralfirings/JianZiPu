@@ -260,7 +260,7 @@ describe('ReviewView', () => {
       expect(s.glyphs.map((x) => x.glyph)).toEqual(['md_n']);
       expect(s.glyphs[0].note).toBe('Too thin');
       expect((s.glyphs[0] as { example?: string }).example).toBe('nn shang,nn,xia');
-      expect(s.glyphs[0].parts).toEqual([{ title: 'Drawing', kept: true }, { title: 'Character entry', kept: false, cells: expect.any(Array) }, { title: 'Area · Left', kept: true }]);
+      expect(s.glyphs[0].parts).toEqual([{ title: 'Drawing', kept: true }, { title: 'Character entry', kept: false, cells: expect.any(Array) }, { title: 'Area · Left', kept: true, area: 'Left' }]);
       expect(s.others).toEqual([]);
       expect([s.kept, s.total, (s as { rest?: number }).rest]).toEqual([2, 5, 2]);      // md_o and the word type still undecided
       // nothing ticked: it takes everything, the undecided as Still deciding

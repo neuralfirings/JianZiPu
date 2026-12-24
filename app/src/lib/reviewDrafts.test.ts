@@ -74,7 +74,10 @@ describe('the review email', () => {
     const s = sum({ glyphs: [g({ glyph: 'du4_md', typed: 'du', parts: [{ title: 'Drawing', kept: true }, entry, row] }), g({ glyph: 'lg_mo', typed: 'j', parts: [entry] })],
       others: [{ title: 'Word type · Standard', kept: true }, alone] });
     const m = reviewEmail(s, { title: 'T', reply: '', requestId: 'r1', image: (x) => (x === pic.key ? { src: 'blob:w', width: 20, height: 48 } : null) });
-    expect(m.html).toContain('<strong>Character entry</strong>: <span style="color:#2f6b3a">Approved</span>');
+    // du4_md: approved like its drawing, so it's said once, under the drawing; lg_mo's drawing isn't changed, so the entry says it
+    const [mo, du] = m.html.split('du4_md · du');         // lg_mo comes first, under Approved
+    expect(du).toContain('<strong>Character entry</strong></p>');
+    expect(mo).toContain('<strong>Character entry</strong>: <span style="color:#2f6b3a">Approved</span>');
     expect(m.html).toContain('<strong>Glossary row · du4_md</strong>: <span style="color:#a3352b">Not approved this time</span>');
     expect(m.html).toContain('before: duo &lt;b&gt;');
     // the row laid out as on the font page: a header, then Before and After, what changed tinted
@@ -91,6 +94,22 @@ describe('the review email', () => {
     expect(m.text).toContain('  Character entry: Approved\n    Latin Entry: du (before: duo <b>)\n    简体: 度\n  Glossary row · du4_md: Not approved this time\n    1.3. Left hand\n    Before: 度 渡 dù | du, d< | du 度 / :du → du\n    After: 度 渡 dù | du, d< | du 度 / :du → du | Pass du');
     // each picture once, however many cards show it
     expect(mailPictures(s).map((p) => [p.key, p.px])).toEqual([['du4_md', 72], ['word:after:48:du', 48], ['lg_mo', 72]]);
+  });
+  it('beside the drawing: the character entry and the areas, their decision said only where it differs from the drawing\'s', () => {
+    const entry = (o = {}) => ({ title: 'Character entry', kept: true, cells: [{ label: 'Latin Entry', now: [{ text: 'lei' }] }], ...o });
+    const area = (name: string, o = {}) => ({ title: `Area · ${name}`, area: name, kept: true, ...o });
+    const mail = (o: Partial<GlyphSummary>) => reviewEmail(sum({ glyphs: [g({ glyph: 'lei2_md', typed: 'lei', ...o })], others: [] }), { title: 'T', reply: '', requestId: 'r1', image: () => ({ src: 'blob:l', width: 72, height: 72 }) });
+    const drawing = { title: 'Drawing', kept: true };
+    const same = mail({ parts: [drawing, entry(), area('Character'), area('<Left>')], note: 'Nice.' });
+    // the drawing in one cell, the entry and the areas in the next, then the note; one Approved in the glyph's card
+    expect(same.html).toMatch(/<td width="120"[^>]*><p[^>]*><img src="blob:l"[^>]*><\/p><p[^>]*><strong>Approved<\/strong><\/p><\/td><td><p[^>]*><strong>Character entry<\/strong><\/p><table/);
+    expect(same.html).toContain('<strong>Areas</strong>: Character, &lt;Left&gt;</p></td></tr></table><p style="margin:12px 0 0">Nice.</p>');
+    expect(same.html.split('lei2_md · lei')[1].match(/Approved</g)?.length).toBe(1);
+    expect(same.text).toContain('  Areas: Character, <Left>');
+    const mixed = mail({ status: 'changed', parts: [drawing, entry({ kept: false }), area('Left', { gone: true }), area('Right', { kept: false, open: true, feedback: true })] });
+    expect(mixed.html).toContain('<strong>Character entry</strong>: <span style="color:#a3352b">Not approved this time</span>');
+    expect(mixed.html).toContain('<strong>Areas</strong>: Left (taken out), Right (added): <span style="color:#5c5650">Feedback</span>');
+    expect(mail({ parts: [drawing] }).html).not.toContain('<table');       // the drawing alone: no empty column
   });
   it('an example on a glyph: its words, and their picture when it drew', () => {
     const s = sum();
