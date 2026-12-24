@@ -396,34 +396,43 @@ describe('ReviewView', () => {
       const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', decisions: picks, emailed: {}, notes: { md_n: 'too thin' },
         drafted: { picks, notes: { md_n: 'too thin' }, examples: {}, seen: ['md_o'] }, get seen() { return seen.v; }, set seen(x) { seen.v = x; } } });
       flushSync();
-      const chips = () => [...document.querySelectorAll('.gfilters .chip')].map((x) => x.textContent?.replace(/\s+/g, ' ').trim());
-      const chip = (t: string) => { [...document.querySelectorAll<HTMLButtonElement>('.gfilters .chip')].find((x) => x.textContent?.startsWith(t))!.click(); flushSync(); };
+      const face = () => document.querySelector<HTMLButtonElement>('.filterface')!;
+      const boxes = () => [...document.querySelectorAll<HTMLLabelElement>('.filtermenu label')];
+      const pick = (t: string) => { boxes().find((x) => x.textContent?.trim().startsWith(t))!.querySelector('input')!.click(); flushSync(); };
+      expect(boxes()).toEqual([]);
+      expect(face().textContent?.trim()).toBe('Filter');
+      face().click(); flushSync();
       const names = () => [...document.querySelectorAll('.glist ul .gli .key')].map((x) => x.textContent?.trim());
-      expect(chips()).toEqual(['Unread 1', 'Undecided 1', 'Approved 1', 'Feedback 1', 'Saved, not emailed 2', 'With a note 1']);   // none with no glyphs
+      expect(boxes().map((x) => x.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Unread 1', 'Undecided 1', 'Approved 1', 'Rejected 0', 'Feedback 1',
+        'Unsaved 0', 'Saved, not emailed 2', 'Emailed 0', 'With a note 1', 'Conflicts 0']);
       expect(button('Conflicts 0')).toBeUndefined();                     // By kind's own filter isn't here
-      chip('Approved');
+      pick('Approved');
       expect(names()).toEqual(['md_o']);
       expect(document.querySelector('.ghead')?.textContent).toContain('not in the list shown');
       document.querySelector<HTMLInputElement>('.tickall input')!.click(); flushSync();      // Select all: the ones shown
-      chip('Feedback');                                                  // of a kind: either
+      pick('Feedback');                                                  // of a kind: either
       expect(names()).toEqual(['md_n', 'md_o']);
-      chip('With a note');                                               // another kind: both
+      pick('With a note');                                               // another kind: both
       expect(names()).toEqual(['md_n']);
       expect(document.querySelector('.tickall')?.textContent).toContain('1 selected, 1 not shown');
+      expect(face().textContent?.trim()).toBe('Filter · 3');
       button('Clear filters').click(); flushSync();
       expect(names()).toEqual(['md_n', 'md_o']);
-      chip('Approved');
+      pick('Approved');
       button('Next').click(); flushSync();                               // from one not shown to the first shown
       expect(document.querySelector('.ghead .key')?.textContent).toBe('md_o');
       button('Reject', document.querySelector('.ghead')!).click(); flushSync();
       expect(names()).toEqual(['md_o']);                                 // no longer approved, but open
-      chip('Rejected'); chip('Approved'); chip('Unread');
+      pick('Rejected'); pick('Approved'); pick('Unread');
       expect(names()).toEqual([]);
-      chip('Rejected');
+      pick('Rejected');
       expect(names()).toEqual(['md_n']);
       document.querySelector<HTMLButtonElement>('.glist ul .gli')!.click(); flushSync();
       expect(seen.v).toContain('md_n');
       expect(names()).toEqual(['md_n']);                                 // read now, but open
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })); flushSync();
+      expect(boxes()).toEqual([]);                                       // a click elsewhere closes the menu, the filter stays on
+      expect(face().textContent?.trim()).toBe('Filter · 1');
       unmount(c);
     });
     it('decide: Mark as unread puts only the dot back, on the open glyph or the ticked; opening it again takes it off', () => {

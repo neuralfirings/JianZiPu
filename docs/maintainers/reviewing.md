@@ -116,8 +116,8 @@ the tester's guide. In short:
    section of its own. **Undecided** puts a change back. Every change starts
    **Undecided**: the glyph list says *Undecided · 3*, *1 of 3 decided*,
    *Approved · 3*, *Rejected · 3*, *Approved 1 of 3* or *Feedback · 3* (with
-   *Conflict* under it when your Builder has changed the glyph too). The filters
-   above the list show only some glyphs: **Unread**; **Undecided**, **Approved**,
+   *Conflict* under it when your Builder has changed the glyph too). **Filter**,
+   above the list, has a checkbox for each kind of glyph to show: **Unread**; **Undecided**, **Approved**,
    **Rejected**, **Feedback** (any part of it); **Unsaved**, **Saved, not
    emailed**, **Emailed**; **With a note**; **Conflicts** (By kind has some of
    them at the top). Approved and Rejected together show both; filters of

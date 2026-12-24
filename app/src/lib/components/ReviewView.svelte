@@ -427,8 +427,9 @@
   let filters = $state<string[]>([]);
   const passes = (k: string) => [...new Set(FILTERS.filter((f) => filters.includes(f.id)).map((f) => f.kind))]
     .every((kind) => FILTERS.some((f) => f.kind === kind && filters.includes(f.id) && f.is(k)));
-  /** The filters to offer, with how many glyphs each has; one with none isn't offered, unless it's on. */
-  let offered = $derived(mode === 'decide' ? FILTERS.map((f) => ({ ...f, n: glyphGroups.filter((g) => f.is(g.glyph)).length })).filter((f) => f.n || filters.includes(f.id)) : []);
+  /** The filters, with how many glyphs each has. */
+  let offered = $derived(mode === 'decide' ? FILTERS.map((f) => ({ ...f, n: glyphGroups.filter((g) => f.is(g.glyph)).length })) : []);
+  let filterNames = $derived(FILTERS.filter((f) => filters.includes(f.id)).map((f) => f.label).join(', '));
   /** The open glyph stays in a filtered list until you open another: opening it makes it read, deciding it takes it
    *  out of Undecided, and Next goes on from it. */
   let staying = $state<string | null>(null);
@@ -1086,15 +1087,24 @@
     <div class="bg" bind:this={bgEl} style:--list-w="min({listW}px, 50%)" style:--list-h={listH ? `${listH}px` : undefined}>
       <div class="vresize" role="separator" aria-orientation="vertical" aria-label="Resize the glyph list" aria-valuenow={listW} aria-valuemin={LIST_W[0]} aria-valuemax={LIST_W[1]} tabindex="0"
         data-tip="Drag to resize · arrow keys · Home resets" data-tip-side="right" onpointerdown={resizeList} onkeydown={resizeListKey}></div>
-      <div class="glist">
+      <div class="glist" class:menuopen={mode === 'decide' && showing}>
         <div class="gfind"><input type="search" bind:value={find} placeholder="Find a glyph" aria-label="Find a glyph" spellcheck="false" />
+          {#if offered.length}
+            <div class="showpick" bind:this={showMenu}>
+              <button class="face filterface" class:on={filters.length > 0} onclick={() => (showing = !showing)} aria-haspopup="true" aria-expanded={showing} data-tip={filters.length && !showing ? `Showing: ${filterNames}` : undefined}>
+                Filter{filters.length ? ` · ${filters.length}` : ''} <I.Dropdown size={14} /></button>
+              {#if showing}
+                <div class="float showmenu filtermenu" role="group" aria-label="Glyphs to show">
+                  {#each offered as f, i (f.id)}
+                    <label class:first={i > 0 && offered[i - 1].kind !== f.kind} data-tip={f.tip} data-tip-side="right"><input type="checkbox" checked={filters.includes(f.id)} onchange={(e) => setFilters(e.currentTarget.checked ? [...filters, f.id] : filters.filter((x) => x !== f.id))} />
+                      <span class="t">{f.label}</span> <span class="muted small">{f.n}</span></label>
+                  {/each}
+                  <div class="quickend"><button class="quiet sm" onclick={() => setFilters([])} disabled={!filters.length}>Clear filters</button></div>
+                </div>
+              {/if}
+            </div>
+          {/if}
           <span class="muted small">{listed.length < glyphGroups.length ? `${listed.length} of ` : ''}{glyphGroups.length} glyph{glyphGroups.length === 1 ? '' : 's'}{seen ? ` · ${glyphGroups.length - looked} unread` : ''}</span></div>
-        {#if offered.length}
-          <div class="gfilters" role="group" aria-label="Filter the glyphs">
-            {#each offered as f (f.id)}<button class="chip" aria-pressed={filters.includes(f.id)} onclick={() => setFilters(filters.includes(f.id) ? filters.filter((x) => x !== f.id) : [...filters, f.id])} data-tip={f.tip}>{f.label} <span class="muted">{f.n}</span></button>{/each}
-            {#if filters.length}<button class="quiet sm" onclick={() => setFilters([])}>Clear filters</button>{/if}
-          </div>
-        {/if}
         {#if mode === 'decide'}
           {@const all = selectable.length > 0 && selectable.every((k) => ticked.includes(k))}
           <div class="tickall"><label><input type="checkbox" checked={all} indeterminate={!all && ticked.length > 0}
@@ -1243,10 +1253,17 @@
   .vresize:hover, .vresize:focus-visible { background: var(--sel-bg); outline: none; }
   :global(body.resizing) { user-select: none; }
   .glist { position: sticky; top: 0; display: flex; flex-direction: column; max-height: var(--list-h, calc(100vh - 120px)); border-right: 1px solid var(--border); background: var(--bg-app); border-radius: var(--radius-lg) 0 0 var(--radius-lg); min-height: 0; }
-  .gfind { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4); border-bottom: 1px solid var(--hairline); }
-  .gfind input { flex: 1; min-width: 0; }
-  .gfilters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--hairline); }
-  .gfilters .chip { white-space: nowrap; }
+  .gfind { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-4); padding: var(--space-4); border-bottom: 1px solid var(--hairline); }
+  .gfind input[type='search'] { flex: 1; min-width: 8rem; }
+  .glist.menuopen { z-index: 3; }
+  .filterface { white-space: nowrap; }
+  .filterface.on { background: var(--sel-bg); border-color: var(--sel-border); }
+  .showmenu.filtermenu { min-width: 14rem; gap: 0; padding: var(--space-2) 0; }
+  .showmenu.filtermenu label { align-items: center; padding: var(--space-2) var(--space-4); cursor: pointer; }
+  .filtermenu label:hover { background: var(--bg-hover); }
+  .filtermenu label.first { border-top: 1px solid var(--hairline); }
+  .filtermenu .t { flex: 1; white-space: nowrap; }
+  .quickend { padding: var(--space-2) var(--space-2) 0; border-top: 1px solid var(--border); }
   .glist ul { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 0; }
   .gli { display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: var(--space-4); align-items: center; width: 100%; height: auto; padding: var(--space-3) var(--space-4); border: 0; border-bottom: 1px solid var(--hairline); border-radius: 0; background: none; text-align: left; font-weight: 400; }
   .gli:hover { background: var(--bg-hover); }
