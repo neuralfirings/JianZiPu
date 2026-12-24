@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { exampleSvg, frameWithInk } from './exampleSvg';
+import { exampleSvg, frameWithInk, pastAll, pastBox } from './exampleSvg';
 
 const SVG = '<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><path d="M0 0h9v9z"/></svg>';
 
@@ -24,6 +24,15 @@ describe('frameWithInk', () => {
     expect(frameWithInk([0, 0, 100, 100], '<path d="M0 0"/>')).toEqual([-21, 0, 132, 100]);
     at({ x: 10, y: 10, width: 50, height: 50 });
     expect(frameWithInk([0, 0, 100, 100], '<path d="M0 0"/>')).toEqual([0, 0, 100, 100]);
+  });
+  it('pastBox: how far a drawing reaches past its box, as parts of it; pastAll: the room drawings side by side need', () => {
+    const svg = (id: string) => `<svg viewBox="0 0 100 200"><path id="${id}" d="M0 0"/></svg>`;
+    at({ x: -20, y: -48, width: 100, height: 238 });
+    expect(pastBox(svg('a'))).toEqual({ l: 0.22, t: 0.25, r: 0, b: 0 });
+    at({ x: 0, y: 0, width: 128, height: 200 });
+    expect(pastBox(svg('b'))).toEqual({ l: 0, t: 0, r: 0.3, b: 0 });          // only touching an edge isn't past it
+    expect(pastAll([svg('a'), null, svg('b')])).toEqual({ l: 0.22, t: 0.25, r: 0.3, b: 0 });
+    expect(pastBox(undefined)).toEqual({ l: 0, t: 0, r: 0, b: 0 });
   });
   it('stays as it is where nothing can measure it', () => {
     expect(frameWithInk([0, 0, 100, 100], '<path d="M0 0"/>')).toEqual([0, 0, 100, 100]);

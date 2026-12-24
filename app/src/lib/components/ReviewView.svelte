@@ -812,15 +812,16 @@
 
 {#snippet body(v: Item, key: string, undoTo?: 'font' | 'sent')}
           {#if v.kind === 'glyph'}
+            {@const beside = [svgOf(v.base ?? v.current), svgOf(v.theirs), ...(v.conflict && !readOnly ? [svgOf(v.current)] : [])]}
             <div class="views">
               {#if v.conflict && !readOnly}
-                <SvgText text={svgOf(v.base)} tone="before" label="Before{m.base.date ? ` (${day(m.base.date)})` : ''}" />
-                <SvgText text={svgOf(v.theirs)} tone="after" label={mode === 'decide' || preview ? 'The request' : `${who} draft`} />
-                <SvgText text={svgOf(v.current)} label="Your Builder now" />
+                <SvgText {beside} text={svgOf(v.base)} tone="before" label="Before{m.base.date ? ` (${day(m.base.date)})` : ''}" />
+                <SvgText {beside} text={svgOf(v.theirs)} tone="after" label={mode === 'decide' || preview ? 'The request' : `${who} draft`} />
+                <SvgText {beside} text={svgOf(v.current)} label="Your Builder now" />
               {:else}
-                <SvgText text={svgOf(v.base ?? v.current)} tone="before" label="Before" />
-                <SvgText text={svgOf(v.theirs)} tone="after" label="After" />
-                {#if v.status === 'changed'}<SvgText text={svgOf(v.theirs)} ghost={svgOf(v.base ?? v.current)} label="Before / After" />{/if}
+                <SvgText {beside} text={svgOf(v.base ?? v.current)} tone="before" label="Before" />
+                <SvgText {beside} text={svgOf(v.theirs)} tone="after" label="After" />
+                {#if v.status === 'changed'}<SvgText {beside} text={svgOf(v.theirs)} ghost={svgOf(v.base ?? v.current)} label="Before / After" />{/if}
               {/if}
             </div>
           {:else if v.kind === 'spelling'}
@@ -1157,7 +1158,7 @@
             {@const st = groupState(g.items)}
             {@const sv = mode === 'decide' ? savedState(g.glyph) : ''}
             <li class:ticks={mode === 'decide'}>{#if mode === 'decide'}<label class="tick" data-tip="Select to save and email it with Save decisions + email…"><input type="checkbox" checked={ticked.includes(g.glyph)} onchange={(e) => tick(g.glyph, e.currentTarget.checked)} aria-label="Select {g.glyph}" /></label>{/if}<button class="gli" aria-current={selected?.glyph === g.glyph} onclick={() => openRow(g.glyph)}>
-              <span class="th"><SvgText text={thumbOf(g)} size={40} /></span>
+              <span class="th"><SvgText text={thumbOf(g)} size={40} within /></span>
               <span class="gname" class:pending={sv === 'unsaved'}><span class="key">{#if seen && !seen.includes(g.glyph)}<span class="unseen" data-tip="Unread: not opened yet, or marked as unread" aria-label="Unread"></span>{/if}{g.glyph}{#if noteOf(g.glyph).trim()} <span class="hasnote" data-tip="Has a note" aria-label="Has a note"><I.Note size={12} /></span>{/if}</span><span class="muted small">{(g.items.find((i) => i.kind === 'glyph') ?? g.items[0]).status}{#if typedAs(g.glyph)}{' · '}<span class="mono">{typedAs(g.glyph).split(' · ')[0]}</span>{/if}</span>{@render savedLine(sv)}</span>
               <span class="gsts"><span class="gst {st.cls}" data-tip={st.tip || undefined}>
                 {#if st.cls === 'saved'}<I.Check size={12} />{:else if st.cls === 'danger'}<I.Close size={12} />{:else if st.cls === 'info'}<I.Info size={12} />{:else if st.cls === 'open'}<I.Undecided size={12} />{:else if st.cls === 'fb'}<I.Feedback size={12} />{/if}{st.text}</span>{#if g.items.some(clashed)}<span class="gst draft clash" data-tip={conflictTip}><I.Warn size={12} />Conflict</span>{/if}{#if lacks(g.glyph)}<span class="gst draft" data-tip="Approved, but its vertical form {lacks(g.glyph)} isn't"><I.Warn size={12} />Needs another</span>{/if}</span>

@@ -73,6 +73,25 @@ export function frameWithInk([x, y, w, h]: number[], inner: string, doc: Documen
   }
 }
 
+/** How far a drawing reaches past its box on each side, as parts of the box's width or height (0: it stays inside, or
+ *  only just touches the edge). Measured once a drawing. */
+export type Past = { l: number; t: number; r: number; b: number };
+const pasts = new Map<string, Past>();
+export function pastBox(svg: string | null | undefined): Past {
+  const none = { l: 0, t: 0, r: 0, b: 0 }, g = parseSvg(svg ?? undefined);
+  if (!g) return none;
+  const hit = pasts.get(svg!);
+  if (hit) return hit;
+  const [x, y, w, h] = g.viewBox.split(/[\s,]+/).map(Number), [x0, y0, w0, h0] = frameWithInk([x, y, w, h], g.inner);
+  const part = (n: number, of: number) => { const p = n / of; return p > 0.02 && Number.isFinite(p) ? p : 0; };
+  const out = { l: part(x - x0, w), t: part(y - y0, h), r: part(x0 + w0 - x - w, w), b: part(y0 + h0 - y - h, h) };
+  pasts.set(svg!, out);
+  return out;
+}
+/** The room several drawings of one box need between them, so shown side by side their boxes line up. */
+export const pastAll = (svgs: (string | null | undefined)[]): Past => svgs.map(pastBox)
+  .reduce((a, p) => ({ l: Math.max(a.l, p.l), t: Math.max(a.t, p.t), r: Math.max(a.r, p.r), b: Math.max(a.b, p.b) }), { l: 0, t: 0, r: 0, b: 0 });
+
 /** The example's frame moved onto its ink (measured in the page), a little padding round it, so no
  *  stroke that reaches past its part's box is cut off. In a browser only; elsewhere it comes back as is. */
 export function fitToInk(svg: string, doc: Document | undefined = typeof document === 'undefined' ? undefined : document): string {
