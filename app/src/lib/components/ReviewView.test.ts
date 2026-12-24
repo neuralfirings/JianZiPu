@@ -404,7 +404,7 @@ describe('ReviewView', () => {
       face().click(); flushSync();
       const names = () => [...document.querySelectorAll('.glist ul .gli .key')].map((x) => x.textContent?.trim());
       expect(boxes().map((x) => x.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Unread 1', 'Undecided 1', 'Approved 1', 'Rejected 0', 'Feedback 1',
-        'Unsaved 0', 'Saved, not emailed 2', 'Emailed 0', 'With a note 1', 'Conflicts 0', 'Needs another glyph 0']);
+        'Unsaved 0', 'Saved, not emailed 2', 'Emailed 0', 'With a note 1', 'Conflicts 0', 'Needs another glyph 0', 'Tiny drawing change 0', 'No visible change 0']);
       expect(button('Conflicts 0')).toBeUndefined();                     // By kind's own filter isn't here
       pick('Approved');
       expect(names()).toEqual(['md_o']);

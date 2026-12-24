@@ -28,6 +28,7 @@
   import type { GRow } from '$lib/glossary';
   import { glossaryCard, spellingCells, type Cell, type RowCard } from '$lib/reviewCells';
   import DrawingChange from './DrawingChange.svelte';
+  import { drawingChange, tiny } from '$lib/drawingDiff';
   import GlossaryRowFull from './GlossaryRowFull.svelte';
   import GlossaryRowsDiff from './GlossaryRowsDiff.svelte';
   import { footerHtml, glyphsOfRow, markdown, metaSummary, sectionSummary, titlesSummary } from '$lib/glossary';
@@ -410,6 +411,24 @@
   let others = $derived(shown.filter((i) => !glyphsOf(i).length));
   /** Glyphs: Find, by name or by how it's typed. */
   let find = $state('');
+  /** decide: how much of a changed drawing there is to see, worked out one after another once the request is open:
+   *  'same' (only the file differs) or 'tiny' (easy to miss); others aren't in it. */
+  let slight = $state<Record<string, 'same' | 'tiny'>>({});
+  $effect(() => {
+    if (mode !== 'decide') return;
+    const drawn = items.flatMap((i) => (i.kind === 'glyph' && i.status === 'changed' && (i.base ?? i.current) && i.theirs ? [[i.key, (i.base ?? i.current)!, i.theirs] as const] : []));
+    let gone = false;
+    void (async () => {
+      const found: typeof slight = {};
+      for (const [g, was, now] of drawn) {
+        const c = await drawingChange(was, now);
+        if (gone) return;
+        if (c && (c.kind === 'same' || tiny(c))) { found[g] = c.kind === 'same' ? 'same' : 'tiny'; slight = { ...slight, [g]: found[g] }; }
+      }
+      slight = found;
+    })();
+    return () => { gone = true; };
+  });
   const LACKS = "It's approved, but its vertical form is a new glyph in this request that isn't";
   /** decide: the list's filters. Ones of a kind widen the list (Approved or Rejected), different kinds narrow it
    *  (Approved, and Emailed). A glyph is under each decision any part of it has. */
@@ -424,7 +443,9 @@
     { id: 'emailed', kind: 'saved', label: 'Emailed', tip: 'An email has told the requester what you have here now', is: (k: string) => wasEmailed(k) && !isUnsaved(k) },
     { id: 'note', kind: 'note', label: 'With a note', tip: 'You wrote a note on it', is: (k: string) => !!noteOf(k).trim() },
     { id: 'clash', kind: 'clash', label: 'Conflicts', tip: 'Your Builder has changed some of it too since the request was sent', is: (k: string) => (byKey.get(k) ?? []).some(clashed) },
-    { id: 'lacks', kind: 'lacks', label: 'Needs another glyph', tip: LACKS, is: (k: string) => !!lacks(k) }
+    { id: 'lacks', kind: 'lacks', label: 'Needs another glyph', tip: LACKS, is: (k: string) => !!lacks(k) },
+    { id: 'tiny', kind: 'slight', label: 'Tiny drawing change', tip: "Its drawing changed so little it's easy to miss: open it for what changed", is: (k: string) => slight[k] === 'tiny' },
+    { id: 'same', kind: 'slight', label: 'No visible change', tip: 'Its drawing looks the same: only the file is different', is: (k: string) => slight[k] === 'same' }
   ];
   const stands = (k: string, s: Stand) => (byKey.get(k) ?? []).some((i) => standOf(i.id) === s);
   let filters = $state<string[]>([]);
@@ -1163,7 +1184,7 @@
               <span class="th"><SvgText text={thumbOf(g)} size={40} within /></span>
               <span class="gname" class:pending={sv === 'unsaved'}><span class="key">{#if seen && !seen.includes(g.glyph)}<span class="unseen" data-tip="Unread: not opened yet, or marked as unread" aria-label="Unread"></span>{/if}{g.glyph}{#if noteOf(g.glyph).trim()} <span class="hasnote" data-tip="Has a note" aria-label="Has a note"><I.Note size={12} /></span>{/if}</span><span class="muted small">{(g.items.find((i) => i.kind === 'glyph') ?? g.items[0]).status}{#if typedAs(g.glyph)}{' · '}<span class="mono">{typedAs(g.glyph).split(' · ')[0]}</span>{/if}</span>{@render savedLine(sv)}</span>
               <span class="gsts"><span class="gst {st.cls}" data-tip={st.tip || undefined}>
-                {#if st.cls === 'saved'}<I.Check size={12} />{:else if st.cls === 'danger'}<I.Close size={12} />{:else if st.cls === 'info'}<I.Info size={12} />{:else if st.cls === 'open'}<I.Undecided size={12} />{:else if st.cls === 'fb'}<I.Feedback size={12} />{/if}{st.text}</span>{#if g.items.some(clashed)}<span class="gst draft clash" data-tip={conflictTip}><I.Warn size={12} />Conflict</span>{/if}{#if lacks(g.glyph)}<span class="gst draft" data-tip="Approved, but its vertical form {lacks(g.glyph)} isn't"><I.Warn size={12} />Needs another</span>{/if}</span>
+                {#if st.cls === 'saved'}<I.Check size={12} />{:else if st.cls === 'danger'}<I.Close size={12} />{:else if st.cls === 'info'}<I.Info size={12} />{:else if st.cls === 'open'}<I.Undecided size={12} />{:else if st.cls === 'fb'}<I.Feedback size={12} />{/if}{st.text}</span>{#if g.items.some(clashed)}<span class="gst draft clash" data-tip={conflictTip}><I.Warn size={12} />Conflict</span>{/if}{#if lacks(g.glyph)}<span class="gst draft" data-tip="Approved, but its vertical form {lacks(g.glyph)} isn't"><I.Warn size={12} />Needs another</span>{/if}{#if slight[g.glyph]}<span class="gst" data-tip={slight[g.glyph] === 'same' ? 'Its drawing looks the same: only the file is different' : "Its drawing changed so little it's easy to miss: open it for what changed"}><I.Search size={12} />{slight[g.glyph] === 'same' ? 'No visible change' : 'Tiny change'}</span>{/if}</span>
             </button></li>
           {:else}
             <li class="muted small nomatch">{glyphGroups.length ? 'No glyph matches.' : 'No glyph changes shown.'}</li>
