@@ -10,7 +10,7 @@ describe('an example word drawn', () => {
       { yin3_md: SVG, md_shang: SVG.replace('fill="black"', ''), blank_colon: SVG }, ['yin3_md'], ['blank_colon'])!;
     expect(svg.match(/<g transform=/g)?.length).toBe(2);                    // the colon and a glyph with no drawing left out
     expect(svg).toContain('color="#a3352b"');                               // the row's glyph in red
-    expect(svg).toContain('translate(0 -1050) scale(1)');                    // its drawing in its part's box, as a group (the ink can be measured)
+    expect(svg).toContain('translate(0 -1050) scale(1)');                    // its drawing on its part's bottom left corner, unit for unit, as a group (the ink can be measured)
     expect(svg).toContain('viewBox="-70 -1120 490 840"');                     // the word's box, padded a tenth
     expect(exampleSvg([], {}, [])).toBe(null);
   });

@@ -137,7 +137,7 @@
     ['attention', 'Needs attention', 'Clashes, malformed spellings, and spellings that type something else'],
     ['clashes', 'Clashes', 'A spelling claimed by two glyphs that aren\'t a vertical pair: Save waits'],
     ['nospell', 'No spellings yet', 'Glyphs in an area that can\'t be typed yet'],
-    ['box', 'Wrong box size', 'The drawing\'s box isn\'t its area\'s size, so the font draws it bigger or smaller than the previews here'],
+    ['box', 'Wrong box size', 'The drawing\'s box isn\'t its area\'s size, so it comes out too big or too small in words'],
     ['pairs', 'Vertical pairs', 'Glyphs with a vertical form, and the forms themselves'],
     ['unsaved', 'Unsaved', 'Spellings changed since the last Save']
   ];

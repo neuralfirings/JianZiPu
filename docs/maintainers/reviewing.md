@@ -123,7 +123,7 @@ the tester's guide. In short:
    **Rejected**, **Feedback** (any part of it); **Unsaved**, **Saved, not
    emailed**, **Emailed**; **With a note**; **Conflicts**; **Needs another glyph**; **Wrong box size** (the
    font doesn't scale drawings, so a 350 box in a 660 area comes out about half
-   the size the word previews show: mark it Feedback, or approve it and scale it
+   the size it should be, in Words as in the font: mark it Feedback, or approve it and scale it
    yourself in the glyph editor); **Tiny drawing change**; **No visible change** (By kind has some of
    them at the top). Approved and Rejected together show both; filters of
    different kinds narrow the list. The open glyph stays listed until you open

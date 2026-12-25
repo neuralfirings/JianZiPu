@@ -2,7 +2,7 @@
 // isn't in the font yet) and the glossary's drawn words: laid out by the Builder, each glyph's drawing in its part's box.
 import type { WordPiece } from './api';
 import type { SvgMap } from './bundle';
-import { parseSvg } from './svg';
+import { parseSvg, placeDrawing } from './svg';
 import { drawingOf } from './twins';
 
 /** An example word as one standalone SVG, as Glyphs › Glossary draws it (GlossaryExample.svelte): each
@@ -17,15 +17,12 @@ export function exampleSvg(pieces: WordPiece[], svgs: SvgMap, mark: string[], co
   const y0 = Math.min(...els.map((e) => e.y)), y1 = Math.max(...els.map((e) => e.y + e.size[1]));
   const pad = 0.1 * Math.max(x1 - x0, y1 - y0);
   const box = [x0 - pad, -(y1 + pad), x1 - x0 + 2 * pad, y1 - y0 + 2 * pad].map(r2);
-  // each glyph's drawing scaled into its part's box as <svg viewBox> would (centred, aspect kept), but as a
-  // group, so the ink can be measured and nothing is clipped at the box
+  // each glyph's drawing where and as big as the font draws it, as a group, so the ink can be measured and
+  // nothing is clipped at the box
   const parts = els.map((e) => {
-    const g = parseSvg(drawingOf(e.glyph, svgs))!;
-    const [vx, vy, vw, vh] = g.viewBox.split(/[\s,]+/).map(Number);
-    const k = Math.min(e.size[0] / vw, e.size[1] / vh);
-    const dx = e.x + (e.size[0] - vw * k) / 2 - vx * k, dy = -(e.y + e.size[1]) + (e.size[1] - vh * k) / 2 - vy * k;
+    const g = placeDrawing(e, drawingOf(e.glyph, svgs))!;
     const color = mark.includes(e.glyph) ? '#a3352b' : '#2b2724';   // site/index.html's --accent and --ink
-    return `<g transform="translate(${r2(dx)} ${r2(dy)}) scale(${r2(k * 1e4) / 1e4})" color="${color}" fill="${color}">${g.inner}</g>`;
+    return `<g transform="translate(${r2(g.dx)} ${r2(g.dy)}) scale(${r2(g.k * 1e4) / 1e4})" color="${color}" fill="${color}">${g.inner}</g>`;
   });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.join(' ')}" width="${box[2]}" height="${box[3]}"><g class="ink">${parts.join('')}</g></svg>\n`;
 }

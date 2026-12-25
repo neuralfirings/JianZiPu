@@ -86,7 +86,7 @@
 
   // ---- panels: header of each (the frame is PanelWorkspace, the bodies the `body` snippet)
   let glyphErrors = $derived(app.typingErrors.filter((e) => (e.kind === 'clash' ? e.glyphs.includes(name) : e.glyph === name)).length);
-  /** The drawing's box isn't its area's: the font would draw it at another size than the previews. */
+  /** The drawing's box isn't its area's: words would draw it too big or too small. */
   let off = $derived(areaObj && areaName ? boxOff({ [areaName]: { ...areaObj, glyphs: [name] } }, name, [ed.box[0], ed.box[1]]) : null);
   let checkWarnings = $derived((ed.stats.paths === 0 ? 1 : 0) + (off ? 1 : 0) + (ed.stats.outside ? 1 : 0) + (ed.stats.open ? 1 : 0) + (ed.stats.specks ? 1 : 0));
   function meta(id: EditorPanelId): Meta {

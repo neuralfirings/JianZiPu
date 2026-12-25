@@ -25,6 +25,21 @@ export function parseSvg(text: string | undefined) {
   return out;
 }
 
+/** What stands for a glyph with no approved drawing in a word's picture: an empty dashed box, as big as a part. */
+export const BOX = '<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><rect x="12" y="12" width="326" height="326" rx="16" fill="none" stroke="#a39b91" stroke-width="12" stroke-dasharray="38 26"/></svg>';
+/** Where a word's part draws its glyph, in canvas units (y down): as the font does (jzpbuild/glyphs.py), unit for
+ *  unit, never scaled to the area, its frame's bottom left corner on the area's. A drawing whose box isn't its area's
+ *  size then looks as it will in the font (lib/boxCheck.ts warns of it). Only the stand-in BOX fills its area.
+ *  `dx`, `dy`, `k`: move and scale the drawing's own coordinates by these; `x`, `y`, `w`, `h`: its frame. */
+export function placeDrawing(e: { x: number; y: number; size: readonly [number, number] }, text: string | undefined) {
+  const g = parseSvg(text);
+  if (!g) return null;
+  const [vx, vy, vw, vh] = g.viewBox.trim().split(/[\s,]+/).map(Number);
+  const fill = text === BOX, k = fill ? Math.min(e.size[0] / vw, e.size[1] / vh) : 1;
+  const dx = e.x + (fill ? (e.size[0] - vw * k) / 2 : 0), dy = -(e.y + vh * k + (fill ? (e.size[1] - vh * k) / 2 : 0));
+  return { ...g, k, dx, dy, x: dx + vx * k, y: dy + vy * k, w: vw * k, h: vh * k };
+}
+
 // ---------------------------------------------------------------- untrusted SVGs
 
 const SAFE_ELEMENTS = new Set(['svg', 'g', 'path', 'rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'title', 'desc', 'defs', 'clipPath']);

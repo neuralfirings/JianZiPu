@@ -1,11 +1,11 @@
 // Is a drawing's box the size of its glyph's area? The font build takes a drawing as it is, units as units
-// (jzpbuild/glyphs.py), while the Builder's previews scale it into the area's box: with a box of another size
-// it looks right in the Builder and comes out too small or too big in the font.
+// (jzpbuild/glyphs.py), and so do the Builder's word previews (placeDrawing in lib/svg.ts): with a box of another
+// size it comes out too small or too big, and out of place, though it looks right on its own (a tile, the editor).
 import type { Design } from './api';
 import { parseSvg } from './svg';
 
 export type BoxSize = [number, number];
-/** `k`: how big the drawing comes out in the font, against what the Builder's previews show (1 = the same). */
+/** `k`: how big the drawing comes out in words, against its area (1 = as big). */
 export type BoxOff = { area: string; label: string; want: BoxSize; box: BoxSize; k: number };
 
 /** The size of a drawing's box, from its file. */
@@ -31,4 +31,4 @@ export function boxOff(areas: Design['areas'], glyph: string, box: BoxSize | nul
 const n1 = (v: number) => Math.round(v * 10) / 10;
 export const sizeText = (b: BoxSize) => `${n1(b[0])} × ${n1(b[1])}`;
 export const boxOffText = (o: BoxOff) => `Its box is ${sizeText(o.box)}, but its area ${o.label} is ${sizeText(o.want)}. The font doesn't scale drawings, so it comes out `
-  + (Math.abs(o.k - 1) > 0.01 ? `at ${Math.round(o.k * 100)}% of the size the Builder's previews show.` : "away from where the Builder's previews show it.");
+  + (Math.abs(o.k - 1) > 0.01 ? `at ${Math.round(o.k * 100)}% of its area's size.` : "out of place in its area.");

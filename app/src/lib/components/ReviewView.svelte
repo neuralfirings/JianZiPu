@@ -457,7 +457,7 @@
     { id: 'note', kind: 'note', label: 'With a note', tip: 'You wrote a note on it', is: (k: string) => !!noteOf(k).trim() },
     { id: 'clash', kind: 'clash', label: 'Conflicts', tip: 'Your Builder has changed some of it too since the request was sent', is: (k: string) => (byKey.get(k) ?? []).some(clashed) },
     { id: 'lacks', kind: 'lacks', label: 'Needs another glyph', tip: LACKS, is: (k: string) => !!lacks(k) },
-    { id: 'box', kind: 'box', label: 'Wrong box size', tip: "Its drawing's box isn't its area's size, so it comes out bigger or smaller in the font than the previews show", is: (k: string) => !!offBoxes[k] },
+    { id: 'box', kind: 'box', label: 'Wrong box size', tip: "Its drawing's box isn't its area's size, so it comes out too big or too small in words", is: (k: string) => !!offBoxes[k] },
     { id: 'tiny', kind: 'slight', label: 'Tiny drawing change', tip: "Its drawing changed so little it's easy to miss: open it for what changed", is: (k: string) => slight[k] === 'tiny' },
     { id: 'same', kind: 'slight', label: 'No visible change', tip: 'Its drawing looks the same: only the file is different', is: (k: string) => slight[k] === 'same' }
   ];
