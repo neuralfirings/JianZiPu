@@ -107,15 +107,15 @@ export const REVIEW_SIGN_OFF = ['Best,', 'Nancy'];
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const html = (s: string) => esc(s.trim()).replace(/\n/g, '<br>');
 
-const APPROVED = 'Approved', REJECTED = 'Not approved this time', FEEDBACK = 'Feedback', OPEN = 'Still deciding';
+const APPROVED = 'Approved', PARTIAL = 'Partially Approved', REJECTED = 'Not approved this time', FEEDBACK = 'Feedback', OPEN = 'Still deciding';
 /** The email's heading over the glyphs with feedback (each card then says Feedback). */
 const FEEDBACK_HEAD = 'No decision yet (have feedback)';
-/** Where a glyph stands: feedback (on some of it), open (some not decided yet), approved (all of it), rejected (some or
- *  all of it not approved). */
-export function standing(g: Pick<GlyphSummary, 'parts'>): 'approved' | 'rejected' | 'feedback' | 'open' {
+/** Where a glyph stands: feedback (on some of it), open (some not decided yet), approved (all of it), partial (some of it
+ *  approved, the rest not), rejected (none of it approved). */
+export function standing(g: Pick<GlyphSummary, 'parts'>): 'approved' | 'partial' | 'rejected' | 'feedback' | 'open' {
   if (g.parts.some((p) => p.feedback)) return 'feedback';
   if (g.parts.some((p) => p.open)) return 'open';
-  return g.parts.every((p) => p.kept) ? 'approved' : 'rejected';
+  return g.parts.every((p) => p.kept) ? 'approved' : g.parts.some((p) => p.kept) ? 'partial' : 'rejected';
 }
 const list = (ps: Part[]) => ps.map((p) => p.title.toLowerCase()).join(', ');
 /** A glyph's decision in words: "Approved", "Not approved this time", "Feedback", "Still deciding",
@@ -140,9 +140,9 @@ export function reviewSubject(s: Pick<ReviewSummary, 'kept' | 'rest'>, title: st
   return s.kept ? `Reviewed: ${title}` : `Not taken this time: ${title}`;
 }
 
-/** The email to a request's author once decisions are saved, in four parts: Approved, Not approved this time, No decision yet
- *  (have feedback) and Still deciding (a card each: its drawing and the decision, beside them its character entry,
- *  a field a line, and its areas; then the note, the example and a card for each glossary row, laid out as on the font page; an undecided glyph only with a note or example); then the other changes and where to see it.
+/** The email to a request's author once decisions are saved, in five parts: Approved, Partially Approved, Not approved this time,
+ *  No decision yet (have feedback) and Still deciding (a card each: a box for its drawing (Glyph Design), beside it one for its
+ *  character entry, a field a line, and one for its areas, each with its decision; then the note, the example and a box for each glossary row, laid out as on the font page; an undecided glyph only with a note or example); then the other changes and where to see it.
  *  With `rest`, it says the review goes on. */
 export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string; reply: string; requestId: string; image?: (key: string) => MailImage | null }): { subject: string; html: string; text: string } {
   const ink = '#2b2724', muted = '#5c5650', faint = '#78716a', line = '#ddd8d1', red = '#a3352b', green = '#2f6b3a';
@@ -197,50 +197,52 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
   const cellsHtml = (cells: Cell[]) => `<table cellpadding="0" cellspacing="0" style="margin:6px 0 0;font-size:14px;color:${ink}">` + cells.map((c) =>
     `<tr valign="top"><td style="padding:2px 14px 2px 0;color:${faint};white-space:nowrap">${esc(c.label)}</td><td style="padding:2px 0">${c.now.map(bitHtml).join('')}`
     + `${c.was ? `<div style="color:${faint}">before: ${c.was.map(bitHtml).join('')}</div>` : ''}</td></tr>`).join('') + '</table>';
-  /** Beside the drawing: the character entry and the areas. The decision under the drawing goes for them too, so theirs is
-   *  said only where it's another one (or the drawing isn't changed, so nothing is said there). */
-  const besideOf = (g: GlyphSummary, drawing: Part | undefined) => {
-    const own = (p: Part) => (drawing && word(p) === word(drawing) ? '' : word(p));
-    const entry = g.parts.find((p) => p.cells), areas = g.parts.filter((p) => p.area);
+  /** What the email calls a part, over its box. */
+  const headOf = (p: Part) => (p.cells ? 'Character Entry' : p.row ? p.title.replace(/^Glossary row/, 'Glossary Row') : p.title);
+  const say = (p: Part) => `<span style="color:${colourOf(p)}">${word(p)}</span>`;
+  const box = (inner: string, margin = '0') => `<div style="border:1px solid ${line};border-radius:6px;padding:10px 14px;margin:${margin}">${inner}</div>`;
+  /** Beside the drawing's box: the character entry's and the areas', which say their decision once when it's the same for all. */
+  const besideOf = (g: GlyphSummary) => {
+    const entry = g.parts.find((p) => p.cells), areas = g.parts.filter((p) => p.area), one = new Set(areas.map(word)).size === 1;
     const areaName = (p: Part) => p.area + (p.gone ? ' (taken out)' : g.status === 'changed' ? ' (added)' : '');
-    return { used: [entry, ...areas], entry, areas, own, areaName, areaHead: `Area${areas.length === 1 ? '' : 's'}` };
+    return { used: [entry, ...areas], entry, areas, one, areaName, areaHead: `Area${areas.length === 1 ? '' : 's'}` };
   };
-  const besideHtml = ({ entry, areas, own, areaName, areaHead }: ReturnType<typeof besideOf>) => {
-    const say = (p: Part) => (own(p) ? `: <span style="color:${colourOf(p)}">${own(p)}</span>` : '');
-    return (entry ? `<p style="margin:0"><strong>${esc(entry.title)}</strong>${entry.gone ? ' (taken out)' : ''}${say(entry)}</p>` + cellsHtml(entry.cells!) : '')
-      + (areas.length ? `<p style="margin:${entry ? '8px' : '0'} 0 0"><strong>${areaHead}</strong>: ${areas.map((p) => esc(areaName(p)) + say(p)).join(', ')}</p>` : '');
-  };
+  const besideHtml = ({ entry, areas, one, areaName, areaHead }: ReturnType<typeof besideOf>) => [
+    entry ? `<p style="margin:0"><strong>${headOf(entry)}</strong>${entry.gone ? ' (taken out)' : ''}: ${say(entry)}</p>` + cellsHtml(entry.cells!) : '',
+    areas.length ? `<p style="margin:0"><strong>${areaHead}</strong>${one ? `: ${say(areas[0])}` : ''}</p>`
+      + areas.map((p) => `<p style="margin:4px 0 0;font-size:14px">${esc(areaName(p))}${one ? '' : `: ${say(p)}`}</p>`).join('') : ''
+  ].filter(Boolean).map((x, i) => box(x, i ? '10px 0 0' : '0')).join('');
   /** A part's own card: its name and decision, then what it says: a glossary row, or a character entry's fields. */
-  const partHtml = (p: Part) => `<div style="border:1px solid ${line};border-radius:6px;padding:10px 14px;margin:12px 0 0">`
-    + `<p style="margin:0"><strong>${esc(p.title)}</strong>${p.gone ? ' (taken out)' : ''}: <span style="color:${colourOf(p)}">${word(p)}</span></p>`
-    + (p.cells?.length ? cellsHtml(p.cells) : '') + (p.row ? rowHtml(p.row) : '') + '</div>';
-  const partText = (p: Part) => [`  ${p.title}${p.gone ? ' (taken out)' : ''}: ${word(p)}`, ...(p.cells ?? []).map((c) => `    ${c.label}: ${said(c.now)}${c.was ? ` (before: ${said(c.was)})` : ''}`),
+  const partHtml = (p: Part) => box(`<p style="margin:0"><strong>${esc(headOf(p))}</strong>${p.gone ? ' (taken out)' : ''}: ${say(p)}</p>`
+    + (p.cells?.length ? cellsHtml(p.cells) : '') + (p.row ? rowHtml(p.row) : ''), '12px 0 0');
+  const partText = (p: Part) => [`  ${headOf(p)}${p.gone ? ' (taken out)' : ''}: ${word(p)}`, ...(p.cells ?? []).map((c) => `    ${c.label}: ${said(c.now)}${c.was ? ` (before: ${said(c.was)})` : ''}`),
     ...(p.row ? [`    ${p.row.section}`, ...(p.row.was ? [`    Before: ${rowText(p.row.was)}`, `    After: ${rowText(p.row.now)}`] : [`    ${rowText(p.row.now)}`])] : [])];
   const card = (g: GlyphSummary) => {
     const img = g.svg ? o.image?.(g.glyph) ?? null : null, drawing = g.parts.find((p) => p.title === 'Drawing');
-    const title = [g.glyph, g.typed].filter(Boolean).join(' · ');
-    const beside = besideOf(g, drawing), right = besideHtml(beside);
-    const left = (img ? `<p style="margin:0 0 10px"><img src="${esc(img.src)}" width="${Math.round(img.width)}" height="${Math.round(img.height)}" alt="${esc(g.glyph)}" style="display:block;border:0"></p>` : '')
-      + (drawing ? `<p style="margin:0;color:${colourOf(drawing)}"><strong>${word(drawing)}</strong></p>` : `<p style="margin:0;font-size:13px;color:${faint}">The drawing isn't changed.</p>`);
+    // its name and Chinese spellings; the Latin ones are the character entry's to say
+    const title = [g.glyph, ...g.typed.split(' · ').filter((x) => /[^\x00-\x7f]/.test(x))].join(' · ');
+    const beside = besideOf(g), right = besideHtml(beside);
+    const left = box('<p style="margin:0 0 8px"><strong>Glyph Design</strong></p>' + (img ? `<p style="margin:0 0 10px"><img src="${esc(img.src)}" width="${Math.round(img.width)}" height="${Math.round(img.height)}" alt="${esc(g.glyph)}" style="display:block;border:0"></p>` : '')
+      + (drawing ? `<p style="margin:0">${say(drawing)}</p>` : `<p style="margin:0;font-size:13px;color:${faint}">The drawing isn't changed.</p>`));
     return {
       html: [
         `<div style="border:1px solid ${line};border-radius:6px;padding:14px 18px;margin:0 0 14px">`,
         `<p style="margin:0 0 2px;font-size:18px;color:${ink}"><strong>${esc(title)}</strong></p>`,
         `<p style="margin:0 0 8px;font-size:13px;color:${faint}">${esc(what(g))}</p>`,
-        right ? `<table cellpadding="0" cellspacing="0" width="100%" style="font-size:15px;color:${ink}"><tr valign="top"><td width="120" style="width:120px;padding:0 16px 0 0">${left}</td><td>${right}</td></tr></table>` : left,
+        `<table cellpadding="0" cellspacing="0" width="100%" style="font-size:15px;color:${ink}"><tr valign="top"><td width="150" style="width:150px;padding:0 10px 0 0">${left}</td><td>${right}</td></tr></table>`,
         g.note.trim() ? `<p style="margin:12px 0 0">${html(g.note)}</p>` : '',
         exampleHtml(g.glyph, g.example),
         ...g.parts.filter((p) => p !== drawing && !beside.used.includes(p)).map(partHtml),
         '</div>'
       ].filter(Boolean).join(''),
       text: [`- ${title} (${what(g)}): ${decisionText(g)}`, ...g.note.trim().split('\n').filter(Boolean).map((l) => '  ' + l), ...exampleText(g.example),
-        ...(beside.entry ? partText(beside.entry) : []), ...(beside.areas.length ? [`  ${beside.areaHead}: ${beside.areas.map((p) => `${beside.areaName(p)}${beside.own(p) ? `: ${beside.own(p)}` : ''}`).join(', ')}`] : []),
+        ...(beside.entry ? partText(beside.entry) : []), ...(beside.areas.length ? [`  ${beside.areaHead}: ${beside.areas.map((p) => `${beside.areaName(p)}: ${word(p)}`).join(', ')}`] : []),
         ...g.parts.filter((p) => p !== beside.entry && detailed(p)).flatMap(partText)].join('\n')
     };
   };
   const heading = (t: string) => `<p style="margin:20px 0 10px;font-size:17px;color:${ink}"><strong>${esc(t)}</strong></p>`;
   const parts: string[] = [], texts: string[] = [];
-  for (const [st, t] of [['approved', APPROVED], ['rejected', REJECTED], ['feedback', FEEDBACK_HEAD], ['open', OPEN]] as const) {
+  for (const [st, t] of [['approved', APPROVED], ['partial', PARTIAL], ['rejected', REJECTED], ['feedback', FEEDBACK_HEAD], ['open', OPEN]] as const) {
     const gs = glyphs.filter((g) => standing(g) === st);
     if (!gs.length) continue;
     parts.push(heading(t));
