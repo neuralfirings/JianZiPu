@@ -107,7 +107,7 @@
       <span class="spacer"></span>
       <button class="quiet sm" onclick={close} data-tip="Close" aria-label="Close"><I.Close /></button>
     </div>
-    <p class="muted small">“{title}”: {summary.glyphs.length} glyph{summary.glyphs.length === 1 ? '' : 's'}{summary.others.length ? ' and the other changes' : ''}{summary.rest ? `; ${summary.rest} change${summary.rest === 1 ? '' : 's'} still undecided after this` : ''}. Written from your notes under Approved, Partially Approved, Not approved this time, Feedback and Still deciding (an undecided glyph only with a note or example). Edit it here, or close this and change your notes. Send now saves the approved and rejected ones on the request (feedback and undecided stay undecided), then sends this in place of the automatic email.</p>
+    <p class="muted small">“{title}”: {summary.glyphs.length} glyph{summary.glyphs.length === 1 ? '' : 's'}{summary.others.length ? ' and the other changes' : ''}{summary.rest ? `; ${summary.rest} change${summary.rest === 1 ? '' : 's'} still undecided after this` : ''}. Written from your notes under Approved, Partially Approved, Rejected, Feedback and Still deciding (an undecided glyph only with a note or example). Edit it here, or close this and change your notes. Send now saves the approved and rejected ones on the request (feedback and undecided stay undecided), then sends this in place of the automatic email.</p>
     {#if to}
       <div class="fields">
         <label for="rvm-from">From</label>

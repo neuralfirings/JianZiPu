@@ -170,11 +170,12 @@ the tester's guide. In short:
    to the author, written from your notes, much like Review › Feedback's update
    email:
    - your reply first, then **Approved**, **Partially Approved** (some of a
-     glyph's changes, not all), **Not approved this time**,
+     glyph's changes, not all), **Rejected**,
      **No decision yet (have feedback)** and **Still deciding** (a card for each
      glyph: a box for its drawing, Glyph Design, beside it one for its character
      entry, with what a changed field said before, and one for its areas, each
-     with its decision; your note and example if there
+     with its decision (a drawing the request leaves alone says Approved, and
+     that it isn't changed); your note and example if there
      are any; then a box for each glossary row, laid out as on the font page,
      Before and After where it changed), and the
      other changes (word types, areas, the glossary's subtitles) with your note

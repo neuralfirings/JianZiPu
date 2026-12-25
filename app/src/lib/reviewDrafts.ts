@@ -107,7 +107,7 @@ export const REVIEW_SIGN_OFF = ['Best,', 'Nancy'];
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const html = (s: string) => esc(s.trim()).replace(/\n/g, '<br>');
 
-const APPROVED = 'Approved', PARTIAL = 'Partially Approved', REJECTED = 'Not approved this time', FEEDBACK = 'Feedback', OPEN = 'Still deciding';
+const APPROVED = 'Approved', PARTIAL = 'Partially Approved', REJECTED = 'Rejected', FEEDBACK = 'Feedback', OPEN = 'Still deciding';
 /** The email's heading over the glyphs with feedback (each card then says Feedback). */
 const FEEDBACK_HEAD = 'No decision yet (have feedback)';
 /** Where a glyph stands: feedback (on some of it), open (some not decided yet), approved (all of it), partial (some of it
@@ -118,7 +118,7 @@ export function standing(g: Pick<GlyphSummary, 'parts'>): 'approved' | 'partial'
   return g.parts.every((p) => p.kept) ? 'approved' : g.parts.some((p) => p.kept) ? 'partial' : 'rejected';
 }
 const list = (ps: Part[]) => ps.map((p) => p.title.toLowerCase()).join(', ');
-/** A glyph's decision in words: "Approved", "Not approved this time", "Feedback", "Still deciding",
+/** A glyph's decision in words: "Approved", "Rejected", "Feedback", "Still deciding",
  *  or its parts each way ("Approved: drawing. Feedback: character entry."). */
 export function decisionText(g: GlyphSummary): string {
   const ok = g.parts.filter((p) => !p.open && p.kept), no = g.parts.filter((p) => !p.open && !p.kept);
@@ -140,7 +140,7 @@ export function reviewSubject(s: Pick<ReviewSummary, 'kept' | 'rest'>, title: st
   return s.kept ? `Reviewed: ${title}` : `Not taken this time: ${title}`;
 }
 
-/** The email to a request's author once decisions are saved, in five parts: Approved, Partially Approved, Not approved this time,
+/** The email to a request's author once decisions are saved, in five parts: Approved, Partially Approved, Rejected,
  *  No decision yet (have feedback) and Still deciding (a card each: a box for its drawing (Glyph Design), beside it one for its
  *  character entry, a field a line, and one for its areas, each with its decision; then the note, the example and a box for each glossary row, laid out as on the font page; an undecided glyph only with a note or example); then the other changes and where to see it.
  *  With `rest`, it says the review goes on. */
@@ -222,8 +222,11 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
     // its name and Chinese spellings; the Latin ones are the character entry's to say
     const title = [g.glyph, ...g.typed.split(' · ').filter((x) => /[^\x00-\x7f]/.test(x))].join(' · ');
     const beside = besideOf(g), right = besideHtml(beside);
-    const left = box('<p style="margin:0 0 8px"><strong>Glyph Design</strong></p>' + (img ? `<p style="margin:0 0 10px"><img src="${esc(img.src)}" width="${Math.round(img.width)}" height="${Math.round(img.height)}" alt="${esc(g.glyph)}" style="display:block;border:0"></p>` : '')
-      + (drawing ? `<p style="margin:0">${say(drawing)}</p>` : `<p style="margin:0;font-size:13px;color:${faint}">The drawing isn't changed.</p>`));
+    // a drawing the request leaves alone is in the font already: Approved, with a word that it isn't changed
+    const kept = !drawing && !!g.svg && g.status === 'changed', design = drawing ?? (kept ? { title: 'Drawing', kept } : null);
+    const left = box(`<p style="margin:0 0 8px"><strong>Glyph Design</strong>${design ? `: ${say(design)}` : ''}</p>`
+      + (img ? `<p style="margin:0"><img src="${esc(img.src)}" width="${Math.round(img.width)}" height="${Math.round(img.height)}" alt="${esc(g.glyph)}" style="display:block;border:0"></p>` : '')
+      + (drawing ? '' : `<p style="margin:10px 0 0;font-size:13px;color:${faint}">The drawing isn't changed.</p>`));
     return {
       html: [
         `<div style="border:1px solid ${line};border-radius:6px;padding:14px 18px;margin:0 0 14px">`,
