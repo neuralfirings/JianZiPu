@@ -7,6 +7,7 @@
   // sidebar is two selects and the selected glyph's card covers the tiles until closed.
   import * as I from '$lib/icons';
   import { app } from '$lib/state.svelte';
+  import { boxOf, boxOff, boxOffText } from '$lib/boxCheck';
   import { typingCheck } from '$lib/typingcheck.svelte';
   import * as T from '$lib/typing';
   import Glyph from '$lib/components/Glyph.svelte';
@@ -29,7 +30,7 @@
   import { phone } from '$lib/phone.svelte';
 
   type View = 'tiles' | 'typing' | 'glossary';
-  type Filter = '' | 'attention' | 'clashes' | 'nospell' | 'pairs' | 'unsaved';
+  type Filter = '' | 'attention' | 'clashes' | 'nospell' | 'box' | 'pairs' | 'unsaved';
   const params = page.url.searchParams;
   const storedView = (() => { try { return localStorage.getItem('jzp-glyphs-view'); } catch { return null; } })();
   const asView = (v: string | null): View => (v === 'typing' || v === 'glossary' ? v : v === 'words' ? 'glossary' : 'tiles');
@@ -129,11 +130,14 @@
   let errGlyphs = $derived(new Set(app.typingErrors.flatMap((e) => (e.kind === 'clash' ? e.glyphs : [e.glyph]))));
   let clashGlyphs = $derived(new Set(app.typingErrors.flatMap((e) => (e.kind === 'clash' ? e.glyphs : []))));
   let warnGlyphs = $derived(new Set([...typingCheck.roundtrip.map((r) => r.glyph), ...Object.keys(typingCheck.missing), ...typingCheck.notBuilt]));
+  /** Drawings whose box isn't their area's size. */
+  let offBoxes = $derived(Object.fromEntries(all.flatMap((g) => { const o = boxOff(d.areas, g, boxOf(app.svgs[g])); return o ? [[g, o]] : []; })));
   let unsaved = $derived(new Set(T.changedGlyphs(app.savedTyping, app.typing)));
   const FILTERS: [Filter, string, string][] = [
     ['attention', 'Needs attention', 'Clashes, malformed spellings, and spellings that type something else'],
     ['clashes', 'Clashes', 'A spelling claimed by two glyphs that aren\'t a vertical pair: Save waits'],
     ['nospell', 'No spellings yet', 'Glyphs in an area that can\'t be typed yet'],
+    ['box', 'Wrong box size', 'The drawing\'s box isn\'t its area\'s size, so it comes out too big or too small in words'],
     ['pairs', 'Vertical pairs', 'Glyphs with a vertical form, and the forms themselves'],
     ['unsaved', 'Unsaved', 'Spellings changed since the last Save']
   ];
@@ -141,6 +145,7 @@
     attention: (g) => errGlyphs.has(g) || warnGlyphs.has(g),
     clashes: (g) => clashGlyphs.has(g),
     nospell: (g) => !!areasOf[g]?.length && !T.isDecimal(g) && !control.has(g) && !partnerOf[g] && !T.firstSpelling(app.typing, g),
+    box: (g) => !!offBoxes[g],
     pairs: (g) => !!T.get(app.typing, g).vert_variant || !!partnerOf[g],
     unsaved: (g) => unsaved.has(g)
   };
@@ -336,7 +341,7 @@
             <div class="tile" class:on={selected === g} class:unassigned={!areasOf[g]?.length} role="button" tabindex="0"
               onclick={() => showGlyph(g)} ondblclick={() => goto(editUrl(g))}
               onkeydown={(e) => { if (e.key === 'Enter') goto(editUrl(g)); }}>
-              {#if errGlyphs.has(g)}<span class="mark e"><I.Problem size={14} /></span>{:else if warnGlyphs.has(g)}<span class="mark"><I.Warn size={14} /></span>{/if}
+              {#if errGlyphs.has(g)}<span class="mark e"><I.Problem size={14} /></span>{:else if warnGlyphs.has(g)}<span class="mark"><I.Warn size={14} /></span>{:else if offBoxes[g]}<span class="mark" data-tip={boxOffText(offBoxes[g])}><I.Warn size={14} /></span>{/if}
               <div class="art"><Glyph name={g} size={72} /></div>
               <div class="name">{g}</div>
               <div class="sub muted">{#if T.isDecimal(g)}{T.decimalPatterns(g)[0]}{:else if !areasOf[g]?.length}no area yet{:else}{fs?.text ?? '—'}{#if fs?.inherited || partnerOf[g] || T.get(app.typing, g).vert_variant} <span class="pair"><I.Pair size={12} /></span>{/if}{/if}</div>

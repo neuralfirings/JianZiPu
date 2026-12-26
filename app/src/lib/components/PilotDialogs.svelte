@@ -158,9 +158,9 @@
                 <div class="row"><b>{what(it)}</b> <span class="badge">both changed</span></div>
                 {#if it.kind === 'glyph'}
                   <div class="row pics">
-                    <SvgText text={it.current} size={72} label="yours" />
-                    <SvgText text={it.theirs} size={72} label="the font's new one" />
-                    <SvgText text={it.base} size={72} label="the font's old one" />
+                    <SvgText beside={[it.current, it.theirs, it.base]} text={it.current} size={72} label="yours" />
+                    <SvgText beside={[it.current, it.theirs, it.base]} text={it.theirs} size={72} label="the font's new one" />
+                    <SvgText beside={[it.current, it.theirs, it.base]} text={it.base} size={72} label="the font's old one" />
                   </div>
                 {:else if it.kind === 'spelling'}
                   <table class="cells"><tbody>
