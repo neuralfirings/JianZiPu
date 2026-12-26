@@ -174,7 +174,8 @@ the tester's guide. In short:
      **No decision yet (have feedback)** and **Still deciding** (a card for each
      glyph: a box for its drawing, Glyph Design, beside it one for its character
      entry, with what a changed field said before, and one for its areas, each
-     with its decision (a drawing the request leaves alone says Approved, and
+     with its decision: Approved, Rejected, Have Feedback (in orange) or Still
+     deciding (a drawing the request leaves alone says Approved, and
      that it isn't changed); your note and example if there
      are any; then a box for each glossary row, laid out as on the font page,
      Before and After where it changed), and the

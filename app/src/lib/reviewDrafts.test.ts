@@ -23,8 +23,8 @@ describe('the review email', () => {
     const open = g({ parts: [{ title: 'Drawing', kept: true }, { title: 'Character entry', kept: false, open: true }] });
     expect(decisionText(open)).toBe('Approved: drawing. Still deciding: character entry.');
     const fbk = g({ parts: [{ title: 'Drawing', kept: false, open: true, feedback: true }, { title: 'Character entry', kept: true }] });
-    expect(decisionText(fbk)).toBe('Approved: character entry. Feedback: drawing.');
-    expect(decisionText(g({ parts: [{ title: 'Drawing', kept: false, open: true, feedback: true }] }))).toBe('Feedback');
+    expect(decisionText(fbk)).toBe('Approved: character entry. Have Feedback: drawing.');
+    expect(decisionText(g({ parts: [{ title: 'Drawing', kept: false, open: true, feedback: true }] }))).toBe('Have Feedback');
     expect(standing(fbk)).toBe('feedback');
     expect([standing(s.glyphs[0]), standing(s.glyphs[1]), standing(s.glyphs[2]), standing(open)]).toEqual(['rejected', 'partial', 'approved', 'open']);
   });
@@ -56,7 +56,7 @@ describe('the review email', () => {
     expect(m.subject).toBe('An update on your Change Request: T');
     expect(reviewSubject(s, 'T')).toBe(m.subject);
     expect(m.text).toContain("Here's where 3 of its glyphs stand; I'm still going through the rest.");
-    expect(m.text).toContain('No decision yet (have feedback):\n\n- cao1_md (a new glyph): Feedback\n  Thicken it.\n\nStill deciding:\n\n- da3zhai1_md (a new glyph): Still deciding\n  What is this one for?');
+    expect(m.text).toContain('No decision yet (have feedback):\n\n- cao1_md (a new glyph): Have Feedback\n  Thicken it.\n\nStill deciding:\n\n- da3zhai1_md (a new glyph): Still deciding\n  What is this one for?');
     expect(m.text).not.toContain('Other changes');
     // undecided with nothing to say: left out
     const quiet = reviewEmail({ ...s, glyphs: [...s.glyphs, g({ glyph: 'md_xia', typed: 'xia', parts: [{ title: 'Drawing', kept: false, open: true }] })],
@@ -116,7 +116,7 @@ describe('the review email', () => {
     const mixed = mail({ status: 'changed', parts: [drawing, entry({ kept: false }), area('Left', { gone: true }), area('Right', { kept: false, open: true, feedback: true })] });
     expect(mixed.html).toContain('<strong>Character Entry</strong>: <span style="color:#a3352b">Rejected</span>');
     expect(mixed.html).toContain(`<strong>Areas</strong></p><p style="margin:4px 0 0;font-size:14px">Left (taken out): ${ok}</p>`);
-    expect(mixed.html).toContain('Right (added): <span style="color:#5c5650">Feedback</span>');
+    expect(mixed.html).toContain('Right (added): <span style="color:#b45309">Have Feedback</span>');
   });
   it('an example on a glyph: its words, and their picture when it drew', () => {
     const s = sum();

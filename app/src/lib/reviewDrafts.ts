@@ -107,8 +107,8 @@ export const REVIEW_SIGN_OFF = ['Best,', 'Nancy'];
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const html = (s: string) => esc(s.trim()).replace(/\n/g, '<br>');
 
-const APPROVED = 'Approved', PARTIAL = 'Partially Approved', REJECTED = 'Rejected', FEEDBACK = 'Feedback', OPEN = 'Still deciding';
-/** The email's heading over the glyphs with feedback (each card then says Feedback). */
+const APPROVED = 'Approved', PARTIAL = 'Partially Approved', REJECTED = 'Rejected', FEEDBACK = 'Have Feedback', OPEN = 'Still deciding';
+/** The email's heading over the glyphs with feedback (each card then says Have Feedback). */
 const FEEDBACK_HEAD = 'No decision yet (have feedback)';
 /** Where a glyph stands: feedback (on some of it), open (some not decided yet), approved (all of it), partial (some of it
  *  approved, the rest not), rejected (none of it approved). */
@@ -118,8 +118,8 @@ export function standing(g: Pick<GlyphSummary, 'parts'>): 'approved' | 'partial'
   return g.parts.every((p) => p.kept) ? 'approved' : g.parts.some((p) => p.kept) ? 'partial' : 'rejected';
 }
 const list = (ps: Part[]) => ps.map((p) => p.title.toLowerCase()).join(', ');
-/** A glyph's decision in words: "Approved", "Rejected", "Feedback", "Still deciding",
- *  or its parts each way ("Approved: drawing. Feedback: character entry."). */
+/** A glyph's decision in words: "Approved", "Rejected", "Have Feedback", "Still deciding",
+ *  or its parts each way ("Approved: drawing. Have Feedback: character entry."). */
 export function decisionText(g: GlyphSummary): string {
   const ok = g.parts.filter((p) => !p.open && p.kept), no = g.parts.filter((p) => !p.open && !p.kept);
   const fbk = g.parts.filter((p) => p.feedback), open = g.parts.filter((p) => p.open && !p.feedback);
@@ -145,7 +145,7 @@ export function reviewSubject(s: Pick<ReviewSummary, 'kept' | 'rest'>, title: st
  *  character entry, a field a line, and one for its areas, each with its decision; then the note, the example and a box for each glossary row, laid out as on the font page; an undecided glyph only with a note or example); then the other changes and where to see it.
  *  With `rest`, it says the review goes on. */
 export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string; reply: string; requestId: string; image?: (key: string) => MailImage | null }): { subject: string; html: string; text: string } {
-  const ink = '#2b2724', muted = '#5c5650', faint = '#78716a', line = '#ddd8d1', red = '#a3352b', green = '#2f6b3a';
+  const ink = '#2b2724', muted = '#5c5650', faint = '#78716a', line = '#ddd8d1', red = '#a3352b', green = '#2f6b3a', orange = '#b45309';
   const subject = reviewSubject(s, o.title);
   const link = `${BUILDER_URL}/requests#${o.requestId}`;
   // a glyph still undecided goes in only with something to say (a note or an example): Feedback is for the rest
@@ -166,7 +166,7 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
   };
   const exampleText = (words: string | undefined) => words?.trim() ? [`  For example, ${words.trim()} (drawn in the HTML email)`] : [];
   const word = (p: Part) => (p.feedback ? FEEDBACK : p.open ? OPEN : p.kept ? APPROVED : REJECTED);
-  const colourOf = (p: Part) => (p.open ? muted : p.kept ? green : red);
+  const colourOf = (p: Part) => (p.feedback ? orange : p.open ? muted : p.kept ? green : red);
   const bitHtml = (b: Bit) => {
     const img = b.pic ? o.image?.(b.pic.key) ?? null : null;
     return img ? `<img src="${esc(img.src)}" width="${Math.round(img.width)}" height="${Math.round(img.height)}" alt="${esc(b.text)}" style="border:0;vertical-align:middle">` : b.html ?? esc(b.text);
