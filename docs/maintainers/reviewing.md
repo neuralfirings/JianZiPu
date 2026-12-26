@@ -63,7 +63,9 @@ the tester's guide. In short:
    web server.
 3. **Review** a request. You see:
    - at the top: who sent it, their notes, and how they want to be credited;
-   - then each change, before and after: glyphs drawn over each other,
+   - then each change, before and after: glyphs drawn over each other
+     (a line under them says what changed, *Moved 1 unit right, the same shape*,
+     and **Show changes** rings and zooms in on each spot that differs),
      spellings side by side, design changes with sample words and the JSON, and
      glossary rows whole, before and after, as the font page has them (中文,
      ASCII, 拼音, Input, Output, Definition), the cells that changed marked. Each row
@@ -116,8 +118,16 @@ the tester's guide. In short:
    section of its own. **Undecided** puts a change back. Every change starts
    **Undecided**: the glyph list says *Undecided · 3*, *1 of 3 decided*,
    *Approved · 3*, *Rejected · 3*, *Approved 1 of 3* or *Feedback · 3* (with
-   *Conflict* under it when your Builder has changed the glyph too), and
-   **Feedback** and **Undecided** at the top list them. A **bold** name with
+   *Conflict* under it when your Builder has changed the glyph too). **Filter**,
+   above the list, has a checkbox for each kind of glyph to show: **Unread**; **Undecided**, **Approved**,
+   **Rejected**, **Feedback** (any part of it); **Unsaved**, **Saved, not
+   emailed**, **Emailed**; **With a note**; **Conflicts**; **Needs another glyph**; **Wrong box size** (the
+   font doesn't scale drawings, so a 350 box in a 660 area comes out about half
+   the size it should be, in Words as in the font: mark it Feedback, or approve it and scale it
+   yourself in the glyph editor); **Tiny drawing change**; **No visible change** (By kind has some of
+   them at the top). Approved and Rejected together show both; filters of
+   different kinds narrow the list. The open glyph stays listed until you open
+   another, and ticked glyphs a filter hides stay ticked. A **bold** name with
    *Unsaved* under it has changes you haven't saved: what you decided, its note,
    its example, or marking it as unread. **Save draft** clears it. *Decided* means
    all of it is approved or rejected, but no email has told the author yet;
@@ -159,12 +169,16 @@ the tester's guide. In short:
    opens the email
    to the author, written from your notes, much like Review › Feedback's update
    email:
-   - your reply first, then **Approved**, **Not approved this time**,
+   - your reply first, then **Approved**, **Partially Approved** (some of a
+     glyph's changes, not all), **Rejected**,
      **No decision yet (have feedback)** and **Still deciding** (a card for each
-     glyph: its drawing, the decision, your note and example if there are any,
-     then a card for its character entry, with what a changed field said before,
-     and one for each glossary row, laid out as on the font page, Before and
-     After where it changed), and the
+     glyph: a box for its drawing, Glyph Design, beside it one for its character
+     entry, with what a changed field said before, and one for its areas, each
+     with its decision: Approved, Rejected, Have Feedback (in orange) or Still
+     deciding (a drawing the request leaves alone says Approved, and
+     that it isn't changed); your note and example if there
+     are any; then a box for each glossary row, laid out as on the font page,
+     Before and After where it changed), and the
      other changes (word types, areas, the glossary's subtitles) with your note
      on them; while some changes are still undecided it says you're still going
      through the rest (subject "An update on your Change Request: …");
@@ -185,6 +199,11 @@ the tester's guide. In short:
      named but not drawn. Review says so under it; the Release screen leaves it
      out (**Waits for a drawing**) and brings it in with a later request whose
      drawing you approve, even after this one is released.
+   - An entry that links to a new glyph as its **vertical form** depends on it:
+     Review says so under both, and warns (**Needs**, *Needs another* in the
+     list, a count in the bar at the bottom) while the entry is approved and
+     that glyph's drawing or place in an area isn't. The link is left out of the
+     font until the drawing is approved.
    - Approved **glossary** changes (rows, a subtitle's settings, the titles) are
      saved into the glossary right then, as a new version with the note "Change
      Request: *title*". They aren't public yet: **Review and publish…** (Glyphs › Glossary) does that.

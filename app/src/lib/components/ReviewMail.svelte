@@ -1,7 +1,7 @@
 <script lang="ts">
   // Review › a Change Request › Save decisions…: the email to the request's author, written from your notes
-  // (lib/reviewDrafts.ts reviewEmail): a card for each glyph, its drawing, the decision, your note,
-  // its example, and a card in it for its character entry and each glossary row; the other changes; your reply at the top. From (hi@jianzipufont.com; replies
+  // (lib/reviewDrafts.ts reviewEmail): a card for each glyph, its drawing and the decision, beside them its
+  // character entry and areas, then your note, its example and a card in it for each glossary row; the other changes; your reply at the top. From (hi@jianzipufont.com; replies
   // go to it), To (the author), BCC (a copy, to you) and Subject, and the email is yours to edit in place. Send now
   // saves the decisions on the request, then sends it through the send-update Edge Function (Resend), in place of the
   // automatic "reviewed" email; Save without an email saves them and sends nothing. Same look as FeedbackMail.svelte.
@@ -107,7 +107,7 @@
       <span class="spacer"></span>
       <button class="quiet sm" onclick={close} data-tip="Close" aria-label="Close"><I.Close /></button>
     </div>
-    <p class="muted small">“{title}”: {summary.glyphs.length} glyph{summary.glyphs.length === 1 ? '' : 's'}{summary.others.length ? ' and the other changes' : ''}{summary.rest ? `; ${summary.rest} change${summary.rest === 1 ? '' : 's'} still undecided after this` : ''}. Written from your notes under Approved, Not approved this time, Feedback and Still deciding (an undecided glyph only with a note or example). Edit it here, or close this and change your notes. Send now saves the approved and rejected ones on the request (feedback and undecided stay undecided), then sends this in place of the automatic email.</p>
+    <p class="muted small">“{title}”: {summary.glyphs.length} glyph{summary.glyphs.length === 1 ? '' : 's'}{summary.others.length ? ' and the other changes' : ''}{summary.rest ? `; ${summary.rest} change${summary.rest === 1 ? '' : 's'} still undecided after this` : ''}. Written from your notes under Approved, Partially Approved, Rejected, Feedback and Still deciding (an undecided glyph only with a note or example). Edit it here, or close this and change your notes. Send now saves the approved and rejected ones on the request (feedback and undecided stay undecided), then sends this in place of the automatic email.</p>
     {#if to}
       <div class="fields">
         <label for="rvm-from">From</label>

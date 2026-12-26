@@ -260,7 +260,7 @@ describe('ReviewView', () => {
       expect(s.glyphs.map((x) => x.glyph)).toEqual(['md_n']);
       expect(s.glyphs[0].note).toBe('Too thin');
       expect((s.glyphs[0] as { example?: string }).example).toBe('nn shang,nn,xia');
-      expect(s.glyphs[0].parts).toEqual([{ title: 'Drawing', kept: true }, { title: 'Character entry', kept: false, cells: expect.any(Array) }, { title: 'Area · Left', kept: true }]);
+      expect(s.glyphs[0].parts).toEqual([{ title: 'Drawing', kept: true }, { title: 'Character entry', kept: false, cells: expect.any(Array) }, { title: 'Area · Left', kept: true, area: 'Left' }]);
       expect(s.others).toEqual([]);
       expect([s.kept, s.total, (s as { rest?: number }).rest]).toEqual([2, 5, 2]);      // md_o and the word type still undecided
       // nothing ticked: it takes everything, the undecided as Still deciding
@@ -390,6 +390,51 @@ describe('ReviewView', () => {
       expect(ticks()).toEqual([true, false, false]);
       unmount(c);
     });
+    it('decide: the filters show the glyphs asked for, and the open one stays until another is opened', () => {
+      const seen = box<string[] | null>(['md_o']);
+      const picks = { 'glyph:md_n': 'feedback', 'glyph:md_o': 'keep' } as const;
+      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', decisions: picks, emailed: {}, notes: { md_n: 'too thin' },
+        drafted: { picks, notes: { md_n: 'too thin' }, examples: {}, seen: ['md_o'] }, get seen() { return seen.v; }, set seen(x) { seen.v = x; } } });
+      flushSync();
+      const face = () => document.querySelector<HTMLButtonElement>('.filterface')!;
+      const boxes = () => [...document.querySelectorAll<HTMLLabelElement>('.filtermenu label')];
+      const pick = (t: string) => { boxes().find((x) => x.textContent?.trim().startsWith(t))!.querySelector('input')!.click(); flushSync(); };
+      expect(boxes()).toEqual([]);
+      expect(face().textContent?.trim()).toBe('Filter');
+      face().click(); flushSync();
+      const names = () => [...document.querySelectorAll('.glist ul .gli .key')].map((x) => x.textContent?.trim());
+      expect(boxes().map((x) => x.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Unread 1', 'Undecided 1', 'Approved 1', 'Rejected 0', 'Feedback 1',
+        'Unsaved 0', 'Saved, not emailed 2', 'Emailed 0', 'With a note 1', 'Conflicts 0', 'Needs another glyph 0', 'Wrong box size 0', 'Tiny drawing change 0', 'No visible change 0']);
+      expect(button('Conflicts 0')).toBeUndefined();                     // By kind's own filter isn't here
+      pick('Approved');
+      expect(names()).toEqual(['md_o']);
+      expect(document.querySelector('.ghead')?.textContent).toContain('not in the list shown');
+      document.querySelector<HTMLInputElement>('.tickall input')!.click(); flushSync();      // Select all: the ones shown
+      pick('Feedback');                                                  // of a kind: either
+      expect(names()).toEqual(['md_n', 'md_o']);
+      pick('With a note');                                               // another kind: both
+      expect(names()).toEqual(['md_n']);
+      expect(document.querySelector('.tickall')?.textContent).toContain('1 selected, 1 not shown');
+      expect(face().textContent?.trim()).toBe('Filter · 3');
+      button('Clear filters').click(); flushSync();
+      expect(names()).toEqual(['md_n', 'md_o']);
+      pick('Approved');
+      button('Next').click(); flushSync();                               // from one not shown to the first shown
+      expect(document.querySelector('.ghead .key')?.textContent).toBe('md_o');
+      button('Reject', document.querySelector('.ghead')!).click(); flushSync();
+      expect(names()).toEqual(['md_o']);                                 // no longer approved, but open
+      pick('Rejected'); pick('Approved'); pick('Unread');
+      expect(names()).toEqual([]);
+      pick('Rejected');
+      expect(names()).toEqual(['md_n']);
+      document.querySelector<HTMLButtonElement>('.glist ul .gli')!.click(); flushSync();
+      expect(seen.v).toContain('md_n');
+      expect(names()).toEqual(['md_n']);                                 // read now, but open
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })); flushSync();
+      expect(boxes()).toEqual([]);                                       // a click elsewhere closes the menu, the filter stays on
+      expect(face().textContent?.trim()).toBe('Filter · 1');
+      unmount(c);
+    });
     it('decide: Mark as unread puts only the dot back, on the open glyph or the ticked; opening it again takes it off', () => {
       const seen = box<string[] | null>([]);
       const props = { bundle: mk(), mode: 'decide' as const, name: 'Mei', get seen() { return seen.v; }, set seen(x) { seen.v = x; } };
@@ -494,6 +539,41 @@ describe('ReviewView', () => {
       expect(notes()).toEqual(["Shows as “Not yet available” on jianzipufont.com/vnext until there's an approved way to type md_n."]);
       unmount(c);
     });
+    it('decide: an entry whose vertical form is a new glyph here says so, and warns when approved without it', () => {
+      const link = (v: string) => ({ md_o: { latin: 'o', vert_variant: v } }) as never;
+      const b = makeBundle({ design: d1, typing: link('md_n'), svgs: { ...font, md_n: SVG('M0 0h9v9z') }, baseDesign: d0, baseTyping: link(''), baseSvgs: font,
+        base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+      app.typing = link('');
+      const c = mount(ReviewView, { target: document.body, props: { bundle: b, mode: 'decide', name: 'Mei' } });
+      flushSync();
+      const text = (s: string) => [...document.querySelectorAll(s)].map((x) => x.textContent?.replace(/\s+/g, ' ').trim());
+      const open = (g: string) => { [...document.querySelectorAll<HTMLButtonElement>('.glist ul .gli')].find((x) => x.querySelector('.key')?.textContent === g)!.click(); flushSync(); };
+      const head = (t: string) => { button(t, document.querySelector('.ghead')!).click(); flushSync(); };
+      open('md_o');
+      expect(text('.sharedrow')).toEqual(['Depends on md_n, a new glyph in this request (undecided).']);
+      expect(document.querySelector('.lackbar')).toBeNull();
+      head('Approve');
+      expect(text('.needs span:not(.ic)')[0]).toBe("Needs md_n, a new glyph in this request: its drawing isn't approved. Until it is, this link is left out of the font.");
+      expect(text('.lackbar')).toEqual(['1 approved glyph needs another']);
+      expect(text('.glist .gsts').filter((t) => t?.includes('Needs another')).length).toBe(1);
+      // the other way round, from the glyph it links to
+      button('md_n', document.querySelector('.needs')!).click(); flushSync();
+      expect(document.querySelector('.ghead .key')?.textContent).toBe('md_n');
+      expect(text('.sharedrow')).toEqual(['The vertical form of md_o, whose Character entry links to it (approved).']);
+      // drawn, but in no area
+      head('Approve');
+      button('Reject', [...document.querySelectorAll('.gdetail .item')].find((x) => x.querySelector('.part')?.textContent?.startsWith('Area'))!).click(); flushSync();
+      open('md_o');
+      expect(text('.needs span:not(.ic)')[0]).toContain("its place in an area isn't approved");
+      button('Approve md_n too').click(); flushSync();
+      expect(text('.sharedrow')).toEqual(['Depends on md_n, a new glyph in this request (approved).']);
+      expect(document.querySelector('.needs, .lackbar')).toBeNull();
+      // approved without the entry that links to it
+      head('Undecided'); open('md_n');
+      expect(text('.sharedrow')).toEqual(['The vertical form of md_o, whose Character entry links to it (undecided). The font uses it as that once the entry is approved too.']);
+      app.typing = {};
+      unmount(c);
+    });
     it("a glossary row shows whole on each side, with that side's spellings, and marks the cells that changed", () => {
       const layout = { groups: [{ id: 'g', title: 'G', sections: ['s'] }], sections: { s: { title: 'Notes' } } };
       const sp = (latin: string, pinyin: string) => ({ latin, pinyin, simplified: '字' }) as never;
@@ -515,6 +595,22 @@ describe('ReviewView', () => {
       expect(rows('md_q')[1].at(-1)).toBe('added');
       unmount(c);
       app.design = was;
+    });
+    it('decide: a drawing whose box is not its area\'s size says so, on the drawing, in the list and in Filter', () => {
+      const areas = { right: { label: 'Right', size: [660, 660], glyphs: ['lg_small', 'lg_fine'] } };
+      const d = { ...design, areas } as unknown as Design;
+      const big = SVG('M1 1h9v9z').replace('0 0 350 350', '0 0 660 660');
+      const b = makeBundle({ design: d, typing: {}, svgs: { lg_small: SVG('M1 1h9v9z'), lg_fine: big }, baseDesign: d, baseTyping: {}, baseSvgs: {}, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+      const c = mount(ReviewView, { target: document.body, props: { bundle: b, mode: 'decide', name: 'Mei' } });
+      flushSync();
+      const li = (g: string) => [...document.querySelectorAll('.glist ul li')].find((x) => x.textContent?.includes(g))!;
+      expect(li('lg_small').textContent).toContain('Wrong box size');
+      expect(li('lg_fine').textContent).not.toContain('Wrong box size');
+      (li('lg_small').querySelector('.gli') as HTMLElement).click(); flushSync();
+      expect(document.querySelector('.offbox')?.textContent).toMatch(/Its box is 350 × 350, but its area Right is 660 × 660\..* at 53% .*Scale to 660 × 660/);
+      (li('lg_fine').querySelector('.gli') as HTMLElement).click(); flushSync();
+      expect(document.querySelector('.offbox')).toBeNull();
+      unmount(c);
     });
     it('the list resizes by its edge (arrow keys, Home puts it back), and the width is kept', () => {
       const go = () => { const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei' } }); flushSync(); return c; };

@@ -1,6 +1,7 @@
 // The published glossary's drafts: rows whose glyphs aren't in the released font, drawn for the page.
 import { describe, expect, it } from 'vitest';
-import { BOX, draftId, draftRow, drawDrafts, drawnStyle, isDraftId, jzpWords, planDrafts, publishedDrafts, trialDesign, trialTyping, withDrawnWords } from './glossaryDrafts';
+import { BOX } from './svg';
+import { draftId, draftRow, drawDrafts, drawnStyle, isDraftId, jzpWords, planDrafts, publishedDrafts, trialDesign, trialTyping, withDrawnWords } from './glossaryDrafts';
 import type { Typing } from './typing';
 import * as T from './typing';
 import type { Design, WordPiece } from './api';

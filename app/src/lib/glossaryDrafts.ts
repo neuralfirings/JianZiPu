@@ -6,6 +6,7 @@
 import * as T from './typing';
 import { exampleSvg, glyphSvg } from './exampleSvg';
 import { glyphsOfRow, isCustom, isWord, marksGlyph, rowExampleMarked, rowName, rowTemplate, type GlossaryLayout, type GlossaryRows, type GRow } from './glossary';
+import { BOX } from './svg';
 import type { Waiting } from './glossaryStore';
 import type { Design, WordPiece } from './api';
 
@@ -42,8 +43,6 @@ export type DraftPlan = Omit<PageDraft, 'svg'> & {
 };
 /** Glyphs this Builder hasn't got, from the Change Requests (requests.ts requestGlyphs). */
 export type Extra = { typing: T.Typing; svgs: SvgMap; names?: T.Typing; areas?: Record<string, string[]> };
-/** What stands for a glyph with no approved drawing in a word's picture: an empty dashed box, as big as a part. */
-export const BOX = '<svg viewBox="0 0 350 350" xmlns="http://www.w3.org/2000/svg"><rect x="12" y="12" width="326" height="326" rx="16" fill="none" stroke="#a39b91" stroke-width="12" stroke-dasharray="38 26"/></svg>';
 /** A row that can't be drawn here, and why. */
 export type Undrawn = { section: string; name: string; why: string };
 

@@ -2,7 +2,7 @@
 // The server sends each character's outline in the font's own units (GET /api/base-font/outline,
 // jzpbuild/base_outline.py); this sets them side by side at a size, as SVG the scene imports.
 import type { BaseOutline, WordPayload } from '$lib/api';
-import { parseSvg } from '$lib/svg';
+import { placeDrawing } from '$lib/svg';
 
 /** The size a new text starts at: the glyph box's height, so one character fills the box. */
 export function defaultTextSize(box: [number, number]): number {
@@ -48,12 +48,9 @@ export function jzpSvg(words: WordPayload['words'], svgOf: (g: string) => string
     const placed = new Set(w.pieces.flatMap((p) => p.elements.map((e) => e.glyph)));
     for (const g of w.glyphs) if (!placed.has(g) && !control.includes(g) && !missing.includes(g)) missing.push(g);
     for (const e of els) {
-      const g = parseSvg(svgOf(e.glyph));
+      const g = placeDrawing(e, svgOf(e.glyph));
       if (!g) { if (!missing.includes(e.glyph)) missing.push(e.glyph); continue; }
-      const [vx, vy, vw, vh] = g.viewBox.split(/[\s,]+/).map(Number);
-      const k = Math.min(e.size[0] / vw, e.size[1] / vh);
-      const dx = pen + e.x + (e.size[0] - vw * k) / 2 - vx * k, dy = -(e.y + e.size[1]) + (e.size[1] - vh * k) / 2 - vy * k;
-      parts.push(`<g transform="translate(${r3(dx)} ${r3(dy)}) scale(${r6(k)})">${g.inner}</g>`);
+      parts.push(`<g transform="translate(${r3(pen + g.dx)} ${r3(g.dy)}) scale(${r6(g.k)})">${g.inner}</g>`);
     }
     const right = els.length ? Math.max(...els.map((e) => e.x + e.size[0])) : 0;
     pen += Math.max(w.advance || 0, right) + 200;     // a little room between words

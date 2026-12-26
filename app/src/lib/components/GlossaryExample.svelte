@@ -3,7 +3,7 @@
   // the row's glyph in the accent colour, as the font page marks it (Glyphs > Glossary, Usage).
   import type { WordPiece } from '$lib/api';
   import { app } from '$lib/state.svelte';
-  import { parseSvg } from '$lib/svg';
+  import { placeDrawing } from '$lib/svg';
   import { drawingOf } from '$lib/twins';
   import { tick } from 'svelte';
   /** `scale`: px per font unit, so every character is the same size (a vertical word grows taller); else `height`. */
@@ -53,8 +53,8 @@
   {@const h = scale ? Math.min(160, Math.round(box.h * scale)) : height}
   <svg class="ex" bind:this={root} viewBox="{box.x} {box.y} {box.w} {box.h}" height={h} width={Math.max(16, Math.round((h * box.w) / box.h))} aria-hidden="true">
     {#each els as e, i (i)}
-      {@const g = parseSvg(drawingOf(e.glyph, from))}
-      {#if g}<svg x={e.x} y={-(e.y + e.size[1])} width={e.size[0]} height={e.size[1]} viewBox={g.viewBox} class:mark={mark.includes(e.glyph)}>{@html g.inner}</svg>{/if}
+      {@const g = placeDrawing(e, drawingOf(e.glyph, from))}
+      {#if g}<svg x={g.x} y={g.y} width={g.w} height={g.h} viewBox={g.viewBox} class:mark={mark.includes(e.glyph)}>{@html g.inner}</svg>{/if}
     {/each}
   </svg>
 {/if}

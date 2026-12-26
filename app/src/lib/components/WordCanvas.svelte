@@ -5,7 +5,7 @@
   // selected box that can be dragged onto another box's edge to link them.
   // holdToDrag (Layouts on a phone): a finger swipes to scroll, taps to select, and presses and
   // holds to lift a part or a handle before dragging it (lib/hold.ts).
-  import { parseSvg } from '$lib/svg';
+  import { placeDrawing } from '$lib/svg';
   import { drawingOf } from '$lib/twins';
   import { app } from '$lib/state.svelte';
   import { onMount } from 'svelte';
@@ -250,7 +250,7 @@
   {/each}
   {#each elements as e (e.name)}
     {#if e.x != null && e.y != null}
-      {@const g = e.glyph ? parseSvg(svgOf(e.glyph)) : null}
+      {@const g = e.glyph ? placeDrawing({ x: e.x, y: e.y, size: e.size }, svgOf(e.glyph)) : null}
       {@const tgt = link?.target?.name === e.name ? link.target.edge : null}
       {@const ov = overlay[e.name]}
       <g class="el" class:selected={selected === e.name} class:picked={picked === e.name} ondblclick={() => onopen?.(e.name)} class:lifted={liftedName === e.name} class:hoverable class:error={e.error} class:anchor={e.anchor} class:target={!!tgt}
@@ -258,11 +258,11 @@
          onpointerdown={(ev) => { ev.stopPropagation(); down(ev, e.name); }} role="button" tabindex="-1" aria-label={e.glyph ? `${e.name}: ${e.glyph}` : e.name}>
         {#if ov && ov.length}
           {#each ov as og, oi (og)}
-            {@const pg = parseSvg(svgOf(og))}
-            {#if pg}<svg x={e.x} y={-(e.y + e.size[1])} width={e.size[0]} height={e.size[1]} viewBox={pg.viewBox} class="g ov ov{(oi % 4) + 1}">{@html pg.inner}</svg>{/if}
+            {@const pg = placeDrawing({ x: e.x, y: e.y, size: e.size }, svgOf(og))}
+            {#if pg}<svg x={pg.x} y={pg.y} width={pg.w} height={pg.h} viewBox={pg.viewBox} class="g ov ov{(oi % 4) + 1}">{@html pg.inner}</svg>{/if}
           {/each}
         {:else if showGlyphs && g}
-          <svg x={e.x} y={-(e.y + e.size[1])} width={e.size[0]} height={e.size[1]} viewBox={g.viewBox} class="g">{@html g.inner}</svg>
+          <svg x={g.x} y={g.y} width={g.w} height={g.h} viewBox={g.viewBox} class="g">{@html g.inner}</svg>
         {/if}
         {#if e.problem}<title>{e.problem}</title>{/if}
         <rect x={e.x} y={-(e.y + e.size[1])} width={e.size[0]} height={e.size[1]} class="box" class:hidden={!showBoxes && !e.error} />

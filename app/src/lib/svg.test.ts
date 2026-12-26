@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseSvg, sanitizeSvg } from './svg';
+import { BOX, parseSvg, placeDrawing, sanitizeSvg } from './svg';
 
 describe('parseSvg', () => {
   it('extracts the viewBox and inner markup, recolouring black to currentColor', () => {
@@ -48,6 +48,19 @@ describe('sanitizeSvg', () => {
     expect(out).not.toContain('CDATA');
     expect(out).not.toContain('<!--');
     expect(out).not.toMatch(/<img/);
+  });
+});
+
+describe('placeDrawing', () => {
+  const svg = (vb: string) => `<svg viewBox="${vb}"><path d="M0 0h9v9z"/></svg>`, e = { x: 100, y: -20, size: [660, 660] as [number, number] };
+  it('fills an area of its own size, and is as big as it is in any other, on the bottom left corner, as in the font', () => {
+    expect(placeDrawing(e, svg('0 0 660 660'))).toMatchObject({ k: 1, x: 100, y: -640, w: 660, h: 660 });
+    expect(placeDrawing(e, svg('0 0 350 350'))).toMatchObject({ k: 1, x: 100, y: -330, w: 350, h: 350 });
+    expect(placeDrawing(e, svg('0 0 700 900'))).toMatchObject({ k: 1, x: 100, y: -880, w: 700, h: 900 });
+  });
+  it('the stand-in for a glyph with no approved drawing fills its area; no drawing, nothing', () => {
+    expect(placeDrawing(e, BOX)).toMatchObject({ x: 100, y: -640, w: 660, h: 660 });
+    expect(placeDrawing(e, undefined)).toBeNull();
   });
 });
 

@@ -43,8 +43,8 @@ describe('typed in the JianZiPu font', () => {
     const svgs: Record<string, string> = { lg_gou: SQ, md_7: SQ };
     const out = jzpSvg([word([el('lg_gou', 0, 0), el('md_7', 0, 500)], 1000), word([el('blank_colon', 0, 0), el('ch_zhi', 0, 0)], 1000)], (g) => svgs[g], ['blank_colon']);
     expect(out.missing).toEqual(['ch_zhi']);
-    expect(out.svg).toContain('translate(0 -500) scale(5)');      // lg_gou: its box's top at y -500 (y down), 5× its 100-unit drawing
-    expect(out.svg).toContain('translate(0 -1000) scale(5)');     // md_7 above it
+    expect(out.svg).toContain('translate(0 -100) scale(1)');      // lg_gou: its 100-unit drawing as big as it is, on its area's bottom
+    expect(out.svg).toContain('translate(0 -600) scale(1)');     // md_7 above it
     expect(out.svg!.match(/<g transform/g)).toHaveLength(2);
     expect(scaledSvg(out.svg!, 350)).toContain('<g fill="black" transform="scale(0.35)">');
     expect(jzpMissingNote(['ch_zhi'])).toMatch(/^Nothing to draw for ch_zhi, so it's left out/);
