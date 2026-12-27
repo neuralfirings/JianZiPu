@@ -35,7 +35,7 @@ describe('the review email', () => {
     expect(m.text).toContain('approved 5 of its 9 changes');
     expect(m.text.indexOf('Most are in.')).toBeLessThan(m.text.indexOf('Approved:'));
     expect(m.text).toContain('Approved:\n\n- dang4_md (a new glyph): Approved\n  Lovely <b>work</b>\n\n- ying2_md (a new glyph): Approved\n\n- yin1_md (a new glyph): Approved');
-    expect(m.text).toContain('Rejected:\n\n- cao1_md (a new glyph): Rejected\n  Too thin: thicken it.');
+    expect(m.text).toContain('Rejected:\n\n- cao1_md (a new glyph): Rejected\n  Notes: Too thin: thicken it.');
     expect(m.text).toContain('Partially Approved:\n\n- zhu4_md (a new glyph): Approved: drawing. Rejected: character entry.');
     expect(m.text).not.toContain('Still deciding');
     expect(m.text).toContain('- Word type · Standard: approved');
@@ -118,12 +118,22 @@ describe('the review email', () => {
     expect(mixed.html).toContain(`<strong>Areas</strong></p><p style="margin:4px 0 0;font-size:14px">Left (taken out): ${ok}</p>`);
     expect(mixed.html).toContain('Right (added): <span style="color:#b45309">Have Feedback</span>');
   });
+  it('a rejected glyph: its glossary row first, then Notes: in bold; elsewhere the note first, as it is', () => {
+    const side = { zh: ['擂'], pinyin: '', ascii: ['lei'], input: [], output: [], meaning: [], changed: [] };
+    const row = (kept: boolean) => ({ title: 'Glossary row', kept, row: { section: '1.3. Left hand', now: side } });
+    const mail = (drawing: boolean, kept: boolean) => reviewEmail(sum({ glyphs: [g({ parts: [{ title: 'Drawing', kept: drawing }, row(kept)], note: 'Thicken it.', example: 'lei' })], others: [] }), { title: 'T', reply: '', requestId: 'r1' });
+    const no = mail(false, false), some = mail(true, false);
+    expect(no.html).toMatch(/<strong>Glossary Row<\/strong>.*<strong>Notes:<\/strong> Thicken it\.<\/p>.*For example/);
+    expect(no.text).toMatch(/Glossary Row: Rejected[^]*\n  Notes: Thicken it\.\n  For example, lei/);
+    expect(some.html).toMatch(/Thicken it\.<\/p>.*For example.*<strong>Glossary Row<\/strong>/);
+    expect(some.html).not.toContain('Notes:');
+  });
   it('an example on a glyph: its words, and their picture when it drew', () => {
     const s = sum();
     s.glyphs[0].example = 'cao shangcaoxia';
     s.glyphs[3].example = 'ying2 shang';
     const m = reviewEmail(s, { title: 'T', reply: '', requestId: 'r1', image: (x) => (x === 'example:cao1_md' ? { src: 'blob:e', width: 150, height: 64 } : null) });
-    expect(m.text).toContain('  Too thin: thicken it.\n  For example, cao shangcaoxia (drawn in the HTML email)');
+    expect(m.text).toContain('  Notes: Too thin: thicken it.\n  For example, cao shangcaoxia (drawn in the HTML email)');
     expect(m.html).toContain('<img src="blob:e" width="150" height="64" alt="cao shangcaoxia"');
     expect(m.text).toContain('- ying2_md (a new glyph): Approved\n  For example, ying2 shang');
   });
