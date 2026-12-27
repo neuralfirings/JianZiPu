@@ -369,6 +369,17 @@ export async function withdraw(c: SupabaseClient, id: string): Promise<boolean> 
   return data === true;
 }
 
+/** Admin: where a request stands now, in the database (this page may have read it before its author withdrew it). */
+export async function statusNow(c: SupabaseClient, id: string): Promise<RequestStatus> {
+  const { data, error } = await c.from(TABLE).select('status').eq('id', id).single();
+  if (error) throw new Error(error.message);
+  return (data as { status: RequestStatus }).status;
+}
+/** Its author took the request back: a decision saved on it would bring it back to life (In review), so none is. */
+export class WithdrawnError extends Error {
+  constructor(title: string) { super(`"${title}" was withdrawn by its author, so nothing was saved or emailed.`); }
+}
+
 /** A glossary change (a row, a subtitle, the section titles): it goes into the glossary, kept online, not into a release. */
 export const isGlossaryId = (id: string) => id === 'glossary-titles' || id === 'glossary-footer' || id.startsWith('glossary:') || id.startsWith('glossary-row:');
 
@@ -389,7 +400,8 @@ export function keptGlossary(r: Pick<ChangeRequest, 'bundle'>, kept: string[], f
  *  everything kept was a glossary change and is saved in the glossary already, so the request is done
  *  (released, with no font version): nothing of it waits for a release. A request in Next, a candidate or a release
  *  stays there while the round approves no more font changes (nor takes one back); with more, it's In review again,
- *  for the next Add to Next (after its release came out, no longer that release's). Hands back where it stands now. */
+ *  for the next Add to Next (after its release came out, no longer that release's). One its author withdrew, even while
+ *  this was open, isn't touched (WithdrawnError). Hands back where it stands now. */
 export async function saveDecisions(c: SupabaseClient, r: ChangeRequest, decisions: Record<string, Decision>, reply: string, inGlossary = false): Promise<Pick<ChangeRequest, 'status' | 'release'>> {
   const all = r.item_ids.every((id) => decisions[id] === 'skip');
   const now = new Date().toISOString();
@@ -397,11 +409,13 @@ export async function saveDecisions(c: SupabaseClient, r: ChangeRequest, decisio
   const stays = !OPEN.includes(r.status) && font(decisions) === font(r.decisions);
   const status: RequestStatus = all ? 'declined' : inGlossary ? 'released' : stays ? r.status : 'in_review';
   const again = r.status === 'released' && status === 'in_review';
-  const { error } = await c.from(TABLE).update({
+  if (r.status === 'withdrawn') throw new WithdrawnError(r.title);
+  const { data, error } = await c.from(TABLE).update({
     decisions, reply: reply.trim(), status, reviewed_at: now, ...(again ? { release: null, released_at: null } : {}),
     ...(inGlossary && !all ? { released_at: now } : {})
-  }).eq('id', r.id);
+  }).eq('id', r.id).neq('status', 'withdrawn').select('id');
   if (error) throw new Error(error.message);
+  if (!data?.length) throw new WithdrawnError(r.title);
   return { status, release: again ? null : r.release };
 }
 

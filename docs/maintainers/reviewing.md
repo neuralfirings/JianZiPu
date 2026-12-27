@@ -227,7 +227,10 @@ request becomes Declined, and the tester gets your reply either way. There's no 
 
 **Withdraw**: a tester can withdraw a request until you approve one of its
 changes. Approving one (and saving) takes Withdraw away; the database enforces it
-too.
+too. If they withdraw one while you're reviewing it, Review says **Withdrawn by its
+author** and saves and emails nothing (a decision saved on it would put it back In
+review). It looks when you open the request, at **Save decisions + email…** and
+again before it saves. Your draft of the review stays, to copy your notes from.
 
 To try approved changes together, use the Release screen's **Copy them in** on
 Next or a release branch ([releasing.md](releasing.md)). Or open the tester's current

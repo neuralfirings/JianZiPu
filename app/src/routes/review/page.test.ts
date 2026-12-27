@@ -5,11 +5,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Design } from '$lib/api';
 
 type Nav = { type: string; to: { url: URL } | null; cancel: () => void };
-const m = vi.hoisted(() => ({ before: null as ((n: unknown) => void) | null, goto: vi.fn(async (_to: string) => {}), load: vi.fn(), save: vi.fn(), all: vi.fn() }));
+const m = vi.hoisted(() => ({ before: null as ((n: unknown) => void) | null, goto: vi.fn(async (_to: string) => {}), load: vi.fn(), save: vi.fn(), all: vi.fn(), status: vi.fn(), decisions: vi.fn(), send: vi.fn() }));
 vi.mock('$app/state', () => ({ page: { url: new URL('http://x/review?request=r1'), state: {} } }));
 vi.mock('$app/navigation', () => ({ beforeNavigate: (f: (n: unknown) => void) => { m.before = f; }, goto: m.goto, pushState: vi.fn(), replaceState: vi.fn() }));
-vi.mock('$lib/reviewDrafts', async (o) => ({ ...(await o<object>()), loadReviewDraft: m.load, saveReviewDraft: m.save }));
-vi.mock('$lib/requests', async (o) => ({ ...(await o<object>()), allRequests: m.all }));
+vi.mock('$lib/reviewDrafts', async (o) => ({ ...(await o<object>()), loadReviewDraft: m.load, saveReviewDraft: m.save,
+  drawGlyph: async () => ({ blob: new Blob(['x']), width: 1, height: 1 }) }));
+vi.mock('$lib/requests', async (o) => ({ ...(await o<object>()), allRequests: m.all, statusNow: m.status, saveDecisions: m.decisions }));
+vi.mock('$lib/feedback', async (o) => ({ ...(await o<object>()), sendUpdate: m.send }));
 vi.mock('$lib/drafts', async (o) => ({ ...(await o<object>()), listDrafts: async () => [] }));
 import Page from './+page.svelte';
 import { makeBundle } from '$lib/bundle';
@@ -33,6 +35,7 @@ beforeEach(async () => {
   m.all.mockResolvedValue([{ id: 'r1', author: 'u', author_name: 'Mei', title: 'Foo', notes: '', credit: '', bundle, item_ids: ['glyph:md_a'], base_commit: null, status: 'sent', decisions: {}, reply: '',
     release: null, created_at: '2026-12-10T10:00:00Z', updated_at: '', reviewed_at: null, released_at: null }]);
   m.load.mockResolvedValue(null);
+  m.status.mockResolvedValue('sent');
   m.save.mockResolvedValue('2026-12-22T10:42:00Z');
   app.design = design; app.svgs = font; app.lineSvgs = font;
   hosted.client = {} as SupabaseClient; hosted.user = { id: 'me', email: 'me@x.com', name: 'Me' }; hosted.isAdmin = true;
@@ -99,6 +102,40 @@ describe('a review saves only when asked', () => {
     expect(tried).toHaveBeenCalledOnce();
     expect(m.goto.mock.calls[0][0]).toContain('/test?view=words');
     tried.mockRestore();
+  });
+});
+describe('a request its author withdrew while it was open here', () => {
+  const off = () => button('Save decisions + email…').disabled;
+  const said = () => document.querySelector('.banner.draft[role=alert]')?.textContent ?? '';
+  it('Save decisions + email… stops before the email, and says so', async () => {
+    await click('Approve', document.querySelector('.ghead')!);
+    expect(said()).toBe('');
+    m.status.mockResolvedValue('withdrawn');
+    await click('Save decisions + email…');
+    await vi.waitFor(() => { flushSync(); expect(said()).toContain('Withdrawn by its author.'); });
+    expect(dialog()).toBeNull();
+    expect(off()).toBe(true);
+    expect(document.querySelector('.applybar')?.textContent).toContain('Withdrawn by its author');
+    expect(document.querySelector('.crhead')?.textContent).toContain('Withdrawn');
+    await click('Save draft');                                    // your notes are still yours to keep
+    expect(m.save).toHaveBeenCalledOnce();
+  });
+  it('withdrawn while the email is open: nothing is saved, not even its glossary rows, or sent', async () => {
+    const glossary = vi.spyOn(app, 'keepGlossaryFrom');
+    await click('Approve', document.querySelector('.ghead')!);
+    await click('Save decisions + email…');
+    await vi.waitFor(() => { flushSync(); expect(button('Save without an email')?.disabled).toBe(false); });
+    m.status.mockResolvedValue('withdrawn');
+    await click('Save without an email');
+    await vi.waitFor(() => { flushSync(); expect(dialog()?.textContent).toContain('"Foo" was withdrawn by its author, so nothing was saved or emailed.'); });
+    for (const f of [m.decisions, m.send, m.save, glossary]) expect(f).not.toHaveBeenCalled();
+    glossary.mockRestore();
+  });
+  it('opening it from a list read earlier says so at once', async () => {
+    unmount(c); document.body.innerHTML = '';
+    m.status.mockResolvedValue('withdrawn');
+    c = mount(Page, { target: document.body }); flushSync();
+    await vi.waitFor(() => { flushSync(); expect(said()).toContain('Withdrawn by its author.'); expect(off()).toBe(true); });
   });
 });
 describe('a saved draft that could not be read', () => {

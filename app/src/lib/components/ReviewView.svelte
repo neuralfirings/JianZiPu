@@ -41,7 +41,7 @@
   import { exampleLine, fitToInk } from '$lib/exampleSvg';
 
   let { bundle, mode, name, requests = [], onapplied, doneLabel, sides, preview = false, onexport, empty = null, after = null, decisions = {}, saved = null, ondecide, send = false, edited = $bindable(false), choices = $bindable({}),
-    notes = $bindable(null), seen = $bindable(null), examples = $bindable(null), emailed = {}, ondraft, draftState = null, draftBusy = false, unsaved = false, drafted = null, beforeTry }: {
+    notes = $bindable(null), seen = $bindable(null), examples = $bindable(null), emailed = {}, ondraft, draftState = null, draftBusy = false, unsaved = false, drafted = null, beforeTry, withdrawn = false }: {
     bundle: Bundle; mode: 'owner' | 'import' | 'mine' | 'sent' | 'decide'; name: string;
     /** decide: every Change Request, for a change made on top of an earlier one (it takes that one's change with it). */
     requests?: ChangeRequest[];
@@ -86,6 +86,8 @@
     /** decide: Try in Build & test leaves the page: asked first, with what goes on with it. */
     beforeTry?: (go: () => void) => void;
     /** decide: whether any change has something unsaved (isUnsaved), and the picks as Save decisions would send them. */
+    /** decide: its author withdrew the request, so Save decisions is off (the page says why). */
+    withdrawn?: boolean;
     edited?: boolean;
     choices?: Record<string, DraftPick>;
   } = $props();
@@ -1307,7 +1309,8 @@
         {#if draftState}<span class="small" class:muted={!unsaved} class:dirty={unsaved}>{#if unsaved}<I.Draft size={12} /> {/if}{draftState}</span>{/if}
         <button onclick={ondraft} disabled={draftBusy} data-tip="Your own copy of the review so far: Approve / Reject, your notes, the glyphs you've read and your reply. The requester doesn't see it. Nothing is saved until you press it.">Save draft</button>
       {/if}
-      <button class="primary" onclick={() => void decideNow()} disabled={writing} aria-busy={writing} data-tip="Write the email to the requester about the selected glyphs (none selected: all of them) from your notes, then send it and save their decisions on the request">{writing ? 'Writing the email…' : 'Save decisions + email…'}</button>
+      {#if withdrawn}<span class="small warned"><I.Warn size={13} /> Withdrawn by its author</span>{/if}
+      <button class="primary" onclick={() => void decideNow()} disabled={writing || withdrawn} aria-busy={writing} data-tip="Write the email to the requester about the selected glyphs (none selected: all of them) from your notes, then send it and save their decisions on the request">{writing ? 'Writing the email…' : 'Save decisions + email…'}</button>
     </div>
   {:else if mode === 'mine' && phone.on && items.length}
     <!-- a phone: Send stays in reach at the bottom while the list scrolls -->
@@ -1408,6 +1411,7 @@
   .unseen { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--link); margin-right: var(--space-2); vertical-align: middle; }
   .hasnote { margin-left: var(--space-2); color: var(--ink-muted); vertical-align: -1px; }
   .note { display: flex; flex-direction: column; gap: var(--space-2); }
+  .warned { color: var(--status-draft); font-weight: 600; }
   .note.own { margin-top: var(--space-4); }
   .nlabel { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-weight: 600; }
   .nlabel .muted { font-weight: 400; }
