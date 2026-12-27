@@ -142,7 +142,7 @@ export function reviewSubject(s: Pick<ReviewSummary, 'kept' | 'rest'>, title: st
 
 /** The email to a request's author once decisions are saved, in five parts: Approved, Partially Approved, Rejected,
  *  No decision yet (have feedback) and Still deciding (a card each: a box for its drawing (Glyph Design), beside it one for its
- *  character entry, a field a line, and one for its areas, each with its decision; then the note, the example and a box for each glossary row, laid out as on the font page; an undecided glyph only with a note or example); then the other changes and where to see it.
+ *  character entry, a field a line, and one for its areas, each with its decision; then the note, the example and a box for each glossary row, laid out as on the font page (under Rejected the rows first, then Notes:); an undecided glyph only with a note or example); then the other changes and where to see it.
  *  With `rest`, it says the review goes on. */
 export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string; reply: string; requestId: string; image?: (key: string) => MailImage | null }): { subject: string; html: string; text: string } {
   const ink = '#2b2724', muted = '#5c5650', faint = '#78716a', line = '#ddd8d1', red = '#a3352b', green = '#2f6b3a', orange = '#b45309';
@@ -221,26 +221,29 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
     const img = g.svg ? o.image?.(g.glyph) ?? null : null, drawing = g.parts.find((p) => p.title === 'Drawing');
     // its name and Chinese spellings; the Latin ones are the character entry's to say
     const title = [g.glyph, ...g.typed.split(' · ').filter((x) => /[^\x00-\x7f]/.test(x))].join(' · ');
+    // a rejected glyph: all that was rejected first, then why
+    const last = standing(g) === 'rejected', lead = last ? 'Notes:' : '';
     const beside = besideOf(g), right = besideHtml(beside);
     // a drawing the request leaves alone is in the font already: Approved, with a word that it isn't changed
     const kept = !drawing && !!g.svg && g.status === 'changed', design = drawing ?? (kept ? { title: 'Drawing', kept } : null);
     const left = box(`<p style="margin:0 0 8px"><strong>Glyph Design</strong>${design ? `: ${say(design)}` : ''}</p>`
       + (img ? `<p style="margin:0"><img src="${esc(img.src)}" width="${Math.round(img.width)}" height="${Math.round(img.height)}" alt="${esc(g.glyph)}" style="display:block;border:0"></p>` : '')
       + (drawing ? '' : `<p style="margin:10px 0 0;font-size:13px;color:${faint}">The drawing isn't changed.</p>`));
+    const notes = [g.note.trim() ? `<p style="margin:12px 0 0">${lead ? `<strong>${lead}</strong> ` : ''}${html(g.note)}</p>` : '', exampleHtml(g.glyph, g.example)];
+    const rows = g.parts.filter((p) => p !== drawing && !beside.used.includes(p)).map(partHtml);
+    const notesText = [...(lead && g.note.trim() ? `${lead} ${g.note.trim()}` : g.note.trim()).split('\n').filter(Boolean).map((l) => '  ' + l), ...exampleText(g.example)];
+    const partsText = [...(beside.entry ? partText(beside.entry) : []), ...(beside.areas.length ? [`  ${beside.areaHead}: ${beside.areas.map((p) => `${beside.areaName(p)}: ${word(p)}`).join(', ')}`] : []),
+      ...g.parts.filter((p) => p !== beside.entry && detailed(p)).flatMap(partText)];
     return {
       html: [
         `<div style="border:1px solid ${line};border-radius:6px;padding:14px 18px;margin:0 0 14px">`,
         `<p style="margin:0 0 2px;font-size:18px;color:${ink}"><strong>${esc(title)}</strong></p>`,
         `<p style="margin:0 0 8px;font-size:13px;color:${faint}">${esc(what(g))}</p>`,
         `<table cellpadding="0" cellspacing="0" width="100%" style="font-size:15px;color:${ink}"><tr valign="top"><td width="150" style="width:150px;padding:0 10px 0 0">${left}</td><td>${right}</td></tr></table>`,
-        g.note.trim() ? `<p style="margin:12px 0 0">${html(g.note)}</p>` : '',
-        exampleHtml(g.glyph, g.example),
-        ...g.parts.filter((p) => p !== drawing && !beside.used.includes(p)).map(partHtml),
+        ...(last ? [...rows, ...notes] : [...notes, ...rows]),
         '</div>'
       ].filter(Boolean).join(''),
-      text: [`- ${title} (${what(g)}): ${decisionText(g)}`, ...g.note.trim().split('\n').filter(Boolean).map((l) => '  ' + l), ...exampleText(g.example),
-        ...(beside.entry ? partText(beside.entry) : []), ...(beside.areas.length ? [`  ${beside.areaHead}: ${beside.areas.map((p) => `${beside.areaName(p)}: ${word(p)}`).join(', ')}`] : []),
-        ...g.parts.filter((p) => p !== beside.entry && detailed(p)).flatMap(partText)].join('\n')
+      text: [`- ${title} (${what(g)}): ${decisionText(g)}`, ...(last ? [...partsText, ...notesText] : [...notesText, ...partsText])].join('\n')
     };
   };
   const heading = (t: string) => `<p style="margin:20px 0 10px;font-size:17px;color:${ink}"><strong>${esc(t)}</strong></p>`;

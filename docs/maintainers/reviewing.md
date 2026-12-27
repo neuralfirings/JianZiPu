@@ -178,7 +178,8 @@ the tester's guide. In short:
      deciding (a drawing the request leaves alone says Approved, and
      that it isn't changed); your note and example if there
      are any; then a box for each glossary row, laid out as on the font page,
-     Before and After where it changed), and the
+     Before and After where it changed; under Rejected the glossary rows come
+     first, then your note after **Notes:**), and the
      other changes (word types, areas, the glossary's subtitles) with your note
      on them; while some changes are still undecided it says you're still going
      through the rest (subject "An update on your Change Request: …");
