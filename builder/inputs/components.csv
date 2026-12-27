@@ -35,7 +35,7 @@ lg_banlun,md_banlun,,banlun,bl,半轮,半輪,bàn lún
 lg_motiao,,,ju,motiao,抹挑,,mǒ tiāo
 lg_gouti,,,ki,gouti,勾剔,,gōu tī
 lg_dazhai,,,lo,dazhai,打摘,,dǎ zhāi
-lg_li,li4_md,,U,li,历,歴,lì
+lg_li,li4_md,,U,li,历,歴 歷,lì
 xl_cuo,cuo1_md,,C,,撮,,cuō
 xl_dacuo,,,DC,dacuo,大撮,,dà cuō
 xl_fancuo,,,FC,fancuo,反撮,,fǎn cuō
@@ -108,7 +108,7 @@ an4_3_md,,,an~2,,按乙,,àn
 an4_md,,,an,,按 按甲,按,àn
 bracket_right_md,,,],,」 】,,
 ci4_md,,,ci,,次,次,cì
-cuo1_2_md,,,cuo~2,,撮乙 早,,cuō
+cuo1_2_md,,,cuo~2,zao,撮乙 早,,cuō
 cuo1_md,,,cuo,,,,
 cuo4_md,,,cuo4,,挫,挫,cuò
 dang4_md,,,dang,,宕,宕,dàng
