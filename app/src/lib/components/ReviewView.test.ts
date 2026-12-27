@@ -275,6 +275,39 @@ describe('ReviewView', () => {
       expect(all.others).toEqual([{ title: 'Word type · Word 2', kept: false, open: true }]);
       unmount(c);
     });
+    it('decide: each of the Other changes has a note of its own, which goes with it in the email', async () => {
+      const notes = box<Record<string, string>>({}), edited = box(false), drafted = box<object>({ picks: {}, notes: {}, examples: {}, seen: [] });
+      let got: { others: object[]; otherNote: string; glyphs: { glyph: string }[]; emailed: Record<string, string> } | null = null;
+      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', emailed: {}, get drafted() { return drafted.v as never; },
+        get notes() { return notes.v; }, set notes(v) { notes.v = v!; }, get edited() { return edited.v; }, set edited(v) { edited.v = v; }, ondecide: (_d: unknown, s: unknown) => { got = s as typeof got; } } });
+      const other = () => document.querySelector('.others') as HTMLButtonElement;
+      flushSync(); other().click(); flushSync();
+      const tas = document.querySelectorAll<HTMLTextAreaElement>('.gdetail .note textarea');
+      expect([...tas].map((x) => x.getAttribute('aria-label'))).toEqual(['Your note on Word type · Word 2']);       // none on all of them
+      tas[0].value = 'Too tight'; tas[0].dispatchEvent(new Event('input', { bubbles: true })); flushSync();
+      const id = Object.keys(notes.v)[0];
+      expect(notes.v).toEqual({ [id]: 'Too tight' });
+      expect(id).toMatch(/^design:/);
+      expect(edited.v).toBe(true);
+      expect(other().textContent).toContain('Unsaved');
+      expect(other().querySelector('.hasnote')).not.toBeNull();
+      drafted.v = { picks: {}, notes: { ...notes.v }, examples: {}, seen: [] }; flushSync();
+      expect(edited.v).toBe(false);
+      (document.querySelector('.otherrow .tick input') as HTMLInputElement).click(); flushSync();
+      button('Save decisions + email…').click(); flushSync();
+      await vi.waitFor(() => expect(got).not.toBeNull());
+      expect(got!.glyphs).toEqual([]);
+      expect(got!.others).toEqual([{ title: 'Word type · Word 2', kept: false, open: true, note: 'Too tight' }]);
+      expect(got!.emailed['']).toContain('Too tight');                   // told, so a changed note is something new to email
+      unmount(c);
+      // a saved note on one isn't taken for a glyph's, and one on all of them, from before, still shows
+      const c2 = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', notes: { [id]: 'Too tight', '': 'All fine' } } });
+      flushSync();
+      expect([...document.querySelectorAll('.glist ul .key')].map((x) => x.textContent)).toEqual(['md_n', 'md_o']);
+      other().click(); flushSync();
+      expect([...document.querySelectorAll<HTMLTextAreaElement>('.gdetail .note textarea')].map((x) => x.value)).toEqual(['All fine', 'Too tight']);
+      unmount(c2);
+    });
     it('decide: a glyph your Builder changed too says Conflict under what you decided', () => {
       app.svgs = { md_o: SVG('M2 2h5v5z') };                          // changed here since, another way
       const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei' } });

@@ -9,7 +9,7 @@
 --                   automatic "reviewed" email: notify sends nothing for an update that sets reviewed_at (events.ts).
 --
 -- picks: {"<item id>": "keep" (approved) | "skip" (rejected) | "feedback" | "undecided"}, and "@emailed":
--- {"<glyph>": "<what the last email said about it>"} (the list's Reviewed, not emailed); notes: {"<glyph>": "…", "": "<a note on the other changes>"};
+-- {"<glyph>": "<what the last email said about it>"} (the list's Reviewed, not emailed); notes: {"<glyph>": "…", "<item id>": "<a note on one of the Other changes>"};
 -- examples: {"<glyph>": "cao shangcaoxia"}, words drawn on the glyph's card in the email (the Words tester's
 -- Add example to email); seen: the glyphs looked at; emailed_at: when the last email about this review went.
 

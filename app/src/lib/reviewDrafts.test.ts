@@ -38,7 +38,7 @@ describe('the review email', () => {
     expect(m.text).toContain('Rejected:\n\n- cao1_md (a new glyph): Rejected\n  Notes: Too thin: thicken it.');
     expect(m.text).toContain('Partially Approved:\n\n- zhu4_md (a new glyph): Approved: drawing. Rejected: character entry.');
     expect(m.text).not.toContain('Still deciding');
-    expect(m.text).toContain('- Word type · Standard: approved');
+    expect(m.text).toContain('- Word type · Standard: Approved');
     expect(m.text).toContain('https://builder.jianzipufont.com/requests#r1');
     // what they wrote is escaped; the drawing is there for the glyph that has one drawn
     expect(m.html).toContain('Lovely &lt;b&gt;work&lt;/b&gt;');
@@ -64,6 +64,20 @@ describe('the review email', () => {
     expect(quiet.text).not.toContain('md_xia');
     expect(quiet.text).not.toContain('Other changes');
     expect(quiet.text).toContain("Here's where 3 of its glyphs stand");
+  });
+  it('each of the Other changes in a box of its own, with your note on it after Notes:', () => {
+    const at = { title: 'T', reply: '', requestId: 'r1' };
+    const m = reviewEmail(sum({ glyphs: [], others: [{ title: 'Word type · Standard', kept: true, note: 'Nice spacing.' }, { title: 'Glossary · s2', kept: false, note: 'Give it a <title>.\nThen send it again.' }, { title: 'Glossary · footnotes', kept: true }] }), at);
+    expect(m.text).toContain('Other changes:\n- Word type · Standard: Approved\n    Notes: Nice spacing.\n- Glossary · s2: Rejected\n    Notes: Give it a <title>.\n    Then send it again.\n- Glossary · footnotes: Approved\n');
+    const boxes = m.html.split('<strong>Other changes</strong>')[1].split('<div style="border:1px solid').slice(1);
+    expect(boxes).toHaveLength(3);
+    expect(boxes[1]).toContain('<strong>Glossary · s2</strong>: <span style="color:#a3352b">Rejected</span>');
+    expect(boxes[1]).toContain('<strong>Notes:</strong> Give it a &lt;title&gt;.<br>Then send it again.');
+    expect(boxes[2]).not.toContain('Notes:');
+    // undecided ones go in only once something is said about one of them
+    const open = (note?: string) => reviewEmail(sum({ glyphs: [], others: [{ title: 'Layout 1', kept: false, open: true, note }], rest: 1 }), at).text;
+    expect(open()).not.toContain('Other changes');
+    expect(open('What is this for?')).toContain('- Layout 1: Still deciding\n    Notes: What is this for?');
   });
   it('a card in the glyph\'s for its character entry and glossary row: what each says, before where it changed, words as pictures', () => {
     const entry = { title: 'Character entry', kept: true, cells: [{ label: 'Latin Entry', now: [{ text: 'du' }], was: [{ text: 'duo <b>' }] }, { label: '简体', now: [{ text: '度' }] }] };

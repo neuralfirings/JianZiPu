@@ -86,7 +86,7 @@ the tester's guide. In short:
    multiple new characters*: it's one change, so deciding it under one decides it
    under all. **Other changes** under the list holds the rest (word types, area
    boxes, the glossary's subtitles, and rows for characters the request doesn't
-   change otherwise). **By kind** shows the
+   change otherwise), each with a note of its own for the email. **By kind** shows the
    changes as sections instead: every drawing, every spelling, and so on.
    A change your Builder has also changed since the request was sent (on main,
    or by a request you tried) is marked **Changed in your Builder too**, with
@@ -180,8 +180,8 @@ the tester's guide. In short:
      are any; then a box for each glossary row, laid out as on the font page,
      Before and After where it changed; under Rejected the glossary rows come
      first, then your note after **Notes:**), and the
-     other changes (word types, areas, the glossary's subtitles) with your note
-     on them; while some changes are still undecided it says you're still going
+     other changes (word types, areas, the glossary's subtitles), a box for each
+     with its decision, then your note on it after **Notes:**; while some changes are still undecided it says you're still going
      through the rest (subject "An update on your Change Request: …");
    - From `hi@jianzipufont.com`, BCC `hi@jianzipufont.com`, a subject, and the
      email itself, all editable there.

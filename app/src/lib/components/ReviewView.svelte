@@ -67,7 +67,7 @@
     saved?: Record<string, 'keep' | 'skip'> | null;
     /** decide: Save decisions + email…: the ticked glyphs' changes (null = still undecided) and the email's summary. */
     ondecide?: (d: Record<string, 'keep' | 'skip' | null>, summary: ReviewSummary) => void;
-    /** decide: your notes, a glyph at a time ('' = on the other changes), for the email Save decisions writes; and the
+    /** decide: your notes, by glyph, and for each of the Other changes by its id ('' = one on all of them, from before each had its own), for the email Save decisions writes; and the
      *  glyphs looked at. Null: no notes (the list shows no marks). */
     notes?: Record<string, string> | null;
     seen?: string[] | null;
@@ -280,7 +280,7 @@
     return null;
   }
   /** The glyphs with a change of their own here (and any your draft of the review has a note on), and the new ones. */
-  const noted = untrack(() => Object.entries(notes ?? {}).filter(([g, v]) => g && v.trim()).map(([g]) => g));
+  const noted = untrack(() => Object.entries(notes ?? {}).filter(([g, v]) => g && !/^glossary-|:/.test(g) && v.trim()).map(([g]) => g));   // not a note on one of the Other changes (its id)
   let changedGlyphs = $derived(new Set([...noted, ...items.map(ownGlyph).filter((g): g is string => !!g)]));
   let newGlyphs = $derived(new Set(items.filter((i) => i.kind === 'glyph' && i.status === 'added').map((i) => i.key)));
   /** The glyphs a change is shown under; none for one about no glyph here (a word type, an area's box, a subtitle, a
@@ -363,6 +363,9 @@
   let looked = $derived(seen ? glyphGroups.filter((g) => seen!.includes(g.glyph)).length : 0);
   const noteOf = (g: string) => notes?.[g] ?? '';
   function setNote(g: string, v: string) { if (notes) notes = { ...notes, [g]: v }; }
+  /** Everything your notes say at a place in the list: a glyph's note, or the ones on each of the Other changes. */
+  const notesAt = (k: string, m: Record<string, string> | null | undefined = notes): string => k !== OTHER ? (m?.[k]?.trim() ?? '')
+    : [m?.['']?.trim() ?? '', ...(byKey.get(k) ?? []).flatMap((i) => (m?.[i.id]?.trim() ? [`${i.id}: ${m[i.id].trim()}`] : []))].filter(Boolean).join('\n');
   /** decide: the glyphs ticked for the next Save decisions + email ('' = the other changes); none ticked = all of them. */
   let ticked = $state<string[]>([]);
   function tick(g: string, on: boolean) { ticked = on ? [...new Set([...ticked, g])] : ticked.filter((x) => x !== g); }
@@ -377,7 +380,7 @@
   function isUnsaved(k: string): boolean {
     const was = (i: Item): Stand => { const d = drafted?.picks[i.id] ?? saved?.[i.id]; return !d || d === 'undecided' ? 'open' : d; };
     const text = (m: Record<string, string> | null | undefined) => m?.[k]?.trim() ?? '';
-    return (byKey.get(k) ?? []).some((i) => standOf(i.id) !== was(i)) || text(notes) !== text(drafted?.notes) || text(examples) !== text(drafted?.examples)
+    return (byKey.get(k) ?? []).some((i) => standOf(i.id) !== was(i)) || notesAt(k) !== notesAt(k, drafted?.notes) || text(examples) !== text(drafted?.examples)
       || (!!seen && !seen.includes(k) && !!drafted?.seen.includes(k));
   }
   /** What the list says under a glyph: unsaved changes, an email has told the requester what's here now (Feedback
@@ -403,7 +406,7 @@
         example: examples?.[glyph]?.trim() || undefined };
     });
     const other = cover.has(OTHER);
-    const others = other ? items.filter((i) => !glyphsOf(i).length).map((i) => part(i, i.kind === 'glossary-row' ? `Glossary row · ${nameOf(i)}` : nameOf(i))) : [];
+    const others = other ? items.filter((i) => !glyphsOf(i).length).map((i) => ({ ...part(i, i.kind === 'glossary-row' ? `Glossary row · ${nameOf(i)}` : itemName(i)), ...(noteOf(i.id).trim() ? { note: noteOf(i.id) } : {}) })) : [];
     const covered = items.filter((i) => coveredBy(cover, i));
     // undecided once this is saved: the covered ones still open, and the rest with nothing saved yet
     const rest = items.filter((i) => (coveredBy(cover, i) ? open(i) : !saved?.[i.id])).length;
@@ -454,7 +457,7 @@
     { id: 'unsaved', kind: 'saved', label: 'Unsaved', tip: 'Has changes that aren\'t saved', is: (k: string) => isUnsaved(k) },
     { id: 'saved', kind: 'saved', label: 'Saved, not emailed', tip: 'Has a decision, Feedback, a note or an example, all saved, that no email has told the requester about yet', is: (k: string) => !!said(k) && !wasEmailed(k) && !isUnsaved(k) },
     { id: 'emailed', kind: 'saved', label: 'Emailed', tip: 'An email has told the requester what you have here now', is: (k: string) => wasEmailed(k) && !isUnsaved(k) },
-    { id: 'note', kind: 'note', label: 'With a note', tip: 'You wrote a note on it', is: (k: string) => !!noteOf(k).trim() },
+    { id: 'note', kind: 'note', label: 'With a note', tip: 'You wrote a note on it', is: (k: string) => !!notesAt(k) },
     { id: 'clash', kind: 'clash', label: 'Conflicts', tip: 'Your Builder has changed some of it too since the request was sent', is: (k: string) => (byKey.get(k) ?? []).some(clashed) },
     { id: 'lacks', kind: 'lacks', label: 'Needs another glyph', tip: LACKS, is: (k: string) => !!lacks(k) },
     { id: 'box', kind: 'box', label: 'Wrong box size', tip: "Its drawing's box isn't its area's size, so it comes out too big or too small in words", is: (k: string) => !!offBoxes[k] },
@@ -491,7 +494,7 @@
   /** What the email would say about a glyph: where its changes stand, its note, its example ('' = nothing yet, so not reviewed). */
   function said(k: string): string {
     const d = (byKey.get(k) ?? []).filter((i) => standOf(i.id) !== 'open').map((i) => `${i.id}=${standOf(i.id)}`);
-    const note = noteOf(k).trim(), example = k === OTHER ? '' : (examples?.[k]?.trim() ?? '');
+    const note = notesAt(k), example = k === OTHER ? '' : (examples?.[k]?.trim() ?? '');
     return decidedOwn(byKey.get(k) ?? []) || note || example ? JSON.stringify([d, note, example]) : '';
   }
   /** Its email has gone, and said what's here now. A review emailed before that was kept (null): what's saved on the request. */
@@ -1057,13 +1060,22 @@
               <button class:on={picks[it.id] === false} onclick={() => pick(it, false)}>{sides?.mine ?? "Keep your Builder's"}</button>
             </div>
           {/if}
+          {#if notes && !glyphsOf(it).length}{@render itemNote(it)}{/if}
         </div>
 {/snippet}
 {#snippet noteBox(g: string)}
   <label class="note">
-    <span class="nlabel"><I.Note size={14} /> Your note {g ? `on ${g}` : 'on the other changes'} <span class="muted small">for the email Save decisions writes: what to change, why it isn't taken. Only you see it until then.</span></span>
+    <span class="nlabel"><I.Note size={14} /> Your note {g ? `on ${g}` : 'on all the other changes'} <span class="muted small">for the email Save decisions writes: what to change, why it isn't taken. Only you see it until then.</span></span>
     <textarea rows="2" maxlength="4000" value={noteOf(g)} oninput={(e) => setNote(g, e.currentTarget.value)}
       placeholder={g ? `e.g. The strokes are too thin next to 上: thicken them and send it again.` : 'e.g. The spacing change is approved.'}></textarea>
+  </label>
+{/snippet}
+<!-- one of the Other changes has a note of its own (a glyph has one for all its parts) -->
+{#snippet itemNote(it: Item)}
+  <label class="note own">
+    <span class="nlabel"><I.Note size={14} /> Your note <span class="muted small">goes with it in the email</span></span>
+    <textarea rows="2" maxlength="4000" value={noteOf(it.id)} oninput={(e) => setNote(it.id, e.currentTarget.value)} aria-label="Your note on {itemName(it)}"
+      placeholder="What to change, or why it isn't taken"></textarea>
   </label>
 {/snippet}
 {#snippet sectionList(secs: { title: string; items: Item[] }[])}
@@ -1207,7 +1219,7 @@
         </ul>
         <div class="otherrow" class:ticks={mode === 'decide'}>{#if mode === 'decide' && others.length}<label class="tick" data-tip="Select to save and email them with Save decisions + email…"><input type="checkbox" checked={ticked.includes(OTHER)} onchange={(e) => tick(OTHER, e.currentTarget.checked)} aria-label="Select the other changes" /></label>{/if}
         <button class="gli others" aria-current={!selected} onclick={() => { sel = OTHER; staying = null; }} disabled={!others.length}>
-          <span class="gname" class:pending={osv === 'unsaved'}><span class="key oth">Other changes</span><span class="muted small">{others.length ? sectionsOf(others).filter((x) => x.items.length).map((x) => `${x.title.replace(/:.*/, '')} ${x.items.length}`).join(' · ') : 'none'}</span>{@render savedLine(osv)}</span>
+          <span class="gname" class:pending={osv === 'unsaved'}><span class="key oth">Other changes{#if mode === 'decide' && notesAt(OTHER)} <span class="hasnote" data-tip="Has a note" aria-label="Has a note"><I.Note size={12} /></span>{/if}</span><span class="muted small">{others.length ? sectionsOf(others).filter((x) => x.items.length).map((x) => `${x.title.replace(/:.*/, '')} ${x.items.length}`).join(' · ') : 'none'}</span>{@render savedLine(osv)}</span>
         </button></div>
       </div>
       <div class="gdetail">
@@ -1249,7 +1261,7 @@
             </div>
           {/if}
         {:else}
-          {#if notes}{@render noteBox('')}{/if}
+          {#if notes && (noteOf(OTHER) || drafted?.notes[OTHER])}{@render noteBox(OTHER)}{/if}
           {@render sectionList(sectionsOf(others).filter((x) => x.items.length))}
         {/if}
       </div>
@@ -1396,6 +1408,7 @@
   .unseen { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--link); margin-right: var(--space-2); vertical-align: middle; }
   .hasnote { margin-left: var(--space-2); color: var(--ink-muted); vertical-align: -1px; }
   .note { display: flex; flex-direction: column; gap: var(--space-2); }
+  .note.own { margin-top: var(--space-4); }
   .nlabel { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; font-weight: 600; }
   .nlabel .muted { font-weight: 400; }
   .note textarea { width: 100%; resize: vertical; font: inherit; }
@@ -1417,7 +1430,7 @@
   .seg button:last-child { border-radius: 0 var(--radius-md) var(--radius-md) 0; }
   button.on { background: var(--sel-bg); color: var(--ink); border-color: var(--link); position: relative; }
   .item { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: var(--space-5); display: flex; flex-direction: column; gap: var(--space-4); background: var(--bg-panel); }
-  .item.skip { opacity: .55; }
+  .item.skip > :global(:not(.note)) { opacity: .55; }      /* the note on a rejected change is still to write */
   .item.conflict { border-color: var(--status-danger); }
   .ihead { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
   .key { font-family: var(--font-mono); font-size: var(--t-label); }
