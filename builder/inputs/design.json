@@ -26,7 +26,8 @@
         "md_zhong",
         "md_shi",
         "md_da",
-        "md_gui"
+        "md_gui",
+        "gui4_md"
       ]
     },
     "hui": {
@@ -261,7 +262,8 @@
         "md_6",
         "md_7",
         "md_8",
-        "md_9"
+        "md_9",
+        "md_zhi4"
       ]
     },
     "char": {
@@ -458,7 +460,37 @@
         "shou1_md",
         "dui4an4_md",
         "du4_md",
-        "duan4_md"
+        "duan4_md",
+        "ying2_md",
+        "lan3jin4_md",
+        "tui1chu1_var2_md",
+        "yang3tuo1_md",
+        "lan3tui4_md",
+        "lei2_md",
+        "zhuan3yuan2_md",
+        "guo4_md",
+        "fu1_md",
+        "tou2_var2_md",
+        "yao2_md",
+        "pai1_md",
+        "zhuan3_md",
+        "mo3gou1_md",
+        "gou1ti4_md",
+        "mo3tiao3_md",
+        "pi1tuo1_md",
+        "da3zhai1_md",
+        "ding4_3_md",
+        "gui4_md",
+        "zhu4zhuang4_md",
+        "qian1_var2_md",
+        "qian1_var3_md",
+        "qian1_var4_md",
+        "zhu4dou4_md",
+        "zhu4huan4_md",
+        "zhu4shuang1_md",
+        "zhu4shang4_md",
+        "zhu4fan3_md",
+        "zhu4xu1_md"
       ]
     },
     "chord": {
@@ -480,7 +512,8 @@
         "qian1_trad_md",
         "qian1_trad2_md",
         "tan2_xl",
-        "zhai4bo1la4_xl"
+        "zhai4bo1la4_xl",
+        "xiao3cuo4_md"
       ]
     },
     "colon": {
