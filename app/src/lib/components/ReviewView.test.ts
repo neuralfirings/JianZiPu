@@ -80,6 +80,34 @@ describe('ReviewView', () => {
     app.requests = [];
     unmount(c);
   });
+  it('Your changes: a draft that lost what was sent (discarded, say): Send says so, and puts it back', async () => {
+    const area = (glyphs: string[]) => ({ version: 2, center: { x: 500, y: 300 }, layouts: [], areas: { char: { size: [350, 350], glyphs } } }) as unknown as Design;
+    const sp = { vert_variant: '', common: '', latin: 'xin', latin_alt: '', simplified: '', traditional: '', pinyin: '' };
+    const font = { md_a: SVG('M0 0h5v5z'), md_b: SVG('M0 0h6v6z') };
+    const mk = (d: Design, typing: Record<string, typeof sp>, svgs: Record<string, string>) => makeBundle({ design: d, typing, svgs, baseDesign: area(['md_a']), baseTyping: {}, baseSvgs: font, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+    app.lineSvgs = font;
+    const all = ['glyph:md_new', 'glyph:md_a', 'spelling:md_new', 'design:member:char:md_new'];
+    const s = snapshot(mk(area(['md_a', 'md_new']), { md_new: sp }, { ...font, md_a: SVG('M9 9h5v5z'), md_new: SVG('M3 3h9v9z') }), font, all);
+    expect(s.itemIds.sort()).toEqual([...all].sort());
+    app.requests = [{ id: 'r1', title: 'Foo', status: 'in_review', decisions: {}, created_at: '2026-12-10T10:00:00Z', bundle: s.bundle, item_ids: s.itemIds } as unknown as ChangeRequest];
+    app.design = area(['md_a']); app.typing = {};
+    const svgs = { ...font, md_b: SVG('M7 7h6v6z') };                    // only md_b is this draft's own
+    app.svgs = svgs;
+    const put = vi.spyOn(app, 'applyChanges').mockImplementation(() => {}), fresh = vi.spyOn(app, 'refreshRequests').mockResolvedValue(undefined);
+    const c = mount(ReviewView, { target: document.body, props: { bundle: mk(area(['md_a']), {}, svgs), mode: 'mine', name: 'You', send: true } });
+    await vi.waitFor(() => { flushSync(); expect(document.querySelector('.modal.send')).not.toBeNull(); });
+    const ticked = [...document.querySelectorAll<HTMLElement>('.pick li')].filter((l) => l.querySelector('input')!.checked);
+    expect(document.querySelectorAll('.pick li').length).toBe(5);
+    expect(ticked.map((l) => l.querySelector('.mono')!.textContent)).toEqual(['Glyph · md_b']);
+    expect(document.querySelector('.modal .banner.draft')!.textContent).toContain('4 of these changes take out what you already sent in “Foo”.');
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Put them back in my draft')!.click();
+    const m = put.mock.calls[0][1];
+    expect(m.svgWrites).toEqual({ md_new: SVG('M3 3h9v9z'), md_a: SVG('M9 9h5v5z') });
+    expect(m.typing!.md_new.latin).toBe('xin');
+    expect(m.design!.areas.char.glyphs).toEqual(['md_a', 'md_new']);
+    unmount(c); put.mockRestore(); fresh.mockRestore();
+    app.requests = []; app.design = null; app.typing = {}; app.svgs = {};
+  });
   it('Your changes: a spelling sent, then changed again, is a row per step, each with its table and Undo', () => {
     const row = (latin: string) => ({ md_7: { vert_variant: '', common: '7', latin, latin_alt: '', simplified: '七', traditional: '', pinyin: '' } });
     app.lineSvgs = {};

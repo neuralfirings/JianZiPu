@@ -30,6 +30,11 @@ the tester's guide. In short:
 - Before a request goes, the Builder saves the draft, checks the spellings
   don't clash, and builds a font from just those changes. A request that
   arrives has built at least once.
+- If their draft lost something they sent (they discarded it, or imported another
+  over it), Send warns that those changes **take out what you already sent**, leaves
+  them unticked, and asks again if they tick them. If one still reaches you, its
+  drawings are tagged **deleted** and marked On top of the earlier request:
+  approving them removes what that request adds.
 - Nothing is locked once sent: changes **stack**, like commits on a pull
   request. A tester can change a sent change again; their next request then
   carries only what changed since, marked **On top of "<the earlier title>"**,

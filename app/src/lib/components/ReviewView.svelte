@@ -85,9 +85,9 @@
     drafted?: Pick<ReviewDraft, 'picks' | 'notes' | 'examples' | 'seen'> | null;
     /** decide: Try in Build & test leaves the page: asked first, with what goes on with it. */
     beforeTry?: (go: () => void) => void;
-    /** decide: whether any change has something unsaved (isUnsaved), and the picks as Save decisions would send them. */
     /** decide: its author withdrew the request, so Save decisions is off (the page says why). */
     withdrawn?: boolean;
+    /** decide: whether any change has something unsaved (isUnsaved), and the picks as Save decisions would send them. */
     edited?: boolean;
     choices?: Record<string, DraftPick>;
   } = $props();
@@ -745,6 +745,21 @@
   let sendable = $derived(mode === 'mine' ? items.filter((i) => ahead.has(i.id) && !inFont.has(i.id)) : []);
   let canSend = $derived(sendable.length > 0);
   let onTopTitles = $derived(Object.fromEntries(sendable.filter((i) => heldBy(i)).map((i) => [i.id, heldBy(i)!.title])));
+  /** The ones that take out what you sent: the draft has them as the font has them (it was discarded, say, or an import
+   *  went over it), so sending them asks for what the request brings to be removed. Send warns about them. */
+  let takenOut = $derived.by(() => {
+    if (!st) return [];
+    const own = new Set(diffBundle(bundle, current).map((i) => i.id));
+    return sendable.filter((i) => heldBy(i) && !own.has(i.id));
+  });
+  /** Put those back in the draft the way they were sent (one undo step). */
+  function putBack() {
+    if (!app.design || !takenOut.length) return;
+    const n = takenOut.length;
+    app.applyChanges(`Put back ${n} sent change${n === 1 ? '' : 's'}`, revertItems(takenOut, { design: app.design, typing: app.typing, svgs: app.svgs, glossary: app.glossary, glossaryLayout: app.glossaryLayout }));
+    pilot.say(`${n === 1 ? 'That change is' : `Those ${n} changes are`} back in your draft the way you sent ${n === 1 ? 'it' : 'them'}.`, { undo: true });
+    if (!sendable.length) sending = false;
+  }
   let sending = $state(false);
   /** Open Send Change Request with the requests as they are now: one kept, skipped or withdrawn
    *  elsewhere (Review, another tab) changes what the draft's changes are on top of. */
@@ -1102,7 +1117,7 @@
   {/each}
 {/snippet}
 
-{#if sending}<SendRequestDialog items={sendable} onTop={onTopTitles} onclose={() => (sending = false)} />{/if}
+{#if sending}<SendRequestDialog items={sendable} onTop={onTopTitles} takenOut={takenOut.map((i) => i.id)} onputback={putBack} onclose={() => (sending = false)} />{/if}
 
 <div class="review" class:wide={grouped}>
   {#if mode !== 'sent'}
