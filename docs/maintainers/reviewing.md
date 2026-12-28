@@ -30,6 +30,11 @@ the tester's guide. In short:
 - Before a request goes, the Builder saves the draft, checks the spellings
   don't clash, and builds a font from just those changes. A request that
   arrives has built at least once.
+- If their draft lost something they sent (they discarded it, or imported another
+  over it), Send warns that those changes **take out what you already sent**, leaves
+  them unticked, and asks again if they tick them. If one still reaches you, its
+  drawings are tagged **deleted** and marked On top of the earlier request:
+  approving them removes what that request adds.
 - Nothing is locked once sent: changes **stack**, like commits on a pull
   request. A tester can change a sent change again; their next request then
   carries only what changed since, marked **On top of "<the earlier title>"**,
@@ -86,7 +91,7 @@ the tester's guide. In short:
    multiple new characters*: it's one change, so deciding it under one decides it
    under all. **Other changes** under the list holds the rest (word types, area
    boxes, the glossary's subtitles, and rows for characters the request doesn't
-   change otherwise). **By kind** shows the
+   change otherwise), each with a note of its own for the email. **By kind** shows the
    changes as sections instead: every drawing, every spelling, and so on.
    A change your Builder has also changed since the request was sent (on main,
    or by a request you tried) is marked **Changed in your Builder too**, with
@@ -180,8 +185,8 @@ the tester's guide. In short:
      are any; then a box for each glossary row, laid out as on the font page,
      Before and After where it changed; under Rejected the glossary rows come
      first, then your note after **Notes:**), and the
-     other changes (word types, areas, the glossary's subtitles) with your note
-     on them; while some changes are still undecided it says you're still going
+     other changes (word types, areas, the glossary's subtitles), a box for each
+     with its decision, then your note on it after **Notes:**; while some changes are still undecided it says you're still going
      through the rest (subject "An update on your Change Request: …");
    - From `hi@jianzipufont.com`, BCC `hi@jianzipufont.com`, a subject, and the
      email itself, all editable there.
@@ -227,7 +232,10 @@ request becomes Declined, and the tester gets your reply either way. There's no 
 
 **Withdraw**: a tester can withdraw a request until you approve one of its
 changes. Approving one (and saving) takes Withdraw away; the database enforces it
-too.
+too. If they withdraw one while you're reviewing it, Review says **Withdrawn by its
+author** and saves and emails nothing (a decision saved on it would put it back In
+review). It looks when you open the request, at **Save decisions + email…** and
+again before it saves. Your draft of the review stays, to copy your notes from.
 
 To try approved changes together, use the Release screen's **Copy them in** on
 Next or a release branch ([releasing.md](releasing.md)). Or open the tester's current

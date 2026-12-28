@@ -80,6 +80,34 @@ describe('ReviewView', () => {
     app.requests = [];
     unmount(c);
   });
+  it('Your changes: a draft that lost what was sent (discarded, say): Send says so, and puts it back', async () => {
+    const area = (glyphs: string[]) => ({ version: 2, center: { x: 500, y: 300 }, layouts: [], areas: { char: { size: [350, 350], glyphs } } }) as unknown as Design;
+    const sp = { vert_variant: '', common: '', latin: 'xin', latin_alt: '', simplified: '', traditional: '', pinyin: '' };
+    const font = { md_a: SVG('M0 0h5v5z'), md_b: SVG('M0 0h6v6z') };
+    const mk = (d: Design, typing: Record<string, typeof sp>, svgs: Record<string, string>) => makeBundle({ design: d, typing, svgs, baseDesign: area(['md_a']), baseTyping: {}, baseSvgs: font, base: { commit: 'abc', design_hash: 'd', csv_hash: 'c' } });
+    app.lineSvgs = font;
+    const all = ['glyph:md_new', 'glyph:md_a', 'spelling:md_new', 'design:member:char:md_new'];
+    const s = snapshot(mk(area(['md_a', 'md_new']), { md_new: sp }, { ...font, md_a: SVG('M9 9h5v5z'), md_new: SVG('M3 3h9v9z') }), font, all);
+    expect(s.itemIds.sort()).toEqual([...all].sort());
+    app.requests = [{ id: 'r1', title: 'Foo', status: 'in_review', decisions: {}, created_at: '2026-12-10T10:00:00Z', bundle: s.bundle, item_ids: s.itemIds } as unknown as ChangeRequest];
+    app.design = area(['md_a']); app.typing = {};
+    const svgs = { ...font, md_b: SVG('M7 7h6v6z') };                    // only md_b is this draft's own
+    app.svgs = svgs;
+    const put = vi.spyOn(app, 'applyChanges').mockImplementation(() => {}), fresh = vi.spyOn(app, 'refreshRequests').mockResolvedValue(undefined);
+    const c = mount(ReviewView, { target: document.body, props: { bundle: mk(area(['md_a']), {}, svgs), mode: 'mine', name: 'You', send: true } });
+    await vi.waitFor(() => { flushSync(); expect(document.querySelector('.modal.send')).not.toBeNull(); });
+    const ticked = [...document.querySelectorAll<HTMLElement>('.pick li')].filter((l) => l.querySelector('input')!.checked);
+    expect(document.querySelectorAll('.pick li').length).toBe(5);
+    expect(ticked.map((l) => l.querySelector('.mono')!.textContent)).toEqual(['Glyph · md_b']);
+    expect(document.querySelector('.modal .banner.draft')!.textContent).toContain('4 of these changes take out what you already sent in “Foo”.');
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Put them back in my draft')!.click();
+    const m = put.mock.calls[0][1];
+    expect(m.svgWrites).toEqual({ md_new: SVG('M3 3h9v9z'), md_a: SVG('M9 9h5v5z') });
+    expect(m.typing!.md_new.latin).toBe('xin');
+    expect(m.design!.areas.char.glyphs).toEqual(['md_a', 'md_new']);
+    unmount(c); put.mockRestore(); fresh.mockRestore();
+    app.requests = []; app.design = null; app.typing = {}; app.svgs = {};
+  });
   it('Your changes: a spelling sent, then changed again, is a row per step, each with its table and Undo', () => {
     const row = (latin: string) => ({ md_7: { vert_variant: '', common: '7', latin, latin_alt: '', simplified: '七', traditional: '', pinyin: '' } });
     app.lineSvgs = {};
@@ -274,6 +302,39 @@ describe('ReviewView', () => {
       expect(gotD).toMatchObject({ 'glyph:md_o': null });                                 // feedback stays undecided on the request
       expect(all.others).toEqual([{ title: 'Word type · Word 2', kept: false, open: true }]);
       unmount(c);
+    });
+    it('decide: each of the Other changes has a note of its own, which goes with it in the email', async () => {
+      const notes = box<Record<string, string>>({}), edited = box(false), drafted = box<object>({ picks: {}, notes: {}, examples: {}, seen: [] });
+      let got: { others: object[]; otherNote: string; glyphs: { glyph: string }[]; emailed: Record<string, string> } | null = null;
+      const c = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', emailed: {}, get drafted() { return drafted.v as never; },
+        get notes() { return notes.v; }, set notes(v) { notes.v = v!; }, get edited() { return edited.v; }, set edited(v) { edited.v = v; }, ondecide: (_d: unknown, s: unknown) => { got = s as typeof got; } } });
+      const other = () => document.querySelector('.others') as HTMLButtonElement;
+      flushSync(); other().click(); flushSync();
+      const tas = document.querySelectorAll<HTMLTextAreaElement>('.gdetail .note textarea');
+      expect([...tas].map((x) => x.getAttribute('aria-label'))).toEqual(['Your note on Word type · Word 2']);       // none on all of them
+      tas[0].value = 'Too tight'; tas[0].dispatchEvent(new Event('input', { bubbles: true })); flushSync();
+      const id = Object.keys(notes.v)[0];
+      expect(notes.v).toEqual({ [id]: 'Too tight' });
+      expect(id).toMatch(/^design:/);
+      expect(edited.v).toBe(true);
+      expect(other().textContent).toContain('Unsaved');
+      expect(other().querySelector('.hasnote')).not.toBeNull();
+      drafted.v = { picks: {}, notes: { ...notes.v }, examples: {}, seen: [] }; flushSync();
+      expect(edited.v).toBe(false);
+      (document.querySelector('.otherrow .tick input') as HTMLInputElement).click(); flushSync();
+      button('Save decisions + email…').click(); flushSync();
+      await vi.waitFor(() => expect(got).not.toBeNull());
+      expect(got!.glyphs).toEqual([]);
+      expect(got!.others).toEqual([{ title: 'Word type · Word 2', kept: false, open: true, note: 'Too tight' }]);
+      expect(got!.emailed['']).toContain('Too tight');                   // told, so a changed note is something new to email
+      unmount(c);
+      // a saved note on one isn't taken for a glyph's, and one on all of them, from before, still shows
+      const c2 = mount(ReviewView, { target: document.body, props: { bundle: mk(), mode: 'decide', name: 'Mei', notes: { [id]: 'Too tight', '': 'All fine' } } });
+      flushSync();
+      expect([...document.querySelectorAll('.glist ul .key')].map((x) => x.textContent)).toEqual(['md_n', 'md_o']);
+      other().click(); flushSync();
+      expect([...document.querySelectorAll<HTMLTextAreaElement>('.gdetail .note textarea')].map((x) => x.value)).toEqual(['All fine', 'Too tight']);
+      unmount(c2);
     });
     it('decide: a glyph your Builder changed too says Conflict under what you decided', () => {
       app.svgs = { md_o: SVG('M2 2h5v5z') };                          // changed here since, another way

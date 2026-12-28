@@ -14,7 +14,7 @@
   import { diffBundle } from '$lib/merge';
   import { app } from '$lib/state.svelte';
   import { day, downloadZip, hhmm, markReviewed, pilot, reviewedMarks } from '$lib/pilot.svelte';
-  import { allRequests, isGlossaryId, keptIds, saveDecisions, STATUS_LABEL, toReview, undecidedIds, type ChangeRequest, type RequestStatus } from '$lib/requests';
+  import { allRequests, isGlossaryId, keptIds, saveDecisions, STATUS_LABEL, statusNow, toReview, undecidedIds, WithdrawnError, type ChangeRequest, type RequestStatus } from '$lib/requests';
   import ReviewView from '$lib/components/ReviewView.svelte';
   import RequestStatusPill from '$lib/components/RequestStatus.svelte';
   import FeedbackInbox from '$lib/components/FeedbackInbox.svelte';
@@ -91,6 +91,7 @@
     pilot.review = null;
     current = r;
     reply = r.reply;
+    void withdrawnNow(r).catch(() => false);          // the list may be from before its author withdrew it
     round = 0; edited = false; draft = null; draftErr = null; notLoaded = false; drafted = null; notes = {}; examples = {}; seen = [];
     let d: ReviewDraft | null = null;
     try { d = await loadReviewDraft(hosted.client!, r.id); } catch (e) { draftErr = (e as Error).message; notLoaded = true; }
@@ -124,8 +125,20 @@
   let mailing = $state<{ d: Round; summary: ReviewSummary } | null>(null);
   /** Bumped after a save that leaves changes undecided: the request opens again, ticks cleared. */
   let round = $state(0);
-  function decide(d: Round, summary: ReviewSummary) {
+  async function decide(d: Round, summary: ReviewSummary) {
+    const r = current;
+    // no email to write for one its author took back; if this can't be read, saving asks again
+    if (!r || await withdrawnNow(r).catch(() => false) || current !== r) return;
     mailing = { d, summary };
+  }
+  /** Whether its author has withdrawn it by now: then the page says so, and Save decisions is off. */
+  async function withdrawnNow(r: ChangeRequest): Promise<boolean> {
+    if (r.status !== 'withdrawn' && await statusNow(hosted.client!, r.id) === 'withdrawn') markWithdrawn(r);
+    return r.status === 'withdrawn';
+  }
+  function markWithdrawn(r: ChangeRequest) {
+    r.status = 'withdrawn';
+    if (current?.id === r.id) current.status = 'withdrawn';
   }
   async function sendDecisions(m: Outgoing) {
     const r = current!, told = mailing!.summary.emailed ?? {}, d = await saveOn(current!, mailing!.d);
@@ -152,6 +165,8 @@
   async function saveOn(r: ChangeRequest, round: Round): Promise<Record<string, 'keep' | 'skip'>> {
     const d: Record<string, 'keep' | 'skip'> = { ...r.decisions };
     for (const [id, v] of Object.entries(round)) { if (v) d[id] = v; else delete d[id]; }
+    // before anything is saved, its glossary rows included
+    if (await withdrawnNow(r)) throw new WithdrawnError(r.title);
     // kept glossary changes go into the glossary now (it's kept apart from the font); the rest waits for a release
     const keptNow = Object.keys(round).filter((id) => round[id] === 'keep'), gloss = keptNow.filter(isGlossaryId);
     const brought = gloss.length ? await app.keepGlossaryFrom(r, gloss) : 0;
@@ -159,7 +174,8 @@
     const allDecided = r.item_ids.every((id) => d[id]);
     const onlyGlossary = app.glossaryDirect && allDecided && keptAll.length > 0 && keptAll.every(isGlossaryId);
     // where it stands now, too: the next round is saved on top of this one
-    Object.assign(r, await saveDecisions(hosted.client!, r, d, reply, onlyGlossary));
+    try { Object.assign(r, await saveDecisions(hosted.client!, r, d, reply, onlyGlossary)); }
+    catch (e) { if (e instanceof WithdrawnError) markWithdrawn(r); throw e; }
     r.reply = reply; r.decisions = d;
     glossNote = (onlyGlossary || !keptNow.length ? '' : ' Approved font changes go into the next release candidate.')
       + (!gloss.length || !app.glossaryDirect ? '' : ` Its glossary ${gloss.length === 1 ? 'change is' : 'changes are'} saved in the glossary${brought ? '' : ' already'}: Review and publish (Glyphs › Glossary) puts ${gloss.length === 1 ? 'it' : 'them'} on the font page.`);
@@ -288,6 +304,8 @@
       <RequestStatusPill status={current.status} release={current.release} />
     </div>
     <p class="muted">From {current.author_name}{#if current.author_email && current.author_email !== current.author_name} ({current.author_email}){/if} · sent {day(current.created_at)} {hhmm(current.created_at)} · {current.credit ? `credit as ${current.credit}` : 'no credit asked for'}</p>
+    {#if current.status === 'withdrawn'}<div class="banner draft" role="alert"><span class="ic"><I.Warn /></span>
+      <span><strong>Withdrawn by its author.</strong> Decisions can't be saved or emailed on it: that would put it back In review. Your draft of the review stays, so you can copy your notes from it. If its author still wants the changes, they send them in a new Change Request.</span></div>{/if}
     {#if current.notes}<p class="notes">{current.notes}</p>{/if}
     <label class="replybox">Your reply <span class="muted">(they see it on Your Change Requests and in the email)</span>
       <textarea id="cr-reply" bind:value={reply} rows="3" maxlength="20000"></textarea>
@@ -299,7 +317,7 @@
       {#key current.id}
         {#key round}
         <ReviewView bundle={current.bundle} mode="decide" name={current.title} requests={requests ?? []} decisions={{ ...current.decisions, ...(round ? choices : draft.picks) }} saved={current.decisions}
-          ondecide={decide} bind:edited bind:choices bind:notes bind:seen bind:examples emailed={draft.emailed} ondraft={() => saveDraft(true)} {draftState} {draftBusy} {unsaved} {drafted} {beforeTry} />
+          ondecide={decide} bind:edited bind:choices bind:notes bind:seen bind:examples emailed={draft.emailed} ondraft={() => saveDraft(true)} {draftState} {draftBusy} {unsaved} {drafted} {beforeTry} withdrawn={current.status === 'withdrawn'} />
         {/key}
       {/key}
     {:else}

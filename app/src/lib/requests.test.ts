@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Design } from './api';
 import { makeBundle } from './bundle';
-import { buildInputs, tryWords, canWithdraw, draftItems, inTheFont, openRequestOf, releasedItems, saveDecisions, snapshot, stacked, stackedSnapshot, stackOf, startingTicks, rebase, throughEarlier, toReview, upgradeItems, type ChangeRequest } from './requests';
+import { buildInputs, tryWords, canWithdraw, draftItems, inTheFont, openRequestOf, releasedItems, saveDecisions, statusNow, WithdrawnError, snapshot, stacked, stackedSnapshot, stackOf, startingTicks, rebase, throughEarlier, toReview, upgradeItems, type ChangeRequest } from './requests';
 import { applyMerge, diffBundle } from './merge';
 import * as T from './typing';
 
@@ -293,10 +293,24 @@ describe('a change on top of an earlier request takes that one’s change with i
 
 describe('a request reviewed in rounds', () => {
   const ids = ['glyph:md_7', 'glyph:md_new', 'glossary:1a'];
-  const client = () => {
+  /** `now`: the request's status in the database, which the update skips when it's the one neq() names. */
+  const client = (now = 'sent') => {
     const sent: Record<string, unknown>[] = [];
-    return { sent, c: { from: () => ({ update: (p: Record<string, unknown>) => { sent.push(p); return { eq: async () => ({ error: null }) }; } }) } as never };
+    return { sent, c: { from: () => ({
+      select: () => ({ eq: () => ({ single: async () => ({ data: { status: now }, error: null }) }) }),
+      update: (p: Record<string, unknown>) => ({ eq: () => ({ neq: (_k: string, not: string) => ({ select: async () => {
+        if (now === not) return { data: [], error: null };
+        sent.push(p); return { data: [{ id: 'r1' }], error: null };
+      } }) }) })
+    }) } as never };
   };
+  it('never saves on one its author withdrew, even while it was open here', async () => {
+    const now = client('withdrawn'), was = req({ item_ids: ids, status: 'sent' });
+    expect(await statusNow(now.c, 'r1')).toBe('withdrawn');
+    await expect(saveDecisions(now.c, was, { 'glyph:md_7': 'keep' }, '')).rejects.toThrow(WithdrawnError);
+    await expect(saveDecisions(client().c, req({ item_ids: ids, status: 'withdrawn' }), { 'glyph:md_7': 'keep' }, '')).rejects.toThrow('"Hui spacing" was withdrawn by its author, so nothing was saved or emailed.');
+    expect(now.sent).toEqual([]);
+  });
   it('stays to review while a change has no decision, wherever its approved ones are', () => {
     const some = { 'glyph:md_7': 'keep' } as const, all = { ...some, 'glyph:md_new': 'skip', 'glossary:1a': 'skip' } as const;
     for (const status of ['in_next', 'in_candidate', 'released'] as const) {

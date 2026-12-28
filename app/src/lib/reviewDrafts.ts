@@ -67,7 +67,9 @@ export type Part = { title: string; kept: boolean; open?: boolean; feedback?: bo
   /** What a character entry or a glossary row says, for its own card; `gone`: the request takes it out. */
   cells?: Cell[]; row?: RowCard; gone?: boolean;
   /** The area this part puts the glyph in, or takes it out of (gone). */
-  area?: string };
+  area?: string;
+  /** Your note on it: each of the Other changes has its own (a glyph has one for all its parts, GlyphSummary.note). */
+  note?: string };
 const detailed = (p: Part) => !!(p.cells?.length || p.row);
 export type GlyphSummary = {
   glyph: string; typed: string; status: 'added' | 'changed' | 'deleted';
@@ -142,7 +144,7 @@ export function reviewSubject(s: Pick<ReviewSummary, 'kept' | 'rest'>, title: st
 
 /** The email to a request's author once decisions are saved, in five parts: Approved, Partially Approved, Rejected,
  *  No decision yet (have feedback) and Still deciding (a card each: a box for its drawing (Glyph Design), beside it one for its
- *  character entry, a field a line, and one for its areas, each with its decision; then the note, the example and a box for each glossary row, laid out as on the font page (under Rejected the rows first, then Notes:); an undecided glyph only with a note or example); then the other changes and where to see it.
+ *  character entry, a field a line, and one for its areas, each with its decision; then the note, the example and a box for each glossary row, laid out as on the font page (under Rejected the rows first, then Notes:); an undecided glyph only with a note or example); then the other changes (a box each: its decision, what it says, then Notes:) and where to see it.
  *  With `rest`, it says the review goes on. */
 export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string; reply: string; requestId: string; image?: (key: string) => MailImage | null }): { subject: string; html: string; text: string } {
   const ink = '#2b2724', muted = '#5c5650', faint = '#78716a', line = '#ddd8d1', red = '#a3352b', green = '#2f6b3a', orange = '#b45309';
@@ -151,7 +153,7 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
   // a glyph still undecided goes in only with something to say (a note or an example): Feedback is for the rest
   const told = (g: GlyphSummary) => standing(g) !== 'open' || !!(g.note.trim() || g.example?.trim());
   const glyphs = s.glyphs.filter(told);
-  const others = s.others.some((p) => !p.open || p.feedback) || s.otherNote.trim() ? s.others : [];
+  const others = s.others.some((p) => !p.open || p.feedback || p.note?.trim()) || s.otherNote.trim() ? s.others : [];
   const n = glyphs.length;
   const opening = s.rest
     ? `Thank you for your Change Request “${o.title}”. Here's where ${n ? `${n} of its glyph${n === 1 ? '' : 's'}` : 'some of its changes'} stand${n === 1 ? 's' : ''}; I'm still going through the rest.`
@@ -214,9 +216,11 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
   ].filter(Boolean).map((x, i) => box(x, i ? '10px 0 0' : '0')).join('');
   /** A part's own card: its name and decision, then what it says: a glossary row, or a character entry's fields. */
   const partHtml = (p: Part) => box(`<p style="margin:0"><strong>${esc(headOf(p))}</strong>${p.gone ? ' (taken out)' : ''}: ${say(p)}</p>`
-    + (p.cells?.length ? cellsHtml(p.cells) : '') + (p.row ? rowHtml(p.row) : ''), '12px 0 0');
+    + (p.cells?.length ? cellsHtml(p.cells) : '') + (p.row ? rowHtml(p.row) : '')
+    + (p.note?.trim() ? `<p style="margin:10px 0 0"><strong>Notes:</strong> ${html(p.note)}</p>` : ''), '12px 0 0');
   const partText = (p: Part) => [`  ${headOf(p)}${p.gone ? ' (taken out)' : ''}: ${word(p)}`, ...(p.cells ?? []).map((c) => `    ${c.label}: ${said(c.now)}${c.was ? ` (before: ${said(c.was)})` : ''}`),
-    ...(p.row ? [`    ${p.row.section}`, ...(p.row.was ? [`    Before: ${rowText(p.row.was)}`, `    After: ${rowText(p.row.now)}`] : [`    ${rowText(p.row.now)}`])] : [])];
+    ...(p.row ? [`    ${p.row.section}`, ...(p.row.was ? [`    Before: ${rowText(p.row.was)}`, `    After: ${rowText(p.row.now)}`] : [`    ${rowText(p.row.now)}`])] : []),
+    ...(p.note?.trim() ? `Notes: ${p.note.trim()}`.split('\n').filter(Boolean).map((l) => '    ' + l) : [])];
   const card = (g: GlyphSummary) => {
     const img = g.svg ? o.image?.(g.glyph) ?? null : null, drawing = g.parts.find((p) => p.title === 'Drawing');
     // its name and Chinese spellings; the Latin ones are the character entry's to say
@@ -256,17 +260,14 @@ export function reviewEmail(s: ReviewSummary, o: { name?: string; title: string;
     for (const g of gs) { const c = card(g); parts.push(c.html); texts.push(c.text); }
   }
   if (others.length || s.otherNote.trim()) {
-    const plain = others.filter((p) => !detailed(p)), rich = others.filter(detailed);
     parts.push([
       `<div style="border:1px solid ${line};border-radius:6px;padding:14px 18px;margin:14px 0">`,
       `<p style="margin:0 0 8px;font-size:18px;color:${ink}"><strong>Other changes</strong></p>`,
-      ...plain.map((p) => `<p style="margin:0 0 4px;color:${muted}">${esc(p.title)}: <span style="color:${colourOf(p)}">${word(p).toLowerCase()}</span></p>`),
       s.otherNote.trim() ? `<p style="margin:10px 0 0">${html(s.otherNote)}</p>` : '',
-      ...rich.map(partHtml),
+      ...others.map(partHtml),
       '</div>'
     ].filter(Boolean).join(''));
-    texts.push(['Other changes:', ...plain.map((p) => `- ${p.title}: ${word(p).toLowerCase()}`),
-      ...s.otherNote.trim().split('\n').filter(Boolean).map((l) => '  ' + l), ...rich.flatMap(partText)].join('\n'));
+    texts.push(['Other changes:', ...s.otherNote.trim().split('\n').filter(Boolean).map((l) => '  ' + l), ...others.flatMap((p) => { const [head, ...rest] = partText(p); return [`- ${head.trim()}`, ...rest]; })].join('\n'));
   }
   const next = s.kept
     ? 'The changes I approved go into the next release candidate. You can go on changing them in your draft: what you change from now on goes in a new request, on top of this one.'
